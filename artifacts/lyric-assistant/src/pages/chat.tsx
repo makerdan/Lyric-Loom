@@ -1,29 +1,52 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useSendChatMessage } from "@workspace/api-client-react";
 import type { ChatMessage, ChatResponse } from "@workspace/api-client-react";
-import { Send, Loader2, Copy, Check, Sparkles, Music } from "lucide-react";
+import { Send, Loader2, Copy, Check, Sparkles, Music, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 
 type Interaction = {
   id: string;
   prompt: string;
-  response?: ChatResponse;
   status: "loading" | "complete" | "error";
+  responseSnapshot?: OutputFields;
+};
+
+type OutputFields = {
+  songTitle: string;
+  keywordStyles: string;
+  lyrics: string;
+  styleDescription: string;
+};
+
+type OutputToggles = {
+  songTitle: boolean;
+  keywordStyles: boolean;
+  lyrics: boolean;
+  styleDescription: boolean;
 };
 
 function OutputBox({
   label,
   value,
+  autoUpdate,
+  onToggleAutoUpdate,
   onChange,
+  onClear,
   testId,
+  minHeight,
 }: {
   label: string;
   value: string;
+  autoUpdate: boolean;
+  onToggleAutoUpdate: (val: boolean) => void;
   onChange: (val: string) => void;
+  onClear: () => void;
   testId: string;
+  minHeight?: string;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -35,28 +58,48 @@ function OutputBox({
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-white/30 bg-card/50 p-4">
-      <div className="flex items-center justify-between">
-        <label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
+      <div className="flex items-center justify-between gap-2">
+        <label className="text-xs font-mono uppercase tracking-wider text-muted-foreground shrink-0">
           {label}
         </label>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-6 w-6 text-muted-foreground hover:text-foreground"
-          onClick={handleCopy}
-          data-testid={`btn-copy-${testId}`}
-        >
-          {copied ? (
-            <Check className="h-3.5 w-3.5 text-primary" />
-          ) : (
-            <Copy className="h-3.5 w-3.5" />
-          )}
-        </Button>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground hidden sm:inline">Live</span>
+          <Switch
+            checked={autoUpdate}
+            onCheckedChange={onToggleAutoUpdate}
+            aria-label={`Auto-update ${label}`}
+            data-testid={`toggle-${testId}`}
+          />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6 text-muted-foreground hover:text-foreground"
+            onClick={onClear}
+            title="Clear"
+            data-testid={`btn-clear-${testId}`}
+          >
+            <X className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6 text-muted-foreground hover:text-foreground"
+            onClick={handleCopy}
+            title="Copy"
+            data-testid={`btn-copy-${testId}`}
+          >
+            {copied ? (
+              <Check className="h-3.5 w-3.5 text-primary" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
+          </Button>
+        </div>
       </div>
       <Textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="min-h-[100px] font-mono text-sm resize-y bg-transparent border-none focus-visible:ring-0 p-0"
+        className={`font-mono text-sm resize-y bg-transparent border-none focus-visible:ring-0 p-0 ${minHeight ?? "min-h-[80px]"}`}
         data-testid={`input-${testId}`}
       />
     </div>
@@ -66,12 +109,32 @@ function OutputBox({
 export function ChatPage() {
   const [input, setInput] = useState("");
   const [interactions, setInteractions] = useState<Interaction[]>([]);
+  const [outputs, setOutputs] = useState<OutputFields>({
+    songTitle: "",
+    keywordStyles: "",
+    lyrics: "",
+    styleDescription: "",
+  });
+  const [toggles, setToggles] = useState<OutputToggles>({
+    songTitle: true,
+    keywordStyles: true,
+    lyrics: true,
+    styleDescription: true,
+  });
+  const [alternativeTitles, setAlternativeTitles] = useState<string[]>([]);
+
   const scrollRef = useRef<HTMLDivElement>(null);
+  const togglesRef = useRef<OutputToggles>(toggles);
   const { toast } = useToast();
+
+  // Keep the ref in sync with the latest toggle state so onSuccess callbacks
+  // always read the value that is current at response time, not at submit time.
+  useEffect(() => {
+    togglesRef.current = toggles;
+  }, [toggles]);
 
   const sendMessageMutation = useSendChatMessage();
 
-  // Auto-scroll to bottom when new interactions arrive
   useEffect(() => {
     if (scrollRef.current) {
       const scrollElement = scrollRef.current.querySelector("[data-radix-scroll-area-viewport]");
@@ -94,27 +157,48 @@ export function ChatPage() {
     setInteractions((prev) => [...prev, newInteraction]);
     setInput("");
 
-    // Build history from previous interactions
-    const history: ChatMessage[] = interactions.flatMap((ix) => {
-      if (ix.status !== "complete" || !ix.response) return [];
-      return [
-        { role: "user", content: ix.prompt },
-        {
-          role: "assistant",
-          content: `Title: ${ix.response.songTitle}\n\nLyrics: ${ix.response.lyrics}\n\nKeywords: ${ix.response.keywordStyles}\n\nStyle: ${ix.response.styleDescription}`,
-        },
-      ];
-    });
+    const history: ChatMessage[] = interactions
+      .filter((ix) => ix.status === "complete" && ix.responseSnapshot)
+      .flatMap((ix) => {
+        const snap = ix.responseSnapshot!;
+        return [
+          { role: "user" as const, content: ix.prompt },
+          {
+            role: "assistant" as const,
+            content: `Title: ${snap.songTitle}\n\nLyrics: ${snap.lyrics}\n\nKeywords: ${snap.keywordStyles}\n\nStyle: ${snap.styleDescription}`,
+          },
+        ];
+      });
 
     sendMessageMutation.mutate(
       { data: { message: newInteraction.prompt, history } },
       {
-        onSuccess: (response) => {
+        onSuccess: (response: ChatResponse) => {
+          const snapshot: OutputFields = {
+            songTitle: response.songTitle,
+            keywordStyles: response.keywordStyles,
+            lyrics: response.lyrics,
+            styleDescription: response.styleDescription,
+          };
           setInteractions((prev) =>
             prev.map((ix) =>
-              ix.id === newInteraction.id ? { ...ix, status: "complete", response } : ix,
+              ix.id === newInteraction.id
+                ? { ...ix, status: "complete", responseSnapshot: snapshot }
+                : ix,
             ),
           );
+          // Read the live toggle values from the ref so changes made while the
+          // request was in flight are respected.
+          const liveToggles = togglesRef.current;
+          setOutputs((prev) => ({
+            songTitle: liveToggles.songTitle ? response.songTitle : prev.songTitle,
+            keywordStyles: liveToggles.keywordStyles ? response.keywordStyles : prev.keywordStyles,
+            lyrics: liveToggles.lyrics ? response.lyrics : prev.lyrics,
+            styleDescription: liveToggles.styleDescription
+              ? response.styleDescription
+              : prev.styleDescription,
+          }));
+          setAlternativeTitles(response.alternativeTitles ?? []);
         },
         onError: (error) => {
           setInteractions((prev) =>
@@ -130,26 +214,21 @@ export function ChatPage() {
     );
   };
 
-  const updateResponse = (interactionId: string, field: keyof ChatResponse, value: string) => {
-    setInteractions((prev) =>
-      prev.map((ix) => {
-        if (ix.id === interactionId && ix.response) {
-          return {
-            ...ix,
-            response: {
-              ...ix.response,
-              [field]: value,
-            },
-          };
-        }
-        return ix;
-      }),
-    );
+  const setToggle = (field: keyof OutputToggles, val: boolean) => {
+    setToggles((prev) => ({ ...prev, [field]: val }));
+  };
+
+  const setOutput = (field: keyof OutputFields, val: string) => {
+    setOutputs((prev) => ({ ...prev, [field]: val }));
+  };
+
+  const clearOutput = (field: keyof OutputFields) => {
+    setOutputs((prev) => ({ ...prev, [field]: "" }));
+    if (field === "songTitle") setAlternativeTitles([]);
   };
 
   return (
     <div className="flex flex-col h-full relative">
-      {/* Background glow effects */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[300px] bg-primary/5 rounded-full blur-[120px] pointer-events-none" />
 
       <header className="h-16 flex items-center px-8 border-b border-border/50 backdrop-blur-md sticky top-0 z-10">
@@ -159,10 +238,11 @@ export function ChatPage() {
         </h1>
       </header>
 
-      <ScrollArea ref={scrollRef} className="flex-1 px-8 py-6">
-        <div className="max-w-4xl mx-auto space-y-12 pb-24">
+      {/* Chat history */}
+      <ScrollArea ref={scrollRef} className="flex-1 px-8 py-6 min-h-0">
+        <div className="max-w-4xl mx-auto space-y-6 pb-4">
           {interactions.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-[50vh] text-center space-y-4 animate-in fade-in zoom-in duration-500">
+            <div className="flex flex-col items-center justify-center h-[30vh] text-center space-y-4 animate-in fade-in zoom-in duration-500">
               <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
                 <Music className="w-8 h-8 text-primary" />
               </div>
@@ -176,7 +256,7 @@ export function ChatPage() {
             interactions.map((interaction) => (
               <div
                 key={interaction.id}
-                className="space-y-6 animate-in slide-in-from-bottom-4 fade-in duration-300"
+                className="space-y-3 animate-in slide-in-from-bottom-4 fade-in duration-300"
               >
                 <div className="flex justify-end">
                   <div className="bg-primary text-primary-foreground px-5 py-3 rounded-2xl rounded-tr-sm max-w-[80%] text-sm leading-relaxed shadow-lg shadow-primary/20">
@@ -200,92 +280,115 @@ export function ChatPage() {
                     </div>
                   </div>
                 )}
-
-                {interaction.status === "complete" && interaction.response && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                    <OutputBox
-                      label="Song Title"
-                      value={interaction.response.songTitle}
-                      onChange={(val) => updateResponse(interaction.id, "songTitle", val)}
-                      testId={`title-${interaction.id}`}
-                    />
-                    <OutputBox
-                      label="Keyword Styles (Suno)"
-                      value={interaction.response.keywordStyles}
-                      onChange={(val) => updateResponse(interaction.id, "keywordStyles", val)}
-                      testId={`keywords-${interaction.id}`}
-                    />
-                    <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <OutputBox
-                        label="Lyrics"
-                        value={interaction.response.lyrics}
-                        onChange={(val) => updateResponse(interaction.id, "lyrics", val)}
-                        testId={`lyrics-${interaction.id}`}
-                      />
-                      <OutputBox
-                        label="Style Description (Prose)"
-                        value={interaction.response.styleDescription}
-                        onChange={(val) => updateResponse(interaction.id, "styleDescription", val)}
-                        testId={`description-${interaction.id}`}
-                      />
-                    </div>
-                    {interaction.response.alternativeTitles &&
-                      interaction.response.alternativeTitles.length > 0 && (
-                        <div className="md:col-span-2 rounded-lg border border-white/30 bg-card/50 p-4">
-                          <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground mb-3">
-                            Alternative Titles — click to use
-                          </p>
-                          <div className="flex flex-wrap gap-2">
-                            {interaction.response.alternativeTitles.map((title, i) => (
-                              <button
-                                key={i}
-                                onClick={() => updateResponse(interaction.id, "songTitle", title)}
-                                className="px-3 py-1.5 rounded-md text-sm border border-white/20 bg-background/50 hover:bg-primary/10 hover:border-primary/40 hover:text-primary transition-colors text-left"
-                              >
-                                {title}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                  </div>
-                )}
               </div>
             ))
           )}
         </div>
       </ScrollArea>
 
-      <div className="p-6 bg-background/80 backdrop-blur-xl border-t border-border mt-auto">
-        <form onSubmit={handleSubmit} className="max-w-4xl mx-auto relative">
-          <Textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            className="min-h-[60px] max-h-[200px] w-full rounded-xl pr-14 py-4 bg-card border border-white/30 shadow-sm focus-visible:ring-primary text-base"
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                handleSubmit(e);
-              }
-            }}
-            data-testid="input-prompt"
-          />
-          <Button
-            type="submit"
-            size="icon"
-            disabled={!input.trim() || sendMessageMutation.isPending}
-            className="absolute right-2 top-2 h-10 w-10 rounded-lg shadow-md"
-            data-testid="button-send"
-          >
-            {sendMessageMutation.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="h-4 w-4" />
-            )}
-          </Button>
-        </form>
-        <div className="text-center mt-3 text-xs text-muted-foreground font-mono">
-          Press Enter to generate • Shift + Enter for new line
+      {/* Bottom panel: chat input + persistent output boxes */}
+      <div className="bg-background/80 backdrop-blur-xl border-t border-border">
+        {/* Chat input */}
+        <div className="px-6 pt-4 pb-2">
+          <form onSubmit={handleSubmit} className="max-w-4xl mx-auto relative">
+            <Textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Describe the vibe, genre, or theme..."
+              className="min-h-[60px] max-h-[200px] w-full rounded-xl pr-14 py-4 bg-card border border-white/30 shadow-sm focus-visible:ring-primary text-base"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSubmit(e);
+                }
+              }}
+              data-testid="input-prompt"
+            />
+            <Button
+              type="submit"
+              size="icon"
+              disabled={!input.trim() || sendMessageMutation.isPending}
+              className="absolute right-2 top-2 h-10 w-10 rounded-lg shadow-md"
+              data-testid="button-send"
+            >
+              {sendMessageMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+            </Button>
+          </form>
+          <div className="text-center mt-2 mb-1 text-xs text-muted-foreground font-mono">
+            Press Enter to generate • Shift + Enter for new line
+          </div>
+        </div>
+
+        {/* Persistent output boxes */}
+        <div className="px-6 pb-4">
+          <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-3">
+            {/* Song Title */}
+            <div className="flex flex-col gap-2">
+              <OutputBox
+                label="Song Title"
+                value={outputs.songTitle}
+                autoUpdate={toggles.songTitle}
+                onToggleAutoUpdate={(val) => setToggle("songTitle", val)}
+                onChange={(val) => setOutput("songTitle", val)}
+                onClear={() => clearOutput("songTitle")}
+                testId="title"
+                minHeight="min-h-[52px]"
+              />
+              {alternativeTitles.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 px-1">
+                  {alternativeTitles.map((title, i) => (
+                    <button
+                      key={i}
+                      onClick={() => setOutput("songTitle", title)}
+                      className="px-2.5 py-1 rounded-md text-xs border border-white/20 bg-background/50 hover:bg-primary/10 hover:border-primary/40 hover:text-primary transition-colors text-left"
+                    >
+                      {title}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Keyword Styles */}
+            <OutputBox
+              label="Keyword Styles (Suno)"
+              value={outputs.keywordStyles}
+              autoUpdate={toggles.keywordStyles}
+              onToggleAutoUpdate={(val) => setToggle("keywordStyles", val)}
+              onChange={(val) => setOutput("keywordStyles", val)}
+              onClear={() => clearOutput("keywordStyles")}
+              testId="keywords"
+              minHeight="min-h-[52px]"
+            />
+
+            {/* Lyrics */}
+            <OutputBox
+              label="Lyrics"
+              value={outputs.lyrics}
+              autoUpdate={toggles.lyrics}
+              onToggleAutoUpdate={(val) => setToggle("lyrics", val)}
+              onChange={(val) => setOutput("lyrics", val)}
+              onClear={() => clearOutput("lyrics")}
+              testId="lyrics"
+              minHeight="min-h-[120px]"
+            />
+
+            {/* Style Description */}
+            <OutputBox
+              label="Style Description (Prose)"
+              value={outputs.styleDescription}
+              autoUpdate={toggles.styleDescription}
+              onToggleAutoUpdate={(val) => setToggle("styleDescription", val)}
+              onChange={(val) => setOutput("styleDescription", val)}
+              onClear={() => clearOutput("styleDescription")}
+              testId="description"
+              minHeight="min-h-[120px]"
+            />
+          </div>
         </div>
       </div>
     </div>
