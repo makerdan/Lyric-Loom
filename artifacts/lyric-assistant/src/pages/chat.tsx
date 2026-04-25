@@ -229,6 +229,25 @@ export function ChatPage() {
                         testId={`description-${interaction.id}`}
                       />
                     </div>
+                    {interaction.response.alternativeTitles &&
+                      interaction.response.alternativeTitles.length > 0 && (
+                        <div className="md:col-span-2 rounded-lg border border-white/30 bg-card/50 p-4">
+                          <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground mb-3">
+                            Alternative Titles — click to use
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {interaction.response.alternativeTitles.map((title, i) => (
+                              <button
+                                key={i}
+                                onClick={() => updateResponse(interaction.id, "songTitle", title)}
+                                className="px-3 py-1.5 rounded-md text-sm border border-white/20 bg-background/50 hover:bg-primary/10 hover:border-primary/40 hover:text-primary transition-colors text-left"
+                              >
+                                {title}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                   </div>
                 )}
               </div>

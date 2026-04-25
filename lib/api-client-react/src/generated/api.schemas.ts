@@ -92,6 +92,7 @@ export interface ChatResponse {
   lyrics: string;
   keywordStyles: string;
   styleDescription: string;
+  alternativeTitles?: string[];
 }
 
 export interface UserSettings {

@@ -477,6 +477,10 @@ components:
           type: string
         styleDescription:
           type: string
+        alternativeTitles:
+          type: array
+          items:
+            type: string
       required:
         - songTitle
         - lyrics

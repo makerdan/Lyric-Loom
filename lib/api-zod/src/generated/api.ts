@@ -130,6 +130,7 @@ export const SendChatMessageResponse = zod.object({
   lyrics: zod.string(),
   keywordStyles: zod.string(),
   styleDescription: zod.string(),
+  alternativeTitles: zod.array(zod.string()).optional(),
 });
 
 /**

@@ -6,6 +6,7 @@ const ChatOutputSchema = z
     lyrics: z.string().min(1, "lyrics must be non-empty"),
     keywordStyles: z.string().min(1, "keywordStyles must be non-empty"),
     styleDescription: z.string().min(1, "styleDescription must be non-empty"),
+    alternativeTitles: z.array(z.string()).optional().default([]),
   })
   .strict();
 
