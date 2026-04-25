@@ -54,14 +54,13 @@ The `/__clerk` path proxies Clerk requests through the API server via `clerkProx
 1. **Landing Page** (`/`) — Public page with Sign In/Sign Up CTAs for unauthenticated visitors
 2. **Studio Session** (`/studio`) — Users describe songs, AI generates complete Suno packages split into 4 editable/copyable output boxes: Song Title, Lyrics, Keyword Styles, Style Description
 3. **Knowledge Base** (`/knowledge`) — Upload and manage Suno knowledge documents (plain text/markdown) used as AI context (per-user)
-4. **Music Terms** (`/terms`) — Browse and full-text search ~5000 music keyword/style terms from an imported Excel file
+4. **Music Terms** (`/terms`) — Browse and full-text search 5,386 pre-seeded music keyword/style terms with Tier and Element Type filters. Read-only — no import or edit capability.
 5. **Settings** (`/settings`) — User preferences: display name, email notifications, sign-out
 
 ## API Endpoints
 
 - `GET /api/healthz` — Health check (public)
-- `POST /api/terms/import` — Upload Excel file with music terms (multipart)
-- `GET /api/terms?q=&limit=&offset=` — Search/list terms
+- `GET /api/terms?q=&tier=&elementType=&limit=&offset=` — Search/filter/list terms
 - `POST /api/knowledge/import` — Upload knowledge document (multipart, auth required)
 - `GET /api/knowledge` — List knowledge documents (auth required, scoped to user + system docs)
 - `DELETE /api/knowledge/:id` — Delete a knowledge document (auth required)
@@ -72,7 +71,7 @@ The `/__clerk` path proxies Clerk requests through the API server via `clerkProx
 
 ## Database Schema
 
-- `terms` — Music keywords/styles (id, keyword, definition, category, created_at)
+- `terms` — Music keywords/styles (id, keyword, definition, category, tier, element_type, sub_element, verified, characterized_by, dynamic_combo, source, notes, created_at). Composite unique index on (keyword, tier, element_type). GIN FTS, trigram, and B-tree indexes for fast search and filter.
 - `knowledge_docs` — Suno knowledge documents (id, **user_id** nullable, title, filename, content, is_active, is_system, created_at)
 - `conversations` — Chat conversations (id, **user_id** not null, title, created_at)
 - `messages` — Chat messages (id, **user_id** not null, conversation_id, role, content, created_at)
@@ -148,7 +147,6 @@ All routes use shared middleware from `artifacts/api-server/src/middleware/valid
 
 ### Upload Constraints
 
-- `POST /api/terms/import` — `.xlsx` or `.xls` only, max 50 MB
 - `POST /api/knowledge/import` — `.txt`, `.md`, or `.text` only, max 5 MB
 
 ## AI Response Parsing
@@ -159,13 +157,19 @@ All routes use shared middleware from `artifacts/api-server/src/middleware/valid
 
 `artifacts/api-server/src/lib/map-excel-columns.ts` — normalizes Excel column aliases (keyword/Keyword/KEYWORD/term/name) to canonical DB field names. Skips rows with missing keyword or definition.
 
-## Full-Text Search
+## Full-Text Search & Indexes (terms table)
 
-The `terms` table has a PostgreSQL GIN index on `to_tsvector('english', keyword || ' ' || definition)` (created directly in DB, not in Drizzle schema). Search uses `to_tsquery` with `ts_rank` ordering — no ILIKE.
+The `terms` table has multiple indexes (applied via migrations.ts idempotent SQL):
+- **GIN FTS index** on `to_tsvector('english', keyword || ' ' || coalesce(definition,''))` — powers `?q=` full-text search using `to_tsquery` + `ts_rank`
+- **Trigram index** on `keyword` using `gin_trgm_ops` — fast LIKE search fallback
+- **B-tree indexes** on `tier` and `element_type` — powers `?tier=` and `?elementType=` filter params
+- `pg_trgm` extension required (enabled in migrations)
 
 ## Seeded Data
 
-7 Suno knowledge documents are pre-seeded in the database (system docs, `isSystem = true`) covering:
+**5,386 music terms** seeded from Excel file (`artifacts/api-server/scripts/generate-seed-sql.mjs`) — distributed T1=1647, T2=1105, T3=2628, T4=6.
+
+**7 Suno knowledge documents** pre-seeded in the database (system docs, `isSystem = true`) covering:
 
 - Suno Prompting Guide
 - Suno Lyrics Best Practices

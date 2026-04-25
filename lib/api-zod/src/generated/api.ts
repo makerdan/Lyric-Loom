@@ -16,19 +16,6 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
- * @summary Import terms from an Excel file
- */
-export const ImportTermsBody = zod.object({
-  file: zod.instanceof(File),
-});
-
-export const ImportTermsResponse = zod.object({
-  imported: zod.number(),
-  skipped: zod.number(),
-  total: zod.number(),
-});
-
-/**
  * @summary List and search music terms
  */
 export const getTermsQueryLimitDefault = 50;
@@ -36,6 +23,8 @@ export const getTermsQueryOffsetDefault = 0;
 
 export const GetTermsQueryParams = zod.object({
   q: zod.coerce.string().optional().describe("Full-text search query"),
+  tier: zod.coerce.number().optional().describe("Filter by tier (1–4)"),
+  elementType: zod.coerce.string().optional().describe("Filter by element type"),
   limit: zod.coerce.number().default(getTermsQueryLimitDefault),
   offset: zod.coerce.number().default(getTermsQueryOffsetDefault),
 });
@@ -47,6 +36,9 @@ export const GetTermsResponse = zod.object({
       keyword: zod.string(),
       definition: zod.string(),
       category: zod.string().nullable(),
+      tier: zod.number().nullable(),
+      elementType: zod.string().nullable(),
+      subElement: zod.string().nullable(),
       createdAt: zod.coerce.date(),
     }),
   ),

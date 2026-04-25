@@ -26,7 +26,7 @@ export function validateQuery<T extends AnyZodSchema>(schema: T) {
       });
       return;
     }
-    (req as Request & { query: unknown }).query = result.data;
+    Object.assign(req.query, result.data);
     next();
   };
 }

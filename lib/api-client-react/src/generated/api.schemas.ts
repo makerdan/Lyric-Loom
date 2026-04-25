@@ -13,18 +13,18 @@ export interface ErrorResponse {
   error: string;
 }
 
-export interface ImportTermsResponse {
-  imported: number;
-  skipped: number;
-  total: number;
-}
-
 export interface Term {
   id: number;
   keyword: string;
   definition: string;
   /** @nullable */
   category: string | null;
+  /** @nullable */
+  tier: number | null;
+  /** @nullable */
+  elementType: string | null;
+  /** @nullable */
+  subElement: string | null;
   createdAt: string;
 }
 
@@ -109,15 +109,19 @@ export interface UpdateSettingsRequest {
   emailNotifications?: boolean;
 }
 
-export type ImportTermsBody = {
-  file: Blob;
-};
-
 export type GetTermsParams = {
   /**
    * Full-text search query
    */
   q?: string;
+  /**
+   * Filter by tier (1–4)
+   */
+  tier?: number;
+  /**
+   * Filter by element type
+   */
+  elementType?: string;
   limit?: number;
   offset?: number;
 };

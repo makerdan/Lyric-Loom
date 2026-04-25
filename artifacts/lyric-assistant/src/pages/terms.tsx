@@ -1,23 +1,71 @@
 import React, { useState } from "react";
 import { useGetTerms, getGetTermsQueryKey } from "@workspace/api-client-react";
-import { Search, BookOpen, Loader2, AlertCircle } from "lucide-react";
+import { Search, BookOpen, Loader2, AlertCircle, Filter } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useDebounce } from "@/hooks/use-debounce";
+
+const TIER_LABELS: Record<number, string> = {
+  1: "Genre & Style",
+  2: "Mood & Texture",
+  3: "Technical",
+  4: "Other",
+};
+
+const TIER_COLORS: Record<number, string> = {
+  1: "bg-blue-500/10 text-blue-400 border-blue-500/20",
+  2: "bg-purple-500/10 text-purple-400 border-purple-500/20",
+  3: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+  4: "bg-orange-500/10 text-orange-400 border-orange-500/20",
+};
+
+const ELEMENT_TYPES = [
+  "Blended Music",
+  "Era",
+  "Genre",
+  "Instrumentation",
+  "Lyrical Composition",
+  "Mood",
+  "Other",
+  "Production",
+  "Rhythm",
+  "Song Structure",
+  "Style",
+  "Vocal Elements",
+];
+
+const ALL_TIERS = [1, 2, 3, 4];
 
 export function TermsPage() {
   const [search, setSearch] = useState("");
+  const [tierFilter, setTierFilter] = useState<string>("all");
+  const [elementTypeFilter, setElementTypeFilter] = useState<string>("all");
   const debouncedSearch = useDebounce(search, 300);
+
+  const queryParams = {
+    q: debouncedSearch || undefined,
+    tier: tierFilter !== "all" ? Number(tierFilter) : undefined,
+    elementType: elementTypeFilter !== "all" ? elementTypeFilter : undefined,
+    limit: 50,
+  };
 
   const {
     data: termsData,
     isLoading,
     isError,
-  } = useGetTerms(
-    { q: debouncedSearch, limit: 50 },
-    { query: { enabled: true, queryKey: getGetTermsQueryKey({ q: debouncedSearch, limit: 50 }) } },
-  );
+  } = useGetTerms(queryParams, {
+    query: { enabled: true, queryKey: getGetTermsQueryKey(queryParams) },
+  });
+
+  const hasFilters = tierFilter !== "all" || elementTypeFilter !== "all";
 
   return (
     <div className="flex flex-col h-full overflow-y-auto p-8 pb-[50vh] bg-background">
@@ -25,22 +73,86 @@ export function TermsPage() {
         <div className="flex flex-col gap-2">
           <h1 className="text-3xl font-bold tracking-tight">Music Terms Database</h1>
           <p className="text-muted-foreground text-lg max-w-2xl">
-            Browse the library of musical keywords and styles the AI uses to construct precise Suno
-            prompts.
+            Browse 5,000+ musical keywords and styles the AI uses to construct precise Suno prompts.
           </p>
         </div>
 
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-          <Input
-            type="search"
-            placeholder="Search keywords, genres, or descriptions..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 h-12 text-lg bg-card border-border shadow-sm focus-visible:ring-primary rounded-xl"
-            data-testid="input-search-terms"
-          />
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+            <Input
+              type="search"
+              placeholder="Search keywords, genres, or descriptions..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-10 h-12 text-base bg-card border-border shadow-sm focus-visible:ring-primary rounded-xl"
+              data-testid="input-search-terms"
+            />
+          </div>
+
+          <div className="flex gap-2">
+            <div className="flex items-center gap-1.5">
+              <Filter className="w-4 h-4 text-muted-foreground shrink-0" />
+              <Select value={tierFilter} onValueChange={setTierFilter}>
+                <SelectTrigger
+                  className="h-12 w-[160px] bg-card border-border rounded-xl"
+                  data-testid="select-tier-filter"
+                >
+                  <SelectValue placeholder="All Tiers" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Tiers</SelectItem>
+                  {ALL_TIERS.map((t) => (
+                    <SelectItem key={t} value={String(t)}>
+                      Tier {t} — {TIER_LABELS[t]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <Select value={elementTypeFilter} onValueChange={setElementTypeFilter}>
+              <SelectTrigger
+                className="h-12 w-[180px] bg-card border-border rounded-xl"
+                data-testid="select-element-type-filter"
+              >
+                <SelectValue placeholder="All Types" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Types</SelectItem>
+                {ELEMENT_TYPES.map((et) => (
+                  <SelectItem key={et} value={et}>
+                    {et}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
+
+        {hasFilters && (
+          <div className="flex items-center gap-2 flex-wrap text-sm text-muted-foreground">
+            <span>Filtering by:</span>
+            {tierFilter !== "all" && (
+              <Badge
+                variant="outline"
+                className={`${TIER_COLORS[Number(tierFilter)] ?? ""} cursor-pointer`}
+                onClick={() => setTierFilter("all")}
+              >
+                Tier {tierFilter} — {TIER_LABELS[Number(tierFilter)]} ×
+              </Badge>
+            )}
+            {elementTypeFilter !== "all" && (
+              <Badge
+                variant="outline"
+                className="cursor-pointer"
+                onClick={() => setElementTypeFilter("all")}
+              >
+                {elementTypeFilter} ×
+              </Badge>
+            )}
+          </div>
+        )}
 
         <div className="space-y-4">
           {isLoading ? (
@@ -57,7 +169,7 @@ export function TermsPage() {
             <div className="text-center py-20 border border-dashed border-border rounded-xl bg-card/30">
               <BookOpen className="w-12 h-12 mx-auto text-muted-foreground opacity-50 mb-4" />
               <h3 className="text-lg font-medium">No terms found</h3>
-              <p className="text-muted-foreground mt-1">Try a different search query.</p>
+              <p className="text-muted-foreground mt-1">Try a different search or filter.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -68,19 +180,39 @@ export function TermsPage() {
                   data-testid={`card-term-${term.id}`}
                 >
                   <CardHeader className="pb-2">
-                    <div className="flex justify-between items-start">
-                      <CardTitle className="text-lg font-bold text-primary group-hover:text-primary-foreground transition-colors">
+                    <div className="flex justify-between items-start gap-2">
+                      <CardTitle className="text-base font-bold text-primary group-hover:text-primary-foreground transition-colors leading-tight">
                         {term.keyword}
                       </CardTitle>
-                      {term.category && (
+                      {term.tier != null && (
                         <Badge
                           variant="outline"
-                          className="font-mono text-[10px] uppercase tracking-wider bg-background/50 border-border"
+                          className={`shrink-0 font-mono text-[10px] uppercase tracking-wider ${TIER_COLORS[term.tier] ?? ""}`}
                         >
-                          {term.category}
+                          T{term.tier}
                         </Badge>
                       )}
                     </div>
+                    {(term.elementType || term.subElement) && (
+                      <div className="flex flex-wrap gap-1 pt-1">
+                        {term.elementType && (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] font-mono uppercase tracking-wider bg-background/50 border-border"
+                          >
+                            {term.elementType}
+                          </Badge>
+                        )}
+                        {term.subElement && (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] text-muted-foreground border-border/50"
+                          >
+                            {term.subElement}
+                          </Badge>
+                        )}
+                      </div>
+                    )}
                   </CardHeader>
                   <CardContent>
                     <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">
@@ -94,7 +226,8 @@ export function TermsPage() {
 
           {termsData && termsData.terms.length > 0 && (
             <div className="text-center text-sm text-muted-foreground pt-8 pb-4">
-              Showing top results. Use search to find specific terms.
+              Showing {termsData.terms.length} of {termsData.total.toLocaleString()} terms.
+              {termsData.total > 50 && " Refine your search or filters to find specific terms."}
             </div>
           )}
         </div>

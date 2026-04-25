@@ -25,8 +25,6 @@ import type {
   HelpRequest,
   HelpResponse,
   ImportKnowledgeDocBody,
-  ImportTermsBody,
-  ImportTermsResponse,
   KnowledgeDoc,
   KnowledgeDocToggleResponse,
   TermsListResponse,
@@ -103,87 +101,6 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
-
-/**
- * @summary Import terms from an Excel file
- */
-export const getImportTermsUrl = () => {
-  return `/api/terms/import`;
-};
-
-export const importTerms = async (
-  importTermsBody: ImportTermsBody,
-  options?: RequestInit,
-): Promise<ImportTermsResponse> => {
-  const formData = new FormData();
-  formData.append(`file`, importTermsBody.file);
-
-  return customFetch<ImportTermsResponse>(getImportTermsUrl(), {
-    ...options,
-    method: "POST",
-    body: formData,
-  });
-};
-
-export const getImportTermsMutationOptions = <
-  TError = ErrorType<ErrorResponse>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof importTerms>>,
-    TError,
-    { data: BodyType<ImportTermsBody> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof importTerms>>,
-  TError,
-  { data: BodyType<ImportTermsBody> },
-  TContext
-> => {
-  const mutationKey = ["importTerms"];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof importTerms>>,
-    { data: BodyType<ImportTermsBody> }
-  > = (props) => {
-    const { data } = props ?? {};
-
-    return importTerms(data, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type ImportTermsMutationResult = NonNullable<Awaited<ReturnType<typeof importTerms>>>;
-export type ImportTermsMutationBody = BodyType<ImportTermsBody>;
-export type ImportTermsMutationError = ErrorType<ErrorResponse>;
-
-/**
- * @summary Import terms from an Excel file
- */
-export const useImportTerms = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof importTerms>>,
-    TError,
-    { data: BodyType<ImportTermsBody> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof importTerms>>,
-  TError,
-  { data: BodyType<ImportTermsBody> },
-  TContext
-> => {
-  return useMutation(getImportTermsMutationOptions(options));
-};
 
 /**
  * @summary List and search music terms

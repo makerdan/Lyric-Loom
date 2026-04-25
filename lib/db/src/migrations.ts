@@ -7511,6 +7511,57 @@ export async function applyCustomMigrations(): Promise<void> {
       )
     `);
 
+  await db.execute(sql`CREATE EXTENSION IF NOT EXISTS pg_trgm`);
+
+  await db.execute(sql`ALTER TABLE terms ADD COLUMN IF NOT EXISTS tier integer`);
+  await db.execute(sql`ALTER TABLE terms ADD COLUMN IF NOT EXISTS element_type text`);
+  await db.execute(sql`ALTER TABLE terms ADD COLUMN IF NOT EXISTS sub_element text`);
+  await db.execute(sql`ALTER TABLE terms ADD COLUMN IF NOT EXISTS verified text`);
+  await db.execute(sql`ALTER TABLE terms ADD COLUMN IF NOT EXISTS characterized_by text`);
+  await db.execute(sql`ALTER TABLE terms ADD COLUMN IF NOT EXISTS dynamic_combo text`);
+  await db.execute(sql`ALTER TABLE terms ADD COLUMN IF NOT EXISTS source text`);
+  await db.execute(sql`ALTER TABLE terms ADD COLUMN IF NOT EXISTS notes text`);
+
+  await db.execute(sql`
+    DO $$ BEGIN
+      IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'terms_keyword_unique' AND conrelid = 'terms'::regclass
+      ) THEN
+        ALTER TABLE terms DROP CONSTRAINT terms_keyword_unique;
+      END IF;
+    END $$
+  `);
+
+  await db.execute(sql`
+    DO $$ BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_indexes
+        WHERE tablename = 'terms' AND indexname = 'terms_keyword_tier_element_type_unique'
+      ) THEN
+        ALTER TABLE terms ADD CONSTRAINT terms_keyword_tier_element_type_unique
+          UNIQUE (keyword, tier, element_type);
+      END IF;
+    END $$
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS terms_keyword_trgm_idx
+    ON terms USING gin(keyword gin_trgm_ops)
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS terms_tier_idx ON terms (tier)
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS terms_element_type_idx ON terms (element_type)
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS terms_tier_element_type_idx ON terms (tier, element_type)
+  `);
+
   await db.execute(sql`
       ALTER TABLE knowledge_docs
       ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true
