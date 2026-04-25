@@ -193,7 +193,9 @@ export function KnowledgePage() {
                           ) : (
                             <FileText className="w-4 h-4 text-primary shrink-0" />
                           )}
-                          <span className={doc.isActive ? "" : "text-muted-foreground line-through"}>
+                          <span
+                            className={doc.isActive ? "" : "text-muted-foreground line-through"}
+                          >
                             {doc.title || "Untitled Document"}
                           </span>
                           {doc.isSystem && (
