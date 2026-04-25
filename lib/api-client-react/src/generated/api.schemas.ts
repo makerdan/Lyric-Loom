@@ -39,7 +39,14 @@ export interface KnowledgeDoc {
   id: number;
   title: string;
   filename: string;
+  isActive: boolean;
+  isSystem: boolean;
   createdAt: string;
+}
+
+export interface KnowledgeDocToggleResponse {
+  id: number;
+  isActive: boolean;
 }
 
 export type ChatMessageRole = (typeof ChatMessageRole)[keyof typeof ChatMessageRole];

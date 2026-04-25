@@ -70,6 +70,8 @@ export const GetKnowledgeDocsResponseItem = zod.object({
   id: zod.number(),
   title: zod.string(),
   filename: zod.string(),
+  isActive: zod.boolean(),
+  isSystem: zod.boolean(),
   createdAt: zod.coerce.date(),
 });
 export const GetKnowledgeDocsResponse = zod.array(GetKnowledgeDocsResponseItem);
@@ -79,6 +81,18 @@ export const GetKnowledgeDocsResponse = zod.array(GetKnowledgeDocsResponseItem);
  */
 export const DeleteKnowledgeDocParams = zod.object({
   id: zod.coerce.number(),
+});
+
+/**
+ * @summary Toggle a knowledge document on or off
+ */
+export const ToggleKnowledgeDocParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ToggleKnowledgeDocResponse = zod.object({
+  id: zod.number(),
+  isActive: zod.boolean(),
 });
 
 /**

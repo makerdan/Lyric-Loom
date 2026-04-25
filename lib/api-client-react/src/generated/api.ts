@@ -26,6 +26,7 @@ import type {
   ImportTermsBody,
   ImportTermsResponse,
   KnowledgeDoc,
+  KnowledgeDocToggleResponse,
   TermsListResponse,
 } from "./api.schemas";
 
@@ -485,6 +486,88 @@ export const useDeleteKnowledgeDoc = <
   TContext
 > => {
   return useMutation(getDeleteKnowledgeDocMutationOptions(options));
+};
+
+/**
+ * @summary Toggle a knowledge document on or off
+ */
+export const getToggleKnowledgeDocUrl = (id: number) => {
+  return `/api/knowledge/${id}/toggle`;
+};
+
+export const toggleKnowledgeDoc = async (
+  id: number,
+  options?: RequestInit,
+): Promise<KnowledgeDocToggleResponse> => {
+  return customFetch<KnowledgeDocToggleResponse>(getToggleKnowledgeDocUrl(id), {
+    ...options,
+    method: "PATCH",
+  });
+};
+
+export const getToggleKnowledgeDocMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof toggleKnowledgeDoc>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof toggleKnowledgeDoc>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["toggleKnowledgeDoc"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof toggleKnowledgeDoc>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return toggleKnowledgeDoc(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ToggleKnowledgeDocMutationResult = NonNullable<
+  Awaited<ReturnType<typeof toggleKnowledgeDoc>>
+>;
+
+export type ToggleKnowledgeDocMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Toggle a knowledge document on or off
+ */
+export const useToggleKnowledgeDoc = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof toggleKnowledgeDoc>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof toggleKnowledgeDoc>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getToggleKnowledgeDocMutationOptions(options));
 };
 
 /**

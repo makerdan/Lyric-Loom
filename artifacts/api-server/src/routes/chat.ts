@@ -3,7 +3,7 @@ import { db } from "@workspace/db";
 import { knowledgeDocs, terms } from "@workspace/db";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { SendChatMessageBody } from "@workspace/api-zod";
-import { sql } from "drizzle-orm";
+import { sql, eq } from "drizzle-orm";
 import { validateBody } from "../middleware/validate";
 import { parseAiResponse, AiParseError } from "../lib/parse-ai-response";
 
@@ -18,7 +18,10 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
   const searchQuery = message.trim().slice(0, 500);
 
   const [allDocs, relevantTerms] = await Promise.all([
-    db.select({ title: knowledgeDocs.title, content: knowledgeDocs.content }).from(knowledgeDocs),
+    db
+      .select({ title: knowledgeDocs.title, content: knowledgeDocs.content })
+      .from(knowledgeDocs)
+      .where(eq(knowledgeDocs.isActive, true)),
     searchQuery
       ? db
           .execute(

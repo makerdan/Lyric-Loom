@@ -157,6 +157,37 @@ paths:
       responses:
         "204":
           description: Deleted
+        "403":
+          description: Forbidden (system documents cannot be deleted)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /knowledge/{id}/toggle:
+    patch:
+      operationId: toggleKnowledgeDoc
+      tags: [knowledge]
+      summary: Toggle a knowledge document on or off
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated active state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeDocToggleResponse"
         "404":
           description: Not found
           content:
@@ -276,6 +307,10 @@ components:
           type: string
         filename:
           type: string
+        isActive:
+          type: boolean
+        isSystem:
+          type: boolean
         createdAt:
           type: string
           format: date-time
@@ -283,7 +318,20 @@ components:
         - id
         - title
         - filename
+        - isActive
+        - isSystem
         - createdAt
+
+    KnowledgeDocToggleResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        isActive:
+          type: boolean
+      required:
+        - id
+        - isActive
 
     ChatMessage:
       type: object

@@ -13,7 +13,7 @@ const upload = multer({
   limits: { fileSize: MAX_UPLOAD_BYTES },
 });
 
-const DeleteParamsSchema = z.object({
+const IdParamsSchema = z.object({
   id: z.string().regex(/^\d+$/, "id must be a positive integer").transform(Number),
 });
 
@@ -40,6 +40,8 @@ router.post(
         title,
         filename: req.file!.originalname,
         content,
+        isActive: true,
+        isSystem: false,
       })
       .returning();
 
@@ -47,6 +49,8 @@ router.post(
       id: doc!.id,
       title: doc!.title,
       filename: doc!.filename,
+      isActive: doc!.isActive,
+      isSystem: doc!.isSystem,
       createdAt: doc!.createdAt.toISOString(),
     });
   },
@@ -58,6 +62,8 @@ router.get("/knowledge", async (_req, res) => {
       id: knowledgeDocs.id,
       title: knowledgeDocs.title,
       filename: knowledgeDocs.filename,
+      isActive: knowledgeDocs.isActive,
+      isSystem: knowledgeDocs.isSystem,
       createdAt: knowledgeDocs.createdAt,
     })
     .from(knowledgeDocs)
@@ -68,23 +74,57 @@ router.get("/knowledge", async (_req, res) => {
       id: d.id,
       title: d.title,
       filename: d.filename,
+      isActive: d.isActive,
+      isSystem: d.isSystem,
       createdAt: d.createdAt.toISOString(),
     })),
   );
 });
 
-router.delete("/knowledge/:id", validateParams(DeleteParamsSchema), async (req, res) => {
+router.patch("/knowledge/:id/toggle", validateParams(IdParamsSchema), async (req, res) => {
   const id = (req.params as unknown as { id: number }).id;
 
-  const deleted = await db
-    .delete(knowledgeDocs)
-    .where(eq(knowledgeDocs.id, id))
-    .returning({ id: knowledgeDocs.id });
+  const [existing] = await db
+    .select({ id: knowledgeDocs.id, isActive: knowledgeDocs.isActive })
+    .from(knowledgeDocs)
+    .where(eq(knowledgeDocs.id, id));
 
-  if (deleted.length === 0) {
+  if (!existing) {
     res.status(404).json({ error: "Document not found" });
     return;
   }
+
+  const [updated] = await db
+    .update(knowledgeDocs)
+    .set({ isActive: !existing.isActive })
+    .where(eq(knowledgeDocs.id, id))
+    .returning({
+      id: knowledgeDocs.id,
+      isActive: knowledgeDocs.isActive,
+    });
+
+  res.json({ id: updated!.id, isActive: updated!.isActive });
+});
+
+router.delete("/knowledge/:id", validateParams(IdParamsSchema), async (req, res) => {
+  const id = (req.params as unknown as { id: number }).id;
+
+  const [existing] = await db
+    .select({ id: knowledgeDocs.id, isSystem: knowledgeDocs.isSystem })
+    .from(knowledgeDocs)
+    .where(eq(knowledgeDocs.id, id));
+
+  if (!existing) {
+    res.status(404).json({ error: "Document not found" });
+    return;
+  }
+
+  if (existing.isSystem) {
+    res.status(403).json({ error: "System documents cannot be deleted" });
+    return;
+  }
+
+  await db.delete(knowledgeDocs).where(eq(knowledgeDocs.id, id));
 
   res.status(204).end();
 });

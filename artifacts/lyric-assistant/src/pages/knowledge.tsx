@@ -3,14 +3,17 @@ import {
   useGetKnowledgeDocs,
   useImportKnowledgeDoc,
   useDeleteKnowledgeDoc,
+  useToggleKnowledgeDoc,
   getGetKnowledgeDocsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Trash2, FileText, Loader2, AlertCircle } from "lucide-react";
+import { Trash2, FileText, Loader2, AlertCircle, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -36,6 +39,7 @@ export function KnowledgePage() {
   });
   const importMutation = useImportKnowledgeDoc();
   const deleteMutation = useDeleteKnowledgeDoc();
+  const toggleMutation = useToggleKnowledgeDoc();
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -74,6 +78,24 @@ export function KnowledgePage() {
         onError: (err) => {
           toast({
             title: "Deletion failed",
+            description: err.message,
+            variant: "destructive",
+          });
+        },
+      },
+    );
+  };
+
+  const handleToggle = (id: number) => {
+    toggleMutation.mutate(
+      { id },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetKnowledgeDocsQueryKey() });
+        },
+        onError: (err) => {
+          toast({
+            title: "Toggle failed",
             description: err.message,
             variant: "destructive",
           });
@@ -125,7 +147,7 @@ export function KnowledgePage() {
         </Card>
 
         <div className="space-y-4">
-          <h2 className="text-xl font-semibold">Active Documents</h2>
+          <h2 className="text-xl font-semibold">Documents</h2>
 
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
@@ -150,9 +172,10 @@ export function KnowledgePage() {
               <Table>
                 <TableHeader className="bg-muted/50">
                   <TableRow>
-                    <TableHead className="w-[400px]">Title</TableHead>
+                    <TableHead className="w-[360px]">Title</TableHead>
                     <TableHead>Filename</TableHead>
                     <TableHead>Uploaded</TableHead>
+                    <TableHead className="text-center">Active</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -163,9 +186,26 @@ export function KnowledgePage() {
                       className="hover:bg-muted/30 transition-colors"
                       data-testid={`row-doc-${doc.id}`}
                     >
-                      <TableCell className="font-medium flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-primary" />
-                        {doc.title || "Untitled Document"}
+                      <TableCell className="font-medium">
+                        <div className="flex items-center gap-2">
+                          {doc.isSystem ? (
+                            <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
+                          ) : (
+                            <FileText className="w-4 h-4 text-primary shrink-0" />
+                          )}
+                          <span className={doc.isActive ? "" : "text-muted-foreground line-through"}>
+                            {doc.title || "Untitled Document"}
+                          </span>
+                          {doc.isSystem && (
+                            <Badge
+                              variant="secondary"
+                              className="text-xs shrink-0"
+                              data-testid={`badge-system-${doc.id}`}
+                            >
+                              Built-in
+                            </Badge>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell className="text-muted-foreground font-mono text-xs">
                         {doc.filename}
@@ -173,17 +213,28 @@ export function KnowledgePage() {
                       <TableCell className="text-muted-foreground text-sm">
                         {doc.createdAt ? format(new Date(doc.createdAt), "MMM d, yyyy") : "Unknown"}
                       </TableCell>
+                      <TableCell className="text-center">
+                        <Switch
+                          checked={doc.isActive}
+                          onCheckedChange={() => handleToggle(doc.id)}
+                          disabled={toggleMutation.isPending}
+                          aria-label={`Toggle ${doc.title}`}
+                          data-testid={`toggle-doc-${doc.id}`}
+                        />
+                      </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDelete(doc.id)}
-                          disabled={deleteMutation.isPending}
-                          className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                          data-testid={`btn-delete-doc-${doc.id}`}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+                        {!doc.isSystem && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDelete(doc.id)}
+                            disabled={deleteMutation.isPending}
+                            className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                            data-testid={`btn-delete-doc-${doc.id}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}
