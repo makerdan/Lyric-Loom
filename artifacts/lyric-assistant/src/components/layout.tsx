@@ -1,6 +1,14 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { MessageSquare, Library, BookOpen, Settings, LogOut, ChevronDown } from "lucide-react";
+import {
+  MessageSquare,
+  Library,
+  BookOpen,
+  Settings,
+  LogOut,
+  ChevronDown,
+  HelpCircle,
+} from "lucide-react";
 import { useUser, useClerk } from "@clerk/react";
 import { useGetSettings } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
@@ -87,7 +95,13 @@ function UserMenu() {
   );
 }
 
-export function Layout({ children }: { children: React.ReactNode }) {
+export function Layout({
+  children,
+  onHelpOpen,
+}: {
+  children: React.ReactNode;
+  onHelpOpen?: () => void;
+}) {
   const [location] = useLocation();
 
   const navItems = [
@@ -129,6 +143,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </Link>
             );
           })}
+
+          <button
+            onClick={onHelpOpen}
+            className="flex items-center gap-3 px-3 py-2 rounded-md transition-colors text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground w-full text-left mt-2"
+            data-testid="nav-help"
+          >
+            <HelpCircle className="w-4 h-4" />
+            Help
+          </button>
         </nav>
 
         <div className="p-4 border-t border-border">

@@ -197,6 +197,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /help:
+    post:
+      operationId: sendHelpMessage
+      tags: [chat]
+      summary: Send a question to the Help AI assistant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpRequest"
+      responses:
+        "200":
+          description: AI assistant reply
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: AI error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /chat:
     post:
       operationId: sendChatMessage
@@ -376,6 +407,39 @@ components:
       required:
         - id
         - isActive
+
+    HelpMessage:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+      required:
+        - role
+        - content
+
+    HelpRequest:
+      type: object
+      properties:
+        question:
+          type: string
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/HelpMessage"
+      required:
+        - question
+        - history
+
+    HelpResponse:
+      type: object
+      properties:
+        answer:
+          type: string
+      required:
+        - answer
 
     ChatMessage:
       type: object

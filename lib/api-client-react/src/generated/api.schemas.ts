@@ -49,6 +49,27 @@ export interface KnowledgeDocToggleResponse {
   isActive: boolean;
 }
 
+export type HelpMessageRole = (typeof HelpMessageRole)[keyof typeof HelpMessageRole];
+
+export const HelpMessageRole = {
+  user: "user",
+  assistant: "assistant",
+} as const;
+
+export interface HelpMessage {
+  role: HelpMessageRole;
+  content: string;
+}
+
+export interface HelpRequest {
+  question: string;
+  history: HelpMessage[];
+}
+
+export interface HelpResponse {
+  answer: string;
+}
+
 export type ChatMessageRole = (typeof ChatMessageRole)[keyof typeof ChatMessageRole];
 
 export const ChatMessageRole = {

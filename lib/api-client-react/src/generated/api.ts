@@ -22,6 +22,8 @@ import type {
   ErrorResponse,
   GetTermsParams,
   HealthStatus,
+  HelpRequest,
+  HelpResponse,
   ImportKnowledgeDocBody,
   ImportTermsBody,
   ImportTermsResponse,
@@ -570,6 +572,90 @@ export const useToggleKnowledgeDoc = <
   TContext
 > => {
   return useMutation(getToggleKnowledgeDocMutationOptions(options));
+};
+
+/**
+ * @summary Send a question to the Help AI assistant
+ */
+export const getSendHelpMessageUrl = () => {
+  return `/api/help`;
+};
+
+export const sendHelpMessage = async (
+  helpRequest: HelpRequest,
+  options?: RequestInit,
+): Promise<HelpResponse> => {
+  return customFetch<HelpResponse>(getSendHelpMessageUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(helpRequest),
+  });
+};
+
+export const getSendHelpMessageMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendHelpMessage>>,
+    TError,
+    { data: BodyType<HelpRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendHelpMessage>>,
+  TError,
+  { data: BodyType<HelpRequest> },
+  TContext
+> => {
+  const mutationKey = ["sendHelpMessage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendHelpMessage>>,
+    { data: BodyType<HelpRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return sendHelpMessage(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendHelpMessageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendHelpMessage>>
+>;
+export type SendHelpMessageMutationBody = BodyType<HelpRequest>;
+export type SendHelpMessageMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Send a question to the Help AI assistant
+ */
+export const useSendHelpMessage = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendHelpMessage>>,
+    TError,
+    { data: BodyType<HelpRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendHelpMessage>>,
+  TError,
+  { data: BodyType<HelpRequest> },
+  TContext
+> => {
+  return useMutation(getSendHelpMessageMutationOptions(options));
 };
 
 /**

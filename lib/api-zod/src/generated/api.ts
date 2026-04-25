@@ -96,6 +96,23 @@ export const ToggleKnowledgeDocResponse = zod.object({
 });
 
 /**
+ * @summary Send a question to the Help AI assistant
+ */
+export const SendHelpMessageBody = zod.object({
+  question: zod.string(),
+  history: zod.array(
+    zod.object({
+      role: zod.enum(["user", "assistant"]),
+      content: zod.string(),
+    }),
+  ),
+});
+
+export const SendHelpMessageResponse = zod.object({
+  answer: zod.string(),
+});
+
+/**
  * @summary Send a message and receive AI-generated song output
  */
 export const SendChatMessageBody = zod.object({

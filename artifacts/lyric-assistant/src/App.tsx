@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Switch, Route, Redirect, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ClerkProvider, SignIn, SignUp, Show, useClerk } from "@clerk/react";
@@ -6,6 +6,7 @@ import { shadcn } from "@clerk/themes";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/layout";
+import { HelpWindow, defaultHelpGeometry, type HelpGeometry } from "@/components/help-window";
 import { ChatPage } from "@/pages/chat";
 import { KnowledgePage } from "@/pages/knowledge";
 import { TermsPage } from "@/pages/terms";
@@ -131,11 +132,17 @@ function HomeRedirect() {
   );
 }
 
-function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
+function ProtectedRoute({
+  component: Component,
+  onHelpOpen,
+}: {
+  component: React.ComponentType;
+  onHelpOpen: () => void;
+}) {
   return (
     <>
       <Show when="signed-in">
-        <Layout>
+        <Layout onHelpOpen={onHelpOpen}>
           <Component />
         </Layout>
       </Show>
@@ -147,25 +154,39 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
 }
 
 function Router() {
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpGeometry, setHelpGeometry] = useState<HelpGeometry>(defaultHelpGeometry);
+
+  const openHelp = () => setHelpOpen(true);
+
   return (
-    <Switch>
-      <Route path="/" component={HomeRedirect} />
-      <Route path="/sign-in/*?" component={SignInPage} />
-      <Route path="/sign-up/*?" component={SignUpPage} />
-      <Route path="/studio">
-        <ProtectedRoute component={ChatPage} />
-      </Route>
-      <Route path="/knowledge">
-        <ProtectedRoute component={KnowledgePage} />
-      </Route>
-      <Route path="/terms">
-        <ProtectedRoute component={TermsPage} />
-      </Route>
-      <Route path="/settings">
-        <ProtectedRoute component={SettingsPage} />
-      </Route>
-      <Route component={NotFound} />
-    </Switch>
+    <>
+      <Switch>
+        <Route path="/" component={HomeRedirect} />
+        <Route path="/sign-in/*?" component={SignInPage} />
+        <Route path="/sign-up/*?" component={SignUpPage} />
+        <Route path="/studio">
+          <ProtectedRoute component={ChatPage} onHelpOpen={openHelp} />
+        </Route>
+        <Route path="/knowledge">
+          <ProtectedRoute component={KnowledgePage} onHelpOpen={openHelp} />
+        </Route>
+        <Route path="/terms">
+          <ProtectedRoute component={TermsPage} onHelpOpen={openHelp} />
+        </Route>
+        <Route path="/settings">
+          <ProtectedRoute component={SettingsPage} onHelpOpen={openHelp} />
+        </Route>
+        <Route component={NotFound} />
+      </Switch>
+      {helpOpen && (
+        <HelpWindow
+          onClose={() => setHelpOpen(false)}
+          geometry={helpGeometry}
+          onGeometryChange={setHelpGeometry}
+        />
+      )}
+    </>
   );
 }
 
