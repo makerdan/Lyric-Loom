@@ -324,7 +324,7 @@ export function ChatPage() {
         </div>
 
         {/* Persistent output boxes */}
-        <div className="px-6 pb-4">
+        <div className="px-6 pb-[50vh]">
           <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-3">
             {/* Song Title */}
             <div className="flex flex-col gap-2">

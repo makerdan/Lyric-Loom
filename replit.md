@@ -160,6 +160,7 @@ All routes use shared middleware from `artifacts/api-server/src/middleware/valid
 ## Full-Text Search & Indexes (terms table)
 
 The `terms` table has multiple indexes (applied via migrations.ts idempotent SQL):
+
 - **GIN FTS index** on `to_tsvector('english', keyword || ' ' || coalesce(definition,''))` — powers `?q=` full-text search using `to_tsquery` + `ts_rank`
 - **Trigram index** on `keyword` using `gin_trgm_ops` — fast LIKE search fallback
 - **B-tree indexes** on `tier` and `element_type` — powers `?tier=` and `?elementType=` filter params
