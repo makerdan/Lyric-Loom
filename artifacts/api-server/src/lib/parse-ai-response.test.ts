@@ -6,7 +6,18 @@ const validOutput = {
   lyrics: "[Verse 1]\nWalking through the neon rain",
   keywordStyles: "synthwave, dark, electronic, reverb",
   styleDescription: "A dark synthwave track with pulsing synths and reverb.",
-  alternativeTitles: ["Rain in Neon", "Electric Storm", "Pulse of Night", "Dark Signal", "Synthetic Rain", "Night Circuit", "Neon Pulse", "Storm Drive", "Circuit Rain", "Electric Drift"],
+  alternativeTitles: [
+    "Rain in Neon",
+    "Electric Storm",
+    "Pulse of Night",
+    "Dark Signal",
+    "Synthetic Rain",
+    "Night Circuit",
+    "Neon Pulse",
+    "Storm Drive",
+    "Circuit Rain",
+    "Electric Drift",
+  ],
 };
 
 describe("parseAiResponse", () => {
