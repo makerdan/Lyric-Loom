@@ -58,12 +58,12 @@ function OutputBox({
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-white/30 bg-card/50 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <label className="text-xs font-mono uppercase tracking-wider text-muted-foreground shrink-0">
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <label className="text-xs font-mono uppercase tracking-wider text-muted-foreground min-w-0 truncate">
           {label}
         </label>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground hidden sm:inline">Live</span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="text-xs text-muted-foreground hidden lg:inline">Live</span>
           <Switch
             checked={autoUpdate}
             onCheckedChange={onToggleAutoUpdate}
