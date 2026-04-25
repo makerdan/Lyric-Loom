@@ -34,7 +34,7 @@ function OutputBox({
   };
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border bg-card/50 p-4">
+    <div className="flex flex-col gap-2 rounded-lg border border-white/30 bg-card/50 p-4">
       <div className="flex items-center justify-between">
         <label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
           {label}
@@ -242,7 +242,7 @@ export function ChatPage() {
           <Textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            className="min-h-[60px] max-h-[200px] w-full rounded-xl pr-14 py-4 bg-card border-border shadow-sm focus-visible:ring-primary text-base"
+            className="min-h-[60px] max-h-[200px] w-full rounded-xl pr-14 py-4 bg-card border border-white/30 shadow-sm focus-visible:ring-primary text-base"
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
