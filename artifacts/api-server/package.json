@@ -20,7 +20,7 @@
     "multer": "^2.0.1",
     "pino": "^9",
     "pino-http": "^10",
-    "xlsx": "^0.18.5",
+    "exceljs": "^4.4.0",
     "zod": "catalog:"
   },
   "devDependencies": {

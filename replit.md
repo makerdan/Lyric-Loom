@@ -69,9 +69,9 @@ All 6 gates must pass:
 pnpm run typecheck    # TypeScript across all packages
 pnpm run format:check # Prettier
 pnpm run lint         # ESLint
-pnpm run test         # Vitest (54 tests: schema, parseAiResponse, mapExcelColumns)
+pnpm run test         # Vitest (55 tests: schema, parseAiResponse, mapExcelColumns)
 pnpm run build        # Production build (api-server + lyric-assistant)
-pnpm run audit        # pnpm audit --audit-level=critical
+pnpm run audit        # pnpm audit --audit-level=high (4 moderate vulns only)
 ```
 
 ## Request Validation

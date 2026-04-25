@@ -1,6 +1,7 @@
 import { Router } from "express";
 import multer from "multer";
-import * as XLSX from "xlsx";
+import { Readable } from "stream";
+import ExcelJS from "exceljs";
 import { db } from "@workspace/db";
 import { terms } from "@workspace/db";
 import { GetTermsQueryParams } from "@workspace/api-zod";
@@ -21,20 +22,38 @@ router.post(
   "/terms/import",
   upload.single("file"),
   validateFile({
-    allowedExtensions: [".xlsx", ".xls"],
+    allowedExtensions: [".xlsx"],
     maxBytes: MAX_UPLOAD_BYTES,
   }),
   async (req, res) => {
     let rows: Record<string, unknown>[];
     try {
-      const workbook = XLSX.read(req.file!.buffer, { type: "buffer" });
-      const sheetName = workbook.SheetNames[0];
-      if (!sheetName) {
+      const workbook = new ExcelJS.Workbook();
+      const stream = Readable.from(req.file!.buffer);
+      await workbook.xlsx.read(stream);
+      const sheet = workbook.worksheets[0];
+      if (!sheet) {
         res.status(400).json({ error: "Excel file has no sheets" });
         return;
       }
-      const sheet = workbook.Sheets[sheetName];
-      rows = XLSX.utils.sheet_to_json(sheet as XLSX.WorkSheet);
+
+      const headers: string[] = [];
+      sheet.getRow(1).eachCell({ includeEmpty: true }, (cell, colNumber) => {
+        headers[colNumber - 1] = cell.value ? String(cell.value) : "";
+      });
+
+      rows = [];
+      sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+        if (rowNumber === 1) return;
+        const obj: Record<string, unknown> = {};
+        row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+          const header = headers[colNumber - 1];
+          if (header) {
+            obj[header] = cell.value !== null && cell.value !== undefined ? String(cell.value) : "";
+          }
+        });
+        if (Object.keys(obj).length > 0) rows.push(obj);
+      });
     } catch {
       res.status(400).json({ error: "Failed to parse Excel file" });
       return;
