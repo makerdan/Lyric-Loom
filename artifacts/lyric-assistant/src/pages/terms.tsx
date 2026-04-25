@@ -74,7 +74,7 @@ export function TermsPage() {
                 <Input
                   id="terms-upload"
                   type="file"
-                  accept=".csv,.xlsx,.xls"
+                  accept=".xlsx"
                   ref={fileInputRef}
                   onChange={handleFileUpload}
                   disabled={importMutation.isPending}

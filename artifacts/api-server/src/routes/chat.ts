@@ -15,26 +15,20 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
     history: Array<{ role: "user" | "assistant"; content: string }>;
   };
 
-  const tsQuery = message
-    .trim()
-    .split(/\s+/)
-    .slice(0, 8)
-    .map((w) => w.replace(/[^a-zA-Z0-9]/g, ""))
-    .filter(Boolean)
-    .join(" | ");
+  const searchQuery = message.trim().slice(0, 500);
 
   const [allDocs, relevantTerms] = await Promise.all([
     db.select({ title: knowledgeDocs.title, content: knowledgeDocs.content }).from(knowledgeDocs),
-    tsQuery
+    searchQuery
       ? db
           .execute(
             sql`
           SELECT keyword, definition, category FROM terms
           WHERE to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,''))
-                @@ to_tsquery('english', ${tsQuery})
+                @@ websearch_to_tsquery('english', ${searchQuery})
           ORDER BY ts_rank(
             to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,'')),
-            to_tsquery('english', ${tsQuery})
+            websearch_to_tsquery('english', ${searchQuery})
           ) DESC
           LIMIT 40
         `,

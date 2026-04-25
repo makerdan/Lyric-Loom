@@ -100,24 +100,22 @@ router.get("/terms", validateQuery(GetTermsQueryParams), async (req, res) => {
   };
 
   if (q && q.trim()) {
-    const tsQuery = q.trim().split(/\s+/).join(" & ");
-
     const [termsList, countResult] = await Promise.all([
       db.execute(sql`
         SELECT id, keyword, definition, category, created_at as "createdAt"
         FROM terms
         WHERE to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,''))
-              @@ to_tsquery('english', ${tsQuery})
+              @@ websearch_to_tsquery('english', ${q.trim()})
         ORDER BY ts_rank(
           to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,'')),
-          to_tsquery('english', ${tsQuery})
+          websearch_to_tsquery('english', ${q.trim()})
         ) DESC
         LIMIT ${limit} OFFSET ${offset}
       `),
       db.execute(sql`
         SELECT count(*)::int AS count FROM terms
         WHERE to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,''))
-              @@ to_tsquery('english', ${tsQuery})
+              @@ websearch_to_tsquery('english', ${q.trim()})
       `),
     ]);
 

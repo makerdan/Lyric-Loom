@@ -96,7 +96,8 @@ export function KnowledgePage() {
           <CardHeader>
             <CardTitle>Upload Reference Material</CardTitle>
             <CardDescription>
-              Upload text or PDF files containing Suno prompting guides, style references, or tips.
+              Upload plain text or Markdown files (.txt, .md) containing Suno prompting guides,
+              style references, or tips.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -106,6 +107,7 @@ export function KnowledgePage() {
                 <Input
                   id="knowledge-doc"
                   type="file"
+                  accept=".txt,.md,.text"
                   ref={fileInputRef}
                   onChange={handleFileUpload}
                   disabled={importMutation.isPending}
