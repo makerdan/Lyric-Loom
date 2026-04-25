@@ -1,19 +1,14 @@
-import React, { useState, useRef } from "react";
-import { useGetTerms, useImportTerms, getGetTermsQueryKey } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import React, { useState } from "react";
+import { useGetTerms, getGetTermsQueryKey } from "@workspace/api-client-react";
 import { Search, BookOpen, Loader2, AlertCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useDebounce } from "@/hooks/use-debounce";
 
 export function TermsPage() {
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search, 300);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
 
   const {
     data: termsData,
@@ -24,69 +19,15 @@ export function TermsPage() {
     { query: { enabled: true, queryKey: getGetTermsQueryKey({ q: debouncedSearch, limit: 50 }) } },
   );
 
-  const importMutation = useImportTerms();
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    importMutation.mutate(
-      { data: { file } },
-      {
-        onSuccess: (res) => {
-          toast({
-            title: "Terms imported successfully",
-            description: `Imported ${res.imported} terms (${res.skipped} skipped).`,
-          });
-          queryClient.invalidateQueries({ queryKey: getGetTermsQueryKey() });
-          if (fileInputRef.current) fileInputRef.current.value = "";
-        },
-        onError: (err) => {
-          toast({
-            title: "Import failed",
-            description: err.message || "Failed to import terms",
-            variant: "destructive",
-          });
-          if (fileInputRef.current) fileInputRef.current.value = "";
-        },
-      },
-    );
-  };
-
   return (
     <div className="flex flex-col h-full overflow-y-auto p-8 pb-[50vh] bg-background">
       <div className="max-w-6xl mx-auto w-full space-y-8">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div className="flex flex-col gap-2">
-            <h1 className="text-3xl font-bold tracking-tight">Music Terms</h1>
-            <p className="text-muted-foreground text-lg max-w-2xl">
-              Browse the library of musical keywords and styles the AI uses to construct precise
-              Suno prompts.
-            </p>
-          </div>
-
-          <Card className="border-border bg-card/50 min-w-[300px]">
-            <CardHeader className="py-4">
-              <CardTitle className="text-sm">Import Database</CardTitle>
-            </CardHeader>
-            <CardContent className="pb-4">
-              <div className="flex items-center gap-2">
-                <Input
-                  id="terms-upload"
-                  type="file"
-                  accept=".xlsx"
-                  ref={fileInputRef}
-                  onChange={handleFileUpload}
-                  disabled={importMutation.isPending}
-                  className="bg-background text-xs h-8 cursor-pointer"
-                  data-testid="input-upload-terms"
-                />
-                {importMutation.isPending && (
-                  <Loader2 className="w-4 h-4 animate-spin text-primary" />
-                )}
-              </div>
-            </CardContent>
-          </Card>
+        <div className="flex flex-col gap-2">
+          <h1 className="text-3xl font-bold tracking-tight">Music Terms Database</h1>
+          <p className="text-muted-foreground text-lg max-w-2xl">
+            Browse the library of musical keywords and styles the AI uses to construct precise Suno
+            prompts.
+          </p>
         </div>
 
         <div className="relative">
@@ -116,9 +57,7 @@ export function TermsPage() {
             <div className="text-center py-20 border border-dashed border-border rounded-xl bg-card/30">
               <BookOpen className="w-12 h-12 mx-auto text-muted-foreground opacity-50 mb-4" />
               <h3 className="text-lg font-medium">No terms found</h3>
-              <p className="text-muted-foreground mt-1">
-                Try a different search query or import a database file.
-              </p>
+              <p className="text-muted-foreground mt-1">Try a different search query.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
