@@ -139,7 +139,7 @@ export function ChatPage() {
     if (scrollRef.current) {
       const scrollElement = scrollRef.current.querySelector("[data-radix-scroll-area-viewport]");
       if (scrollElement) {
-        scrollElement.scrollTop = scrollElement.scrollHeight;
+        scrollElement.scrollTo({ top: scrollElement.scrollHeight, behavior: "smooth" });
       }
     }
   }, [interactions]);
