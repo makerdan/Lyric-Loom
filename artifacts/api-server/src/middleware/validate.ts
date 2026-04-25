@@ -45,26 +45,57 @@ export function validateParams<T extends AnyZodSchema>(schema: T) {
   };
 }
 
-export function validateFile(opts: { allowedExtensions: string[]; maxBytes: number }) {
+export type FileValidationOpts = {
+  allowedExtensions: string[];
+  allowedMimeTypes: string[];
+  maxBytes: number;
+};
+
+function buildFileSchema(opts: FileValidationOpts) {
+  return z.object({
+    originalname: z
+      .string()
+      .refine(
+        (name) => opts.allowedExtensions.some((ext) => name.toLowerCase().endsWith(ext)),
+        `File must have one of these extensions: ${opts.allowedExtensions.join(", ")}`,
+      ),
+    mimetype: z
+      .string()
+      .refine(
+        (mime) =>
+          opts.allowedMimeTypes.some((allowed) => mime.toLowerCase().includes(allowed)) ||
+          mime === "application/octet-stream",
+        `File MIME type is not allowed`,
+      ),
+    size: z
+      .number()
+      .max(
+        opts.maxBytes,
+        `File exceeds maximum size of ${Math.round(opts.maxBytes / 1024 / 1024)} MB`,
+      ),
+  });
+}
+
+export function validateFile(opts: FileValidationOpts) {
+  const schema = buildFileSchema(opts);
+
   return (req: Request, res: Response, next: NextFunction): void => {
     if (!req.file) {
       res.status(400).json({ error: "No file uploaded" });
       return;
     }
-    const name = req.file.originalname;
-    const ext = name.slice(name.lastIndexOf(".")).toLowerCase();
-    if (!opts.allowedExtensions.includes(ext)) {
-      res.status(400).json({
-        error: `Only ${opts.allowedExtensions.join(", ")} files are allowed`,
-      });
+
+    const result = schema.safeParse({
+      originalname: req.file.originalname,
+      mimetype: req.file.mimetype,
+      size: req.file.size,
+    });
+
+    if (!result.success) {
+      res.status(400).json({ error: result.error.issues[0]?.message ?? "Invalid file" });
       return;
     }
-    if (req.file.size > opts.maxBytes) {
-      res.status(400).json({
-        error: `File exceeds maximum size of ${Math.round(opts.maxBytes / 1024 / 1024)} MB`,
-      });
-      return;
-    }
+
     next();
   };
 }

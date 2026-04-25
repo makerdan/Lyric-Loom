@@ -24,6 +24,7 @@ router.post(
   upload.single("file"),
   validateFile({
     allowedExtensions: [".txt", ".md", ".text"],
+    allowedMimeTypes: ["text/plain", "text/markdown", "text/x-markdown"],
     maxBytes: MAX_UPLOAD_BYTES,
   }),
   async (req, res) => {

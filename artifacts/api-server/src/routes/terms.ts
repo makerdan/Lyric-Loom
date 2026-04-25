@@ -23,6 +23,10 @@ router.post(
   upload.single("file"),
   validateFile({
     allowedExtensions: [".xlsx"],
+    allowedMimeTypes: [
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "application/vnd.ms-excel",
+    ],
     maxBytes: MAX_UPLOAD_BYTES,
   }),
   async (req, res) => {
