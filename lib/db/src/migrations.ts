@@ -1,7 +1,6 @@
-import { sql } from "drizzle-orm";
+import { sql, eq, inArray } from "drizzle-orm";
 import { db } from "./index";
 import { knowledgeDocs } from "./schema";
-import { eq } from "drizzle-orm";
 
 const SYSTEM_DOCS = [
   {
@@ -7486,7 +7485,18 @@ Zenith intensity`,
   },
 ];
 
+const LEGACY_PLACEHOLDER_FILENAMES = [
+  "suno-prompting-guide.md",
+  "song-structure-reference.md",
+  "genre-mood-style-guide.md",
+  "suno-meta-tags-reference.md",
+];
+
 export async function applyCustomMigrations(): Promise<void> {
+  await db
+    .delete(knowledgeDocs)
+    .where(inArray(knowledgeDocs.filename, LEGACY_PLACEHOLDER_FILENAMES));
+
   await db.execute(sql`
       CREATE INDEX IF NOT EXISTS terms_fts_idx
       ON terms
