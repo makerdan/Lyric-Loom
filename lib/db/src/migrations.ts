@@ -1,4 +1,4 @@
-import { sql, eq, inArray } from "drizzle-orm";
+import { sql, eq, inArray, and, isNull } from "drizzle-orm";
 import { db } from "./index";
 import { knowledgeDocs } from "./schema";
 
@@ -7495,7 +7495,13 @@ const LEGACY_PLACEHOLDER_FILENAMES = [
 export async function applyCustomMigrations(): Promise<void> {
   await db
     .delete(knowledgeDocs)
-    .where(inArray(knowledgeDocs.filename, LEGACY_PLACEHOLDER_FILENAMES));
+    .where(
+      and(
+        inArray(knowledgeDocs.filename, LEGACY_PLACEHOLDER_FILENAMES),
+        eq(knowledgeDocs.isSystem, true),
+        isNull(knowledgeDocs.userId),
+      ),
+    );
 
   await db.execute(sql`
       CREATE INDEX IF NOT EXISTS terms_fts_idx
