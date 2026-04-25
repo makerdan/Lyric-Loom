@@ -6,6 +6,7 @@ const validOutput = {
   lyrics: "[Verse 1]\nWalking through the neon rain",
   keywordStyles: "synthwave, dark, electronic, reverb",
   styleDescription: "A dark synthwave track with pulsing synths and reverb.",
+  alternativeTitles: ["Rain in Neon", "Electric Storm", "Pulse of Night", "Dark Signal", "Synthetic Rain", "Night Circuit", "Neon Pulse", "Storm Drive", "Circuit Rain", "Electric Drift"],
 };
 
 describe("parseAiResponse", () => {
@@ -15,12 +16,13 @@ describe("parseAiResponse", () => {
       expect(result).toEqual(validOutput);
     });
 
-    it("returns all four required fields", () => {
+    it("returns all five required fields", () => {
       const result = parseAiResponse(JSON.stringify(validOutput));
       expect(result.songTitle).toBeDefined();
       expect(result.lyrics).toBeDefined();
       expect(result.keywordStyles).toBeDefined();
       expect(result.styleDescription).toBeDefined();
+      expect(result.alternativeTitles).toBeDefined();
     });
 
     it("handles multi-line lyrics", () => {
@@ -115,7 +117,7 @@ describe("parseAiResponse", () => {
     });
   });
 
-  describe("extra keys (strict schema — exactly 4 fields required)", () => {
+  describe("extra keys (strict schema — exactly 5 fields required)", () => {
     it("throws AiParseError when response contains extra unknown keys", () => {
       const withExtra = { ...validOutput, extraField: "ignored" };
       expect(() => parseAiResponse(JSON.stringify(withExtra))).toThrow(AiParseError);
