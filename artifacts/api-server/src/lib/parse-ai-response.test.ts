@@ -115,11 +115,15 @@ describe("parseAiResponse", () => {
     });
   });
 
-  describe("extra keys", () => {
-    it("accepts a response with extra unknown keys", () => {
-      const withExtra = { ...validOutput, extraField: "ignored", count: 42 };
-      const result = parseAiResponse(JSON.stringify(withExtra));
-      expect(result.songTitle).toBe(validOutput.songTitle);
+  describe("extra keys (strict schema — exactly 4 fields required)", () => {
+    it("throws AiParseError when response contains extra unknown keys", () => {
+      const withExtra = { ...validOutput, extraField: "ignored" };
+      expect(() => parseAiResponse(JSON.stringify(withExtra))).toThrow(AiParseError);
+    });
+
+    it("throws AiParseError when response contains multiple extra keys", () => {
+      const withExtra = { ...validOutput, count: 42, debug: true };
+      expect(() => parseAiResponse(JSON.stringify(withExtra))).toThrow(AiParseError);
     });
   });
 

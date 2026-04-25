@@ -1,11 +1,13 @@
 import { z } from "zod";
 
-const ChatOutputSchema = z.object({
-  songTitle: z.string().min(1, "songTitle must be non-empty"),
-  lyrics: z.string().min(1, "lyrics must be non-empty"),
-  keywordStyles: z.string().min(1, "keywordStyles must be non-empty"),
-  styleDescription: z.string().min(1, "styleDescription must be non-empty"),
-});
+const ChatOutputSchema = z
+  .object({
+    songTitle: z.string().min(1, "songTitle must be non-empty"),
+    lyrics: z.string().min(1, "lyrics must be non-empty"),
+    keywordStyles: z.string().min(1, "keywordStyles must be non-empty"),
+    styleDescription: z.string().min(1, "styleDescription must be non-empty"),
+  })
+  .strict();
 
 export type ChatOutput = z.infer<typeof ChatOutputSchema>;
 
@@ -34,13 +36,8 @@ export function parseAiResponse(raw: string): ChatOutput {
 
   const result = ChatOutputSchema.safeParse(parsed);
   if (!result.success) {
-    const missing = result.error.issues
-      .map((i) => i.path.join("."))
-      .filter(Boolean)
-      .join(", ");
-    throw new AiParseError(
-      `AI response missing required fields: ${missing || result.error.message}`,
-    );
+    const issues = result.error.issues.map((i) => `${i.path.join(".")} (${i.message})`).join(", ");
+    throw new AiParseError(`AI response schema violation: ${issues}`);
   }
 
   return result.data;

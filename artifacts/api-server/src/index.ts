@@ -1,5 +1,6 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { applyCustomMigrations } from "@workspace/db";
 
 const rawPort = process.env["PORT"];
 
@@ -13,11 +14,18 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-app.listen(port, (err) => {
-  if (err) {
-    logger.error({ err }, "Error listening on port");
+applyCustomMigrations()
+  .then(() => {
+    logger.info("Custom migrations applied (GIN FTS index on terms)");
+    app.listen(port, (err) => {
+      if (err) {
+        logger.error({ err }, "Error listening on port");
+        process.exit(1);
+      }
+      logger.info({ port }, "Server listening");
+    });
+  })
+  .catch((err: unknown) => {
+    logger.error({ err }, "Failed to apply custom migrations");
     process.exit(1);
-  }
-
-  logger.info({ port }, "Server listening");
-});
+  });

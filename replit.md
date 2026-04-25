@@ -77,12 +77,14 @@ pnpm run audit        # pnpm audit --audit-level=critical
 ## Request Validation
 
 All routes use shared middleware from `artifacts/api-server/src/middleware/validate.ts`:
+
 - `validateBody(schema)` — validates JSON body with Zod
 - `validateQuery(schema)` — validates query params with Zod
 - `validateParams(schema)` — validates URL params with Zod
 - `validateFile(opts)` — validates uploaded file extension and size
 
 ### Upload Constraints
+
 - `POST /api/terms/import` — `.xlsx` or `.xls` only, max 50 MB
 - `POST /api/knowledge/import` — `.txt`, `.md`, or `.text` only, max 5 MB
 
