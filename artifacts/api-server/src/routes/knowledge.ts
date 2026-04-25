@@ -2,11 +2,12 @@ import { Router } from "express";
 import multer from "multer";
 import { db } from "@workspace/db";
 import { knowledgeDocs } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, or } from "drizzle-orm";
 import { z } from "zod";
 import { validateFile, validateParams } from "../middleware/validate";
+import { requireAuth } from "../middleware/requireAuth";
 
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB for text docs
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -18,6 +19,8 @@ const IdParamsSchema = z.object({
 });
 
 const router = Router();
+
+router.use(requireAuth);
 
 router.post(
   "/knowledge/import",
@@ -37,6 +40,7 @@ router.post(
     const [doc] = await db
       .insert(knowledgeDocs)
       .values({
+        userId: req.userId,
         title,
         filename: req.file!.originalname,
         content,
@@ -56,7 +60,7 @@ router.post(
   },
 );
 
-router.get("/knowledge", async (_req, res) => {
+router.get("/knowledge", async (req, res) => {
   const docs = await db
     .select({
       id: knowledgeDocs.id,
@@ -67,6 +71,7 @@ router.get("/knowledge", async (_req, res) => {
       createdAt: knowledgeDocs.createdAt,
     })
     .from(knowledgeDocs)
+    .where(or(eq(knowledgeDocs.isSystem, true), eq(knowledgeDocs.userId, req.userId)))
     .orderBy(knowledgeDocs.createdAt);
 
   res.json(
@@ -85,12 +90,27 @@ router.patch("/knowledge/:id/toggle", validateParams(IdParamsSchema), async (req
   const id = (req.params as unknown as { id: number }).id;
 
   const [existing] = await db
-    .select({ id: knowledgeDocs.id, isActive: knowledgeDocs.isActive })
+    .select({
+      id: knowledgeDocs.id,
+      isActive: knowledgeDocs.isActive,
+      userId: knowledgeDocs.userId,
+      isSystem: knowledgeDocs.isSystem,
+    })
     .from(knowledgeDocs)
     .where(eq(knowledgeDocs.id, id));
 
   if (!existing) {
     res.status(404).json({ error: "Document not found" });
+    return;
+  }
+
+  if (existing.isSystem) {
+    res.status(403).json({ error: "System documents cannot be modified" });
+    return;
+  }
+
+  if (existing.userId !== req.userId) {
+    res.status(403).json({ error: "Forbidden" });
     return;
   }
 
@@ -110,7 +130,11 @@ router.delete("/knowledge/:id", validateParams(IdParamsSchema), async (req, res)
   const id = (req.params as unknown as { id: number }).id;
 
   const [existing] = await db
-    .select({ id: knowledgeDocs.id, isSystem: knowledgeDocs.isSystem })
+    .select({
+      id: knowledgeDocs.id,
+      isSystem: knowledgeDocs.isSystem,
+      userId: knowledgeDocs.userId,
+    })
     .from(knowledgeDocs)
     .where(eq(knowledgeDocs.id, id));
 
@@ -121,6 +145,11 @@ router.delete("/knowledge/:id", validateParams(IdParamsSchema), async (req, res)
 
   if (existing.isSystem) {
     res.status(403).json({ error: "System documents cannot be deleted" });
+    return;
+  }
+
+  if (existing.userId !== req.userId) {
+    res.status(403).json({ error: "Forbidden" });
     return;
   }
 

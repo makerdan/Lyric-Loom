@@ -16,6 +16,8 @@ tags:
     description: Suno knowledge base documents
   - name: chat
     description: AI lyric generation chat
+  - name: settings
+    description: User settings
 
 paths:
   /healthz:
@@ -226,6 +228,48 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      summary: Get current user settings
+      responses:
+        "200":
+          description: User settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSettings"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateSettings
+      tags: [settings]
+      summary: Update current user settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSettingsRequest"
+      responses:
+        "200":
+          description: Updated user settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSettings"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -374,3 +418,29 @@ components:
         - lyrics
         - keywordStyles
         - styleDescription
+
+    UserSettings:
+      type: object
+      properties:
+        userId:
+          type: string
+        displayName:
+          type: ["string", "null"]
+        emailNotifications:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - userId
+        - displayName
+        - emailNotifications
+        - updatedAt
+
+    UpdateSettingsRequest:
+      type: object
+      properties:
+        displayName:
+          type: ["string", "null"]
+        emailNotifications:
+          type: boolean

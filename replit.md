@@ -22,38 +22,70 @@ lib/
 
 - **Backend**: Express 5, Node.js, TypeScript
 - **Frontend**: React 19, Vite, TailwindCSS, shadcn/ui
+- **Auth**: Clerk (Replit-managed, white-label)
 - **Database**: PostgreSQL (Drizzle ORM)
 - **AI**: OpenAI GPT-4o-mini via Replit AI Integrations
 - **API Contract**: OpenAPI 3.1 + Orval codegen
 
+## Authentication (Clerk)
+
+Clerk auth is integrated with per-user data isolation:
+
+- Unauthenticated visitors see a public landing page at `/`
+- Sign-in at `/sign-in`, sign-up at `/sign-up` — fully branded Lyric Loom UI
+- Signed-in users redirect from `/` to `/studio`
+- All data (knowledge docs, conversations) is scoped to the authenticated user
+- System knowledge docs (`isSystem = true`) are visible to all users
+- Settings page at `/settings` for display name, email notifications, sign-out
+- `requireAuth` middleware protects all chat, knowledge, and settings API routes
+
+### Clerk Env Vars (auto-provisioned)
+
+- `CLERK_SECRET_KEY` — Server-side secret
+- `CLERK_PUBLISHABLE_KEY` — Publishable key (also used as `VITE_CLERK_PUBLISHABLE_KEY`)
+- `VITE_CLERK_PUBLISHABLE_KEY` — Exposed to Vite frontend
+
+### Clerk Proxy
+
+The `/__clerk` path proxies Clerk requests through the API server via `clerkProxyMiddleware` in `artifacts/api-server/src/middlewares/clerkProxyMiddleware.ts`.
+
 ## Key Features
 
-1. **Chat Interface** (`/`) — Users describe songs, AI generates complete Suno packages split into 4 editable/copyable output boxes: Song Title, Lyrics, Keyword Styles, Style Description
-2. **Knowledge Base** (`/knowledge`) — Upload and manage Suno knowledge documents (plain text/markdown) used as AI context
-3. **Music Terms** (`/terms`) — Browse and full-text search ~5000 music keyword/style terms from an imported Excel file
+1. **Landing Page** (`/`) — Public page with Sign In/Sign Up CTAs for unauthenticated visitors
+2. **Studio Session** (`/studio`) — Users describe songs, AI generates complete Suno packages split into 4 editable/copyable output boxes: Song Title, Lyrics, Keyword Styles, Style Description
+3. **Knowledge Base** (`/knowledge`) — Upload and manage Suno knowledge documents (plain text/markdown) used as AI context (per-user)
+4. **Music Terms** (`/terms`) — Browse and full-text search ~5000 music keyword/style terms from an imported Excel file
+5. **Settings** (`/settings`) — User preferences: display name, email notifications, sign-out
 
 ## API Endpoints
 
-- `GET /api/healthz` — Health check
+- `GET /api/healthz` — Health check (public)
 - `POST /api/terms/import` — Upload Excel file with music terms (multipart)
 - `GET /api/terms?q=&limit=&offset=` — Search/list terms
-- `POST /api/knowledge/import` — Upload knowledge document (multipart)
-- `GET /api/knowledge` — List knowledge documents
-- `DELETE /api/knowledge/:id` — Delete a knowledge document
-- `POST /api/chat` — Send message, receive AI-generated song output
+- `POST /api/knowledge/import` — Upload knowledge document (multipart, auth required)
+- `GET /api/knowledge` — List knowledge documents (auth required, scoped to user + system docs)
+- `DELETE /api/knowledge/:id` — Delete a knowledge document (auth required)
+- `PATCH /api/knowledge/:id/toggle` — Toggle knowledge document active state (auth required)
+- `POST /api/chat` — Send message, receive AI-generated song output (auth required)
+- `GET /api/settings` — Get user settings (auth required, creates on first access)
+- `PATCH /api/settings` — Update user settings (auth required)
 
 ## Database Schema
 
 - `terms` — Music keywords/styles (id, keyword, definition, category, created_at)
-- `knowledge_docs` — Suno knowledge documents (id, title, filename, content, created_at)
-- `conversations` — Placeholder conversation table
-- `messages` — Placeholder messages table
+- `knowledge_docs` — Suno knowledge documents (id, **user_id** nullable, title, filename, content, is_active, is_system, created_at)
+- `conversations` — Chat conversations (id, **user_id** not null, title, created_at)
+- `messages` — Chat messages (id, **user_id** not null, conversation_id, role, content, created_at)
+- `user_settings` — Per-user preferences (id, **user_id** unique, display_name, email_notifications, created_at, updated_at)
 
 ## Environment Variables
 
 - `DATABASE_URL` — PostgreSQL connection string
 - `AI_INTEGRATIONS_OPENAI_BASE_URL` — OpenAI API base URL (Replit AI Integration)
 - `AI_INTEGRATIONS_OPENAI_API_KEY` — OpenAI API key (Replit AI Integration)
+- `CLERK_SECRET_KEY` — Clerk server-side secret key
+- `CLERK_PUBLISHABLE_KEY` — Clerk publishable key
+- `VITE_CLERK_PUBLISHABLE_KEY` — Clerk publishable key for Vite frontend
 - `PORT` — Server/dev port (set by Replit)
 - `BASE_PATH` — Vite base path (set by Replit)
 
@@ -100,7 +132,7 @@ format:check → lint (--max-warnings 0) → typecheck → test → build → au
 pnpm run typecheck    # TypeScript across all packages
 pnpm run format:check # Prettier
 pnpm run lint         # ESLint --max-warnings 0
-pnpm run test         # Vitest (55 tests: schema, parseAiResponse, mapExcelColumns)
+pnpm run test         # Vitest (43 tests: parseAiResponse, mapExcelColumns)
 pnpm run build        # Production build (api-server + lyric-assistant)
 pnpm run audit        # pnpm audit --audit-level=high (4 moderate vulns only)
 ```
@@ -133,7 +165,7 @@ The `terms` table has a PostgreSQL GIN index on `to_tsvector('english', keyword 
 
 ## Seeded Data
 
-6 Suno knowledge documents are pre-seeded in the database covering:
+7 Suno knowledge documents are pre-seeded in the database (system docs, `isSystem = true`) covering:
 
 - Suno Prompting Guide
 - Suno Lyrics Best Practices
@@ -141,3 +173,4 @@ The `terms` table has a PostgreSQL GIN index on `to_tsvector('english', keyword 
 - Suno Style Tags Reference
 - Suno Advanced Techniques
 - Suno Keyword Styles Examples
+- (Additional document)

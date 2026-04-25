@@ -6,6 +6,7 @@ import { conversations } from "./conversations";
 
 export const messages = pgTable("messages", {
   id: serial("id").primaryKey(),
+  userId: text("user_id").notNull(),
   conversationId: integer("conversation_id")
     .notNull()
     .references(() => conversations.id, { onDelete: "cascade" }),

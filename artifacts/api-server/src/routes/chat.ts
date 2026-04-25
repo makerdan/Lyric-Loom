@@ -3,11 +3,14 @@ import { db } from "@workspace/db";
 import { knowledgeDocs, terms } from "@workspace/db";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { SendChatMessageBody } from "@workspace/api-zod";
-import { sql, eq } from "drizzle-orm";
+import { sql, eq, or, and } from "drizzle-orm";
 import { validateBody } from "../middleware/validate";
 import { parseAiResponse, AiParseError } from "../lib/parse-ai-response";
+import { requireAuth } from "../middleware/requireAuth";
 
 const router = Router();
+
+router.use(requireAuth);
 
 router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
   const { message, history } = req.body as {
@@ -21,7 +24,12 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
     db
       .select({ title: knowledgeDocs.title, content: knowledgeDocs.content })
       .from(knowledgeDocs)
-      .where(eq(knowledgeDocs.isActive, true)),
+      .where(
+        and(
+          eq(knowledgeDocs.isActive, true),
+          or(eq(knowledgeDocs.isSystem, true), eq(knowledgeDocs.userId, req.userId)),
+        ),
+      ),
     searchQuery
       ? db
           .execute(

@@ -73,6 +73,20 @@ export interface ChatResponse {
   styleDescription: string;
 }
 
+export interface UserSettings {
+  userId: string;
+  /** @nullable */
+  displayName: string | null;
+  emailNotifications: boolean;
+  updatedAt: string;
+}
+
+export interface UpdateSettingsRequest {
+  /** @nullable */
+  displayName?: string | null;
+  emailNotifications?: boolean;
+}
+
 export type ImportTermsBody = {
   file: Blob;
 };

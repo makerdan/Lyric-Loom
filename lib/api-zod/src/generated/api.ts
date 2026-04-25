@@ -114,3 +114,28 @@ export const SendChatMessageResponse = zod.object({
   keywordStyles: zod.string(),
   styleDescription: zod.string(),
 });
+
+/**
+ * @summary Get current user settings
+ */
+export const GetSettingsResponse = zod.object({
+  userId: zod.string(),
+  displayName: zod.string().nullable(),
+  emailNotifications: zod.boolean(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Update current user settings
+ */
+export const UpdateSettingsBody = zod.object({
+  displayName: zod.string().nullish(),
+  emailNotifications: zod.boolean().optional(),
+});
+
+export const UpdateSettingsResponse = zod.object({
+  userId: zod.string(),
+  displayName: zod.string().nullable(),
+  emailNotifications: zod.boolean(),
+  updatedAt: zod.coerce.date(),
+});

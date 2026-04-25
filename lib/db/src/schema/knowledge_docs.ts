@@ -4,6 +4,10 @@ import { z } from "zod/v4";
 
 export const knowledgeDocs = pgTable("knowledge_docs", {
   id: serial("id").primaryKey(),
+  // userId is nullable by design: system docs (isSystem=true) have userId=null and are
+  // visible to all users but immutable (toggle/delete return 403). User-uploaded docs
+  // have userId set and are only visible/mutable by their owner.
+  userId: text("user_id"),
   title: text("title").notNull(),
   filename: text("filename").notNull(),
   content: text("content").notNull(),
