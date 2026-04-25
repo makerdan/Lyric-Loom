@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
-import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
+import type { Plugin } from "vite";
 
 const rawPort = process.env.PORT ?? "3000";
 const port = Number(rawPort);
@@ -13,12 +13,35 @@ if (Number.isNaN(port) || port <= 0) {
 
 const basePath = process.env.BASE_PATH ?? "/";
 
+// The Replit preview proxy terminates WebSocket connections on a fixed timer
+// (~3 s) regardless of data flow.  Vite's HMR client calls location.reload()
+// after it reconnects from "server connection lost" polling mode, causing a
+// visible page flash.  This plugin surgically removes that single reload call
+// from the compiled @vite/client bundle while leaving all other HMR reloads
+// (e.g. full-reload on file change) untouched.
+function suppressWsDisconnectReload(): Plugin {
+  return {
+    name: "suppress-ws-disconnect-reload",
+    transform(code, id) {
+      if (!id.includes("@vite/client") && !id.includes("vite/dist/client")) {
+        return null;
+      }
+      const patched = code.replace(
+        /await waitForSuccessfulPing\(url\.href\);\s*location\.reload\(\);/,
+        "await waitForSuccessfulPing(url.href); /* reload suppressed: Replit proxy WS timeout */",
+      );
+      if (patched === code) return null;
+      return { code: patched, map: null };
+    },
+  };
+}
+
 export default defineConfig({
   base: basePath,
   plugins: [
     react(),
     tailwindcss(),
-    runtimeErrorOverlay(),
+    suppressWsDisconnectReload(),
     ...(process.env.NODE_ENV !== "production" && process.env.REPL_ID !== undefined
       ? [
           await import("@replit/vite-plugin-cartographer").then((m) =>
@@ -26,7 +49,6 @@ export default defineConfig({
               root: path.resolve(import.meta.dirname, ".."),
             }),
           ),
-          await import("@replit/vite-plugin-dev-banner").then((m) => m.devBanner()),
         ]
       : []),
   ],
@@ -49,7 +71,6 @@ export default defineConfig({
     allowedHosts: true,
     hmr: {
       overlay: false,
-      clientPort: port,
     },
     fs: {
       strict: true,
