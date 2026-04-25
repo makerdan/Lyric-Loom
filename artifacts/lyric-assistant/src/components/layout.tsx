@@ -114,7 +114,10 @@ export function Layout({
     <div className="flex h-screen w-full bg-background text-foreground overflow-hidden">
       <aside className="w-64 border-r border-border bg-card flex flex-col shrink-0">
         <div className="h-16 flex items-center px-6 border-b border-border">
-          <Link href="/studio" className="flex items-center gap-2 text-primary hover:opacity-80 transition-opacity">
+          <Link
+            href="/studio"
+            className="flex items-center gap-2 text-primary hover:opacity-80 transition-opacity"
+          >
             <img src="/lyre-icon.png" alt="Lyric Loom" className="w-6 h-6 object-contain" />
             <span className="font-bold tracking-tight text-lg">Lyric Loom</span>
           </Link>
