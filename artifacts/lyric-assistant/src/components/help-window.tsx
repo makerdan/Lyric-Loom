@@ -460,7 +460,7 @@ export function HelpWindow({ onClose, geometry, onGeometryChange }: HelpWindowPr
   return (
     <div
       style={windowStyle}
-      className="bg-card border border-border shadow-2xl rounded-xl flex flex-col overflow-hidden"
+      className="bg-card border border-white/70 shadow-2xl rounded-xl flex flex-col overflow-hidden"
       onPointerMove={(e) => {
         handleDragMove(e);
         handleResizeMove(e);

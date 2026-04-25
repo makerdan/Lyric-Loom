@@ -105,7 +105,7 @@ export function KnowledgePage() {
   };
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto p-8 bg-background">
+    <div className="flex flex-col h-full overflow-y-auto p-8 pb-[50vh] bg-background">
       <div className="max-w-5xl mx-auto w-full space-y-8">
         <div className="flex flex-col gap-2">
           <h1 className="text-3xl font-bold tracking-tight">Knowledge Base</h1>

@@ -240,7 +240,7 @@ export function ChatPage() {
 
       {/* Chat history */}
       <ScrollArea ref={scrollRef} className="flex-1 px-8 py-6 min-h-0">
-        <div className="max-w-4xl mx-auto space-y-6 pb-4">
+        <div className="max-w-4xl mx-auto space-y-6 pb-[50vh]">
           {interactions.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-[30vh] text-center space-y-4 animate-in fade-in zoom-in duration-500">
               <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">

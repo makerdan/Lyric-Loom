@@ -54,7 +54,7 @@ export function TermsPage() {
   };
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto p-8 bg-background">
+    <div className="flex flex-col h-full overflow-y-auto p-8 pb-[50vh] bg-background">
       <div className="max-w-6xl mx-auto w-full space-y-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="flex flex-col gap-2">
