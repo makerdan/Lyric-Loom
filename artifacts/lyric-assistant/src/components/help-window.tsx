@@ -394,8 +394,8 @@ export function HelpWindow({ onClose, geometry, onGeometryChange }: HelpWindowPr
       newH = Math.max(MIN_H, resizeStart.current.h + dy);
     }
 
-    const maxW = window.innerWidth - resizeStart.current.px;
-    const maxH = window.innerHeight - resizeStart.current.py;
+    const maxW = Math.max(MIN_W, window.innerWidth - resizeStart.current.px);
+    const maxH = Math.max(MIN_H, window.innerHeight - resizeStart.current.py);
     newW = Math.min(newW, maxW);
     newH = Math.min(newH, maxH);
 
