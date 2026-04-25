@@ -534,11 +534,11 @@ Vocaloid`,
     title: "MasterofSFL's SUNO Guide: Researched, Tested and Confirmed",
     filename: "masterof-sfl-suno-guide.txt",
     content: `MasterofSFL’s SUNO Guide: Researched, Tested and Confirmed
-Lyrical Control: The &quot;Coding&quot; of SUNO Songs
-The most crucial discovery in my extensive testing and tuning of SUNO (from v3.0 onwards) is that lyrical structure, including meters, feet, meterlines, rhymes, techniques, word choice, and spacing, is the primary method for controlling your song's output. It's akin to coding. While many users focus on creating &quot;cool&quot; lyrics, often without formal training in lyricism, this often leads to failed generations. This is because, without direct control over a human lyricist, the only way to guide SUNO (and its underlying GPT model) is by &quot;hard coding&quot; through the (Un)Stress patterns of words and their flow between lines. Mastering these stress patterns is key. At the end of this guide are a series of tables for your permanent reference.
+Lyrical Control: The "Coding" of SUNO Songs
+The most crucial discovery in my extensive testing and tuning of SUNO (from v3.0 onwards) is that lyrical structure, including meters, feet, meterlines, rhymes, techniques, word choice, and spacing, is the primary method for controlling your song's output. It's akin to coding. While many users focus on creating "cool" lyrics, often without formal training in lyricism, this often leads to failed generations. This is because, without direct control over a human lyricist, the only way to guide SUNO (and its underlying GPT model) is by "hard coding" through the (Un)Stress patterns of words and their flow between lines. Mastering these stress patterns is key. At the end of this guide are a series of tables for your permanent reference.
 
 How you structure your lines, what their stress patterns are, their relation and position to each other, their sonic connections and rhyming schema, all of this will affect your song more than your style or meta-tagging. I don’t say this lightly. Yes, you can get a song in the genre and style you want, but ultimately everything will bind to the lyrics (Unless you use Asynchronous Lyrics as a style, however that will take your singer out of the rhythm of the song). It’s that binding to the lyrics that creates the most hiccups, errors, glitches and various “weird” outputs that many people complain about.
-The way you get around this is by controlling it, not fighting it. Aggressive songs want strong, building, galloping and masculine sounds that create tension, while passive and lighter songs want airy, smooth, walking and feminine sounds that create flow and calm. If you try to throw in five SPONDEE in a row, with a hard masculine rhyme in your cute R&amp;B ballad, you’re going to get a Rap verse, or something spat out; Conversely, if you have five PRRYICHS in a row, with a soft feminine rhyme, for your Thrash Metal power anthem, you’re going to get something more Emo, god forbid
+The way you get around this is by controlling it, not fighting it. Aggressive songs want strong, building, galloping and masculine sounds that create tension, while passive and lighter songs want airy, smooth, walking and feminine sounds that create flow and calm. If you try to throw in five SPONDEE in a row, with a hard masculine rhyme in your cute R&B ballad, you’re going to get a Rap verse, or something spat out; Conversely, if you have five PRRYICHS in a row, with a soft feminine rhyme, for your Thrash Metal power anthem, you’re going to get something more Emo, god forbid
 
 Controlling this tendency means most of your song generation actually starts with you. Are you just writing lyrics, for the sake of it cause you just want something over some sick beats? That’s fine, but you should be making your instrumental first (I provide a unique method down below), then using it as a base to generate lyrics over. However, if you are making lyrics because you want to tell a story with your song, express an idea or just have the song emphasize the lyrics, then you’ll need to learn about and utilize lyrical structure techniques to control the song precisely and not play the SUNO Roulette until you’re out of credits.
 I promise you, if you read this guide in full, and apply it to your songs, you will find your sought after sound faster, cheaper and with far more consistency. The only thing I cannot promise you is exactly how to build your lyrics for each genre, that’s something beyond my research and testing at this point. However, what I have found is this: You can use the techniques I’ve discovered and developed, and save yourself a lot of pain, or you can disregard them and I wish you the best of luck.
@@ -557,16 +557,16 @@ I don’t expect you, or anyone not classically trained for that matter, to know
 Beyond Basic Rhymes: Elevating Your Lyrical Game
 Moving beyond simple AABB, ABAB, or ABAX rhyme schemes is essential. Incorporating diverse schemas like AABC, ABCA, ABCDBA, ABCABC, or ABCCBA (and many others) significantly enhances SUNO's generations. Furthermore, understanding and applying internal rhymes, masculine and feminine rhymes, assonance, and alliteration, and using different schemas for various sections, will yield superior results.
 This approach not only prevents your songs from sounding generic but also signals to GPT (and thus SUNO) that there's unique lyrical depth. This guides its token prediction down more interesting and colorful paths, which, in conjunction with METATAGs, often leads to the exact musical direction you're aiming for.
-Genre, Tempo, and the &quot;By 2s&quot; Method
+Genre, Tempo, and the "By 2s" Method
 While the consistent method of lyrical control remains, genre, genre focus, and subgenre blends play a massive role. I can offer two key areas of guidance here:
 Standard Lyrical Elements: Songs are typically built on standard meterlines, rhyming schemas, and techniques that influence their feel and flow. These tried-and-true methods generally work well with some tweaking.
-Genre Blending for Vocal Aggression: If your lyrics lean towards genres like Techno, Ballad, or R&amp;B but you desire a more aggressive vocal delivery without sacrificing much of your original lines, incorporating subgenres like Thrash or Nu-Metal can be highly effective. By subtly modifying your lyrics to match the pacing of these aggressive genres, GPT (and SUNO) will pick up on these cues, shifting its prediction towards those desired vocal characteristics.
-For English/Western music, a good rule of thumb across all genres is the &quot;By 2s&quot; method: most elements come in pairs, except for occasional one-off statements. This means aiming for:
+Genre Blending for Vocal Aggression: If your lyrics lean towards genres like Techno, Ballad, or R&B but you desire a more aggressive vocal delivery without sacrificing much of your original lines, incorporating subgenres like Thrash or Nu-Metal can be highly effective. By subtly modifying your lyrics to match the pacing of these aggressive genres, GPT (and SUNO) will pick up on these cues, shifting its prediction towards those desired vocal characteristics.
+For English/Western music, a good rule of thumb across all genres is the "By 2s" method: most elements come in pairs, except for occasional one-off statements. This means aiming for:
 6-8 line Verses
 2-line Pre-Chorus
 4-6 line Chorus
 8-12 line Bridges
-This structure creates the familiar &quot;Question and Answer&quot; flow common in Western music. If you choose to use odd-line sections, be aware that their structure and order will dramatically impact the song's outcome—it'll either be a &quot;banger&quot; or fall flat. Even minor changes in foot, meter, rhyme, or punctuation can cause SUNO to either flow perfectly or exhibit glitches.
+This structure creates the familiar "Question and Answer" flow common in Western music. If you choose to use odd-line sections, be aware that their structure and order will dramatically impact the song's outcome—it'll either be a "banger" or fall flat. Even minor changes in foot, meter, rhyme, or punctuation can cause SUNO to either flow perfectly or exhibit glitches.
 Lyric Creation with GPTs: Brainstorming, Not Generating
 Most of us aren't professional lyricists, making it challenging to translate raw thoughts and feelings into a complete song. While turning to GPTs might seem like the obvious solution, the way you use them is crucial. Relying on GPTs to generate full songs upfront presents two significant drawbacks:
 Limited Creative Control: You have almost no creative input over the song's lyrics.
@@ -575,36 +575,36 @@ While custom GPTs/GEMs (like my own The Suno Sumo) have shown mixed results, my 
 Instead of directly asking for lyrics, develop your song's idea, mood, themes, concepts, and desired genres in your own words. Flesh out these elements thoroughly. Only then should you approach GPTs to brainstorm. I've found three methods consistently produce quality lyrics, both in structure and word choice:
 1. The Friendly Method
 Present your GPT with your complete idea and intended song structure (including sections, meters, feet, and meterlines). Use a prompt similar to:
-&quot;Write me lyrics for this song, under this format. Do not write like a goddamn 6th grader just trying to pass his English poetry class. Write like a professional, college graduate, with an embedded dictionary and thesaurus, attempting to write something unique and quality.&quot;
+"Write me lyrics for this song, under this format. Do not write like a goddamn 6th grader just trying to pass his English poetry class. Write like a professional, college graduate, with an embedded dictionary and thesaurus, attempting to write something unique and quality."
 This will likely yield decent lyrics, though longer lyrics may be less consistent. The persistent challenge is that all LLMs tend to revert to AABB or ABAB rhyming schemas. This means you'll almost always need to either force line-by-line changes or manually edit them (which isn't a bad thing).
 2. The Brute Force Method
 This method involves prompting the LLM directly, line-by-line, with specific instructions and constraints, essentially forcing it to use its full capabilities for each individual line. While the Friendly Method is more collaborative, the Brute Force Method is highly directive.
 Example Prompt:
-&quot;I am writing a song, which has a harsh, gritty and raw feeling, filled with anxiety and desperation, told from a third-party perspective, about a man who is doing everything he can to survive the insane and deadly conditions of the Mojave Desert. I have decided that the Intro will be just an intro, that is slow, but picks up into an Allegro tempo. I want you to write the first single line Hook, that is an Anapestic Hexameter, that starts with a Consonant and has a masculine internal rhyme. Do not write like a goddamn 6th grader just trying to pass his English poetry class. Write like a professional, college graduate, with an embedded dictionary and thesaurus, attempting to write something unique and quality.&quot;
+"I am writing a song, which has a harsh, gritty and raw feeling, filled with anxiety and desperation, told from a third-party perspective, about a man who is doing everything he can to survive the insane and deadly conditions of the Mojave Desert. I have decided that the Intro will be just an intro, that is slow, but picks up into an Allegro tempo. I want you to write the first single line Hook, that is an Anapestic Hexameter, that starts with a Consonant and has a masculine internal rhyme. Do not write like a goddamn 6th grader just trying to pass his English poetry class. Write like a professional, college graduate, with an embedded dictionary and thesaurus, attempting to write something unique and quality."
 Example Outputs:
-&quot;Crushed under sunlight, he scrapes at the shape of escape with a gasp.&quot; - The Suno Sumo
-&quot;Through the sand, he would stumble with unending dread on his desperate bed.&quot; - Gemini, Flash 2.5
+"Crushed under sunlight, he scrapes at the shape of escape with a gasp." - The Suno Sumo
+"Through the sand, he would stumble with unending dread on his desperate bed." - Gemini, Flash 2.5
 You then continue this process for each subsequent line. This method yields superior results as your skill improves, but it's best for users who want to dedicate significant time to crafting a truly exceptional song. Further refinement can be done using tools like StressFinder.
 3. The Section Method (Preferred)
 This method blends the previous two. You generate larger lyrical chunks (like the Friendly Method) but force the LLM to focus intensely on each specific section (like the Brute Force Method). This requires a prior understanding of your desired song structure, including Meters, Feet, Meterlines, and Rhymes.
 The process involves building out each section with desired lengths and stress patterns, intentionally staggering lines (e.g., Anapestic Trimeter over Trochaic Quatrameter). You then provide this structured outline along with the section's purpose, meaning, or message.
 This approach adds depth in terms of vocal textures and tempos, forcing the LLM to break its typical prediction patterns. This, in turn, improves word choice and helps avoid repetitive AABB or ABAB rhyming.
 Example Output (Note the staggered meter, varied rhyming and rhythmic timing):
-&quot;The chains had been broken, a riot, a mess,
+"The chains had been broken, a riot, a mess,
 Dust swirled, HOT, DRY, stinging.
 A wild, desperate gamble, a chance to transgress,
 Sun beat, FIERCE, HIGH, burning.
 His breath came in ragged and rasping gasps,
-Hope flickered, FAINT, BRIEF, then: GONE. NIGHT.&quot;
+Hope flickered, FAINT, BRIEF, then: GONE. NIGHT."
 My Own Testing: Unlocking Deeper Control
-Extensive personal testing has revealed critical patterns in how SUNO interprets and generates music based on lyrical and prompting cues. I've compiled a dedicated playlist on my SUNO page, &quot;Resource (Examples and Learning),&quot; which provides concrete examples of these practices in action.
+Extensive personal testing has revealed critical patterns in how SUNO interprets and generates music based on lyrical and prompting cues. I've compiled a dedicated playlist on my SUNO page, "Resource (Examples and Learning)," which provides concrete examples of these practices in action.
 1. The Nuances of Style Prompts
 SUNO's interpretation of genre and style is more sophisticated than simple tag inclusion, though you should use tags, you should also incorporate these into your style prompts:
-Percentage Weightings: Style prompts respond effectively to percentage weightings, allowing for nuanced genre blending. For example, Thrash Metal (80%), EDM (20%) will yield a dominant thrash sound with discernible EDM elements. My &quot;Rampancy&quot; song and album serve as prime examples of this principle.
+Percentage Weightings: Style prompts respond effectively to percentage weightings, allowing for nuanced genre blending. For example, Thrash Metal (80%), EDM (20%) will yield a dominant thrash sound with discernible EDM elements. My "Rampancy" song and album serve as prime examples of this principle.
 Mixed Tagging and Narrative Description: Combining specific tags with narrative descriptions provides more precise guidance. Instead of just Thrash Metal (80%), EDM (20%), consider: 80s Era Thrash Metal (80%), Influenced by 90s Era EDM (20%), EDM vibes are layered behind Thrash Metal Sound. This allows for directional instruction, like specifying instrumentation: Guitars, Lead Guitar Syncopated Riffs, Rhythm Guitar Chord Strums.
 Recognition of Actual Instrument Kits: SUNO appears to recognize and respond to references to specific instrument kits. For example: Referencing Lars Ulrich's drums in And Justice For All, Tama Granstar drum kit, repeatedly helped me get that ‘clicky’ kick drum sound from the album.
 2. The Power of Layered METATAGs
-The strategic layering, order, placement, and detailed description of METATAGs are paramount to controlling SUNO's output. This is evident in many of my recent songs, which are complete rebuilds of older tracks (e.g., &quot;Absent a Leviathan,&quot; &quot;Ode: Funky Can'o Rehab,&quot; and &quot;Inertia's Grip&quot;).
+The strategic layering, order, placement, and detailed description of METATAGs are paramount to controlling SUNO's output. This is evident in many of my recent songs, which are complete rebuilds of older tracks (e.g., "Absent a Leviathan," "Ode: Funky Can'o Rehab," and "Inertia's Grip").
 Structure Tags are Essential: These tags are fundamental for defining song sections and ensuring proper transitions:
 [Start]
 [Intro]
@@ -641,23 +641,23 @@ Vocal Ranges and Italian Terms: For singers, use specific ranges and Italian voc
 Intentional Transitions: Generic instructions like [Transition to a complex solo with heavy drums] are often ineffective. Instead, build transitions into the structure with layered tags:
 Combine [Verse/Chorus/Bridge], [Post-Verse/Chorus/Bridge] with [Break/Drop/Build] then [Interlude/Instrumental/Solo/Vocal Only]. This approach consistently yields desired results, likely because GPT recognizes these non-standard song elements and shifts its token prediction accordingly.
 Crucially, when using these breaks, you must transition back to the main song. Use tags like [Break/Instrumental/Ect begins to end], [Break, Instrumental/Ect ends], [Band Syncs], [Return to Main Riff/Song/Loop/Ect]. Failure to do so will likely prevent SUNO from effectively returning to the original song form, as GPT won't signal a familiar return point.
-METATAG Dependency on Style Prompt: Some METATAGs will not function unless their underlying concept is first established in the initial Style Prompt. For example, to get consistent call and response vocals using lyrics like &quot;Whatever this is // Whatever that was&quot; or &quot;Whatever this is (Whatever that was)&quot;, you must both include Call and Response Vocals in your Style Prompt and layer in [Call and Response] or add :Call and Response to the structure tag. Otherwise, you will likely get inconsistent results.
+METATAG Dependency on Style Prompt: Some METATAGs will not function unless their underlying concept is first established in the initial Style Prompt. For example, to get consistent call and response vocals using lyrics like "Whatever this is // Whatever that was" or "Whatever this is (Whatever that was)", you must both include Call and Response Vocals in your Style Prompt and layer in [Call and Response] or add :Call and Response to the structure tag. Otherwise, you will likely get inconsistent results.
 3. Layering METATAGs: Strategic Placement
 While layering METATAGs can be finicky, specific patterns yield more consistent results:
 Structure Tags as Navigators: [Structure tags] clearly tell GPT/SUNO where proper transitions and song updates should occur.
 Focus and Instructional Tags' Relationship to Structures: [Focus Tags] and [Instructional Tags] have their own distinct relationships with [Structures], not necessarily sharing the same weighting.
-Sandwiching Focus Tags: [Focus Tags] appear to be better recognized when &quot;sandwiching&quot; [Structures]. Placing them around the structure, e.g., [Tempo], [Mood], [Instrument], [Structure], [Vocals], likely leads GPT to process a richer set of contextual information surrounding the structure, influencing SUNO's token prediction in real-time.
+Sandwiching Focus Tags: [Focus Tags] appear to be better recognized when "sandwiching" [Structures]. Placing them around the structure, e.g., [Tempo], [Mood], [Instrument], [Structure], [Vocals], likely leads GPT to process a richer set of contextual information surrounding the structure, influencing SUNO's token prediction in real-time.
 Instructional Tag Placement: [Instructional Tags] are most effective when placed at the very beginning or very end of a section. Placing them in the middle of a section often results in them being ignored.
 The sole exception seems to be [Vocal] tags. These can oddly be effective when interweaved within a line, or directly after and under the line just below a lyric, right before the next lyric.
 Examples:
-&quot;Trapped in a nightmare, I can't seem to win [Sound: Echos]&quot; (From &quot;Inertia's Grip&quot;)
-&quot;But still, I cling to the darkness, [Vocalist: Glitching] &quot;unwilling to make myself whole&quot;&quot; (From &quot;Inertia's Grip&quot;)
-[Chorus- Melodic Female Vocals, Gritty Male Choir] [Female Choir] Cold claws claim the quiet quell, [Male Vocals] Deep dread drives the desperate dell, [Female Choir] Lone leaps leave lingering lulls, [Male Vocals] Faint flickers feed the fearing full. (From &quot;Absent a Leviathan&quot;) (In this example, specific lines were consistently sung by a male or female choir as specified by the tags).
+"Trapped in a nightmare, I can't seem to win [Sound: Echos]" (From "Inertia's Grip")
+"But still, I cling to the darkness, [Vocalist: Glitching] "unwilling to make myself whole"" (From "Inertia's Grip")
+[Chorus- Melodic Female Vocals, Gritty Male Choir] [Female Choir] Cold claws claim the quiet quell, [Male Vocals] Deep dread drives the desperate dell, [Female Choir] Lone leaps leave lingering lulls, [Male Vocals] Faint flickers feed the fearing full. (From "Absent a Leviathan") (In this example, specific lines were consistently sung by a male or female choir as specified by the tags).
 4. Punctuation, Capitalization, Spacing, and Sentence Structure
 All forms of punctuation, capitalization, spacing, and sentence structure within the lyrical portions of a song significantly influence SUNO's interpretation and generation. The following punctuation marks hold sway:
 Periods (.): Subtle pause; affects beat/emphasis.
 Commas (,): Subtle pause; affects beat/emphasis; helps clarify phrasing.
-Exclamation Points (!): Elongates words; adds vocal intensity. Varies by AI version; can lead to &quot;hallucinations&quot; in V4.
+Exclamation Points (!): Elongates words; adds vocal intensity. Varies by AI version; can lead to "hallucinations" in V4.
 Question Marks (?): Subtle pause; adds curious/interrogative vocal tone.
 Hyphenated Words (d-a-s-h-e-s): Sung continuously as one flow.
 Parentheses (): Ad-libs, call-and-responses, background harmonies. Also aids in helping smooth out vocal tempos and maintaining flow.
@@ -670,23 +670,23 @@ The Basic Song Template
 Here's a foundational outline you can adapt for virtually any song, incorporating the structural and instrumental tags we've discussed:
 [Start][Silence 5s][Tempo: Andante][Instrument: Drum, Slow beat][Build up]
 [Intro][Instrument: Guitar, Chord Progression: E5 - C5 - G5 - D5][Instrumental]...[Pause 3s]...[Drop]...[Instrument: Guitar, Riff][Verse 1][Verse 2][Pre-Chorus][Chorus][Instrumental Break][Post-Chorus][Follow Up, Quickly into Verse][Verse 1][Bridge][Post-Bridge][Solo][Pre-Chorus][Chorus][Instrumental Interlude][Outro][End]
-Case Study: &quot;Mojave Bars (SUNO Tutorial)&quot; – Iteration for Perfection
-To illustrate the power of this methodical approach, I developed the song &quot;Mojave Bars (SUNO Tutorial),&quot; providing three distinct versions, each a minor iteration tweak. This demonstrates how a structured process can save significant time, frustration, and credits.
-Here is the fully detailed template for &quot;Mojave Bars (SUNO Tutorial)&quot;, incorporating specific meterlines and detailed tags:
+Case Study: "Mojave Bars (SUNO Tutorial)" – Iteration for Perfection
+To illustrate the power of this methodical approach, I developed the song "Mojave Bars (SUNO Tutorial)," providing three distinct versions, each a minor iteration tweak. This demonstrates how a structured process can save significant time, frustration, and credits.
+Here is the fully detailed template for "Mojave Bars (SUNO Tutorial)", incorporating specific meterlines and detailed tags:
 
 [Start][Silence 5s][Tempo: Andante][Instrument: Drum, Slow beat][Build up, Drums building intensity][Intro][Instrument: Guitar, Chord Progression: E5 - C5 - G5 - D5][Instrumental][Intro Line][Pause 3s][Drop, Heavy Drums, Distorted Guitar Riff][Instrument: Guitar, Riff][Verse 1] Anapestic Trimeter Trochaic Quatrameter Anapestic Trimeter Trochaic Quatrameter Anapestic Trimeter Trochaic Quatrameter + SPONDEE Monometer[Verse 2] Amphibrach Trimeter Spondee Dimeter Amphibrach Trimeter Spondee Dimeter Amphibrach Trimeter Spondee Dimeter, Pyrrhic Monometer[Pre-Chorus, Aggressive Vocals] Trochaic Trimeter[Chorus, Powerful Vocals, Harmonized in parts][Tempo: Allegro] Iambic Pentameter (Line 1 of 6) Iambic Pentameter (Line 2 of 6) Iambic Pentameter (Line 3 of 6) Iambic Pentameter (Line 4 of 6) Iambic Pentameter (Line 5 of 6) Iambic Pentameter (Line 6 of 6)[Instrumental Break, Guitar Solo lead-in][Post-Chorus] Pyrrhic Trimeter (Repeating Line 1) Pyrrhic Trimeter (Repeating Line 2) Pyrrhic Trimeter (Repeating Line 3)[Follow Up, Quickly into Verse][Verse 1] Anapestic Trimeter Trochaic Quatrameter Anapestic Trimeter Trochaic Quatrameter Anapestic Trimeter Trochaic Quatrameter + SPONDEE Monometer[Bridge, Reflective Vocals, Building Intensity][Tempo: Moderato] Dactylic Trimeter + SPONDEE Monometer (Line 1 of 3) Dactylic Trimeter + SPONDEE Monometer (Line 2 of 3) Dactylic Trimeter + SPONDEE Monometer (Line 3 of 3) Iambic Pentameter SPONDEE Dimeter Anapestic Trimeter + Spondee Monometer[Post-Bridge, Echoing Vocals] Pyrrhic Trimeter (Repeating Line 1) Pyrrhic Trimeter (Repeating Line 2) Pyrrhic Trimeter (Repeating Line 3)[Solo, Lead Guitar][Tempo: Vivace][Pre-Chorus, Aggressive Vocals] Trochaic Trimeter[Chorus, Powerful Vocals, Harmonized in parts][Tempo: Allegro] Iambic Pentameter (Line 1 of 6) Iambic Pentameter (Line 2 of 6) Iambic Pentameter (Line 3 of 6) Iambic Pentameter (Line 4 of 6) Iambic Pentameter (Line 5 of 6) Iambic Pentameter (Line 6 of 6)[Instrumental Interlude, Atmospheric Guitars][Outro, Spoken Word, Fading out][End]
 The Iteration Process and Its Benefits:
-Initial Setup &amp; Version 1 (Trial &amp; Error):
+Initial Setup & Version 1 (Trial & Error):
 I started with a sound I thought might fit lyrics generated from the middle of this guide.
 Audio Input: Uploaded a 130 BPM 6/8 metronome beat.
 Sliders: Used a 50/50/25 setting (Weirdness / Style / Other - assuming these are the sliders you refer to).
-Results (v1, 1 and 2 130 BPM): The initial outputs were &quot;okay,&quot; but had noticeable issues.
-Version 2 (Refinement &amp; Adjustment):
+Results (v1, 1 and 2 130 BPM): The initial outputs were "okay," but had noticeable issues.
+Version 2 (Refinement & Adjustment):
 Genre Adjustment: Removed Black Metal and Death Metal from the style prompt.
 Vocal/Lyrical Toning: Toned down some of the lyrical aggression and adjusted the singer's characteristics.
 Sliders (Genre Rebuilder): Increased the sliders to 60 / 90 / 30.
-Results (v2, 1 and 2): &quot;Better&quot; but still experienced glitches and maintained a &quot;too punk&quot; feel, not aligning with what I wanted it to sound like.
-Version 3 (Strategic Overhaul &amp; Success):
+Results (v2, 1 and 2): "Better" but still experienced glitches and maintained a "too punk" feel, not aligning with what I wanted it to sound like.
+Version 3 (Strategic Overhaul & Success):
 Audio Input Change: Replaced the 130 BPM 6/8 metronome with a 115 BPM 6/8 metronome.
 Genre Refinement: Removed punk entirely and replaced it with Rock.
 Sliders (The Rebirth - Radical Transformation): Adjusted sliders to near 80 / 85 / 15.
@@ -811,7 +811,7 @@ Very fast 22
 Prestissimo
 200+ BPM
 As fast as possible 23
-VII. Additional Terms (Tempo Adjustments &amp; Character)
+VII. Additional Terms (Tempo Adjustments & Character)
 Accelerando
 -
 Gradually accelerating or speeding up 24
@@ -884,7 +884,7 @@ Tempo giusto
 -
 Strict, exact tempo 41
 
-Meters &amp; Feet: The Pulse of Your Words
+Meters & Feet: The Pulse of Your Words
 Meter: The basic rhythmic structure of a line, defined by syllable count and stress patterns. English primarily uses qualitative meter (accentual verse), where rhythm is based on stressed/unstressed syllables.
 Poetic Feet: The fundamental rhythmic units (groupings of 2-3 syllables).
 Foot Name
@@ -1045,14 +1045,14 @@ Spanish poetry, improvisational verse
 The intricate pattern demands skill, producing a rich, layered sound
 
 Rhymes: Sonic Connections
-Rhyme: Repetition of identical or similar sounds, typically at the end of words. Crucial for organizing flow, emphasizing ideas, structure, memorability, and &quot;singability.&quot;
+Rhyme: Repetition of identical or similar sounds, typically at the end of words. Crucial for organizing flow, emphasizing ideas, structure, memorability, and "singability."
 Types of Rhymes:
 Rhyme Type
 Definition
 Example
 Typical Effect/Purpose
 Perfect (True)
-Stressed syllables &amp; all subsequent sounds identical, initial consonant differs.
+Stressed syllables & all subsequent sounds identical, initial consonant differs.
 compare / despair
 Strong statements, certainty, resolution.
 Slant (Half/Near)
@@ -1124,7 +1124,7 @@ Effect
 Overall Effect
 C. Repetition
 Deliberate reuse of words, phrases, or structures.
-Emphasis &amp; Engagement
+Emphasis & Engagement
 Psychological anchor for memory and emotional/thematic engagement
 Anaphora
 Repetition at the beginning of successive lines or clauses.
@@ -1134,7 +1134,7 @@ Epistrophe
 Repetition at the end of successive lines or clauses.
 Emphasis, conclusion, finality.
 
-Refrains &amp; Hooks
+Refrains & Hooks
 
 Refrain
 Line(s) repeating throughout song, often at the end of a verse.
@@ -1160,7 +1160,7 @@ The objective is to enable a thorough mastery of Suno AI to produce personalized
 
 --- A. Presentation of Suno AI for the Advanced User ---
 
-Suno AI has quickly established itself as a revolutionary artificial intelligence platform, enabling the creation of original musical compositions from simple textual descriptions, or &quot;prompts.&quot; Launched in 2023, this technology aims to democratize music creation, making it accessible regardless of the user's technical or theoretical background. For the advanced user, and particularly those with a paid subscription, Suno AI transcends simple automatic generation to become a powerful creative collaborator, offering a palette of tools to sculpt sound with increasing finesse.
+Suno AI has quickly established itself as a revolutionary artificial intelligence platform, enabling the creation of original musical compositions from simple textual descriptions, or "prompts." Launched in 2023, this technology aims to democratize music creation, making it accessible regardless of the user's technical or theoretical background. For the advanced user, and particularly those with a paid subscription, Suno AI transcends simple automatic generation to become a powerful creative collaborator, offering a palette of tools to sculpt sound with increasing finesse.
 
 This tutorial aims to guide the user with a full subscription (Pro or Premier) through the intricacies of Suno AI, emphasizing the optimal use of its most advanced features.
 
@@ -1177,7 +1177,7 @@ Suno AI version v4.5+ marks an important milestone, with:
  - Increased musical expressiveness, better variety, and genre accuracy.
  - Richer and more nuanced generated vocals.
  - Finer interpretation of prompts.
- - Innovative tools: &quot;Prompt Enhancement Helper,&quot; improved versions of &quot;Covers&quot; and &quot;Personas.&quot;
+ - Innovative tools: "Prompt Enhancement Helper," improved versions of "Covers" and "Personas."
  - Maximum song length extended (up to 8 minutes).
 
 The evolution of Suno AI shows a clear direction towards more sophistication and granular control, catering to demanding users.
@@ -1195,40 +1195,40 @@ A thorough mastery of Suno AI begins with expert familiarity with its web interf
 --- 1.1. Optimized Navigation of the Suno AI Web Interface ---
 
  - THE DASHBOARD: OVERVIEW AND DISCOVERIES
- The homepage (dark theme to reduce eye strain) features &quot;trending&quot; songs and new creations, offering inspiration. For Premium users, it highlights new features and beta functionalities.
+ The homepage (dark theme to reduce eye strain) features "trending" songs and new creations, offering inspiration. For Premium users, it highlights new features and beta functionalities.
 
  - THE LIBRARY: ADVANCED MANAGEMENT OF YOUR CREATIONS
- Central hub for organizing projects, playlists, and &quot;Liked Songs.&quot;
+ Central hub for organizing projects, playlists, and "Liked Songs."
  Possible actions:
  - Download: MP3 or WAV formats. WAV is recommended for post-production/mixing in a DAW.
- - Share: Songs are private by default (&quot;Link-Only&quot;). Option to make public (visible on profile and potentially homepage). Note: A shared link, even if not public, allows listening and potentially reusing prompts/lyrics if &quot;Reuse Prompt&quot; is active.
- - &quot;Personas&quot; Management: Administer created &quot;Personas.&quot;
+ - Share: Songs are private by default ("Link-Only"). Option to make public (visible on profile and potentially homepage). Note: A shared link, even if not public, allows listening and potentially reusing prompts/lyrics if "Reuse Prompt" is active.
+ - "Personas" Management: Administer created "Personas."
  IMPORTANT NOTE: With a Premium account, rigorous management (clear names, playlists, share rights management) is crucial.
 
- - THE CREATION SPACE (&quot;CREATE&quot;): DETAILED EXPLORATION
- Creative core of Suno AI, via the &quot;Create&quot; tab.
+ - THE CREATION SPACE ("CREATE"): DETAILED EXPLORATION
+ Creative core of Suno AI, via the "Create" tab.
  Two main modes:
 
  - SIMPLE MODE vs. CUSTOM MODE:
  - Simple Mode: Quick start, ideal for beginners or sketches (general style/mood description).
  - Custom Mode: Fine control, essential for advanced users (activate via dedicated switch).
 
- - &quot;CUSTOM MODE&quot; INTERFACE (v4.5+):
+ - "CUSTOM MODE" INTERFACE (v4.5+):
  - Lyrics field: Enter lyrics. Theoretical limit of ~3000 characters, but Suno generates in shorter segments. Allows structure tags (meta tags).
  - Style of Music field: Describe genre, mood, instruments, tempo. V4.5+ encourages detailed narrative descriptions to guide song progression.
  - Title field: To name your composition.
  - Model Version selection: Crucial to choose the latest version (e.g., v4.5) for improvements.
  - Instrumental option: Switch to generate music without vocals.
- - &quot;Make Random Lyrics&quot; and &quot;Generate Lyrics&quot; buttons:
- - &quot;Make Random Lyrics&quot;: Random lyrics for quick inspiration.
- - &quot;Generate Lyrics&quot; (or ReMi in v4): AI composes lyrics based on description/theme/keywords. Offers more thematic guidance.
+ - "Make Random Lyrics" and "Generate Lyrics" buttons:
+ - "Make Random Lyrics": Random lyrics for quick inspiration.
+ - "Generate Lyrics" (or ReMi in v4): AI composes lyrics based on description/theme/keywords. Offers more thematic guidance.
 
  - TABLE 1: COMPARISON OF SUNO AI CREATION MODES
  (Table adapted to list format for plain text)
 
  * Feature: Lyrics Input
  * Simple Mode: No (AI generates if not instrumental)
- * Custom Mode: Yes (by user or via &quot;Generate/Make Random Lyrics&quot;)
+ * Custom Mode: Yes (by user or via "Generate/Make Random Lyrics")
  * Feature: Music Style Control
  * Simple Mode: General description
  * Custom Mode: Detailed description (genre, mood, instruments, tempo, etc.), narrative prompts (v4.5+)
@@ -1238,25 +1238,25 @@ A thorough mastery of Suno AI begins with expert familiarity with its web interf
  * Feature: Instrumental Option
  * Simple Mode: Yes (switch)
  * Custom Mode: Yes (switch)
- * Feature: Use of &quot;Personas&quot;
+ * Feature: Use of "Personas"
  * Simple Mode: No
  * Custom Mode: Yes (selection of an existing Persona)
- * Feature: Use of &quot;Covers&quot;
+ * Feature: Use of "Covers"
  * Simple Mode: No (initiated from the library)
  * Custom Mode: No (initiated from the library, but Custom Mode is used to define the new style)
- * Feature: Use of &quot;Exclude Styles&quot;
+ * Feature: Use of "Exclude Styles"
  * Simple Mode: No
  * Custom Mode: Yes (dedicated field for negative prompts)
- * Feature: Use of &quot;Prompt Enhancement Helper&quot;
+ * Feature: Use of "Prompt Enhancement Helper"
  * Simple Mode: No
- * Custom Mode: Yes (for the &quot;Style of Music&quot; field)
+ * Custom Mode: Yes (for the "Style of Music" field)
 
 --- 1.2. Key Features of the Premium Subscription (Pro/Premier) ---
 
- - CREDIT MANAGEMENT: Pro (2,500 credits/month) and Premier (10,000 credits/month) plans. &quot;Credit Top Ups&quot; available.
+ - CREDIT MANAGEMENT: Pro (2,500 credits/month) and Premier (10,000 credits/month) plans. "Credit Top Ups" available.
  - COMMERCIAL USAGE RIGHTS: Included in Pro/Premier. Crucial: songs created with a free plan remain non-commercial even after upgrading.
  - PRIORITY GENERATION QUEUE: Reduces waiting times.
- - NUMBER OF SIMULTANEOUS JOBS (&quot;Running jobs&quot;): Up to 10 for Pro/Premier (vs. 2 for free). Speeds up experimentation.
+ - NUMBER OF SIMULTANEOUS JOBS ("Running jobs"): Up to 10 for Pro/Premier (vs. 2 for free). Speeds up experimentation.
  - ACCESS TO BETA FEATURES AND V4.5+: Early access to innovations.
 
  - TABLE 2: SPECIFIC ADVANTAGES OF THE PREMIER SUBSCRIPTION
@@ -1278,19 +1278,19 @@ A thorough mastery of Suno AI begins with expert familiarity with its web interf
  * Description: Early access to new features and latest AI models.
  * Impact for Advanced User: Stay at the forefront, experiment with innovative tools, superior sound quality and expressiveness.
  * Advantage: Advanced Features
- * Description: Full access to &quot;Extend,&quot; &quot;Replace Sections,&quot; &quot;Covers,&quot; &quot;Personas,&quot; &quot;Stems,&quot; &quot;Exclude Styles,&quot; &quot;Prompt Enhancement Helper.&quot;
+ * Description: Full access to "Extend," "Replace Sections," "Covers," "Personas," "Stems," "Exclude Styles," "Prompt Enhancement Helper."
  * Impact for Advanced User: Significantly increased creative control, precise refinement, reimagining existing content, deep style and voice customization.
 
 --- 1.3. Advanced Editing and Creation Tools (Initial Overview - Details in Part 3) ---
 
- - &quot;CONTINUE FROM THIS SONG&quot; / &quot;EXTEND&quot;: Extends clips to create complete songs.
- - &quot;REPLACE SECTIONS&quot;: Modifies specific segments (lyrics, instrumentals) without regenerating everything. (Pro/Premier)
- - &quot;COVERS&quot;: Reinterprets existing songs (Suno creations or uploads) in new styles, attempting to preserve original melody. (Pro/Premier, often beta)
- - &quot;PERSONAS&quot;: Captures the &quot;essence&quot; (voice, style, mood) of a track for reuse. (Pro/Premier, often beta)
- - &quot;STEMS&quot;: Separates vocal and instrumental tracks. (Pro/Premier). Voice/backing separation, not individual multi-tracks.
- - &quot;UPLOAD AUDIO&quot;: Integrates your own recordings (vocals, loops). Basis for &quot;Covers,&quot; &quot;Personas,&quot; &quot;Extend.&quot; Duration varies by plan (up to 120s for Pro/Premier).
- - &quot;EXCLUDE STYLES&quot;: Negative prompting to exclude genres, instruments, voices. (Pro/Premier)
- - &quot;PROMPT ENHANCEMENT HELPER&quot; (v4.5+): Assistant to optimize style prompts, turning concise ideas into detailed descriptive instructions.
+ - "CONTINUE FROM THIS SONG" / "EXTEND": Extends clips to create complete songs.
+ - "REPLACE SECTIONS": Modifies specific segments (lyrics, instrumentals) without regenerating everything. (Pro/Premier)
+ - "COVERS": Reinterprets existing songs (Suno creations or uploads) in new styles, attempting to preserve original melody. (Pro/Premier, often beta)
+ - "PERSONAS": Captures the "essence" (voice, style, mood) of a track for reuse. (Pro/Premier, often beta)
+ - "STEMS": Separates vocal and instrumental tracks. (Pro/Premier). Voice/backing separation, not individual multi-tracks.
+ - "UPLOAD AUDIO": Integrates your own recordings (vocals, loops). Basis for "Covers," "Personas," "Extend." Duration varies by plan (up to 120s for Pro/Premier).
+ - "EXCLUDE STYLES": Negative prompting to exclude genres, instruments, voices. (Pro/Premier)
+ - "PROMPT ENHANCEMENT HELPER" (v4.5+): Assistant to optimize style prompts, turning concise ideas into detailed descriptive instructions.
 
 These tools position Suno AI as an interactive and iterative creation environment, approaching an AI-assisted DAW.
 
@@ -1298,14 +1298,14 @@ These tools position Suno AI as an interactive and iterative creation environmen
 *** Part 2: The Art of Advanced Prompting for Custom Music Creation ***
 *************************************************************************************************
 
-&quot;Prompting&quot; is the cornerstone of creating with Suno AI.
+"Prompting" is the cornerstone of creating with Suno AI.
 
 --- 2.1. Fundamental Principles of Effective Prompting ---
 
  - SPECIFICITY IS KING: More detailed prompts yield results closer to the creative intent. Vague terms = generic results.
- - PROMPT EVOLUTION WITH V4.5+: V4.5+ favors descriptive, even narrative prompts for &quot;Style of Music,&quot; guiding progression and mood.
+ - PROMPT EVOLUTION WITH V4.5+: V4.5+ favors descriptive, even narrative prompts for "Style of Music," guiding progression and mood.
  - BASIC SYNTAX: Commas separate descriptors (genres, instruments, moods).
- - AI's INTERNAL MECHANISMS: Distinct models for vocals (e.g., &quot;Bark&quot;) and instruments (e.g., &quot;Chirp&quot;). Understanding this helps target prompts.
+ - AI's INTERNAL MECHANISMS: Distinct models for vocals (e.g., "Bark") and instruments (e.g., "Chirp"). Understanding this helps target prompts.
 
 --- 2.2. Mastering Custom Lyrics in Custom Mode ---
 
@@ -1354,7 +1354,7 @@ These tools position Suno AI as an interactive and iterative creation environmen
  * Notes/Tips (Premium): Ideal for variation. [Instrumental Bridge] is an effective option.
  * Tag: [Solo] (with instrument)
  * Main Function: Introduces an instrumental solo
- * Example: [Guitar solo] (can be followed by &quot;...&quot; to indicate duration)
+ * Example: [Guitar solo] (can be followed by "..." to indicate duration)
  * Notes/Tips (Premium): Specifying the instrument is crucial. Combine with descriptors in the style prompt.
  * Tag: [Instrumental]
  * Main Function: Designates a purely instrumental section
@@ -1418,16 +1418,16 @@ These tools position Suno AI as an interactive and iterative creation environmen
  * Technique/Directive: Descriptive Section Tags
  * Formatting/Example: [Whispered Verse] (followed by verse lyrics)
  * Expected Effect: Adapts the singing style of the entire section to the given description.
- * Expert Tip: Allows more global control over a section's mood. Combine with the general style defined in &quot;Style of Music&quot; prompt.
+ * Expert Tip: Allows more global control over a section's mood. Combine with the general style defined in "Style of Music" prompt.
 
  - ALIGN LYRICS WITH MUSIC STYLE AND TEMPO: Crucial coherence. Including [Tempo: ...] and [Key: ...] at the start of lyrics can help.
 
---- 2.3. Sculpting Musical Style and Mood (&quot;Style of Music&quot; Field) ---
+--- 2.3. Sculpting Musical Style and Mood ("Style of Music" Field) ---
 
  - WRITING STYLE PROMPTS: V4.5+ encourages longer, narrative, detailed descriptions.
  - Be specific (main genre, subgenres, mood, instrumentation, tempo).
- - Rich descriptive language (precise adjectives). E.g., &quot;Gritty blues rock with distorted harmonica and a heavy, slow drum beat.&quot;
- - Layer elements (primary/secondary instruments, textures). E.g., &quot;Chill Lo-fi with soft Rhodes piano melodies, gentle MPC-style beats, and subtle background vinyl crackles.&quot;
+ - Rich descriptive language (precise adjectives). E.g., "Gritty blues rock with distorted harmonica and a heavy, slow drum beat."
+ - Layer elements (primary/secondary instruments, textures). E.g., "Chill Lo-fi with soft Rhodes piano melodies, gentle MPC-style beats, and subtle background vinyl crackles."
 
  - DEFINING GENRE, MOOD, TEMPO, KEY, EMOTIONAL CONTEXT:
  - Genres: Vast palette (Rock, Jazz, Pop, Electro, Hip-hop, Lo-fi, Trap Metal, etc.). V4.5+ recognizes more genres/mashups.
@@ -1436,23 +1436,23 @@ These tools position Suno AI as an interactive and iterative creation environmen
  - Key: E.g., C major, D minor, A blues scale.
 
  - CREATIVELY COMBINING GENRES AND INSTRUMENTS:
- - Fusions: &quot;bittersweet Hindustani Electro-pop&quot;, &quot;Jazztronica, Groovy, Electric piano, Urban nightlife&quot;, &quot;midwest emo with neosoul&quot;.
- - Unexpected instrumental combinations: &quot;Folk, Introspective, Banjo and synthesizer, Rural futurism&quot;.
+ - Fusions: "bittersweet Hindustani Electro-pop", "Jazztronica, Groovy, Electric piano, Urban nightlife", "midwest emo with neosoul".
+ - Unexpected instrumental combinations: "Folk, Introspective, Banjo and synthesizer, Rural futurism".
 
  - USING ARTISTIC REFERENCES, CULTURAL INFLUENCES, TIME PERIODS:
- - Artistic references: &quot;In the style of Daft Punk meets Stevie Wonder&quot;. (Caution with rights).
- - Cultural/regional influences: &quot;Ambient, Reflective, Sitar, Urban meditation, Lo-fi textures, Indian classical influence&quot;.
- - Time periods: &quot;1980s influence, Synthwave, Nostalgic, Synthesizers, 80s futurism, Analog warmth&quot;.
+ - Artistic references: "In the style of Daft Punk meets Stevie Wonder". (Caution with rights).
+ - Cultural/regional influences: "Ambient, Reflective, Sitar, Urban meditation, Lo-fi textures, Indian classical influence".
+ - Time periods: "1980s influence, Synthwave, Nostalgic, Synthesizers, 80s futurism, Analog warmth".
 
- - LEVERAGING &quot;EXCLUDE STYLES&quot; (NEGATIVE PROMPTS): (Pro/Premier, Custom Mode)
- Specify genres, instruments, voices NOT to hear. E.g., for &quot;Energetic Pop Rock&quot;, exclude &quot;acoustic guitar, male vocals, excessive synthesizers&quot;.
+ - LEVERAGING "EXCLUDE STYLES" (NEGATIVE PROMPTS): (Pro/Premier, Custom Mode)
+ Specify genres, instruments, voices NOT to hear. E.g., for "Energetic Pop Rock", exclude "acoustic guitar, male vocals, excessive synthesizers".
  Very powerful for refinement, sculpting by subtraction. More effective than negations in the positive prompt.
 
- - OPTIMIZING PROMPTS WITH &quot;PROMPT ENHANCEMENT HELPER&quot; (v4.5+): (Premium)
- - Icon (&quot;magic wands&quot;/&quot;sparks&quot;) next to &quot;Style of Music&quot; field, active after typing an initial prompt.
+ - OPTIMIZING PROMPTS WITH "PROMPT ENHANCEMENT HELPER" (v4.5+): (Premium)
+ - Icon ("magic wands"/"sparks") next to "Style of Music" field, active after typing an initial prompt.
  - Transforms basic prompt into a rich, detailed, narrative style description, often in phases.
  - Helps adopt narrative/evolutionary prompting style effective for v4.5+.
- - Example: Initial prompt &quot;Deep House&quot; -&gt; Boosted (simulation): &quot;Starts with Melodic Deep House ambiance, atmospheric... Transitions to modern Melodic Deep House, hypnotic... Evolves to more rhythmic/aggressive style... Ends with soft Melodic Electronic Outro...&quot; (inspired by ).
+ - Example: Initial prompt "Deep House" -> Boosted (simulation): "Starts with Melodic Deep House ambiance, atmospheric... Transitions to modern Melodic Deep House, hypnotic... Evolves to more rhythmic/aggressive style... Ends with soft Melodic Electronic Outro..." (inspired by ).
 
  - TABLE 5: ADVANCED STYLE PROMPTING STRATEGIES (v4.5+)
  (Table adapted to list format for plain text)
@@ -1460,28 +1460,28 @@ These tools position Suno AI as an interactive and iterative creation environmen
  * Strategy: Precise Genre Combination
  * Description: Fuse 2-3 genres specifically, indicating their role.
  * Example Positive Prompt: Dark Synthwave with a driving Industrial Techno beat, featuring ethereal female vocal pads and gritty basslines.
- * Example with &quot;Exclude Styles&quot;: Style: Dark Synthwave, Industrial Techno &lt;br&gt; Exclude: guitars, upbeat melodies
- * Example &quot;Prompt Enhancement Helper&quot; (Concept): Initial: Synthwave Industrial. &lt;br&gt; Boosted: Initiate with a brooding Dark Synthwave soundscape... Introduce a relentless Industrial Techno rhythm at 0:30... Layer ethereal female vocal textures...
+ * Example with "Exclude Styles": Style: Dark Synthwave, Industrial Techno <br> Exclude: guitars, upbeat melodies
+ * Example "Prompt Enhancement Helper" (Concept): Initial: Synthwave Industrial. <br> Boosted: Initiate with a brooding Dark Synthwave soundscape... Introduce a relentless Industrial Techno rhythm at 0:30... Layer ethereal female vocal textures...
  * Strategy: Advanced Instrumental Specificity and Textures
  * Description: Detail instruments, timbre, playing technique, specific sound effects.
  * Example Positive Prompt: Introspective Lo-fi Hip Hop, centered around a melancholic felt piano melody, MPC-style boom-bap drums with a loose swing, upright bass, and subtle vinyl crackle and tape hiss throughout.
- * Example with &quot;Exclude Styles&quot;: Style: Lo-fi Hip Hop, felt piano, boom-bap drums &lt;br&gt; Exclude: clean digital sounds, aggressive synths
- * Example &quot;Prompt Enhancement Helper&quot; (Concept): Initial: Lo-fi piano beat. &lt;br&gt; Boosted: Craft an Introspective Lo-fi Hip Hop piece. Core: melancholic felt piano melody... Accompany with MPC-style boom-bap drums... Integrate vinyl crackle...
+ * Example with "Exclude Styles": Style: Lo-fi Hip Hop, felt piano, boom-bap drums <br> Exclude: clean digital sounds, aggressive synths
+ * Example "Prompt Enhancement Helper" (Concept): Initial: Lo-fi piano beat. <br> Boosted: Craft an Introspective Lo-fi Hip Hop piece. Core: melancholic felt piano melody... Accompany with MPC-style boom-bap drums... Integrate vinyl crackle...
  * Strategy: Guiding Progression/Structure via Style Prompt
  * Description: Describe the song's evolution directly in the style prompt.
  * Example Positive Prompt: Epic Orchestral Trailer Music: Starts with a lone, haunting cello... builds with layered strings... Crescendo at 1:00 with powerful brass... fades to a quiet piano resolution.
- * Example with &quot;Exclude Styles&quot;: Style: Orchestral Trailer, building intensity &lt;br&gt; Exclude: electronic elements, comedic sounds
- * Example &quot;Prompt Enhancement Helper&quot; (Concept): Initial: Epic orchestral build. &lt;br&gt; Boosted: This Epic Orchestral Trailer piece begins with solitary cello... Slowly, introduce strings... From 0:45, initiate crescendo... Conclude with decrescendo to piano chord.
+ * Example with "Exclude Styles": Style: Orchestral Trailer, building intensity <br> Exclude: electronic elements, comedic sounds
+ * Example "Prompt Enhancement Helper" (Concept): Initial: Epic orchestral build. <br> Boosted: This Epic Orchestral Trailer piece begins with solitary cello... Slowly, introduce strings... From 0:45, initiate crescendo... Conclude with decrescendo to piano chord.
  * Strategy: Specific Cultural/Temporal References
  * Description: Anchor the style in a specific era or musical tradition.
  * Example Positive Prompt: 1960s Psychedelic Rock, reminiscent of early Pink Floyd, with fuzzed-out guitars, swirling Hammond organ, melodic basslines, and dreamy, reverb-drenched vocals.
- * Example with &quot;Exclude Styles&quot;: Style: 60s Psychedelic Rock, Hammond organ &lt;br&gt; Exclude: modern production, digital synths, heavy metal distortion
- * Example &quot;Prompt Enhancement Helper&quot; (Concept): Initial: 60s psych rock. &lt;br&gt; Boosted: Transport to 1960s Psychedelic Rock. Evoke early Pink Floyd... fuzzed-out guitars... swirling Hammond organ... Vocals dreamy, saturated with vintage spring reverb.
+ * Example with "Exclude Styles": Style: 60s Psychedelic Rock, Hammond organ <br> Exclude: modern production, digital synths, heavy metal distortion
+ * Example "Prompt Enhancement Helper" (Concept): Initial: 60s psych rock. <br> Boosted: Transport to 1960s Psychedelic Rock. Evoke early Pink Floyd... fuzzed-out guitars... swirling Hammond organ... Vocals dreamy, saturated with vintage spring reverb.
  * Strategy: Using Audio Effects as Descriptors
  * Description: Integrate names of audio effects to sculpt the sound. (List of effects in )
  * Example Positive Prompt: Dark Ambient Drone, featuring deep sub-bass, layered synth pads with long delays and vast plate reverb, occasional atonal textures, and a sense of desolate space.
- * Example with &quot;Exclude Styles&quot;: Style: Ambient Drone, delay, reverb &lt;br&gt; Exclude: drums, vocals, traditional melodies
- * Example &quot;Prompt Enhancement Helper&quot; (Concept): Initial: Dark ambient space. &lt;br&gt; Boosted: Generate a Dark Ambient Drone. Foundation: profound sub-bass rumble. Weave synth pads with long delays and expansive plate reverb... Introduce atonal elements...
+ * Example with "Exclude Styles": Style: Ambient Drone, delay, reverb <br> Exclude: drums, vocals, traditional melodies
+ * Example "Prompt Enhancement Helper" (Concept): Initial: Dark ambient space. <br> Boosted: Generate a Dark Ambient Drone. Foundation: profound sub-bass rumble. Weave synth pads with long delays and expansive plate reverb... Introduce atonal elements...
 
 *************************************************************************************************
 *** Part 3: Advanced Techniques and Production Workflows with Suno AI (Premium Account v4.5+) ***
@@ -1489,84 +1489,84 @@ These tools position Suno AI as an interactive and iterative creation environmen
 
 --- 3.1. Creating Long and Coherent Songs (up to 8 minutes with v4.5) ---
 
- - DETAILED USE OF &quot;CONTINUE FROM THIS SONG&quot; / &quot;EXTEND&quot;:
+ - DETAILED USE OF "CONTINUE FROM THIS SONG" / "EXTEND":
  1. Generate the first segment (45s - 2min).
- 2. Select the best clip, click &quot;...&quot; &gt; &quot;Continue from this clip&quot; or &quot;Extend.&quot;
- 3. Maintain stylistic coherence: Leave &quot;Style of Music&quot; empty to continue the previous style. Subtle adjustments possible for evolution.
+ 2. Select the best clip, click "..." > "Continue from this clip" or "Extend."
+ 3. Maintain stylistic coherence: Leave "Style of Music" empty to continue the previous style. Subtle adjustments possible for evolution.
  4. Add new lyrics: Insert lyrics for the next section with structure tags.
  5. Repeat process until desired length/structure.
- 6. Final assembly (&quot;Get Full Song&quot;): Click &quot;...&quot; on last segment &gt; &quot;Get Full Song.&quot;
+ 6. Final assembly ("Get Full Song"): Click "..." on last segment > "Get Full Song."
 
- - V4.5 CAPABILITIES: Songs up to 8 minutes. &quot;Extend&quot; remains useful for fine-tuning, adding sections, exceeding limits.
+ - V4.5 CAPABILITIES: Songs up to 8 minutes. "Extend" remains useful for fine-tuning, adding sections, exceeding limits.
 
  - CONCRETE EXAMPLE: Creating a 3-min song in 2-3 segments.
  - Segment 1 (0:00 - 1:30): Lyrics: [Intro] (instrumental) [Verse 1] ... [Chorus] ... | Style: Upbeat indie pop...
  - Segment 2 (Continuation): Lyrics: [Verse 2] ... [Chorus] ... [Bridge] ... [Outro] ... | Style: (Empty or subtly adjusted).
- - Assembly: &quot;Get Full Song.&quot;
+ - Assembly: "Get Full Song."
 
 --- 3.2. Precision Editing and Refinement ---
 
- - MASTERING &quot;REPLACE SECTIONS&quot;: (Pro/Premier)
- 1. Access: Library or Create &gt; &quot;...&quot; &gt; &quot;Edit&quot; &gt; &quot;Replace Section.&quot;
+ - MASTERING "REPLACE SECTIONS": (Pro/Premier)
+ 1. Access: Library or Create > "..." > "Edit" > "Replace Section."
  2. Select area: Click/drag on waveform/timeline. Corresponding lyrics appear and are editable.
  3. Modify:
  - Lyrics: Edit text.
  - Instrumental: Erase lyrics, insert tag (e.g., [guitar solo], [melodic piano interlude]). Adjust style prompt if needed.
- 4. &quot;Make Same Length as Section&quot; option (if available):
+ 4. "Make Same Length as Section" option (if available):
  - Enabled: New section has same duration.
  - Disabled: More flexibility to extend/shorten (useful for solos).
- 5. Generation: Click &quot;Recreate Section.&quot; Choose best of two versions. Suno creates new &quot;Full Song.&quot;
+ 5. Generation: Click "Recreate Section." Choose best of two versions. Suno creates new "Full Song."
 
  - CONCRETE EXAMPLE: Replace unsatisfactory vocal verse, then add a solo.
  1. Generate initial song. [Verse 2] vocals unsatisfactory.
- 2. &quot;Replace Section&quot; on [Verse 2]. Keep lyrics, add [Verse 2 - more energetic vocals]. Generate.
- 3. On corrected version, &quot;Replace Section&quot; on instrumental part/end of chorus. Write [saxophone solo]. Disable &quot;Make Same Length...&quot;. Generate.
+ 2. "Replace Section" on [Verse 2]. Keep lyrics, add [Verse 2 - more energetic vocals]. Generate.
+ 3. On corrected version, "Replace Section" on instrumental part/end of chorus. Write [saxophone solo]. Disable "Make Same Length...". Generate.
 
 --- 3.3. Reimagining and Customizing Your Creations (v4.5+ Features) --- (Pro/Premier)
 
- - &quot;COVERS&quot;: Reinterpret existing track (Suno creation or upload) in new style, attempting to keep original melody.
- 1. Access: &quot;...&quot; &gt; &quot;Create&quot; &gt; &quot;Cover Song.&quot;
+ - "COVERS": Reinterpret existing track (Suno creation or upload) in new style, attempting to keep original melody.
+ 1. Access: "..." > "Create" > "Cover Song."
  2. Lyrics: Imported automatically if they exist. Keep original lyrics to preserve melody on first attempt.
- 3. Style prompt: Define the new music style. E.g., transform folk ballad into &quot;Uptempo 80s Synthpop with female vocals...&quot;.
+ 3. Style prompt: Define the new music style. E.g., transform folk ballad into "Uptempo 80s Synthpop with female vocals...".
  4. Generate.
 
- - &quot;PERSONAS&quot;: Capture &quot;essence&quot; (voice, style, mood) of a track for reuse.
- 1. Creation: On a liked track, &quot;...&quot; &gt; &quot;Create&quot; &gt; &quot;Make a Persona.&quot;
+ - "PERSONAS": Capture "essence" (voice, style, mood) of a track for reuse.
+ 1. Creation: On a liked track, "..." > "Create" > "Make a Persona."
  2. Management: Name Persona, image/description, public (usable by others, links to your profile) or private.
- 3. Usage: In Custom Mode, &quot;Persona (beta)&quot; section to select saved Persona. New song will adopt characteristics.
+ 3. Usage: In Custom Mode, "Persona (beta)" section to select saved Persona. New song will adopt characteristics.
 
- - COMBINED &quot;COVERS&quot; AND &quot;PERSONAS&quot; WORKFLOW (v4.5+): &quot;Remix voice, style, and structure all-in-one.&quot;
- &quot;Transplant&quot; a Persona (vocal/stylistic identity) onto an existing melodic structure, then stylistically reshape the whole (Cover). &quot;Persona&quot; is a config option in &quot;Remix&quot; feature.
+ - COMBINED "COVERS" AND "PERSONAS" WORKFLOW (v4.5+): "Remix voice, style, and structure all-in-one."
+ "Transplant" a Persona (vocal/stylistic identity) onto an existing melodic structure, then stylistically reshape the whole (Cover). "Persona" is a config option in "Remix" feature.
  - Example (conceptual):
  1. Preparation: Persona A (ethereal voice). Source track B (uploaded piano melody).
- 2. Transformation: On track B, initiate &quot;Cover&quot;/&quot;Remix&quot;.
+ 2. Transformation: On track B, initiate "Cover"/"Remix".
  - Specify Persona A.
- - New style prompt (e.g., &quot;Epic Cinematic Orchestral...&quot;).
+ - New style prompt (e.g., "Epic Cinematic Orchestral...").
  - New lyrics.
  - Generate.
  3. Result: Track B (piano melody) transformed into an epic orchestral piece, sung with Persona A's voice, new lyrics.
 
 --- 3.4. Integrating and Manipulating External Audio ---
 
- - ADVANCED USE OF &quot;UPLOAD AUDIO&quot; (PRO/PREMIER, UP TO 120S):
- 1. Access: &quot;Create&quot; tab &gt; &quot;Upload Audio&quot; button. Import file or record via mic.
+ - ADVANCED USE OF "UPLOAD AUDIO" (PRO/PREMIER, UP TO 120S):
+ 1. Access: "Create" tab > "Upload Audio" button. Import file or record via mic.
  2. Conditions: Agree to ToS (rights to uploaded audio).
  3. Upload duration: 6-60s (free/basic Pro), up to 120s (Pro/Premier).
- 4. Post-upload workflow: Clip appears in library (&quot;Uploaded&quot;). Options:
- - &quot;Extend&quot;: Build around the clip (lyrics, style).
- - &quot;Cover Song&quot;: Reinterpret uploaded clip in new style.
- - &quot;Make Persona&quot;: Capture vocal/instrumental essence of clip.
+ 4. Post-upload workflow: Clip appears in library ("Uploaded"). Options:
+ - "Extend": Build around the clip (lyrics, style).
+ - "Cover Song": Reinterpret uploaded clip in new style.
+ - "Make Persona": Capture vocal/instrumental essence of clip.
 
- - EXPORTING AND USING &quot;STEMS&quot; (SEPARATE VOCAL/INSTRUMENTAL TRACKS): (Pro/Premier)
+ - EXPORTING AND USING "STEMS" (SEPARATE VOCAL/INSTRUMENTAL TRACKS): (Pro/Premier)
  Separates into vocal track (acapella) and global instrumental track.
- 1. Access: &quot;...&quot; &gt; &quot;Create&quot; &gt; &quot;Get Stems.&quot;
+ 1. Access: "..." > "Create" > "Get Stems."
  2. Limitations: No individual instrument tracks (drums, bass, etc.).
- 3. Quality and artifacts: May have &quot;bleed&quot; or artifacts (&quot;shimmer,&quot; &quot;metallization&quot;).
- 4. Finer cleaning/separation: External tools (Moises.ai, Fadr, iZotope RX, Audacity) often needed. Suno's &quot;Remaster V4&quot; on vocal stem can help.
+ 3. Quality and artifacts: May have "bleed" or artifacts ("shimmer," "metallization").
+ 4. Finer cleaning/separation: External tools (Moises.ai, Fadr, iZotope RX, Audacity) often needed. Suno's "Remaster V4" on vocal stem can help.
 
 --- 3.5. Case Studies: Advanced Creations from A to Z (for Premium Subscribers) ---
 
- - EXAMPLE 1: COMPLEX SONG &quot;CYBERPUNK REGGAE&quot;
+ - EXAMPLE 1: COMPLEX SONG "CYBERPUNK REGGAE"
  1. Lyrics (Custom Mode):
  [Intro] (Instrumental for 8 bars)
  [Verse 1 - Male vocals, slightly robotic filter, calm delivery]
@@ -1574,34 +1574,34 @@ These tools position Suno AI as an interactive and iterative creation environmen
  System's hum, a silent guard.
  ... (full lyrics as in your original document) ...
  [Outro] (Instrumental fade out for 8-16 bars)
- 2. Style of Music: Cyberpunk Reggae, futuristic, gritty, synth-heavy, prominent offbeat guitar skank, deep sub-bass, robotic vocal processing on verses, powerful clean vocals on chorus, atmospheric pads, 130 BPM, A minor. Incorporate sound effects like distant sirens and computer glitches subtly. (Use &quot;Prompt Enhancement Helper&quot; if available).
- 3. Generation and Extension: Successive segments with &quot;Extend,&quot; empty style for consistency. &quot;Get Full Song.&quot;
- 4. Refinement: &quot;Replace Sections&quot; if needed. Export Stems for external mixing.
+ 2. Style of Music: Cyberpunk Reggae, futuristic, gritty, synth-heavy, prominent offbeat guitar skank, deep sub-bass, robotic vocal processing on verses, powerful clean vocals on chorus, atmospheric pads, 130 BPM, A minor. Incorporate sound effects like distant sirens and computer glitches subtly. (Use "Prompt Enhancement Helper" if available).
+ 3. Generation and Extension: Successive segments with "Extend," empty style for consistency. "Get Full Song."
+ 4. Refinement: "Replace Sections" if needed. Export Stems for external mixing.
 
  - EXAMPLE 2: POLISHING AN INITIAL GENERATION
  1. Initial generation: Pop song, good chorus melody, weak verse, no bridge.
- 2. Correct verse: &quot;Replace Sections&quot; on weak verse. Rewrite lyrics, add [Verse - more energetic vocals]. Generate.
- 3. Add bridge: &quot;Extend&quot; after 2nd chorus. Lyrics: [Bridge] New lyrics... Style: Calm and melodic bridge section. Generate.
- 4. Improve outro: &quot;Extend&quot; on last section. Lyrics: [Outro] (Instrumental fade out...). Empty style. Generate.
+ 2. Correct verse: "Replace Sections" on weak verse. Rewrite lyrics, add [Verse - more energetic vocals]. Generate.
+ 3. Add bridge: "Extend" after 2nd chorus. Lyrics: [Bridge] New lyrics... Style: Calm and melodic bridge section. Generate.
+ 4. Improve outro: "Extend" on last section. Lyrics: [Outro] (Instrumental fade out...). Empty style. Generate.
  5. Assemble.
 
  - EXAMPLE 3: CREATIVE WORKFLOW WITH UPLOAD, COVERS, PERSONAS (v4.5+)
- 1. Create unique vocal Persona: Record/upload a cappella. &quot;Make Persona&quot; (e.g., &quot;MySoulVoice&quot;).
+ 1. Create unique vocal Persona: Record/upload a cappella. "Make Persona" (e.g., "MySoulVoice").
  2. Prepare instrumental base: Upload simple piano riff.
- 3. Transform &amp; customize: On uploaded piano riff, &quot;Cover Song&quot;/&quot;Remix&quot;.
- - Select Persona &quot;MySoulVoice&quot;.
+ 3. Transform & customize: On uploaded piano riff, "Cover Song"/"Remix".
+ - Select Persona "MySoulVoice".
  - Write full new lyrics.
- - Define new style prompt (e.g., Slow burn R&amp;B ballad...).
+ - Define new style prompt (e.g., Slow burn R&B ballad...).
  - Generate.
- 4. Expected result: Original piano riff melody transformed into R&amp;B ballad, sung by &quot;MySoulVoice&quot; Persona, new lyrics.
- 5. Additional refinement: &quot;Extend,&quot; &quot;Replace Sections,&quot; another &quot;Cover.&quot;
+ 4. Expected result: Original piano riff melody transformed into R&B ballad, sung by "MySoulVoice" Persona, new lyrics.
+ 5. Additional refinement: "Extend," "Replace Sections," another "Cover."
 
 *************************************************************************************************
 *** Conclusion: Pushing the Boundaries of Music Creation with Suno AI ***
 *************************************************************************************************
 
 This guide has explored the advanced capabilities of Suno AI (Premium, v4.5+). From interface mastery to subtle prompting, through complex production workflows, Suno AI is a true creative partner.
-Advanced techniques (meta tags, narrative prompts, &quot;Extend,&quot; &quot;Replace Sections,&quot; &quot;Covers,&quot; &quot;Personas,&quot; &quot;Stems,&quot; &quot;Upload Audio,&quot; &quot;Exclude Styles,&quot; &quot;Prompt Enhancement Helper&quot;) transform the creation process, offering control and personalization.
+Advanced techniques (meta tags, narrative prompts, "Extend," "Replace Sections," "Covers," "Personas," "Stems," "Upload Audio," "Exclude Styles," "Prompt Enhancement Helper") transform the creation process, offering control and personalization.
 Experimentation is key. Suno rewards curiosity and iteration. Premium users are well-positioned for this creative exploration.
 AI-generated music is a constantly evolving field. Suno AI is at the forefront. Staying informed, participating in the community (Discord), and honing your techniques will be essential for continuously pushing your own musical creativity. Suno AI doesn't replace the artist; it offers unprecedentedly powerful tools to bring sonic visions to life.
 
@@ -1839,12 +1839,12 @@ Suno.com - Musical Style Keywords (Verified):
 •sertanejo southern rock
 •dark coptic
 •dreamy house
-•electro-alternative r&amp;b
+•electro-alternative r&b
 •grunge afro-cuban jazz
 •sertanejo emo
 •acoustic blues mariachi
 •afro-cuban jazz
-•alternative r&amp;b griot
+•alternative r&b griot
 •arabic ambient techno
 •soulful ska
 •drumstep soul
@@ -1868,8 +1868,8 @@ Suno.com - Musical Style Keywords (Verified):
 •grunge african folk
 •sertanejo chillstep
 •acoustic blues glitch hop
-•afro trap r&amp;b
-•alternative r&amp;b dembow
+•afro trap r&b
+•alternative r&b dembow
 •arabic afrobeat
 •delta blues house
 •hindi bubblegum dance
@@ -1881,7 +1881,7 @@ Suno.com - Musical Style Keywords (Verified):
 •choral 16-bit
 •crunk goa trance
 •koto alt-pop
-•new orleans alternative r&amp;b
+•new orleans alternative r&b
 •popcorn rap
 •soulful folk
 •dark blues
@@ -1891,7 +1891,7 @@ Suno.com - Musical Style Keywords (Verified):
 •saxophone shoegaze
 •acoustic ambient trance
 •afro trap algorave
-•alternative r&amp;b
+•alternative r&b
 •arabic acid house
 •liquid drum and bass house
 •hindi ambient house
@@ -1920,7 +1920,7 @@ Suno.com - Musical Style Keywords (Verified):
 •hindi alt-country
 •mandarin drum and bass
 •urdu acid jazz
-•hyphy alternative r&amp;b
+•hyphy alternative r&b
 •bengali swamp blues
 •cabaret
 •chillwave swing
@@ -2041,7 +2041,7 @@ Suno.com - Musical Style Keywords (Verified):
 •k-pop acoustic texas blues
 •math rock piano
 •klezmer
-•r&amp;b gospel
+•r&b gospel
 •soulful acid trance
 •dancehall synthwave
 •dreamy acoustic rock
@@ -2314,7 +2314,7 @@ Suno.com - Musical Style Keywords (Verified):
 •psybient new wave
 •rumba
 •dakar new wave
-•disco alternative r&amp;b
+•disco alternative r&b
 •drill sertanejo
 •gospel acid breaks
 •harpischord hip hop
@@ -2347,7 +2347,7 @@ Suno.com - Musical Style Keywords (Verified):
 •fife and drum blues p-funk
 •japanese shoegaze
 •russian cumbia
-•hawaiian r&amp;b
+•hawaiian r&b
 •sitar goa trance
 •barbershop balkan brass band
 •blues rock afropiano
@@ -2411,7 +2411,7 @@ Suno.com - Musical Style Keywords (Verified):
 •norteño wave
 •prog rockabilly
 •rockabilly tango
-•swamp blues r&amp;b
+•swamp blues r&b
 •dembow punk
 •drill bubblegum dance
 •gnawa funk
@@ -2522,7 +2522,7 @@ Suno.com - Musical Style Keywords (Verified):
 •synthpop dark reggaeton
 •drill glitch hop swing
 •harpischord acid jazz
-•sitar alternative r&amp;b
+•sitar alternative r&b
 •synthpop coptic
 •16-bit celtic
 •acoustic chicago blues
@@ -2579,7 +2579,7 @@ Suno.com - Musical Style Keywords (Verified):
   {
     title: "Suno Help Documents (Official Suno Knowledge Base)",
     filename: "suno-help-documents.txt",
-    content: `Suno Help Documents &amp; Their Version Dates
+    content: `Suno Help Documents & Their Version Dates
 (Edited: 06.03.2025)
 
 Making Music:
@@ -2717,7 +2717,7 @@ The Upload window will allow you import a file from your device or record a new 
 
 In this case, we chose My Device and selected a 4-bar drum loop that we created previously
 
-An image was generated based on the loop name, so we've changed the title and generated new album art using the prompt &quot;the challenge of climbing a mountain&quot;
+An image was generated based on the loop name, so we've changed the title and generated new album art using the prompt "the challenge of climbing a mountain"
 
 With the uploaded file, new title, and new album art, we tap Continue and agree to the terms stating that we own the material
 
@@ -2794,7 +2794,7 @@ Do you want to capture the vibe of one of your songs, and use it to make more gr
 With Personas, you can save the essence of a song—its vocals, style, etc., and recall it for new songs whenever you need it!
 Create a Persona:
 Find a song you love, then click the triple-dot More Actions icon
-Choose Create &gt; Make Persona
+Choose Create > Make Persona
 The first message will let you know that Personas are public by default; if you don't want other users seeing your persona, just toggle to private!
 In the Create a Persona menu, you can:
 Name the Persona
@@ -2840,7 +2840,7 @@ Personas: Capture a track’s vibe and carry it into future projects
 
 What is ReMi?
 (Edited 02.03.2025)
-ReMi (pronounced &quot;ray me&quot;) is our latest lyric generating model, available in Beta via Suno's Custom mode on mobile/desktop web browsers.
+ReMi (pronounced "ray me") is our latest lyric generating model, available in Beta via Suno's Custom mode on mobile/desktop web browsers.
 What's with the name? If you've ever heard someone sing a musical scale using Do Re Mi Fa Sol La Ti Do, you've heard of solfège—a system for teaching pitch in western music. Though the origin of how we landed on ReMi remains lore, it makes perfect sense that our lyric model includes this nod to music in the name!
 Is it actually different than before? Yes! You can still choose to generate lyrics with our classic model, but ReMi will give you very different creative results. You may find the lyrics a little edgier, too.
 How do I access ReMi?
@@ -2871,7 +2871,7 @@ Song Radio feature
 
 Song Radio shows other similar songs by the genre tags that you used, and can create a new playlist or queue for you to listen to.
 
-Suno Model Timeline &amp; Information
+Suno Model Timeline & Information
 (Edited 05.08.2025)
 Suno launched music creation via Discord in 2023, moving to direct in suno.com later that year. Here's a quick guide to Suno models:
 
@@ -2915,7 +2915,7 @@ Another way to naturally lengthen your songs is by including instrumental sectio
 
 Feel free to share your track in the┃tech-prompt-talk channel if you’re unsure what may have shortened it—we’re happy to help take a look!
 
-Tips &amp; Tricks for Using the New Model Version 5 &amp; Getting Started
+Tips & Tricks for Using the New Model Version 5 & Getting Started
 
 By DAViD
 9/30/25, 5:27 PM
@@ -2945,7 +2945,7 @@ Inspo (1–4 songs):
 Inspo works best when using between one and four songs. We encourage you to be very selective (up to four) if you’re using playlists with this feature.
 
 Did You Know…
-Drag &amp; Drop Remix/Inspo:
+Drag & Drop Remix/Inspo:
 You can now drag and drop directly into your Create panel from your workspace song list. Select and drag your song—two options will appear:
 Drop here to Remix
 Drop here to use as Inspiration
@@ -2953,7 +2953,7 @@ With Inspiration, you can drag and drop up to four songs as reference.
 New to Studio? When opening Suno Studio, you’ll see a Learn button in the top right to guide you through first-step practices.
 Feedback: suno.com/feedback is our preferred method for surfacing bugs, feature requests, and any other feedback. Reach out as often as you like—we’d love to hear from you!
 
-We’ll keep sharing more helpful tips &amp; tricks to help you make the most of your experience using Suno.
+We’ll keep sharing more helpful tips & tricks to help you make the most of your experience using Suno.
 
 Hope you have a great day making awesome jams!
 
@@ -3013,7 +3013,7 @@ Hey @everyone! We just launched Suno Radio—a 24/7 live station made entirely f
 
 Tune in now → https://suno.com/live-radio
 
-Artist Profiles &amp; Blocking Update
+Artist Profiles & Blocking Update
 (Edited 07.01.2025)
 
 Artist Profiles are now available for suno.com users!
@@ -3047,7 +3047,7 @@ How to Use: Creative Sliders
 (Edited 06.03.2025)
 Want to add some flavor to your tracks? Try Creative Sliders while making music in Custom mode:
 
-Weirdness goes from Safe to Chaos, where 50% is the &quot;normal&quot; expected result.
+Weirdness goes from Safe to Chaos, where 50% is the "normal" expected result.
 Style Influence lets you choose how close you stay to your style input from Loose to Strong.
 
 If you're using an Audio Upload, you'll also get a third slider for Audio Influence!
@@ -3112,14 +3112,14 @@ Next, choose Extract Stems and Suno will break out all of the sounds in the song
 
 Here's an example of the finished process, where you can Download any individual stem, Download All, Regenerate, or listen to either version, including the ability to solo or mute any stem during playback:
 
-Remix &amp; Attribution
+Remix & Attribution
 
 Remix FAQ's
 (Edited 05.22.2025)
 What is a Remix?
 In Suno, the term Remix encompasses four workflows: Cover, Extend, Reuse, and Speed. For example, if another creator has Remix enabled for their track, you can make your own Cover version, and attribution to the original displayed alongside your new track!
 Can I control which songs from my library can be Remixed?
-Of course! You can enable or disable Remix on any of your songs at any time! Go to More Actions (...), then find Visibility &amp; Permissions and use the toggle next to Allow Remixes
+Of course! You can enable or disable Remix on any of your songs at any time! Go to More Actions (...), then find Visibility & Permissions and use the toggle next to Allow Remixes
 What happens if someone uses my song?
 No matter how many times your song is Remixed, each version will lead back to your original. When listening to someone else's version, there's a visual that is clickable back to your original work. If someone covers their version, your original work can still be traced back to. Additionally, you'll be able to view all of the remixes of your song in the right sidebar!
 Who owns the Remixed version of my song?
@@ -3186,7 +3186,7 @@ What's new in V4.5
 The model, version 4.5, was officially launched to Pro and Premier users on May 1, 2025. 
 
 In this released version, you'll get:
-Expanded genres &amp; smarter mashups:
+Expanded genres & smarter mashups:
 Way more genre options—and v4.5 understands them more accurately than ever. Blends like midwest emo + neosoul or EDM + folk come together seamlessly.
 Enhanced voices:
 Vocals now hit harder—with more depth, emotion, and range. From intimate whispers to full-on power hooks, v4.5 delivers with feeling.
@@ -3229,9 +3229,9 @@ Create in V4.5: Detailed Style Instructions
 (Edited 05.03.2025)
 One of the many benefits of the new 4.5 model is the ability to provide more detailed style instructions. In previous models, you would want to prioritize certain genre and style details, but your instructions can now include a more conversational prompt.
 
-Before, you might get best results using something like: &quot;deep house, emotional, melodic&quot;
+Before, you might get best results using something like: "deep house, emotional, melodic"
 
-Now, you can write something like: &quot;Create a melodic, emotional deep house song with organic textures and hypnotic rhythms, Begin with soft ambient layers, natural sounds, and a deep, steady groove, Build gradually with flowing melodic synths, warm basslines, and intricate, subtle percussion&quot;
+Now, you can write something like: "Create a melodic, emotional deep house song with organic textures and hypnotic rhythms, Begin with soft ambient layers, natural sounds, and a deep, steady groove, Build gradually with flowing melodic synths, warm basslines, and intricate, subtle percussion"
 
 Version 4.5+
 
@@ -3271,7 +3271,7 @@ On a valid song, click the (...) More Actions menu
 Select Add Vocals from the remix dropdown menu
 Input your lyrics and click Create
 Note: This beta feature is currently available exclusively to Pro and Premier users.
-Tips &amp; Tricks:
+Tips & Tricks:
 Experiment with adjusting the ‘Audio Strength’ slider in advanced options—it will determine how much the new song adheres to the old instrumental.
 For best results, make the text in the style box describe the instrumental+vocal you want to hear out the other side. This might involve describing the existing instrumental as best you can.
 
@@ -3297,7 +3297,7 @@ Choose a playlist containing at least one of your previously created songs.
 From Any Playlist:
 Find the Inspire button positioned at the top of any playlist.
 
-Tips &amp; Tricks
+Tips & Tricks
 
 For the most control over the generation, stick to short playlists of 3-5 songs.
 
@@ -3314,7 +3314,7 @@ Adaptive Creative Intelligence:
 The system learns your style preferences and adjusts in real-time, offering suggestions that align with your creative vision while pushing boundaries when you want to explore.
 Streamlined Creative Workflow: 
 Redesigned interface eliminates friction between idea and execution. Complex operations now happen with single actions, making professional production accessible to creators at every level.
-Persistent Voice &amp; Instrument Memory: 
+Persistent Voice & Instrument Memory: 
 Characters and instrumental signatures remain consistent throughout your project. Build layered arrangements where each element maintains its unique identity across multiple generations.
 Professional Control Suite: 
 Access granular parameters for tempo, key, dynamics, and arrangement without overwhelming complexity. Fine-tune every aspect or let v5 handle the technical details.
@@ -3456,7 +3456,7 @@ To adjust track volumes in Studio, use the faders:
 Click and drag the fader slider left to decrease volume
 Click and drag right to increase volume
 
-As you adjust the fader, you'll see numbers followed by &quot;dB&quot; (decibels). Decibels are the standard unit for measuring sound levels in audio production. Each adjustment changes the relative loudness of that track within your mix.
+As you adjust the fader, you'll see numbers followed by "dB" (decibels). Decibels are the standard unit for measuring sound levels in audio production. Each adjustment changes the relative loudness of that track within your mix.
 
 This gives you precise control over how each element sits in your final mix, allowing you to highlight vocals, bring drums forward, or create the perfect balance for your song.
 
@@ -3495,7 +3495,7 @@ Checking individual tracks for issues or unwanted noise
 Fine-tuning EQ or effects on a single instrument
 Troubleshooting problems in your mix
 
-To utilize the Solo button, simply click on the letter &quot;S&quot; (as in Solo) below the Mute/Speaker icon to Solo and isolate that track from the rest of the Mix.
+To utilize the Solo button, simply click on the letter "S" (as in Solo) below the Mute/Speaker icon to Solo and isolate that track from the rest of the Mix.
 
 Editing in Studio
 (Edited 09.2025)
@@ -3614,8 +3614,8 @@ Android Create: Simple Mode
 Making music in Suno is as easy as entering a simple text prompt:
 Tap the round Create button at the bottom center of the homepage
 Type what you want to hear!
-Example: &quot;A rap song about flying dinosaurs&quot; will automatically generate lyrics and follow the style
-Example: Toggle Instrumental and enter a style like &quot;an ethereal electro hypnotic instrumental with sweeping pads&quot;
+Example: "A rap song about flying dinosaurs" will automatically generate lyrics and follow the style
+Example: Toggle Instrumental and enter a style like "an ethereal electro hypnotic instrumental with sweeping pads"
 Tap Create to generate two versions of your song. These will appear in your Library, and a message will appear when your songs are ready to play!
 
 Android Create: Custom Mode
@@ -3697,7 +3697,7 @@ Pro Tip: As with any time you monetize your songs, you must be the exclusive rig
 
 Does Suno own the music I make?
 (Edited 05.03.2025)
-We know that ownership of your material is important, and it's helpful to know exactly where you stand before you take the next steps with your songs! The easiest way to know would be to ask yourself &quot;was I subscribed when I made the song?&quot;
+We know that ownership of your material is important, and it's helpful to know exactly where you stand before you take the next steps with your songs! The easiest way to know would be to ask yourself "was I subscribed when I made the song?"
 If you were subscribed with a Pro or Premier plan when the song was created, you are considered the owner of the song. You also retain the rights to commercial use for the song, even if you end your subscription.
 If you are using the free version of Suno (our Basic tier), we retain ownership of the songs you generate, but you are allowed to use those songs for non-commercial purposes, subject to your compliance with Suno’s Terms of Service.
 It might not be the most thrilling to read, but you'll almost always find the answers you need in the Terms of Service. If there's something that isn't covered there, or here in this Help Center, give our team a shout at support@suno.com
@@ -3824,21 +3824,21 @@ By Team Suno
 Blog Post: Introducing v4.5
 
 More expressive music, greater variety and accuracy in genres, and richer vocals.
- HYPERLINK &quot;https://suno.com/blog?tag=announcements&quot; 
+ HYPERLINK "https://suno.com/blog?tag=announcements" 
 To make your own music is to transform inspiration into reality—bringing to life what your mind has always heard. It's crafting how your song should feel, sound, and unfold, from genre to voice to melody. That moment when your musical ideas become sound is magic.This magic is now more accessible than ever with v4.5, our newest and most expressive model.v4.5 levels up creativity with more dynamic music, greater variety and accuracy in genres, and richer vocals.The experience is more intuitive, with creations that better match your vision. You can now use evocative descriptions while creating songs, and for more inspiration, you can use the new prompt enhancement helper to help transform your genre ideas into detailed instructions.With v4.5, we're also releasing tools to help you better express yourself: mix and match features like Personas, Covers, and Extend, make your favorite Covers longer, and much more.New model, new creativity unlocked. Try v4.5 and listen to your mind's music.
 
 What's New in v4.5?
-Expanded genres &amp; genre mashups
-Genre options have expanded significantly, and v4.5 follows genres more closely than ever. Try “punk rock,” “jazz house,” or &quot;gregorian chant&quot; and experience the difference. Genre combinations also work better. Combining styles like midwest emo with neosoul or EDM with folk creates more cohesive and creative music.
+Expanded genres & genre mashups
+Genre options have expanded significantly, and v4.5 follows genres more closely than ever. Try “punk rock,” “jazz house,” or "gregorian chant" and experience the difference. Genre combinations also work better. Combining styles like midwest emo with neosoul or EDM with folk creates more cohesive and creative music.
 Enhanced voices
 Vocals now have enhanced range and emotional depth. Create everything from delicate, intimate performances to powerful deliveries with vibrato.
 More complex sounds
-v4.5 captures subtle musical elements that add depth—from natural tone shifts to instrument layering to fine sound details. Descriptions like &quot;uplifting nostalgic tones,&quot; &quot;leaf textures,&quot; or “melodic whistling” can now directly shape your music.
+v4.5 captures subtle musical elements that add depth—from natural tone shifts to instrument layering to fine sound details. Descriptions like "uplifting nostalgic tones," "leaf textures," or “melodic whistling” can now directly shape your music.
 Smarter prompt interpretations 
 v4.5 better understands and translates your descriptions: capturing the details, moods, and instruments you specify. Now, both emotional nuances and technical music elements are better reflected in your song.
 Prompt enhancement helper 
 Make the most of v4.5’s new complexity with the prompt enhancement helper. See your genre ideas evolve into rich, detailed style descriptions that you can use as-is or tweak to your liking.
-Upgraded cover &amp; personas
+Upgraded cover & personas
 Covers and Personas have received major enhancements. Covering songs should keep more melodic details. Genre switching has also been improved—turn your favorite rock song into a house remix to hear the transformation.
 Combine covers and personas
 Use Covers and Personas together to remix voice, style, and structure all at once. Together, they unlock infinite creative possibilities.
@@ -3878,20 +3878,20 @@ Suno Terms of Service
 (Edited 06.30.2024)
 
 Acceptance of These Terms of Service
-Suno Inc. (&quot;Suno,&quot; &quot;we,&quot; &quot;us,&quot; or &quot;our&quot;) provides our services (described below) and related content to you through our website(s) located at https://suno.com/ (the &quot;Site&quot;), through any third-party social platforms such as Discord, and through our mobile applications and related technologies (&quot;Mobile Apps&quot;, and collectively, such Mobile Apps and the Site, including any content, tools, features, functionality and technology offered on or through our Site or Mobile Apps, the &quot;Service&quot;). All access and use of the Service is subject to the terms and conditions contained in these Terms of Service (as amended from time to time, these &quot;Terms of Service&quot;). By accessing, browsing, or otherwise using the Site, Mobile Apps, or any other aspect of the Service, you acknowledge that you have read, understood, and agree to be bound by these Terms of Service. If you do not accept the terms and conditions of these Terms of Service, you will not access, browse, or otherwise use the Service.
+Suno Inc. ("Suno," "we," "us," or "our") provides our services (described below) and related content to you through our website(s) located at https://suno.com/ (the "Site"), through any third-party social platforms such as Discord, and through our mobile applications and related technologies ("Mobile Apps", and collectively, such Mobile Apps and the Site, including any content, tools, features, functionality and technology offered on or through our Site or Mobile Apps, the "Service"). All access and use of the Service is subject to the terms and conditions contained in these Terms of Service (as amended from time to time, these "Terms of Service"). By accessing, browsing, or otherwise using the Site, Mobile Apps, or any other aspect of the Service, you acknowledge that you have read, understood, and agree to be bound by these Terms of Service. If you do not accept the terms and conditions of these Terms of Service, you will not access, browse, or otherwise use the Service.
 
-We reserve the right, at our sole discretion, to change or modify portions of these Terms of Service at any time. If we do this, we will post the changes on this page and will indicate at the top of this page the date these Terms of Service were last revised. You may read a current, effective copy of these Terms of Service by visiting the &quot;Terms of Service&quot; link on the Site. We will also notify you of any material changes, either through the Service user interface, a pop-up notice, email, or through other reasonable means. Your continued use of the Service after the date any such changes become effective constitutes your acceptance of the new Terms of Service. You should periodically visit this page to review the current Terms of Service so you are aware of any revisions. If you do not agree to abide by these or any future Terms of Service, you will not access, browse, or use (or continue to access, browse, or use) the Service.
+We reserve the right, at our sole discretion, to change or modify portions of these Terms of Service at any time. If we do this, we will post the changes on this page and will indicate at the top of this page the date these Terms of Service were last revised. You may read a current, effective copy of these Terms of Service by visiting the "Terms of Service" link on the Site. We will also notify you of any material changes, either through the Service user interface, a pop-up notice, email, or through other reasonable means. Your continued use of the Service after the date any such changes become effective constitutes your acceptance of the new Terms of Service. You should periodically visit this page to review the current Terms of Service so you are aware of any revisions. If you do not agree to abide by these or any future Terms of Service, you will not access, browse, or use (or continue to access, browse, or use) the Service.
 
 PLEASE READ THESE TERMS OF SERVICE CAREFULLY, AS THEY CONTAIN AN AGREEMENT TO ARBITRATE AND OTHER IMPORTANT INFORMATION REGARDING YOUR LEGAL RIGHTS, REMEDIES, AND OBLIGATIONS. THE AGREEMENT TO ARBITRATE REQUIRES (WITH LIMITED EXCEPTION) THAT YOU SUBMIT CLAIMS YOU HAVE AGAINST US TO BINDING AND FINAL ARBITRATION, AND FURTHER (1) YOU WILL ONLY BE PERMITTED TO PURSUE CLAIMS AGAINST SUNO ON AN INDIVIDUAL BASIS, NOT AS A PLAINTIFF OR CLASS MEMBER IN ANY CLASS OR REPRESENTATIVE ACTION OR PROCEEDING, (2) YOU WILL ONLY BE PERMITTED TO SEEK RELIEF (INCLUDING MONETARY, INJUNCTIVE, AND DECLARATORY RELIEF) ON AN INDIVIDUAL BASIS, AND (3) YOU MAY NOT BE ABLE TO HAVE ANY CLAIMS YOU HAVE AGAINST US RESOLVED BY A JURY OR IN A COURT OF LAW.
 
-Your Privacy: At Suno, we respect the privacy of our users. For more information please see our Privacy Policy, located at https://www.suno.ai/privacy (the &quot;Privacy Policy&quot;). By using the Service, you consent to our collection, use and disclosure of personal data and other data as outlined therein.
+Your Privacy: At Suno, we respect the privacy of our users. For more information please see our Privacy Policy, located at https://www.suno.ai/privacy (the "Privacy Policy"). By using the Service, you consent to our collection, use and disclosure of personal data and other data as outlined therein.
 
 Additional Terms: In addition, when using certain features through the Service, you will be subject to any additional terms applicable to such features that may be posted on or within the Service from time to time. All such terms are hereby incorporated by reference into these Terms of Service.
 
 Access and Use of the Service
-Service Description: The Service is designed to process input data, information, and content that you provide in the form of code, video, images, information, data, text, software, music, sound and other audio, photographs, graphics, messages, and other materials and mediums (collectively referred to as the &quot;Submissions&quot;) and generate and return audio and visual output based on those Submissions (&quot;Output&quot;, and together with the Submissions, &quot;Content&quot;). The Service may include a public forum where Content can be shared in a productive environment with other users.
+Service Description: The Service is designed to process input data, information, and content that you provide in the form of code, video, images, information, data, text, software, music, sound and other audio, photographs, graphics, messages, and other materials and mediums (collectively referred to as the "Submissions") and generate and return audio and visual output based on those Submissions ("Output", and together with the Submissions, "Content"). The Service may include a public forum where Content can be shared in a productive environment with other users.
 
-It is very important that you only upload, post, publish, or display (hereinafter, &quot;upload(ing)&quot;) Submissions that you have rights to use and provide hereunder. By uploading any Submission, you represent and warrant that:
+It is very important that you only upload, post, publish, or display (hereinafter, "upload(ing)") Submissions that you have rights to use and provide hereunder. By uploading any Submission, you represent and warrant that:
 
 you have, or have obtained, all rights, licenses, consents, permissions, power and/or authority necessary to submit and use (and allow us to use) such Submission in connection with the Service, including for the purpose of generating your Output.
 your Submissions and the use thereof by the Service, including to generate Output, will not violate any law or any third party’s rights, terms and conditions associated with such Submission, and
@@ -3907,7 +3907,7 @@ General Practices Regarding Use and Storage: You acknowledge that Suno may estab
 Conditions of Access and Use
 User Conduct: You are solely responsible for any use of the Service and all Submissions that you make available to Suno, including by uploading Submissions via the Service or by emailing or otherwise making available Submissions to other users of the Service, and for any Outputs that you generate via the Service. You assume all risk associated with Submissions, including the transmission thereof, and you have sole responsibility for the accuracy, quality, legality and appropriateness of Submissions. The posting of Content on the Service by users does not indicate any approval or endorsement by Suno of such Content. Suno is not responsible for, and disclaims, any and all liability in connection with Content or any act of accessing, browsing, contributing to or otherwise using the Service. In no event will you use the Output to compete with Suno, including to create a competing product or service. The list below provides examples of the kinds of Submissions or uses that are illegal or prohibited by Suno. Suno reserves the right to investigate and take appropriate legal action against anyone who, in Suno's sole discretion, violates this provision, including removing the offending content from the Service, suspending or terminating the account of such violators, and reporting the violator to law enforcement authorities. You agree to not use the Service to:
 
-submit, upload, transmit or otherwise make available any Submissions or direct the Services to generate any Output that (i) infringes any intellectual property or other proprietary rights of any party; (ii) you do not have a right to upload and use under any law or under contractual or fiduciary relationships; (iii) contains software viruses or any other computer code, files or programs designed to interrupt, destroy, or limit the functionality of any computer software or hardware or telecommunications equipment; (iv) poses or creates a privacy or security risk to any person; (v) constitutes unsolicited or unauthorized advertising, promotional materials, commercial activities and/or sales, &quot;junk mail,&quot; &quot;spam,&quot; &quot;chain letters,&quot; &quot;pyramid schemes,&quot; &quot;contests,&quot; &quot;sweepstakes,&quot; or any other form of solicitation; (vi) is (or is used for or in connection with any purpose, initiative, activity, product or service that is) unlawful, harmful, threatening, abusive, harassing, tortious, excessively violent, defamatory, vulgar, obscene, pornographic, libelous, invasive of another's privacy, hateful, discriminatory, or otherwise objectionable; or (vii) in the sole judgment of Suno, is objectionable or which restricts or inhibits any other person from using or enjoying the Service, or which may expose Suno or its users to any harm or liability of any type;
+submit, upload, transmit or otherwise make available any Submissions or direct the Services to generate any Output that (i) infringes any intellectual property or other proprietary rights of any party; (ii) you do not have a right to upload and use under any law or under contractual or fiduciary relationships; (iii) contains software viruses or any other computer code, files or programs designed to interrupt, destroy, or limit the functionality of any computer software or hardware or telecommunications equipment; (iv) poses or creates a privacy or security risk to any person; (v) constitutes unsolicited or unauthorized advertising, promotional materials, commercial activities and/or sales, "junk mail," "spam," "chain letters," "pyramid schemes," "contests," "sweepstakes," or any other form of solicitation; (vi) is (or is used for or in connection with any purpose, initiative, activity, product or service that is) unlawful, harmful, threatening, abusive, harassing, tortious, excessively violent, defamatory, vulgar, obscene, pornographic, libelous, invasive of another's privacy, hateful, discriminatory, or otherwise objectionable; or (vii) in the sole judgment of Suno, is objectionable or which restricts or inhibits any other person from using or enjoying the Service, or which may expose Suno or its users to any harm or liability of any type;
 
 interfere with or disrupt the Service or servers or networks connected to the Service, or disobey any requirements, procedures, policies, or regulations of networks connected to the Service;
 
@@ -3941,7 +3941,7 @@ Subscription Renewals and Cancellations: You agree that if you purchase a subscr
 
 Free Trial: You can sign up for a trail for the paid portion of the Service and your trial period starts on the day you sign up for the trial and lasts for the duration indicated on your free trial confirmation email (or if not specified, then 7 days). If you are on a trial, you may cancel at any time until the last day of your trial by either cancelling your trial within the account interface of the Site at https://app.suno.ai/account or by telling us via email at billing@suno.ai that you want to cancel your subscription. If you do not cancel your trial at the end of your free trial period, and we have notified you that your account will be converted to a paid subscription at the end of the free trial period, you authorize us to charge your credit card or other designated billing method for continued use of the paid Service. You may, however, then cancel your subscription through the methods described above. If you cancel your trial account or decide not to purchase a paid version of the Service at the end of your trial period, your content or data associated with your trial account may no longer be available to you, and Suno may delete or remove any such content or data.
 
-Payment Processing: Notwithstanding any amounts owed to Suno hereunder, SUNO DOES NOT PROCESS PAYMENT FOR ANY SERVICES. To facilitate payment for the Service via bank account, credit card, or debit card, we use Stripe, Inc. and its affiliates (&quot;Stripe&quot;), a third-party payment processor. These payment processing services are provided by Stripe and are subject to the Stripe terms and conditions and other policies available at https://stripe.com/legal and Stripe's Global Privacy Policy available at https://stripe.com/privacy (collectively, the &quot;Stripe Agreements&quot;). By agreeing to these Terms of Service, users that use the payment functions of the Service also agree to be bound by the Stripe Agreements, as the same may be modified by Stripe from time to time. You hereby authorize Stripe to store and continue billing your specified payment method even after such payment method has expired, to avoid interruptions in payment for your use of the Service. Please contact Stripe for more information. Suno assumes no liability or responsibility for any payments you make through the Service.
+Payment Processing: Notwithstanding any amounts owed to Suno hereunder, SUNO DOES NOT PROCESS PAYMENT FOR ANY SERVICES. To facilitate payment for the Service via bank account, credit card, or debit card, we use Stripe, Inc. and its affiliates ("Stripe"), a third-party payment processor. These payment processing services are provided by Stripe and are subject to the Stripe terms and conditions and other policies available at https://stripe.com/legal and Stripe's Global Privacy Policy available at https://stripe.com/privacy (collectively, the "Stripe Agreements"). By agreeing to these Terms of Service, users that use the payment functions of the Service also agree to be bound by the Stripe Agreements, as the same may be modified by Stripe from time to time. You hereby authorize Stripe to store and continue billing your specified payment method even after such payment method has expired, to avoid interruptions in payment for your use of the Service. Please contact Stripe for more information. Suno assumes no liability or responsibility for any payments you make through the Service.
 
 Refunds and Cancellations: Payments made by you hereunder are final and non-refundable, unless otherwise determined by Suno.
 
@@ -3952,18 +3952,18 @@ Use of the Mobile App: You are responsible for providing the mobile device, wire
 Mobile Software from the Apple App Store: The following terms and conditions apply to you only if you are using the Mobile App from the Apple Inc.’s (“Apple”) App Store. To the extent the other terms and conditions of these Terms of Service are less restrictive than, or otherwise conflict with, the terms and conditions of this paragraph, the more restrictive or conflicting terms and conditions in this paragraph apply, but solely with respect to your use of the Mobile App from the Apple App Store. You acknowledge and agree that these Terms of Service are solely between you and Suno, not Apple, and that Apple has no responsibility for the Mobile App or content thereof. Your use of the Mobile App must comply with the App Store’s applicable terms of use. You acknowledge that Apple has no obligation whatsoever to furnish any maintenance and support services with respect to the Mobile App. In the event of any failure of the Mobile App to conform to any applicable warranty, you may notify Apple, and Apple will refund the purchase price, if any, for the Mobile App to you. To the maximum extent permitted by applicable law, Apple will have no other warranty obligation whatsoever with respect to the Mobile App, and any other claims, losses, liabilities, damages, costs or expenses attributable to any failure to conform to any warranty will be solely governed by these Terms of Service. You and Suno acknowledge that Apple is not responsible for addressing any claims of yours or any third party relating to the Mobile App or your possession and/or use of the Mobile App, including, but not limited to: (a) product liability claims, (b) any claim that the Mobile App fails to conform to any applicable legal or regulatory requirement, and (c) claims arising under consumer protection or similar legislation. You and Suno acknowledge that, in the event of any third party claim that the Mobile App or your possession and use of that Mobile App infringes that third party’s intellectual property rights, Suno, not Apple, will be solely responsible for the investigation, defense, settlement and discharge of any such intellectual property infringement claim to the extent required by these Terms of Service. You must comply with applicable third party terms of agreement when using the Mobile App. You and Suno acknowledge and agree that Apple, and Apple’s subsidiaries, are third party beneficiaries of these Terms of Service as they relate to your use of the Mobile App, and that, upon your acceptance of these Terms of Service, Apple will have the right (and will be deemed to have accepted the right) to enforce these Terms of Service against you as a third party beneficiary thereof.
 
 Software
-Ownership; Restrictions: The technology and software underlying the Service or distributed in connection therewith are the property of Suno, its affiliates, and its licensors (the &quot;Software&quot;). You agree not to copy, modify, create a derivative work of, reverse engineer, reverse assemble, or otherwise attempt to discover any source code, sell, assign, sublicense, or otherwise transfer any right in the Software. Any rights not expressly granted herein are reserved by Suno.
+Ownership; Restrictions: The technology and software underlying the Service or distributed in connection therewith are the property of Suno, its affiliates, and its licensors (the "Software"). You agree not to copy, modify, create a derivative work of, reverse engineer, reverse assemble, or otherwise attempt to discover any source code, sell, assign, sublicense, or otherwise transfer any right in the Software. Any rights not expressly granted herein are reserved by Suno.
 
 Special Notice for International Use; Export Controls: Suno is headquartered in the United States. Whether inside or outside of the United States, you are solely responsible for ensuring compliance with the laws of your specific jurisdiction. Software available in connection with the Service and the transmission of applicable data, if any, is subject to United States export controls. No Software may be downloaded from the Service or otherwise exported or re-exported in violation of U.S. export laws. Downloading, accessing or using the Software or the Service is at your sole risk.
 
 Intellectual Property Rights
-Service Content: You acknowledge and agree that the Service may contain content or features (&quot;Service Content&quot;) that are protected by copyright, patent, trademark, trade secret, or other proprietary rights and laws. Except as expressly authorized by Suno or otherwise under these Terms of Service, you agree not to modify, copy, frame, scrape, rent, lease, loan, sell, distribute, or create derivative works based on the Service or the Service Content, in whole or in part, except that the foregoing does not apply to Content that you upload to or make available through the Service in accordance with these Terms of Service. Any use of the Service or the Service Content other than as specifically authorized herein is strictly prohibited.
+Service Content: You acknowledge and agree that the Service may contain content or features ("Service Content") that are protected by copyright, patent, trademark, trade secret, or other proprietary rights and laws. Except as expressly authorized by Suno or otherwise under these Terms of Service, you agree not to modify, copy, frame, scrape, rent, lease, loan, sell, distribute, or create derivative works based on the Service or the Service Content, in whole or in part, except that the foregoing does not apply to Content that you upload to or make available through the Service in accordance with these Terms of Service. Any use of the Service or the Service Content other than as specifically authorized herein is strictly prohibited.
 
-Trademarks: The Suno name and logos are trademarks and service marks of Suno (collectively the &quot;Suno Trademarks&quot;). Other company, product, and service names and logos used and displayed via the Service may be trademarks or service marks of their respective owners who may or may not endorse or be affiliated with or connected to Suno. Nothing in these Terms of Service or the Service should be construed as granting, by implication, estoppel, or otherwise, any license or right to use any of Suno Trademarks displayed on the Service, without our prior written permission in each instance. All goodwill generated from the use of Suno Trademarks will inure to our exclusive benefit.
+Trademarks: The Suno name and logos are trademarks and service marks of Suno (collectively the "Suno Trademarks"). Other company, product, and service names and logos used and displayed via the Service may be trademarks or service marks of their respective owners who may or may not endorse or be affiliated with or connected to Suno. Nothing in these Terms of Service or the Service should be construed as granting, by implication, estoppel, or otherwise, any license or right to use any of Suno Trademarks displayed on the Service, without our prior written permission in each instance. All goodwill generated from the use of Suno Trademarks will inure to our exclusive benefit.
 
 Third-Party Material: Under no circumstances will Suno be liable in any way for any content or materials of any third parties (including users), including for any errors or omissions in any content, or for any loss or damage of any kind incurred as a result of the use of any such content. You acknowledge that Suno does not pre-screen content, but that Suno and its designees will have the right (but not the obligation) in their sole discretion to refuse or remove any content that is available via the Service. Without limiting the foregoing, Suno and its designees will have the right to remove any content that violates these Terms of Service or is deemed by Suno, in its sole discretion, to be otherwise objectionable. You agree that you must evaluate, and bear all risks associated with, the use of any content, including any reliance on the accuracy, completeness, or usefulness of such content.
 
-Content: You represent and warrant that you own all right, title and interest in and to Submissions, including all copyrights and rights of publicity contained therein, and that you possess all necessary rights or have obtained all consents necessary to grant Suno the rights and licenses herein. By using the Service or otherwise transmitting Submissions to us, you grant to Suno and our affiliates, successors, assigns, and designees a worldwide, non-exclusive, fully paid-up, sublicensable (directly and indirectly through multiple tiers), assignable, royalty-free, perpetual, irrevocable right and license to use, reproduce, store, modify, distribute, create derivative works based on, perform, display, communicate, transmit and otherwise make available any and all Content (in whole or in part) in any media now known or hereafter developed, in connection with the provision, use, monetization, promotion, marketing, and improvement of our products and services, including the Service and the artificial intelligence and machine learning models related to the Service. For the avoidance of doubt, this license authorizes us to make your Content available to and sublicense Content to other users of the Service as necessary to provide the Service, and you further grant to Suno the worldwide, fully paid-up, sublicensable, assignable, perpetual and irrevocable right to identify to the public (both on and off the Service) that Output (or any of it) was generated via the Service. Such additional uses by Suno and other users of the Service is made without compensation to you or any other provider of the Submissions with respect to the Content, as the use of the Service by you is hereby agreed as being sufficient compensation for the Content and grant of rights herein. Furthermore, and for the avoidance of doubt, you irrevocably waive any and all so-called &quot;moral rights&quot; or &quot;droit moral&quot; that may exist in or in connection with the Content. You acknowledge that to the extent that you include personally identifiable information in the Submissions, we may republish such information. Although Suno has no obligation to monitor the Content, you acknowledge and agree that we may do one or all of the following: (i) monitor the Content; (ii) alter, edit, or remove any Content in whole or in part; or (iii) disclose any Content.
+Content: You represent and warrant that you own all right, title and interest in and to Submissions, including all copyrights and rights of publicity contained therein, and that you possess all necessary rights or have obtained all consents necessary to grant Suno the rights and licenses herein. By using the Service or otherwise transmitting Submissions to us, you grant to Suno and our affiliates, successors, assigns, and designees a worldwide, non-exclusive, fully paid-up, sublicensable (directly and indirectly through multiple tiers), assignable, royalty-free, perpetual, irrevocable right and license to use, reproduce, store, modify, distribute, create derivative works based on, perform, display, communicate, transmit and otherwise make available any and all Content (in whole or in part) in any media now known or hereafter developed, in connection with the provision, use, monetization, promotion, marketing, and improvement of our products and services, including the Service and the artificial intelligence and machine learning models related to the Service. For the avoidance of doubt, this license authorizes us to make your Content available to and sublicense Content to other users of the Service as necessary to provide the Service, and you further grant to Suno the worldwide, fully paid-up, sublicensable, assignable, perpetual and irrevocable right to identify to the public (both on and off the Service) that Output (or any of it) was generated via the Service. Such additional uses by Suno and other users of the Service is made without compensation to you or any other provider of the Submissions with respect to the Content, as the use of the Service by you is hereby agreed as being sufficient compensation for the Content and grant of rights herein. Furthermore, and for the avoidance of doubt, you irrevocably waive any and all so-called "moral rights" or "droit moral" that may exist in or in connection with the Content. You acknowledge that to the extent that you include personally identifiable information in the Submissions, we may republish such information. Although Suno has no obligation to monitor the Content, you acknowledge and agree that we may do one or all of the following: (i) monitor the Content; (ii) alter, edit, or remove any Content in whole or in part; or (iii) disclose any Content.
 
 Subject to your compliance with these Terms of Service , if you are a user who has subscribed to the Pro or Premier paid tier of the Service, Suno hereby assigns to you all of its right, title and interest in and to any Output owned by Suno and generated from Submissions made by you through the Service during the term of your paid-tier subscription. However, due to the nature of machine learning, Suno makes no representation or warranty to you that any copyright will vest in any Output.
 
@@ -3975,15 +3975,15 @@ For the avoidance of doubt, Output may be publicly available in a third party ap
 
 Due to the nature of machine learning, Output may not be unique across users and the Service may generate the same or similar output for a third party. Other users may provide similar submissions and receive the same output. Output that is requested by and generated for other users is not your Content.
 
-You hereby authorize Suno and its third-party service providers to derive statistical and usage data relating to your use of the Service (&quot;Usage Data&quot;). We may use Usage Data for any purpose in accordance with applicable law and our Privacy Policy.
+You hereby authorize Suno and its third-party service providers to derive statistical and usage data relating to your use of the Service ("Usage Data"). We may use Usage Data for any purpose in accordance with applicable law and our Privacy Policy.
 
-Any questions, comments, suggestions, ideas, feedback, reviews, or other information about the Service (&quot;Feedback&quot;) provided by you to Suno are non-confidential, and Suno will be entitled to the unrestricted use and dissemination of Feedback for any purpose, commercial or otherwise, without acknowledgment, attribution, or compensation to you.
+Any questions, comments, suggestions, ideas, feedback, reviews, or other information about the Service ("Feedback") provided by you to Suno are non-confidential, and Suno will be entitled to the unrestricted use and dissemination of Feedback for any purpose, commercial or otherwise, without acknowledgment, attribution, or compensation to you.
 
 You acknowledge and agree that Suno may preserve Content and may also disclose Content if required to do so by law or in the good faith belief that such preservation or disclosure is reasonably necessary to: (a) comply with legal process, applicable laws, or government requests; (b) enforce these Terms of Service; (c) respond to claims that any content violates the rights of third parties; or (d) protect the rights, property, or personal safety of Suno, its users, or the public. You understand that the technical processing and transmission of the Service, including Content, may involve (i) transmissions over various networks; and (ii) changes to conform and adapt to technical requirements of connecting networks or devices.
 
 Copyright Complaints: Suno respects the intellectual property of others, and we ask our users to do the same. If you believe that your work has been copied on the Services in a way that constitutes copyright infringement, or that your intellectual property rights have been otherwise violated, you should notify Suno of your infringement claim in accordance with the procedure set forth below.
 
-Suno will process and investigate notices of alleged infringement and will take appropriate actions under the Digital Millennium Copyright Act (&quot;DMCA&quot;) and other applicable intellectual property laws with respect to any alleged or actual infringement. A notification of claimed copyright infringement should be emailed to Suno's Copyright Agent at dmca@suno.ai (Subject line: &quot;DMCA Takedown Request&quot;). You may also contact the Copyright Agent by mail at:
+Suno will process and investigate notices of alleged infringement and will take appropriate actions under the Digital Millennium Copyright Act ("DMCA") and other applicable intellectual property laws with respect to any alleged or actual infringement. A notification of claimed copyright infringement should be emailed to Suno's Copyright Agent at dmca@suno.ai (Subject line: "DMCA Takedown Request"). You may also contact the Copyright Agent by mail at:
 
 Suno Legal, 17 Dunster Street, Floor 4, Cambridge, MA 02138
 
@@ -4005,13 +4005,13 @@ If a counter-notice is received by the Copyright Agent, Suno will send a copy of
 Repeat Infringer Policy: In accordance with the DMCA and other applicable law, Suno has adopted a policy of terminating, in appropriate circumstances and at Suno's sole discretion, the accounts of users who are deemed to be repeat infringers. Suno may also at its sole discretion limit access to the Service and/or terminate the accounts of any users who infringe any intellectual property rights of others, whether or not there is any repeat infringement.
 
 Third-Party Services and Websites
-The Service may display, include, make available, or provide links or other access to services, sites, software, applications, content, data, technology, and resources that are provided or otherwise made available by third parties (the &quot;Third-Party Services&quot;). Additionally, you may enable or log in to the Service via various online Third-Party Services, such as social media and social networking services like Discord. Your access and use of the Third-Party Services may also be subject to additional terms and conditions, privacy policies, or other agreements with such third party, and you may be required to authenticate to or create separate accounts to use Third-Party Services on the websites or via the technology platforms of their respective providers. Some Third-Party Services will provide us with access to certain information that you have provided to third parties, including through such Third-Party Services, and we will use, store and disclose such information in accordance with our Privacy Policy. For more information about the implications of activating Third-Party Services and our use, storage and disclosure of information related to you and your use of such Third-Party Services within the Service, please see our Privacy Policy. Suno has no control over and is not responsible for such Third-Party Services, including for the accuracy, availability, reliability, or completeness of information shared by or available through Third-Party Services, or on the privacy practices of Third-Party Services. We encourage you to review the privacy policies of the third parties providing Third-Party Services prior to using such services. You, and not Suno, will be responsible for any and all costs and charges associated with your use of any Third-Party Services. Suno enables these Third-Party Services merely as a convenience and the integration or inclusion of such Third-Party Services does not imply an endorsement or recommendation. Any dealings you have with third parties while using the Service are between you and the third party. Suno will not be responsible or liable, directly or indirectly, for any damage or loss caused or alleged to be caused by or in connection with use of or reliance on any Third-Party Services.
+The Service may display, include, make available, or provide links or other access to services, sites, software, applications, content, data, technology, and resources that are provided or otherwise made available by third parties (the "Third-Party Services"). Additionally, you may enable or log in to the Service via various online Third-Party Services, such as social media and social networking services like Discord. Your access and use of the Third-Party Services may also be subject to additional terms and conditions, privacy policies, or other agreements with such third party, and you may be required to authenticate to or create separate accounts to use Third-Party Services on the websites or via the technology platforms of their respective providers. Some Third-Party Services will provide us with access to certain information that you have provided to third parties, including through such Third-Party Services, and we will use, store and disclose such information in accordance with our Privacy Policy. For more information about the implications of activating Third-Party Services and our use, storage and disclosure of information related to you and your use of such Third-Party Services within the Service, please see our Privacy Policy. Suno has no control over and is not responsible for such Third-Party Services, including for the accuracy, availability, reliability, or completeness of information shared by or available through Third-Party Services, or on the privacy practices of Third-Party Services. We encourage you to review the privacy policies of the third parties providing Third-Party Services prior to using such services. You, and not Suno, will be responsible for any and all costs and charges associated with your use of any Third-Party Services. Suno enables these Third-Party Services merely as a convenience and the integration or inclusion of such Third-Party Services does not imply an endorsement or recommendation. Any dealings you have with third parties while using the Service are between you and the third party. Suno will not be responsible or liable, directly or indirectly, for any damage or loss caused or alleged to be caused by or in connection with use of or reliance on any Third-Party Services.
 
 Indemnification
-To the extent permitted under applicable law, you agree to defend, indemnify, and hold harmless Suno, its affiliates, and its and their respective officers, employees, directors, service providers, licensors, and agents (collectively, the &quot;Suno Parties&quot;) from any and all losses, damages, expenses, including reasonable attorneys' fees, rights, claims, actions of any kind, and injury (including death) arising out of or relating to your use of the Service, any Content or use thereof, your connection to the Service, your violation of these Terms of Service, or your violation of any rights of another, including through your generation or use of any Output. Suno will provide notice to you of any such claim, suit, or proceeding. Suno reserves the right to assume the exclusive defense and control of any matter which is subject to indemnification under this section, and you agree to cooperate with any reasonable requests assisting Suno's defense of such matter. You may not settle or compromise any claim against the Suno Parties without Suno's written consent.
+To the extent permitted under applicable law, you agree to defend, indemnify, and hold harmless Suno, its affiliates, and its and their respective officers, employees, directors, service providers, licensors, and agents (collectively, the "Suno Parties") from any and all losses, damages, expenses, including reasonable attorneys' fees, rights, claims, actions of any kind, and injury (including death) arising out of or relating to your use of the Service, any Content or use thereof, your connection to the Service, your violation of these Terms of Service, or your violation of any rights of another, including through your generation or use of any Output. Suno will provide notice to you of any such claim, suit, or proceeding. Suno reserves the right to assume the exclusive defense and control of any matter which is subject to indemnification under this section, and you agree to cooperate with any reasonable requests assisting Suno's defense of such matter. You may not settle or compromise any claim against the Suno Parties without Suno's written consent.
 
 Disclaimer of Warranties
-YOUR USE OF THE SERVICE AND ANY OUTPUT IS AT YOUR SOLE RISK. THE SERVICE AND ANY OUTPUT IS PROVIDED ON AN &quot;AS IS&quot; AND &quot;AS AVAILABLE&quot; BASIS. THE SUNO PARTIES EXPRESSLY DISCLAIM ALL WARRANTIES OF ANY KIND, WHETHER EXPRESS, IMPLIED OR STATUTORY, INCLUDING THE IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, AND NON-INFRINGEMENT.
+YOUR USE OF THE SERVICE AND ANY OUTPUT IS AT YOUR SOLE RISK. THE SERVICE AND ANY OUTPUT IS PROVIDED ON AN "AS IS" AND "AS AVAILABLE" BASIS. THE SUNO PARTIES EXPRESSLY DISCLAIM ALL WARRANTIES OF ANY KIND, WHETHER EXPRESS, IMPLIED OR STATUTORY, INCLUDING THE IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, AND NON-INFRINGEMENT.
 
 THE SUNO PARTIES MAKE NO WARRANTY THAT (A) THE SERVICE WILL MEET YOUR REQUIREMENTS; (B) THE SERVICE WILL BE UNINTERRUPTED, TIMELY, SECURE, OR ERROR-FREE; (C) THE RESULTS THAT MAY BE OBTAINED FROM THE USE OF THE SERVICE WILL BE SUITABLE, ACCURATE OR RELIABLE; (D) YOUR USE OF ANY OUTPUT WILL NOT INFRINGE THE RIGHTS OF ANY THIRD PARTY; OR (D) THE QUALITY OF ANY PRODUCTS, SERVICES, INFORMATION, OR OTHER MATERIAL PURCHASED OR OBTAINED BY YOU THROUGH THE SERVICE WILL MEET YOUR EXPECTATIONS. YOU ACKNOWLEDGE THAT THE SERVICE USES EXPERIMENTAL TECHNOLOGY AND MAY SOMETIMES PROVIDE INACCURATE OR OFFENSIVE CONTENT THAT DOES NOT REPRESENT THE VIEWS OF THE SUNO PARTIES.
 
@@ -4026,27 +4026,27 @@ Dispute Resolution By Binding Arbitration
 PLEASE READ THIS SECTION CAREFULLY AS IT AFFECTS YOUR RIGHTS.
 
 Agreement to Arbitrate
-This Dispute Resolution by Binding Arbitration section is referred to in these Terms of Service as the &quot;Arbitration Agreement.&quot; You agree that any and all disputes or claims that have arisen or may arise between you and Suno, whether arising out of or relating to these Terms of Service (including any alleged breach thereof), the Service, any Content, any advertising, or any aspect of the relationship or transactions between us, will be resolved exclusively through final and binding arbitration, rather than a court, in accordance with the terms of this Arbitration Agreement, except that you may assert individual claims in small claims court, if your claims qualify. Further, this Arbitration Agreement does not preclude you from bringing issues to the attention of federal, state, or local agencies, and such agencies can, if the law allows, seek relief against us on your behalf. You agree that, by entering into these Terms of Service, you and Suno are each waiving the right to a trial by jury or to participate in a class action. Your rights will be determined by a neutral arbitrator, not a judge or jury. The Federal Arbitration Act governs the interpretation and enforcement of this Arbitration Agreement.
+This Dispute Resolution by Binding Arbitration section is referred to in these Terms of Service as the "Arbitration Agreement." You agree that any and all disputes or claims that have arisen or may arise between you and Suno, whether arising out of or relating to these Terms of Service (including any alleged breach thereof), the Service, any Content, any advertising, or any aspect of the relationship or transactions between us, will be resolved exclusively through final and binding arbitration, rather than a court, in accordance with the terms of this Arbitration Agreement, except that you may assert individual claims in small claims court, if your claims qualify. Further, this Arbitration Agreement does not preclude you from bringing issues to the attention of federal, state, or local agencies, and such agencies can, if the law allows, seek relief against us on your behalf. You agree that, by entering into these Terms of Service, you and Suno are each waiving the right to a trial by jury or to participate in a class action. Your rights will be determined by a neutral arbitrator, not a judge or jury. The Federal Arbitration Act governs the interpretation and enforcement of this Arbitration Agreement.
 
 Prohibition of Class and Representative Actions and Non-Individualized Relief
 YOU AND SUNO AGREE THAT EACH OF US MAY BRING CLAIMS AGAINST THE OTHER ONLY ON AN INDIVIDUAL BASIS AND NOT AS A PLAINTIFF OR CLASS MEMBER IN ANY PURPORTED CLASS OR REPRESENTATIVE ACTION OR PROCEEDING. UNLESS BOTH YOU AND SUNO AGREE OTHERWISE, THE ARBITRATOR MAY NOT CONSOLIDATE OR JOIN MORE THAN ONE PERSON'S OR PARTY'S CLAIMS AND MAY NOT OTHERWISE PRESIDE OVER ANY FORM OF A CONSOLIDATED, REPRESENTATIVE, OR CLASS PROCEEDING. ALSO, THE ARBITRATOR MAY AWARD RELIEF (INCLUDING MONETARY, INJUNCTIVE, AND DECLARATORY RELIEF) ONLY IN FAVOR OF THE INDIVIDUAL PARTY SEEKING RELIEF AND ONLY TO THE EXTENT NECESSARY TO PROVIDE RELIEF NECESSITATED BY THAT PARTY'S INDIVIDUAL CLAIM(S), EXCEPT THAT YOU MAY PURSUE A CLAIM FOR AND THE ARBITRATOR MAY AWARD PUBLIC INJUNCTIVE RELIEF UNDER APPLICABLE LAW TO THE EXTENT REQUIRED FOR THE ENFORCEABILITY OF THIS PROVISION.
 
 Pre-Arbitration Dispute Resolution
-Suno is always interested in resolving disputes amicably and efficiently, and most customer concerns can be resolved quickly and to the customer's satisfaction by emailing customer support at support@suno.ai. If such efforts prove unsuccessful, a party who intends to seek arbitration must first send to the other, by certified mail, a written Notice of Dispute (&quot;Notice&quot;). The Notice to Suno should be sent to 17 Dunster Street, Floor 4, Cambridge, MA 02138 (&quot;Notice Address&quot;). The Notice must (i) describe the nature and basis of the claim or dispute and (ii) set forth the specific relief sought. If Suno and you do not resolve the claim within sixty (60) calendar days after the Notice is received, you or Suno may commence an arbitration proceeding. During the arbitration, the amount of any settlement offer made by Suno or you will not be disclosed to the arbitrator until after the arbitrator determines the amount, if any, to which you or Suno is entitled.
+Suno is always interested in resolving disputes amicably and efficiently, and most customer concerns can be resolved quickly and to the customer's satisfaction by emailing customer support at support@suno.ai. If such efforts prove unsuccessful, a party who intends to seek arbitration must first send to the other, by certified mail, a written Notice of Dispute ("Notice"). The Notice to Suno should be sent to 17 Dunster Street, Floor 4, Cambridge, MA 02138 ("Notice Address"). The Notice must (i) describe the nature and basis of the claim or dispute and (ii) set forth the specific relief sought. If Suno and you do not resolve the claim within sixty (60) calendar days after the Notice is received, you or Suno may commence an arbitration proceeding. During the arbitration, the amount of any settlement offer made by Suno or you will not be disclosed to the arbitrator until after the arbitrator determines the amount, if any, to which you or Suno is entitled.
 
 Arbitration Procedures
-Arbitration will be conducted by a neutral arbitrator in accordance with the American Arbitration Association's (&quot;AAA&quot;) rules and procedures, including the AAA's Consumer Arbitration Rules (collectively, the &quot;AAA Rules&quot;), as modified by this Arbitration Agreement. For information on the AAA, please visit its website, https://www.adr.org. Information about the AAA Rules and fees for consumer disputes can be found at the AAA's consumer arbitration page, https://www.adr.org/consumer. If there is any inconsistency between any term of the AAA Rules and any term of this Arbitration Agreement, the applicable terms of this Arbitration Agreement will control unless the arbitrator determines that the application of the inconsistent Arbitration Agreement terms would not result in a fundamentally fair arbitration. The arbitrator must also follow the provisions of these Terms of Service as a court would. All issues are for the arbitrator to decide, including issues relating to the scope, enforceability, and arbitrability of this Arbitration Agreement. Although arbitration proceedings are usually simpler and more streamlined than trials and other judicial proceedings, the arbitrator can award the same damages and relief on an individual basis that a court can award to an individual under these Terms of Service and applicable law. Decisions by the arbitrator are enforceable in court and may be overturned by a court only for very limited reasons.
+Arbitration will be conducted by a neutral arbitrator in accordance with the American Arbitration Association's ("AAA") rules and procedures, including the AAA's Consumer Arbitration Rules (collectively, the "AAA Rules"), as modified by this Arbitration Agreement. For information on the AAA, please visit its website, https://www.adr.org. Information about the AAA Rules and fees for consumer disputes can be found at the AAA's consumer arbitration page, https://www.adr.org/consumer. If there is any inconsistency between any term of the AAA Rules and any term of this Arbitration Agreement, the applicable terms of this Arbitration Agreement will control unless the arbitrator determines that the application of the inconsistent Arbitration Agreement terms would not result in a fundamentally fair arbitration. The arbitrator must also follow the provisions of these Terms of Service as a court would. All issues are for the arbitrator to decide, including issues relating to the scope, enforceability, and arbitrability of this Arbitration Agreement. Although arbitration proceedings are usually simpler and more streamlined than trials and other judicial proceedings, the arbitrator can award the same damages and relief on an individual basis that a court can award to an individual under these Terms of Service and applicable law. Decisions by the arbitrator are enforceable in court and may be overturned by a court only for very limited reasons.
 
 Unless Suno and you agree otherwise, any arbitration hearings will take place in a reasonably convenient location for both parties with due consideration of their ability to travel and other pertinent circumstances. If the parties are unable to agree on a location, the determination will be made by AAA. If your claim is for $10,000 or less, Suno agrees that you may choose whether the arbitration will be conducted solely on the basis of documents submitted to the arbitrator, through a telephonic hearing, or by an in-person hearing as established by the AAA Rules. If your claim exceeds $10,000, the right to a hearing will be determined by the AAA Rules. Regardless of the manner in which the arbitration is conducted, the arbitrator will issue a reasoned written decision sufficient to explain the essential findings and conclusions on which the award is based.
 
 Costs of Arbitration
-Payment of all filing, administration, and arbitrator fees (collectively, the &quot;Arbitration Fees&quot;) will be governed by the AAA Rules, unless otherwise provided in this Arbitration Agreement. To the extent any Arbitration Fees are not specifically allocated to either Suno or you under the AAA Rules, Suno and you shall split them equally; provided that if you are able to demonstrate to the arbitrator that you are economically unable to pay your portion of such Arbitration Fees or if the arbitrator otherwise determines for any reason that you should not be required to pay your portion of any Arbitration Fees, Suno will pay your portion of such fees. In addition, if you demonstrate to the arbitrator that the costs of arbitration will be prohibitive as compared to the costs of litigation, Suno will pay as much of the Arbitration Fees as the arbitrator deems necessary to prevent the arbitration from being cost-prohibitive. Any payment of attorneys' fees will be governed by the AAA Rules.
+Payment of all filing, administration, and arbitrator fees (collectively, the "Arbitration Fees") will be governed by the AAA Rules, unless otherwise provided in this Arbitration Agreement. To the extent any Arbitration Fees are not specifically allocated to either Suno or you under the AAA Rules, Suno and you shall split them equally; provided that if you are able to demonstrate to the arbitrator that you are economically unable to pay your portion of such Arbitration Fees or if the arbitrator otherwise determines for any reason that you should not be required to pay your portion of any Arbitration Fees, Suno will pay your portion of such fees. In addition, if you demonstrate to the arbitrator that the costs of arbitration will be prohibitive as compared to the costs of litigation, Suno will pay as much of the Arbitration Fees as the arbitrator deems necessary to prevent the arbitration from being cost-prohibitive. Any payment of attorneys' fees will be governed by the AAA Rules.
 
 Confidentiality
 All aspects of the arbitration proceeding, and any ruling, decision, or award by the arbitrator, will be strictly confidential for the benefit of all parties.
 
 Severability
-If a court or the arbitrator decides that any term or provision of this Arbitration Agreement (other than the subsection (b) above titled &quot;Prohibition of Class and Representative Actions and Non-Individualized Relief&quot; above) is invalid or unenforceable, the parties agree to replace such term or provision with a term or provision that is valid and enforceable and that comes closest to expressing the intention of the invalid or unenforceable term or provision, and this Arbitration Agreement will be enforceable as so modified. If a court or the arbitrator decides that any of the provisions of subsection (b) above titled &quot;Prohibition of Class and Representative Actions and Non-Individualized Relief&quot; are invalid or unenforceable, then the entirety of this Arbitration Agreement will be null and void, unless such provisions are deemed to be invalid or unenforceable solely with respect to claims for public injunctive relief. The remainder of these Terms of Service will continue to apply.
+If a court or the arbitrator decides that any term or provision of this Arbitration Agreement (other than the subsection (b) above titled "Prohibition of Class and Representative Actions and Non-Individualized Relief" above) is invalid or unenforceable, the parties agree to replace such term or provision with a term or provision that is valid and enforceable and that comes closest to expressing the intention of the invalid or unenforceable term or provision, and this Arbitration Agreement will be enforceable as so modified. If a court or the arbitrator decides that any of the provisions of subsection (b) above titled "Prohibition of Class and Representative Actions and Non-Individualized Relief" are invalid or unenforceable, then the entirety of this Arbitration Agreement will be null and void, unless such provisions are deemed to be invalid or unenforceable solely with respect to claims for public injunctive relief. The remainder of these Terms of Service will continue to apply.
 
 Future Changes to Arbitration Agreement
 Notwithstanding any provision in these Terms of Service to the contrary, Suno agrees that if it makes any future change to this Arbitration Agreement (other than a change to the Notice Address) while you are a user of the Service, you may reject any such change by sending Suno written notice within thirty (30) calendar days of the change to the Notice Address provided above. By rejecting any future change, you are agreeing that you will arbitrate any dispute between us in accordance with the language of this Arbitration Agreement as of the date you first accepted these Terms of Service (or accepted any subsequent changes to these Terms of Service).
@@ -4061,7 +4061,7 @@ User Disputes
 You agree that you are solely responsible for your interactions with any other user in connection with the Service, and Suno will have no liability or responsibility with respect thereto. Suno reserves the right, but has no obligation, to become involved in any way with disputes between you and any other user of the Service.
 
 General
-These Terms of Service (together with the terms incorporated by reference herein) constitute the entire agreement between you and Suno governing your access and use of the Service, and supersede any prior agreements between you and Suno with respect to the Service. You also may be subject to additional terms and conditions that may apply when you use Third-Party Services, third-party content or third-party software. These Terms of Service will be governed by the laws of the Commonwealth of Massachusetts without regard to its conflict of law provisions. With respect to any disputes or claims not subject to arbitration, as set forth above, you and Suno submit to the personal and exclusive jurisdiction of the state and federal courts located within Massachusetts. The failure of Suno to exercise or enforce any right or provision of these Terms of Service will not constitute a waiver of such right or provision. If any provision of these Terms of Service is found by a court of competent jurisdiction to be invalid, the parties nevertheless agree that the court should endeavor to give effect to the parties' intentions as reflected in the provision, and the other provisions of these Terms of Service remain in full force and effect. You agree that regardless of any statute or law to the contrary, any claim or cause of action arising out of or related to use of the Service or these Terms of Service must be filed within one (1) year after such claim or cause of action arose or be forever barred. A printed version of these Terms of Service and of any notice given in electronic form will be admissible in judicial or administrative proceedings based upon or relating to these Terms of Service to the same extent and subject to the same conditions as other business documents and records originally generated and maintained in printed form. You may not assign these Terms of Service without the prior written consent of Suno, but Suno may assign or transfer these Terms of Service, in whole or in part, without restriction. The section titles in these Terms of Service are for convenience only and have no legal or contractual effect. As used in these Terms of Service, the words &quot;include&quot; and &quot;including,&quot; and variations thereof, will not be deemed to be terms of limitation, but rather will be deemed to be followed by the words &quot;without limitation.&quot; Notices to you may be made via either email or regular mail. The Service may also provide notices to you of changes to these Terms of Service or other matters by displaying notices or links to notices generally on the Service. Suno will not be in default hereunder by reason of any failure or delay in the performance of its obligations where such failure or delay is due to civil disturbances, riot, epidemic, hostilities, war, terrorist attack, embargo, natural disaster, acts of God, flood, fire, sabotage, fluctuations or unavailability of electrical power, network access or equipment, or any other circumstances or causes beyond Suno's reasonable control.
+These Terms of Service (together with the terms incorporated by reference herein) constitute the entire agreement between you and Suno governing your access and use of the Service, and supersede any prior agreements between you and Suno with respect to the Service. You also may be subject to additional terms and conditions that may apply when you use Third-Party Services, third-party content or third-party software. These Terms of Service will be governed by the laws of the Commonwealth of Massachusetts without regard to its conflict of law provisions. With respect to any disputes or claims not subject to arbitration, as set forth above, you and Suno submit to the personal and exclusive jurisdiction of the state and federal courts located within Massachusetts. The failure of Suno to exercise or enforce any right or provision of these Terms of Service will not constitute a waiver of such right or provision. If any provision of these Terms of Service is found by a court of competent jurisdiction to be invalid, the parties nevertheless agree that the court should endeavor to give effect to the parties' intentions as reflected in the provision, and the other provisions of these Terms of Service remain in full force and effect. You agree that regardless of any statute or law to the contrary, any claim or cause of action arising out of or related to use of the Service or these Terms of Service must be filed within one (1) year after such claim or cause of action arose or be forever barred. A printed version of these Terms of Service and of any notice given in electronic form will be admissible in judicial or administrative proceedings based upon or relating to these Terms of Service to the same extent and subject to the same conditions as other business documents and records originally generated and maintained in printed form. You may not assign these Terms of Service without the prior written consent of Suno, but Suno may assign or transfer these Terms of Service, in whole or in part, without restriction. The section titles in these Terms of Service are for convenience only and have no legal or contractual effect. As used in these Terms of Service, the words "include" and "including," and variations thereof, will not be deemed to be terms of limitation, but rather will be deemed to be followed by the words "without limitation." Notices to you may be made via either email or regular mail. The Service may also provide notices to you of changes to these Terms of Service or other matters by displaying notices or links to notices generally on the Service. Suno will not be in default hereunder by reason of any failure or delay in the performance of its obligations where such failure or delay is due to civil disturbances, riot, epidemic, hostilities, war, terrorist attack, embargo, natural disaster, acts of God, flood, fire, sabotage, fluctuations or unavailability of electrical power, network access or equipment, or any other circumstances or causes beyond Suno's reasonable control.
 
 Questions? Concerns? Suggestions?
 Please contact us at legal@suno.ai or 17 Dunster Street, Floor 4, Cambridge, MA 02138 to report any violations of these Terms of Service or to pose any questions regarding these Terms of Service or the Service.
@@ -4069,7 +4069,7 @@ Please contact us at legal@suno.ai or 17 Dunster Street, Floor 4, Cambridge, MA 
 Suno Privacy Policy:
 (Edited 09.18.2025)
 
-This Privacy Notice explains how information about you is collected, used, shared, stored and secured by Suno, Inc. and our affiliates and subsidiaries (collectively referred to as &quot;Suno,&quot; &quot;we,&quot; &quot;our&quot; and &quot;us&quot;) when you use our websites, mobile applications, products, services and/or datasets (collectively, the &quot;Services&quot;) or when you otherwise interact with us. This Privacy Notice also explains your choices regarding your information.
+This Privacy Notice explains how information about you is collected, used, shared, stored and secured by Suno, Inc. and our affiliates and subsidiaries (collectively referred to as "Suno," "we," "our" and "us") when you use our websites, mobile applications, products, services and/or datasets (collectively, the "Services") or when you otherwise interact with us. This Privacy Notice also explains your choices regarding your information.
 
 Overview:
 
@@ -4093,8 +4093,8 @@ Our Services contain links to other websites operated by third parties as well a
 What Information We Collect:
 
 We collect information about you when you provide it to us, when you use the Services, and/or when other sources provide it to us. We collect Contact Information, User Account Information, User Activity Information, and Content, as such terms are defined below. The specific types of information included in each of these categories are described in more detail below.
-Information You Provide to Us, including through the Services. We collect information about you when you input it into the Services (such as completing a web form, creating or accessing your account, or using our chat function) or otherwise provide it directly to us. For example, we collect information when you submit a request for a demonstration or customer support or otherwise communicate with us, or when we establish an account for you. The types of information we collect may include but are not limited to your contact information or your billing contact information (such as your name, physical addresses or geographic location, email addresses and phone numbers), your employer or other company affiliation, your business title, your birthday, and any other information you choose to provide (collectively, &quot;Contact Information&quot;). If we establish an account for you for use of paid and/or secured access portions of the Services, such as an account established in connection with a license to use software platforms and applications (collectively, the &quot;Platform&quot;), we also collect your username and password for said account, and information about your subscription tier and transactions (collectively, &quot;User Account Information&quot;). Our payment processors also collect payment information to provide paid access to the Services, as described further under the heading &quot;Payment Processing&quot; below. Finally, if you use our Services to record or upload data, music, sound, photographs or other Submissions, including to generate and return Output (as such terms are defined in our Terms of Service, and collectively, &quot;Content&quot;), we collect the data contained and associated with such Content. Content may constitute or contain personal information, depending on the substance and how it is associated with you and your account. Contact Information and User Account Information may be associated with User Activity Information that we collect as described below.
-Information We Collect Automatically When You Use the Services. We collect information about you when you use our Services, including establishing a new account, visiting and browsing our websites, installing and using our mobile applications, and taking certain actions within the Services. For example, we collect and log information about the features you use, your access times, pages viewed, browser type, IP address, Internet service provider and/or mobile carrier, how you found our Services, subscription activity, and information about the computer, phone, tablet or other devices you use to access the Services, including hardware model and operating system and version. In connection with your use of the Services, we log information related to your creation, upload, download, processing, access and playback of media and the associated results generated by the Platform, frequently used search terms, creation of Collections and Watchlists, social interactions such as your “likes” and comments, and other actions taken. We collect the information about you when you use the Services as described in this section above (collectively, &quot;User Activity Information&quot;) using various technologies, including cookies, as described under the heading &quot;How We Use Cookies&quot; below. Please be advised that such tracking will apply across your use of our Services, whether accessed through web, mobile app, or otherwise.
+Information You Provide to Us, including through the Services. We collect information about you when you input it into the Services (such as completing a web form, creating or accessing your account, or using our chat function) or otherwise provide it directly to us. For example, we collect information when you submit a request for a demonstration or customer support or otherwise communicate with us, or when we establish an account for you. The types of information we collect may include but are not limited to your contact information or your billing contact information (such as your name, physical addresses or geographic location, email addresses and phone numbers), your employer or other company affiliation, your business title, your birthday, and any other information you choose to provide (collectively, "Contact Information"). If we establish an account for you for use of paid and/or secured access portions of the Services, such as an account established in connection with a license to use software platforms and applications (collectively, the "Platform"), we also collect your username and password for said account, and information about your subscription tier and transactions (collectively, "User Account Information"). Our payment processors also collect payment information to provide paid access to the Services, as described further under the heading "Payment Processing" below. Finally, if you use our Services to record or upload data, music, sound, photographs or other Submissions, including to generate and return Output (as such terms are defined in our Terms of Service, and collectively, "Content"), we collect the data contained and associated with such Content. Content may constitute or contain personal information, depending on the substance and how it is associated with you and your account. Contact Information and User Account Information may be associated with User Activity Information that we collect as described below.
+Information We Collect Automatically When You Use the Services. We collect information about you when you use our Services, including establishing a new account, visiting and browsing our websites, installing and using our mobile applications, and taking certain actions within the Services. For example, we collect and log information about the features you use, your access times, pages viewed, browser type, IP address, Internet service provider and/or mobile carrier, how you found our Services, subscription activity, and information about the computer, phone, tablet or other devices you use to access the Services, including hardware model and operating system and version. In connection with your use of the Services, we log information related to your creation, upload, download, processing, access and playback of media and the associated results generated by the Platform, frequently used search terms, creation of Collections and Watchlists, social interactions such as your “likes” and comments, and other actions taken. We collect the information about you when you use the Services as described in this section above (collectively, "User Activity Information") using various technologies, including cookies, as described under the heading "How We Use Cookies" below. Please be advised that such tracking will apply across your use of our Services, whether accessed through web, mobile app, or otherwise.
 Information We Collect From Other Sources. If you use the Services on behalf of a company or other organization (such as your employer), we may collect information about you from such company or organization in order to establish an account for you and/or provide support or other Services to you. We may obtain information about you from third-party partners that market and promote our Services, generate leads for us, resell our Services, or provide other services to us. We also receive information about you from login integration partners when you access the Services through a third party account such as Apple, Discord, Microsoft, or Google. We may also obtain information about you from other sources, including information from publicly and commercially available sources and other third parties, as permitted by law. The information we collect from any of these other sources is generally Contact Information.
 
 How We Use Your Information
@@ -4102,7 +4102,7 @@ How We Use Your Information
 We use information about you to provide the Services to you, to communicate with you in connection with your use of the Services and/or requests for information, to market and promote products, services and other offerings, to maintain, monitor and secure the Services, for legal and compliance purposes, and to develop and improve our products and services, as follows:
 To Provide Services to You. We use your information, including Contact Information, User Account Information, User Activity Information, and Content, in order to perform our contract with you, such as to provide Services to you, including to authenticate you when you log in to the Platform (or other Services with secured access), to configure features of the Services for you, and to operate the Services.
 To Communicate with You. In order to provide effective Services to you as a matter of our legitimate interests, we use your Contact Information and User Account Information to communicate with you, including in providing support through our telephone, email and chat support channels, and in responding to your requests for information, questions and comments related to Suno’s business, products and/or services. From time to time, and in pursuit of the same legitimate interests, we may also send you technical notices, updates, service notifications, security alerts, support, billing and administrative messages in connection with your use of the Services.
-To Inform You of Offerings. In order to maintain our business relationship as a matter of our legitimate interests, or where required with your consent, we use your Contact Information and User Activity Information to communicate with you about products, services, offers, promotions, rewards, and events offered by Suno and to provide news and information that we think will be of interest to you, and to understand how you interact with or respond to such communications and advertisements. You can opt out from receiving these types of communications at any time, as discussed under the heading &quot;Opt Out From Receiving Communications&quot; below, and you can restrict some of the User Activity Information we may collect by changing the settings on your browser, as discussed under the heading &quot;Disabling Cookies and Similar Technologies&quot; below.
+To Inform You of Offerings. In order to maintain our business relationship as a matter of our legitimate interests, or where required with your consent, we use your Contact Information and User Activity Information to communicate with you about products, services, offers, promotions, rewards, and events offered by Suno and to provide news and information that we think will be of interest to you, and to understand how you interact with or respond to such communications and advertisements. You can opt out from receiving these types of communications at any time, as discussed under the heading "Opt Out From Receiving Communications" below, and you can restrict some of the User Activity Information we may collect by changing the settings on your browser, as discussed under the heading "Disabling Cookies and Similar Technologies" below.
 To Maintain, Monitor and Secure the Services. We use certain User Account Information, User Activity Information, and Content to monitor and analyze trends, usage and activities in connection with our Services; to monitor, detect, investigate and/or prevent suspicious, fraudulent, unauthorized or illegal activity; and to secure the Services and communicate with you regarding any security incidents. We process your information for these purposes in order to protect or defend the Services, our rights, the rights of our users, or others, as a matter of our legitimate interests to protect our Services or to comply with any applicable legal obligations.
 For Legal and Compliance Purposes. We use Contact Information, User Account Information, User Activity Information, and Content as reasonably necessary to (a) comply with any applicable legal obligation, including any applicable law, regulation, legal process or governmental request, and (b) enforce our agreements, policies and terms of service, to exercise or defend any legal claims, protect us against legal liability, or otherwise protect or defend our rights or property.
 To Develop and Improve our Products and Services. We use certain User Activity Information, Submissions and other Content to improve our Services, product offerings, promotional activity, and business, including to train and enhance the models that power our Services as it is in our legitimate interests to improve our Services and provide effective Services to you.
@@ -4142,18 +4142,18 @@ We retain your information for as long as is reasonably necessary for the purpos
 How You Can Opt Out From Receiving Communications, Change Or Request Deletion Of Your Information
 
 You can choose the types of communications you wish to receive from us, change your information or request that we delete certain information at any time, as follows:
-Opt Out From Receiving Communications. If you do not wish to receive communications from Suno that do not relate directly to your use of the Services (such as newsletters, event notifications or other marketing communications), you can opt out from receiving such communications at any time. We provide a link in all of our electronic marketing communications to allow you to easily &quot;unsubscribe&quot; to these communications. You can also notify us that you do not wish to receive further communications by contacting us at privacy@suno.com. Please note that, in connection with your use of certain Services, including the Platform, we will still need to send you certain notifications that relate directly to your use of the Services, such as technical notices, updates, service notifications, security alerts, billing and administrative messages, and will need to communicate with you to provide you with support.
+Opt Out From Receiving Communications. If you do not wish to receive communications from Suno that do not relate directly to your use of the Services (such as newsletters, event notifications or other marketing communications), you can opt out from receiving such communications at any time. We provide a link in all of our electronic marketing communications to allow you to easily "unsubscribe" to these communications. You can also notify us that you do not wish to receive further communications by contacting us at privacy@suno.com. Please note that, in connection with your use of certain Services, including the Platform, we will still need to send you certain notifications that relate directly to your use of the Services, such as technical notices, updates, service notifications, security alerts, billing and administrative messages, and will need to communicate with you to provide you with support.
 Change Your Information. You can change or update your information with us at any time. To change or update your information, please contact us at support@suno.ai, or contact your primary Suno support representative. However, if your information has been provided to us by your employer or other company for which we have provisioned your account, updates to certain information on your account must be requested by such company.
-Delete Your Information. You can request that we delete your information at any time, subject to certain exceptions as discussed below. You can request to have your information deleted by contacting us by email at privacy@suno.com. We will comply with your request within a reasonable period of time; however, in certain circumstances, we may not be able or required to delete all of your information. For example, if we have provisioned a user account for you and you intend to continue to use portions of the Services requiring access through said account, we must retain certain information in order to maintain your account and your access to the Services. We also retain certain information if required in connection with our performance of a contract (such as a license agreement between us and your employer), if required by law or relevant to a legal proceeding, or for other compliance or auditing purposes, as permitted by law. Please note that we may obtain information about you in the future, as discussed under the heading &quot;Information We Collect From Other Sources,&quot; and we may not be able to recognize it as your information due to complying with a previous deletion request from you. In this case, you will need to submit a new request if you wish to have your re-added information deleted. In addition, if we have deidentified, anonymized or aggregated data such that it no longer identifies or relates to you, we may retain and use that information for any lawful purpose.
+Delete Your Information. You can request that we delete your information at any time, subject to certain exceptions as discussed below. You can request to have your information deleted by contacting us by email at privacy@suno.com. We will comply with your request within a reasonable period of time; however, in certain circumstances, we may not be able or required to delete all of your information. For example, if we have provisioned a user account for you and you intend to continue to use portions of the Services requiring access through said account, we must retain certain information in order to maintain your account and your access to the Services. We also retain certain information if required in connection with our performance of a contract (such as a license agreement between us and your employer), if required by law or relevant to a legal proceeding, or for other compliance or auditing purposes, as permitted by law. Please note that we may obtain information about you in the future, as discussed under the heading "Information We Collect From Other Sources," and we may not be able to recognize it as your information due to complying with a previous deletion request from you. In this case, you will need to submit a new request if you wish to have your re-added information deleted. In addition, if we have deidentified, anonymized or aggregated data such that it no longer identifies or relates to you, we may retain and use that information for any lawful purpose.
 
 Payment Processing:
-We utilize third-party service providers that act as resellers of, and/or payment processors for the fees payable for, licenses to certain of our Services and/or content that may be purchased through our Services (each, a &quot;Payment Processor&quot;). In order to purchase such Services through our Services, you will be required to provide credit/debit card and/or financial institution account information directly to the Payment Processor. Such information is not collected or stored by us.
+We utilize third-party service providers that act as resellers of, and/or payment processors for the fees payable for, licenses to certain of our Services and/or content that may be purchased through our Services (each, a "Payment Processor"). In order to purchase such Services through our Services, you will be required to provide credit/debit card and/or financial institution account information directly to the Payment Processor. Such information is not collected or stored by us.
 
 Rights of U.S. Residents:
 This section applies if you are a resident of the State of California, Colorado or another U.S. state that has passed a privacy law similar to the California Consumer Privacy Act (“CCPA”) and requires specific privacy notice disclosures. For purposes of this section, references to “personal information” shall also include “sensitive personal information” as those terms are defined under the CCPA.
 
 Depending on where you live, you may have certain other rights regarding your personal information (in addition to those discussed elsewhere in this Privacy Notice), including:
-Notice of Information Collected and Used. We collect, use and disclose, and over the past 12 months have collected, used and disclosed the following categories of personal information as described further in this Privacy Notice under the headings &quot;What Information We Collect&quot;, &quot;How We Use Your Information&quot; and &quot;How we Share Your Information:&quot; identifiers, personal information listed in the California Customer Records statute, commercial information, Internet and similar network activity information, geolocation information, visual and audio information that you upload to the Services, professional or employment-related information, and account access credentials.* We only use and disclose sensitive personal information for the purposes specified in the CCPA or otherwise in line with your consent. We may disclose your personal information as described in this Privacy Notice under the heading &quot;How We Share Your Information,&quot; but we do not &quot;sell&quot; or &quot;share&quot; your personal information, as those terms are defined in the CCPA and similar U.S. state privacy laws, nor have we done so in the preceding 12 months. Further, we do not have actual knowledge that we sell or share personal information of California residents under 16 years of age.
+Notice of Information Collected and Used. We collect, use and disclose, and over the past 12 months have collected, used and disclosed the following categories of personal information as described further in this Privacy Notice under the headings "What Information We Collect", "How We Use Your Information" and "How we Share Your Information:" identifiers, personal information listed in the California Customer Records statute, commercial information, Internet and similar network activity information, geolocation information, visual and audio information that you upload to the Services, professional or employment-related information, and account access credentials.* We only use and disclose sensitive personal information for the purposes specified in the CCPA or otherwise in line with your consent. We may disclose your personal information as described in this Privacy Notice under the heading "How We Share Your Information," but we do not "sell" or "share" your personal information, as those terms are defined in the CCPA and similar U.S. state privacy laws, nor have we done so in the preceding 12 months. Further, we do not have actual knowledge that we sell or share personal information of California residents under 16 years of age.
 Right to Know Requests. You may have a right to request (i) the categories and specific pieces of personal information about you that we have collected, (ii) the categories of sources from which such information was collected, (iii) the business or commercial purposes for which such information was collected and (iv) the categories of third parties with which such information is disclosed and the business purposes for such disclosure.
 Right to Delete Requests. You may have a right to request that we delete personal information we maintain about you.
 Right to Correct Requests. You may have a right to request that we correct inaccurate personal information we maintain about you.
@@ -4177,7 +4177,7 @@ To exercise any of these rights, you can contact us online by email at privacy@s
 Other Important Privacy Information
 
 Suno Acting as a Data Processor:
-In connection with the use of certain Services by our customers or other parties, such as under license agreements pertaining to use of our Platform and related Services, our customers or other parties and their designated end users may upload, process, store and/or share data through the Services (or may provide data to us through other means for processing), the contents of which are generally not known to us but may contain personal information. In these circumstances, we are acting as a &quot;data processor&quot; or &quot;service provider&quot;. We process such data in accordance with the terms and conditions of our written agreements with, and any related instructions received from, such customers and other parties. This Privacy Notice does not apply to our processing of information as a data processor/service provider.
+In connection with the use of certain Services by our customers or other parties, such as under license agreements pertaining to use of our Platform and related Services, our customers or other parties and their designated end users may upload, process, store and/or share data through the Services (or may provide data to us through other means for processing), the contents of which are generally not known to us but may contain personal information. In these circumstances, we are acting as a "data processor" or "service provider". We process such data in accordance with the terms and conditions of our written agreements with, and any related instructions received from, such customers and other parties. This Privacy Notice does not apply to our processing of information as a data processor/service provider.
 
 Use by Children:
 Our Services are not intended to be used by individuals under the age of 13, and we do not knowingly collect personal information from children under 13. If we become aware that a child under 13 has provided us with personal information, we will take steps to delete such information. If you become aware that a child has provided us with personal information, please contact us at privacy@suno.com.
@@ -4213,7 +4213,7 @@ Ownership vs Use Rights vs Copyright Protection:
 Songs generated with a Basic plan are only available for personal, non-commercial use.
 Songs generated with a Pro or Premier plan include commercial use rights. These songs can be uploaded to monetizing services, etc.
 Suno cannot guarantee your local copyright office will protect your work. Currently, the US copyright office often chooses not to protect works made primarily with AI. You may still have protection over lyrics you wrote, but we encourage you to take precaution before assuming ownership and protections.
-Self-Promotion &amp; Building Your Audience
+Self-Promotion & Building Your Audience
 We encourage creators to connect with their fans, but meaningful interactions are the key to success. Here's how you can promote yourself:
 
 Engage with your audience: Build genuine relationships, not just a following. Interact thoughtfully with fans and fellow creators.
@@ -4250,7 +4250,7 @@ Review the guidelines: We may update these guidelines from time to time, so chec
   {
     title: "Example Prompts and Genre, Style & Tempo Keywords",
     filename: "example-prompts-keywords.txt",
-    content: `Example Prompts and Genre, Style, &amp; Tempo Keywords for AI Music Generation
+    content: `Example Prompts and Genre, Style, & Tempo Keywords for AI Music Generation
 
 Genre Tags:
 
@@ -4323,7 +4323,7 @@ Club
 Comedy Rock
 Composer
 Contemporary Classical
-Contemporary R&amp;B
+Contemporary R&B
 Cool Jazz
 Country
 Country Blues
@@ -4583,7 +4583,7 @@ Reggae
 Reggaeton
 Requiem
 Rhapsody
-Rhythm and Blues (R&amp;B)
+Rhythm and Blues (R&B)
 Rock
 Rock and Roll
 Rock Opera
@@ -7337,7 +7337,7 @@ Psychedelic outro
 Punk
 Punk energy
 Quartet harmony
-R&amp;B groove
+R&B groove
 Rap verse
 Reggae
 Reggae rhythm
