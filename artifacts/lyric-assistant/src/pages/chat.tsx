@@ -4,7 +4,6 @@ import type { ChatMessage, ChatResponse } from "@workspace/api-client-react";
 import { Send, Loader2, Copy, Check, Sparkles, Music, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 
@@ -127,8 +126,6 @@ export function ChatPage() {
   const togglesRef = useRef<OutputToggles>(toggles);
   const { toast } = useToast();
 
-  // Keep the ref in sync with the latest toggle state so onSuccess callbacks
-  // always read the value that is current at response time, not at submit time.
   useEffect(() => {
     togglesRef.current = toggles;
   }, [toggles]);
@@ -137,10 +134,7 @@ export function ChatPage() {
 
   useEffect(() => {
     if (scrollRef.current) {
-      const scrollElement = scrollRef.current.querySelector("[data-radix-scroll-area-viewport]");
-      if (scrollElement) {
-        scrollElement.scrollTo({ top: scrollElement.scrollHeight, behavior: "smooth" });
-      }
+      scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
     }
   }, [interactions]);
 
@@ -187,8 +181,6 @@ export function ChatPage() {
                 : ix,
             ),
           );
-          // Read the live toggle values from the ref so changes made while the
-          // request was in flight are respected.
           const liveToggles = togglesRef.current;
           setOutputs((prev) => ({
             songTitle: liveToggles.songTitle ? response.songTitle : prev.songTitle,
@@ -231,164 +223,166 @@ export function ChatPage() {
     <div className="flex flex-col h-full relative">
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[300px] bg-primary/5 rounded-full blur-[120px] pointer-events-none" />
 
-      <header className="h-16 flex items-center px-8 border-b border-border/50 backdrop-blur-md sticky top-0 z-10">
+      <header className="h-16 flex items-center px-8 border-b border-border/50 backdrop-blur-md sticky top-0 z-10 shrink-0 bg-background/80">
         <h1 className="text-xl font-semibold flex items-center gap-2">
           <Sparkles className="w-5 h-5 text-primary" />
           Studio Session
         </h1>
       </header>
 
-      {/* Chat history */}
-      <ScrollArea ref={scrollRef} className="flex-1 px-8 py-6 min-h-0">
-        <div className="max-w-4xl mx-auto space-y-6 pb-[50vh]">
-          {interactions.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-[30vh] text-center space-y-4 animate-in fade-in zoom-in duration-500">
-              <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
-                <Music className="w-8 h-8 text-primary" />
-              </div>
-              <h2 className="text-2xl font-bold tracking-tight">What are we writing today?</h2>
-              <p className="text-muted-foreground max-w-md">
-                Describe the vibe, genre, or lyrical theme. The AI will generate a complete
-                Suno-ready package.
-              </p>
-            </div>
-          ) : (
-            interactions.map((interaction) => (
-              <div
-                key={interaction.id}
-                className="space-y-3 animate-in slide-in-from-bottom-4 fade-in duration-300"
-              >
-                <div className="flex justify-end">
-                  <div className="bg-primary text-primary-foreground px-5 py-3 rounded-2xl rounded-tr-sm max-w-[80%] text-sm leading-relaxed shadow-lg shadow-primary/20">
-                    {interaction.prompt}
-                  </div>
+      {/* Single scrollable column */}
+      <div ref={scrollRef} className="flex-1 overflow-y-auto">
+        <div className="max-w-4xl mx-auto px-8">
+
+          {/* Chat history */}
+          <div className="py-6 space-y-6">
+            {interactions.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-[30vh] text-center space-y-4 animate-in fade-in zoom-in duration-500">
+                <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
+                  <Music className="w-8 h-8 text-primary" />
                 </div>
-
-                {interaction.status === "loading" && (
-                  <div className="flex justify-start">
-                    <div className="bg-card border border-border px-5 py-4 rounded-2xl rounded-tl-sm flex items-center gap-3 text-muted-foreground text-sm">
-                      <Loader2 className="w-4 h-4 animate-spin text-primary" />
-                      Producing tracks...
+                <h2 className="text-2xl font-bold tracking-tight">What are we writing today?</h2>
+                <p className="text-muted-foreground max-w-md">
+                  Describe the vibe, genre, or lyrical theme. The AI will generate a complete
+                  Suno-ready package.
+                </p>
+              </div>
+            ) : (
+              interactions.map((interaction) => (
+                <div
+                  key={interaction.id}
+                  className="space-y-3 animate-in slide-in-from-bottom-4 fade-in duration-300"
+                >
+                  <div className="flex justify-end">
+                    <div className="bg-primary text-primary-foreground px-5 py-3 rounded-2xl rounded-tr-sm max-w-[80%] text-sm leading-relaxed shadow-lg shadow-primary/20">
+                      {interaction.prompt}
                     </div>
                   </div>
-                )}
 
-                {interaction.status === "error" && (
-                  <div className="flex justify-start">
-                    <div className="bg-destructive/10 border border-destructive/20 text-destructive px-5 py-4 rounded-2xl rounded-tl-sm text-sm">
-                      Failed to generate response. Please try again.
+                  {interaction.status === "loading" && (
+                    <div className="flex justify-start">
+                      <div className="bg-card border border-border px-5 py-4 rounded-2xl rounded-tl-sm flex items-center gap-3 text-muted-foreground text-sm">
+                        <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                        Producing tracks...
+                      </div>
                     </div>
+                  )}
+
+                  {interaction.status === "error" && (
+                    <div className="flex justify-start">
+                      <div className="bg-destructive/10 border border-destructive/20 text-destructive px-5 py-4 rounded-2xl rounded-tl-sm text-sm">
+                        Failed to generate response. Please try again.
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Chat input */}
+          <div className="border-t border-border pt-4 pb-2">
+            <form onSubmit={handleSubmit} className="relative">
+              <Textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Describe the vibe, genre, or theme..."
+                className="min-h-[60px] max-h-[200px] w-full rounded-xl pr-14 py-4 bg-card border border-white/30 shadow-sm focus-visible:ring-primary text-base"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSubmit(e);
+                  }
+                }}
+                data-testid="input-prompt"
+              />
+              <Button
+                type="submit"
+                size="icon"
+                disabled={!input.trim() || sendMessageMutation.isPending}
+                className="absolute right-2 top-2 h-10 w-10 rounded-lg shadow-md"
+                data-testid="button-send"
+              >
+                {sendMessageMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+              </Button>
+            </form>
+            <div className="text-center mt-2 mb-1 text-xs text-muted-foreground font-mono">
+              Press Enter to generate • Shift + Enter for new line
+            </div>
+          </div>
+
+          {/* Persistent output boxes */}
+          <div className="pt-2 pb-12">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {/* Song Title */}
+              <div className="flex flex-col gap-2">
+                <OutputBox
+                  label="Song Title"
+                  value={outputs.songTitle}
+                  autoUpdate={toggles.songTitle}
+                  onToggleAutoUpdate={(val) => setToggle("songTitle", val)}
+                  onChange={(val) => setOutput("songTitle", val)}
+                  onClear={() => clearOutput("songTitle")}
+                  testId="title"
+                  minHeight="min-h-[52px]"
+                />
+                {alternativeTitles.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 px-1">
+                    {alternativeTitles.map((title, i) => (
+                      <button
+                        key={i}
+                        onClick={() => setOutput("songTitle", title)}
+                        className="px-2.5 py-1 rounded-md text-xs border border-white/20 bg-background/50 hover:bg-primary/10 hover:border-primary/40 hover:text-primary transition-colors text-left"
+                      >
+                        {title}
+                      </button>
+                    ))}
                   </div>
                 )}
               </div>
-            ))
-          )}
-        </div>
-      </ScrollArea>
 
-      {/* Bottom panel: chat input + persistent output boxes */}
-      <div className="bg-background/80 backdrop-blur-xl border-t border-border">
-        {/* Chat input */}
-        <div className="px-6 pt-4 pb-2">
-          <form onSubmit={handleSubmit} className="max-w-4xl mx-auto relative">
-            <Textarea
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Describe the vibe, genre, or theme..."
-              className="min-h-[60px] max-h-[200px] w-full rounded-xl pr-14 py-4 bg-card border border-white/30 shadow-sm focus-visible:ring-primary text-base"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSubmit(e);
-                }
-              }}
-              data-testid="input-prompt"
-            />
-            <Button
-              type="submit"
-              size="icon"
-              disabled={!input.trim() || sendMessageMutation.isPending}
-              className="absolute right-2 top-2 h-10 w-10 rounded-lg shadow-md"
-              data-testid="button-send"
-            >
-              {sendMessageMutation.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Send className="h-4 w-4" />
-              )}
-            </Button>
-          </form>
-          <div className="text-center mt-2 mb-1 text-xs text-muted-foreground font-mono">
-            Press Enter to generate • Shift + Enter for new line
-          </div>
-        </div>
-
-        {/* Persistent output boxes */}
-        <div className="px-6 pb-[50vh]">
-          <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-3">
-            {/* Song Title */}
-            <div className="flex flex-col gap-2">
+              {/* Keyword Styles */}
               <OutputBox
-                label="Song Title"
-                value={outputs.songTitle}
-                autoUpdate={toggles.songTitle}
-                onToggleAutoUpdate={(val) => setToggle("songTitle", val)}
-                onChange={(val) => setOutput("songTitle", val)}
-                onClear={() => clearOutput("songTitle")}
-                testId="title"
+                label="Keyword Styles (Suno)"
+                value={outputs.keywordStyles}
+                autoUpdate={toggles.keywordStyles}
+                onToggleAutoUpdate={(val) => setToggle("keywordStyles", val)}
+                onChange={(val) => setOutput("keywordStyles", val)}
+                onClear={() => clearOutput("keywordStyles")}
+                testId="keywords"
                 minHeight="min-h-[52px]"
               />
-              {alternativeTitles.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 px-1">
-                  {alternativeTitles.map((title, i) => (
-                    <button
-                      key={i}
-                      onClick={() => setOutput("songTitle", title)}
-                      className="px-2.5 py-1 rounded-md text-xs border border-white/20 bg-background/50 hover:bg-primary/10 hover:border-primary/40 hover:text-primary transition-colors text-left"
-                    >
-                      {title}
-                    </button>
-                  ))}
-                </div>
-              )}
+
+              {/* Lyrics */}
+              <OutputBox
+                label="Lyrics"
+                value={outputs.lyrics}
+                autoUpdate={toggles.lyrics}
+                onToggleAutoUpdate={(val) => setToggle("lyrics", val)}
+                onChange={(val) => setOutput("lyrics", val)}
+                onClear={() => clearOutput("lyrics")}
+                testId="lyrics"
+                minHeight="min-h-[120px]"
+              />
+
+              {/* Style Description */}
+              <OutputBox
+                label="Style Description (Prose)"
+                value={outputs.styleDescription}
+                autoUpdate={toggles.styleDescription}
+                onToggleAutoUpdate={(val) => setToggle("styleDescription", val)}
+                onChange={(val) => setOutput("styleDescription", val)}
+                onClear={() => clearOutput("styleDescription")}
+                testId="description"
+                minHeight="min-h-[120px]"
+              />
             </div>
-
-            {/* Keyword Styles */}
-            <OutputBox
-              label="Keyword Styles (Suno)"
-              value={outputs.keywordStyles}
-              autoUpdate={toggles.keywordStyles}
-              onToggleAutoUpdate={(val) => setToggle("keywordStyles", val)}
-              onChange={(val) => setOutput("keywordStyles", val)}
-              onClear={() => clearOutput("keywordStyles")}
-              testId="keywords"
-              minHeight="min-h-[52px]"
-            />
-
-            {/* Lyrics */}
-            <OutputBox
-              label="Lyrics"
-              value={outputs.lyrics}
-              autoUpdate={toggles.lyrics}
-              onToggleAutoUpdate={(val) => setToggle("lyrics", val)}
-              onChange={(val) => setOutput("lyrics", val)}
-              onClear={() => clearOutput("lyrics")}
-              testId="lyrics"
-              minHeight="min-h-[120px]"
-            />
-
-            {/* Style Description */}
-            <OutputBox
-              label="Style Description (Prose)"
-              value={outputs.styleDescription}
-              autoUpdate={toggles.styleDescription}
-              onToggleAutoUpdate={(val) => setToggle("styleDescription", val)}
-              onChange={(val) => setOutput("styleDescription", val)}
-              onClear={() => clearOutput("styleDescription")}
-              testId="description"
-              minHeight="min-h-[120px]"
-            />
           </div>
+
         </div>
       </div>
     </div>
