@@ -110,13 +110,13 @@ Answer in plain, friendly language. Keep responses concise — 2-5 sentences for
 
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+      model: "o4-mini",
       messages: [
-        { role: "system", content: systemPrompt },
+        { role: "developer", content: systemPrompt },
         ...history.map((m) => ({ role: m.role, content: m.content })),
         { role: "user", content: question },
       ],
-      max_tokens: 600,
+      max_completion_tokens: 2000,
     });
 
     const answer =

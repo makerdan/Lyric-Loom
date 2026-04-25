@@ -136,7 +136,7 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
   let raw: string;
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+      model: "o4-mini",
       response_format: {
         type: "json_schema",
         json_schema: {
@@ -166,7 +166,7 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
         },
       },
       messages: [
-        { role: "system", content: systemPrompt },
+        { role: "developer", content: systemPrompt },
         ...history.map((m) => ({
           role: m.role,
           content: m.content,
