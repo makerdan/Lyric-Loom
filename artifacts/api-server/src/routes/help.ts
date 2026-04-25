@@ -6,6 +6,7 @@ import { SendHelpMessageBody } from "@workspace/api-zod";
 import { sql, eq, or, and } from "drizzle-orm";
 import { validateBody } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
+import { AI_MODEL } from "../lib/config";
 
 const router = Router();
 
@@ -110,7 +111,7 @@ Answer in plain, friendly language. Keep responses concise — 2-5 sentences for
 
   try {
     const completion = await openai.chat.completions.create({
-      model: "o4-mini",
+      model: AI_MODEL,
       messages: [
         { role: "developer", content: systemPrompt },
         ...history.map((m) => ({ role: m.role, content: m.content })),

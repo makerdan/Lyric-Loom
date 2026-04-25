@@ -7,6 +7,7 @@ import { sql, eq, or, and } from "drizzle-orm";
 import { validateBody } from "../middleware/validate";
 import { parseAiResponse, AiParseError } from "../lib/parse-ai-response";
 import { requireAuth } from "../middleware/requireAuth";
+import { AI_MODEL } from "../lib/config";
 
 const router = Router();
 
@@ -136,7 +137,7 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
   let raw: string;
   try {
     const completion = await openai.chat.completions.create({
-      model: "o4-mini",
+      model: AI_MODEL,
       response_format: {
         type: "json_schema",
         json_schema: {
