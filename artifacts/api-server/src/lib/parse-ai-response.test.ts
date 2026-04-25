@@ -1,0 +1,136 @@
+import { describe, it, expect } from "vitest";
+import { parseAiResponse, AiParseError } from "./parse-ai-response";
+
+const validOutput = {
+  songTitle: "Neon Rain",
+  lyrics: "[Verse 1]\nWalking through the neon rain",
+  keywordStyles: "synthwave, dark, electronic, reverb",
+  styleDescription: "A dark synthwave track with pulsing synths and reverb.",
+};
+
+describe("parseAiResponse", () => {
+  describe("valid responses", () => {
+    it("parses a complete valid JSON response", () => {
+      const result = parseAiResponse(JSON.stringify(validOutput));
+      expect(result).toEqual(validOutput);
+    });
+
+    it("returns all four required fields", () => {
+      const result = parseAiResponse(JSON.stringify(validOutput));
+      expect(result.songTitle).toBeDefined();
+      expect(result.lyrics).toBeDefined();
+      expect(result.keywordStyles).toBeDefined();
+      expect(result.styleDescription).toBeDefined();
+    });
+
+    it("handles multi-line lyrics", () => {
+      const input = {
+        ...validOutput,
+        lyrics: "[Verse 1]\nLine one\nLine two\n\n[Chorus]\nChorus line one\nChorus line two",
+      };
+      const result = parseAiResponse(JSON.stringify(input));
+      expect(result.lyrics).toContain("[Chorus]");
+    });
+  });
+
+  describe("malformed JSON", () => {
+    it("throws AiParseError for non-JSON string", () => {
+      expect(() => parseAiResponse("not json at all")).toThrow(AiParseError);
+    });
+
+    it("throws AiParseError for empty string", () => {
+      expect(() => parseAiResponse("")).toThrow(AiParseError);
+    });
+
+    it("throws AiParseError for whitespace-only string", () => {
+      expect(() => parseAiResponse("   ")).toThrow(AiParseError);
+    });
+
+    it("throws AiParseError for truncated JSON", () => {
+      expect(() => parseAiResponse('{"songTitle": "Incomplete')).toThrow(AiParseError);
+    });
+
+    it("throws AiParseError for JSON array instead of object", () => {
+      expect(() => parseAiResponse('[{"songTitle": "x"}]')).toThrow(AiParseError);
+    });
+
+    it("throws AiParseError for JSON null", () => {
+      expect(() => parseAiResponse("null")).toThrow(AiParseError);
+    });
+
+    it("throws AiParseError for a bare string", () => {
+      expect(() => parseAiResponse('"just a string"')).toThrow(AiParseError);
+    });
+  });
+
+  describe("missing keys", () => {
+    it("throws AiParseError when songTitle is missing", () => {
+      const { songTitle: _s, ...rest } = validOutput;
+      expect(() => parseAiResponse(JSON.stringify(rest))).toThrow(AiParseError);
+    });
+
+    it("throws AiParseError when lyrics is missing", () => {
+      const { lyrics: _l, ...rest } = validOutput;
+      expect(() => parseAiResponse(JSON.stringify(rest))).toThrow(AiParseError);
+    });
+
+    it("throws AiParseError when keywordStyles is missing", () => {
+      const { keywordStyles: _k, ...rest } = validOutput;
+      expect(() => parseAiResponse(JSON.stringify(rest))).toThrow(AiParseError);
+    });
+
+    it("throws AiParseError when styleDescription is missing", () => {
+      const { styleDescription: _sd, ...rest } = validOutput;
+      expect(() => parseAiResponse(JSON.stringify(rest))).toThrow(AiParseError);
+    });
+
+    it("throws AiParseError when all fields are missing (empty object)", () => {
+      expect(() => parseAiResponse("{}")).toThrow(AiParseError);
+    });
+  });
+
+  describe("empty string values", () => {
+    it("throws AiParseError when songTitle is empty string", () => {
+      expect(() => parseAiResponse(JSON.stringify({ ...validOutput, songTitle: "" }))).toThrow(
+        AiParseError,
+      );
+    });
+
+    it("throws AiParseError when lyrics is empty string", () => {
+      expect(() => parseAiResponse(JSON.stringify({ ...validOutput, lyrics: "" }))).toThrow(
+        AiParseError,
+      );
+    });
+
+    it("throws AiParseError when keywordStyles is empty string", () => {
+      expect(() => parseAiResponse(JSON.stringify({ ...validOutput, keywordStyles: "" }))).toThrow(
+        AiParseError,
+      );
+    });
+
+    it("throws AiParseError when styleDescription is empty string", () => {
+      expect(() =>
+        parseAiResponse(JSON.stringify({ ...validOutput, styleDescription: "" })),
+      ).toThrow(AiParseError);
+    });
+  });
+
+  describe("extra keys", () => {
+    it("accepts a response with extra unknown keys", () => {
+      const withExtra = { ...validOutput, extraField: "ignored", count: 42 };
+      const result = parseAiResponse(JSON.stringify(withExtra));
+      expect(result.songTitle).toBe(validOutput.songTitle);
+    });
+  });
+
+  describe("error type", () => {
+    it("throws AiParseError (not a generic Error) for invalid input", () => {
+      try {
+        parseAiResponse("bad");
+      } catch (err) {
+        expect(err).toBeInstanceOf(AiParseError);
+        expect((err as AiParseError).name).toBe("AiParseError");
+      }
+    });
+  });
+});

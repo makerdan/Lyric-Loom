@@ -4,95 +4,158 @@ import * as XLSX from "xlsx";
 import { db } from "@workspace/db";
 import { terms } from "@workspace/db";
 import { GetTermsQueryParams } from "@workspace/api-zod";
-import { ilike, or, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import { validateQuery, validateFile } from "../middleware/validate";
+import { mapExcelRows } from "../lib/map-excel-columns";
 
-const upload = multer({ storage: multer.memoryStorage() });
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 MB
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_UPLOAD_BYTES },
+});
 
 const router = Router();
 
-router.post("/terms/import", upload.single("file"), async (req, res) => {
-  if (!req.file) {
-    res.status(400).json({ error: "No file uploaded" });
-    return;
-  }
-
-  let rows: Record<string, unknown>[];
-  try {
-    const workbook = XLSX.read(req.file.buffer, { type: "buffer" });
-    const sheetName = workbook.SheetNames[0];
-    if (!sheetName) {
-      res.status(400).json({ error: "Excel file has no sheets" });
+router.post(
+  "/terms/import",
+  upload.single("file"),
+  validateFile({
+    allowedExtensions: [".xlsx", ".xls"],
+    maxBytes: MAX_UPLOAD_BYTES,
+  }),
+  async (req, res) => {
+    let rows: Record<string, unknown>[];
+    try {
+      const workbook = XLSX.read(req.file!.buffer, { type: "buffer" });
+      const sheetName = workbook.SheetNames[0];
+      if (!sheetName) {
+        res.status(400).json({ error: "Excel file has no sheets" });
+        return;
+      }
+      const sheet = workbook.Sheets[sheetName];
+      rows = XLSX.utils.sheet_to_json(sheet as XLSX.WorkSheet);
+    } catch {
+      res.status(400).json({ error: "Failed to parse Excel file" });
       return;
     }
-    const sheet = workbook.Sheets[sheetName];
-    rows = XLSX.utils.sheet_to_json(sheet as XLSX.WorkSheet);
-  } catch {
-    res.status(400).json({ error: "Failed to parse Excel file" });
-    return;
-  }
 
-  let imported = 0;
-  let skipped = 0;
+    const { terms: mapped, skipped: mapSkipped } = mapExcelRows(rows);
+    let imported = 0;
+    let skipped = mapSkipped;
 
-  for (const row of rows) {
-    const keyword = String(row["keyword"] ?? row["Keyword"] ?? row["KEYWORD"] ?? "").trim();
-    const definition = String(
-      row["definition"] ?? row["Definition"] ?? row["DEFINITION"] ?? "",
-    ).trim();
-    const category =
-      String(row["category"] ?? row["Category"] ?? row["CATEGORY"] ?? "").trim() || null;
-
-    if (!keyword || !definition) {
-      skipped++;
-      continue;
+    for (const term of mapped) {
+      try {
+        const result = await db
+          .insert(terms)
+          .values(term)
+          .onConflictDoNothing()
+          .returning({ id: terms.id });
+        if (result.length > 0) {
+          imported++;
+        } else {
+          skipped++;
+        }
+      } catch {
+        skipped++;
+      }
     }
 
-    try {
-      await db.insert(terms).values({ keyword, definition, category }).onConflictDoNothing();
-      imported++;
-    } catch {
-      skipped++;
-    }
+    res.json({ imported, skipped, total: rows.length });
+  },
+);
+
+router.get("/terms", validateQuery(GetTermsQueryParams), async (req, res) => {
+  const {
+    q,
+    limit = 50,
+    offset = 0,
+  } = req.query as {
+    q?: string;
+    limit?: number;
+    offset?: number;
+  };
+
+  if (q && q.trim()) {
+    const tsQuery = q.trim().split(/\s+/).join(" & ");
+
+    const [termsList, countResult] = await Promise.all([
+      db.execute(sql`
+        SELECT id, keyword, definition, category, created_at as "createdAt"
+        FROM terms
+        WHERE to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,''))
+              @@ to_tsquery('english', ${tsQuery})
+        ORDER BY ts_rank(
+          to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,'')),
+          to_tsquery('english', ${tsQuery})
+        ) DESC
+        LIMIT ${limit} OFFSET ${offset}
+      `),
+      db.execute(sql`
+        SELECT count(*)::int AS count FROM terms
+        WHERE to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,''))
+              @@ to_tsquery('english', ${tsQuery})
+      `),
+    ]);
+
+    const total = (countResult.rows[0] as { count: number })?.count ?? 0;
+
+    res.json({
+      terms: termsList.rows.map((t) => {
+        const row = t as {
+          id: number;
+          keyword: string;
+          definition: string;
+          category: string | null;
+          createdAt: string;
+        };
+        return {
+          id: row.id,
+          keyword: row.keyword,
+          definition: row.definition,
+          category: row.category,
+          createdAt: row.createdAt,
+        };
+      }),
+      total,
+      offset,
+      limit,
+    });
+  } else {
+    const [termsList, countResult] = await Promise.all([
+      db.execute(sql`
+        SELECT id, keyword, definition, category, created_at as "createdAt"
+        FROM terms
+        ORDER BY keyword
+        LIMIT ${limit} OFFSET ${offset}
+      `),
+      db.execute(sql`SELECT count(*)::int AS count FROM terms`),
+    ]);
+
+    const total = (countResult.rows[0] as { count: number })?.count ?? 0;
+
+    res.json({
+      terms: termsList.rows.map((t) => {
+        const row = t as {
+          id: number;
+          keyword: string;
+          definition: string;
+          category: string | null;
+          createdAt: string;
+        };
+        return {
+          id: row.id,
+          keyword: row.keyword,
+          definition: row.definition,
+          category: row.category,
+          createdAt: row.createdAt,
+        };
+      }),
+      total,
+      offset,
+      limit,
+    });
   }
-
-  res.json({ imported, skipped, total: rows.length });
-});
-
-router.get("/terms", async (req, res) => {
-  const parsed = GetTermsQueryParams.safeParse(req.query);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Invalid query parameters" });
-    return;
-  }
-
-  const { q, limit = 50, offset = 0 } = parsed.data;
-
-  const whereClause = q
-    ? or(ilike(terms.keyword, `%${q}%`), ilike(terms.definition, `%${q}%`))
-    : undefined;
-
-  const [termsList, countResult] = await Promise.all([
-    db.select().from(terms).where(whereClause).limit(limit).offset(offset).orderBy(terms.keyword),
-    db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(terms)
-      .where(whereClause),
-  ]);
-
-  const total = countResult[0]?.count ?? 0;
-
-  res.json({
-    terms: termsList.map((t) => ({
-      id: t.id,
-      keyword: t.keyword,
-      definition: t.definition,
-      category: t.category,
-      createdAt: t.createdAt.toISOString(),
-    })),
-    total,
-    offset,
-    limit,
-  });
 });
 
 export default router;

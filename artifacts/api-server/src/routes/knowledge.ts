@@ -3,39 +3,53 @@ import multer from "multer";
 import { db } from "@workspace/db";
 import { knowledgeDocs } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { validateFile, validateParams } from "../middleware/validate";
 
-const upload = multer({ storage: multer.memoryStorage() });
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB for text docs
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_UPLOAD_BYTES },
+});
+
+const DeleteParamsSchema = z.object({
+  id: z.string().regex(/^\d+$/, "id must be a positive integer").transform(Number),
+});
 
 const router = Router();
 
-router.post("/knowledge/import", upload.single("file"), async (req, res) => {
-  if (!req.file) {
-    res.status(400).json({ error: "No file uploaded" });
-    return;
-  }
+router.post(
+  "/knowledge/import",
+  upload.single("file"),
+  validateFile({
+    allowedExtensions: [".txt", ".md", ".text"],
+    maxBytes: MAX_UPLOAD_BYTES,
+  }),
+  async (req, res) => {
+    const content = req.file!.buffer.toString("utf-8");
+    const title =
+      typeof req.body?.title === "string" && req.body.title.trim()
+        ? req.body.title.trim()
+        : req.file!.originalname;
 
-  const content = req.file.buffer.toString("utf-8");
-  const title =
-    typeof req.body?.title === "string" && req.body.title.trim()
-      ? req.body.title.trim()
-      : req.file.originalname;
+    const [doc] = await db
+      .insert(knowledgeDocs)
+      .values({
+        title,
+        filename: req.file!.originalname,
+        content,
+      })
+      .returning();
 
-  const [doc] = await db
-    .insert(knowledgeDocs)
-    .values({
-      title,
-      filename: req.file.originalname,
-      content,
-    })
-    .returning();
-
-  res.status(201).json({
-    id: doc!.id,
-    title: doc!.title,
-    filename: doc!.filename,
-    createdAt: doc!.createdAt.toISOString(),
-  });
-});
+    res.status(201).json({
+      id: doc!.id,
+      title: doc!.title,
+      filename: doc!.filename,
+      createdAt: doc!.createdAt.toISOString(),
+    });
+  },
+);
 
 router.get("/knowledge", async (_req, res) => {
   const docs = await db
@@ -58,12 +72,8 @@ router.get("/knowledge", async (_req, res) => {
   );
 });
 
-router.delete("/knowledge/:id", async (req, res) => {
-  const id = Number(req.params["id"]);
-  if (isNaN(id)) {
-    res.status(400).json({ error: "Invalid id" });
-    return;
-  }
+router.delete("/knowledge/:id", validateParams(DeleteParamsSchema), async (req, res) => {
+  const id = (req.params as unknown as { id: number }).id;
 
   const deleted = await db
     .delete(knowledgeDocs)

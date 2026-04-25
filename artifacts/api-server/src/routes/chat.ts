@@ -3,32 +3,66 @@ import { db } from "@workspace/db";
 import { knowledgeDocs, terms } from "@workspace/db";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { SendChatMessageBody } from "@workspace/api-zod";
-import { ilike, or } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import { validateBody } from "../middleware/validate";
+import { parseAiResponse, AiParseError } from "../lib/parse-ai-response";
 
 const router = Router();
 
-router.post("/chat", async (req, res) => {
-  const parsed = SendChatMessageBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Invalid request body" });
-    return;
-  }
+router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
+  const { message, history } = req.body as {
+    message: string;
+    history: Array<{ role: "user" | "assistant"; content: string }>;
+  };
 
-  const { message, history } = parsed.data;
+  const tsQuery = message
+    .trim()
+    .split(/\s+/)
+    .slice(0, 8)
+    .map((w) => w.replace(/[^a-zA-Z0-9]/g, ""))
+    .filter(Boolean)
+    .join(" | ");
 
   const [allDocs, relevantTerms] = await Promise.all([
     db.select({ title: knowledgeDocs.title, content: knowledgeDocs.content }).from(knowledgeDocs),
-    db
-      .select({ keyword: terms.keyword, definition: terms.definition, category: terms.category })
-      .from(terms)
-      .where(or(ilike(terms.keyword, `%${message}%`), ilike(terms.definition, `%${message}%`)))
-      .limit(40),
+    tsQuery
+      ? db
+          .execute(
+            sql`
+          SELECT keyword, definition, category FROM terms
+          WHERE to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,''))
+                @@ to_tsquery('english', ${tsQuery})
+          ORDER BY ts_rank(
+            to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,'')),
+            to_tsquery('english', ${tsQuery})
+          ) DESC
+          LIMIT 40
+        `,
+          )
+          .then((r) =>
+            r.rows.map((t) => {
+              const row = t as {
+                keyword: string;
+                definition: string;
+                category: string | null;
+              };
+              return row;
+            }),
+          )
+      : db
+          .select({
+            keyword: terms.keyword,
+            definition: terms.definition,
+            category: terms.category,
+          })
+          .from(terms)
+          .limit(20),
   ]);
 
   const knowledgeContext =
     allDocs.length > 0
       ? allDocs.map((d) => `=== ${d.title} ===\n${d.content}`).join("\n\n")
-      : "No Suno knowledge documents have been uploaded yet. Use general Suno knowledge.";
+      : "No Suno knowledge documents have been uploaded yet.";
 
   const termsContext =
     relevantTerms.length > 0
@@ -46,15 +80,24 @@ ${knowledgeContext}
 Relevant music terms and styles from the database:
 ${termsContext}
 
-When the user describes a song they want, you MUST respond with a JSON object containing exactly these four fields:
-1. "songTitle" - A creative, fitting title for the song
-2. "lyrics" - Complete song lyrics with proper structure (verse/chorus/bridge/etc.) using [Verse], [Chorus], [Bridge] tags
-3. "keywordStyles" - A comma-separated list of style keywords optimized for Suno (e.g. "indie rock, dreamy, reverb, female vocals, 120 bpm")
-4. "styleDescription" - A 1-3 sentence prose description of the musical style, mood, instruments, and production for Suno's style field
+You MUST respond with a JSON object containing EXACTLY these four fields (no more, no less):
+{
+  "songTitle": "...",
+  "lyrics": "...",
+  "keywordStyles": "...",
+  "styleDescription": "..."
+}
 
-Ground your response in the knowledge base documents and use the provided terms vocabulary when relevant.
-Always return valid JSON. Do not include any text outside the JSON object.`;
+Rules:
+- "songTitle": creative, fitting song title (non-empty string)
+- "lyrics": complete lyrics using [Verse], [Chorus], [Bridge] etc. section tags (non-empty string)
+- "keywordStyles": comma-separated Suno style keywords, e.g. "indie rock, dreamy, reverb, female vocals" (non-empty string)
+- "styleDescription": 1-3 sentence prose description of musical style, mood, instruments, production (non-empty string)
 
+Ground your response in the knowledge base documents and use the provided terms vocabulary.
+Always return valid JSON. Include ALL four fields. Do not include any text outside the JSON.`;
+
+  let raw: string;
   try {
     const completion = await openai.chat.completions.create({
       model: "gpt-4o-mini",
@@ -62,36 +105,28 @@ Always return valid JSON. Do not include any text outside the JSON object.`;
       messages: [
         { role: "system", content: systemPrompt },
         ...history.map((m) => ({
-          role: m.role as "user" | "assistant",
+          role: m.role,
           content: m.content,
         })),
         { role: "user", content: message },
       ],
     });
-
-    const raw = completion.choices[0]?.message?.content ?? "{}";
-    let parsed2: {
-      songTitle?: string;
-      lyrics?: string;
-      keywordStyles?: string;
-      styleDescription?: string;
-    };
-    try {
-      parsed2 = JSON.parse(raw) as typeof parsed2;
-    } catch {
-      res.status(500).json({ error: "AI returned invalid JSON" });
-      return;
-    }
-
-    res.json({
-      songTitle: parsed2.songTitle ?? "",
-      lyrics: parsed2.lyrics ?? "",
-      keywordStyles: parsed2.keywordStyles ?? "",
-      styleDescription: parsed2.styleDescription ?? "",
-    });
+    raw = completion.choices[0]?.message?.content ?? "";
   } catch (err) {
-    const message2 = err instanceof Error ? err.message : "AI request failed";
-    res.status(500).json({ error: message2 });
+    const msg = err instanceof Error ? err.message : "AI request failed";
+    res.status(500).json({ error: msg });
+    return;
+  }
+
+  try {
+    const output = parseAiResponse(raw);
+    res.json(output);
+  } catch (err) {
+    if (err instanceof AiParseError) {
+      res.status(500).json({ error: err.message });
+    } else {
+      res.status(500).json({ error: "Failed to parse AI response" });
+    }
   }
 });
 

@@ -1,0 +1,47 @@
+import { z } from "zod";
+
+const ChatOutputSchema = z.object({
+  songTitle: z.string().min(1, "songTitle must be non-empty"),
+  lyrics: z.string().min(1, "lyrics must be non-empty"),
+  keywordStyles: z.string().min(1, "keywordStyles must be non-empty"),
+  styleDescription: z.string().min(1, "styleDescription must be non-empty"),
+});
+
+export type ChatOutput = z.infer<typeof ChatOutputSchema>;
+
+export class AiParseError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AiParseError";
+  }
+}
+
+export function parseAiResponse(raw: string): ChatOutput {
+  if (!raw || raw.trim() === "") {
+    throw new AiParseError("AI returned an empty response");
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new AiParseError(`AI returned non-JSON: ${raw.slice(0, 100)}`);
+  }
+
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new AiParseError("AI response is not a JSON object");
+  }
+
+  const result = ChatOutputSchema.safeParse(parsed);
+  if (!result.success) {
+    const missing = result.error.issues
+      .map((i) => i.path.join("."))
+      .filter(Boolean)
+      .join(", ");
+    throw new AiParseError(
+      `AI response missing required fields: ${missing || result.error.message}`,
+    );
+  }
+
+  return result.data;
+}

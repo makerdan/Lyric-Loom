@@ -64,18 +64,44 @@ Run `pnpm --filter @workspace/api-spec run codegen` to regenerate API client and
 ## Validation Gates
 
 All 6 gates must pass:
+
 ```
 pnpm run typecheck    # TypeScript across all packages
 pnpm run format:check # Prettier
 pnpm run lint         # ESLint
-pnpm run test         # Vitest (12 schema validation tests)
+pnpm run test         # Vitest (54 tests: schema, parseAiResponse, mapExcelColumns)
 pnpm run build        # Production build (api-server + lyric-assistant)
 pnpm run audit        # pnpm audit --audit-level=critical
 ```
 
+## Request Validation
+
+All routes use shared middleware from `artifacts/api-server/src/middleware/validate.ts`:
+- `validateBody(schema)` — validates JSON body with Zod
+- `validateQuery(schema)` — validates query params with Zod
+- `validateParams(schema)` — validates URL params with Zod
+- `validateFile(opts)` — validates uploaded file extension and size
+
+### Upload Constraints
+- `POST /api/terms/import` — `.xlsx` or `.xls` only, max 50 MB
+- `POST /api/knowledge/import` — `.txt`, `.md`, or `.text` only, max 5 MB
+
+## AI Response Parsing
+
+`artifacts/api-server/src/lib/parse-ai-response.ts` — strictly validates the AI JSON output against an exact 4-field schema (`songTitle`, `lyrics`, `keywordStyles`, `styleDescription`). Throws `AiParseError` for missing/empty fields or non-JSON responses.
+
+## Excel Column Mapping
+
+`artifacts/api-server/src/lib/map-excel-columns.ts` — normalizes Excel column aliases (keyword/Keyword/KEYWORD/term/name) to canonical DB field names. Skips rows with missing keyword or definition.
+
+## Full-Text Search
+
+The `terms` table has a PostgreSQL GIN index on `to_tsvector('english', keyword || ' ' || definition)` (created directly in DB, not in Drizzle schema). Search uses `to_tsquery` with `ts_rank` ordering — no ILIKE.
+
 ## Seeded Data
 
 6 Suno knowledge documents are pre-seeded in the database covering:
+
 - Suno Prompting Guide
 - Suno Lyrics Best Practices
 - Suno Genre Guide
