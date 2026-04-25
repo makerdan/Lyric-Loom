@@ -61,14 +61,45 @@ lib/
 
 Run `pnpm --filter @workspace/api-spec run codegen` to regenerate API client and Zod validators from the OpenAPI spec.
 
-## Validation Gates
+## Validation Tiers
 
-All 6 gates must pass:
+Three tiers of validation are wired up — choose based on your workflow:
+
+### Tier 1 — Quick (auto-fix, no blocking)
+
+```
+pnpm validate:quick
+```
+
+Runs Prettier auto-format and ESLint `--fix` in sequence. Safe to run at any time — only rewrites files, never blocks.
+Also available separately: `pnpm run format` (Prettier write) · `pnpm run lint:fix` (ESLint fix)
+
+### Tier 2 — Pre-commit (fast gate)
+
+```
+pnpm validate:commit
+```
+
+Checks formatting (Prettier) and runs TypeScript type-check. This is also wired as a **git pre-commit hook** — it runs automatically on every commit via `simple-git-hooks` + `lint-staged` (staged files are auto-formatted by `lint-staged` first, then `validate:commit` runs the full check).
+
+### Tier 3 — CI (strict full suite)
+
+```
+pnpm validate:ci
+```
+
+The complete 6-gate suite — every check must pass with zero warnings before merging:
+
+```
+format:check → lint (--max-warnings 0) → typecheck → test → build → audit
+```
+
+### All 6 individual gates
 
 ```
 pnpm run typecheck    # TypeScript across all packages
 pnpm run format:check # Prettier
-pnpm run lint         # ESLint
+pnpm run lint         # ESLint --max-warnings 0
 pnpm run test         # Vitest (55 tests: schema, parseAiResponse, mapExcelColumns)
 pnpm run build        # Production build (api-server + lyric-assistant)
 pnpm run audit        # pnpm audit --audit-level=high (4 moderate vulns only)
