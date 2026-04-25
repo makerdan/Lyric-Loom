@@ -137,7 +137,34 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
   try {
     const completion = await openai.chat.completions.create({
       model: "gpt-4o-mini",
-      response_format: { type: "json_object" },
+      response_format: {
+        type: "json_schema",
+        json_schema: {
+          name: "song_response",
+          strict: true,
+          schema: {
+            type: "object",
+            properties: {
+              songTitle: { type: "string" },
+              lyrics: { type: "string" },
+              keywordStyles: { type: "string" },
+              styleDescription: { type: "string" },
+              alternativeTitles: {
+                type: "array",
+                items: { type: "string" },
+              },
+            },
+            required: [
+              "songTitle",
+              "lyrics",
+              "keywordStyles",
+              "styleDescription",
+              "alternativeTitles",
+            ],
+            additionalProperties: false,
+          },
+        },
+      },
       messages: [
         { role: "system", content: systemPrompt },
         ...history.map((m) => ({
