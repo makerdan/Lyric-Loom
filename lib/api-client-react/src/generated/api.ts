@@ -5,18 +5,32 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  ChatRequest,
+  ChatResponse,
+  ErrorResponse,
+  GetTermsParams,
+  HealthStatus,
+  ImportKnowledgeDocBody,
+  ImportTermsBody,
+  ImportTermsResponse,
+  KnowledgeDoc,
+  TermsListResponse,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -32,9 +46,7 @@ export const getHealthCheckUrl = () => {
   return `/api/healthz`;
 };
 
-export const healthCheck = async (
-  options?: RequestInit,
-): Promise<HealthStatus> => {
+export const healthCheck = async (options?: RequestInit): Promise<HealthStatus> => {
   return customFetch<HealthStatus>(getHealthCheckUrl(), {
     ...options,
     method: "GET",
@@ -49,20 +61,15 @@ export const getHealthCheckQueryOptions = <
   TData = Awaited<ReturnType<typeof healthCheck>>,
   TError = ErrorType<unknown>,
 >(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof healthCheck>>,
-    TError,
-    TData
-  >;
+  query?: UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>;
   request?: SecondParameter<typeof customFetch>;
 }) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
   const queryKey = queryOptions?.queryKey ?? getHealthCheckQueryKey();
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof healthCheck>>> = ({
-    signal,
-  }) => healthCheck({ signal, ...requestOptions });
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof healthCheck>>> = ({ signal }) =>
+    healthCheck({ signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof healthCheck>>,
@@ -71,9 +78,7 @@ export const getHealthCheckQueryOptions = <
   > & { queryKey: QueryKey };
 };
 
-export type HealthCheckQueryResult = NonNullable<
-  Awaited<ReturnType<typeof healthCheck>>
->;
+export type HealthCheckQueryResult = NonNullable<Awaited<ReturnType<typeof healthCheck>>>;
 export type HealthCheckQueryError = ErrorType<unknown>;
 
 /**
@@ -84,18 +89,484 @@ export function useHealthCheck<
   TData = Awaited<ReturnType<typeof healthCheck>>,
   TError = ErrorType<unknown>,
 >(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof healthCheck>>,
-    TError,
-    TData
-  >;
+  query?: UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>;
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getHealthCheckQueryOptions(options);
 
-  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
-    queryKey: QueryKey;
-  };
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Import terms from an Excel file
+ */
+export const getImportTermsUrl = () => {
+  return `/api/terms/import`;
+};
+
+export const importTerms = async (
+  importTermsBody: ImportTermsBody,
+  options?: RequestInit,
+): Promise<ImportTermsResponse> => {
+  const formData = new FormData();
+  formData.append(`file`, importTermsBody.file);
+
+  return customFetch<ImportTermsResponse>(getImportTermsUrl(), {
+    ...options,
+    method: "POST",
+    body: formData,
+  });
+};
+
+export const getImportTermsMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importTerms>>,
+    TError,
+    { data: BodyType<ImportTermsBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof importTerms>>,
+  TError,
+  { data: BodyType<ImportTermsBody> },
+  TContext
+> => {
+  const mutationKey = ["importTerms"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof importTerms>>,
+    { data: BodyType<ImportTermsBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return importTerms(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ImportTermsMutationResult = NonNullable<Awaited<ReturnType<typeof importTerms>>>;
+export type ImportTermsMutationBody = BodyType<ImportTermsBody>;
+export type ImportTermsMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Import terms from an Excel file
+ */
+export const useImportTerms = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importTerms>>,
+    TError,
+    { data: BodyType<ImportTermsBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof importTerms>>,
+  TError,
+  { data: BodyType<ImportTermsBody> },
+  TContext
+> => {
+  return useMutation(getImportTermsMutationOptions(options));
+};
+
+/**
+ * @summary List and search music terms
+ */
+export const getGetTermsUrl = (params?: GetTermsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/terms?${stringifiedParams}` : `/api/terms`;
+};
+
+export const getTerms = async (
+  params?: GetTermsParams,
+  options?: RequestInit,
+): Promise<TermsListResponse> => {
+  return customFetch<TermsListResponse>(getGetTermsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTermsQueryKey = (params?: GetTermsParams) => {
+  return [`/api/terms`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetTermsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTerms>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetTermsParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getTerms>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTermsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTerms>>> = ({ signal }) =>
+    getTerms(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTerms>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTermsQueryResult = NonNullable<Awaited<ReturnType<typeof getTerms>>>;
+export type GetTermsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List and search music terms
+ */
+
+export function useGetTerms<
+  TData = Awaited<ReturnType<typeof getTerms>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetTermsParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getTerms>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTermsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Upload a Suno knowledge document
+ */
+export const getImportKnowledgeDocUrl = () => {
+  return `/api/knowledge/import`;
+};
+
+export const importKnowledgeDoc = async (
+  importKnowledgeDocBody: ImportKnowledgeDocBody,
+  options?: RequestInit,
+): Promise<KnowledgeDoc> => {
+  const formData = new FormData();
+  formData.append(`file`, importKnowledgeDocBody.file);
+  if (importKnowledgeDocBody.title !== undefined) {
+    formData.append(`title`, importKnowledgeDocBody.title);
+  }
+
+  return customFetch<KnowledgeDoc>(getImportKnowledgeDocUrl(), {
+    ...options,
+    method: "POST",
+    body: formData,
+  });
+};
+
+export const getImportKnowledgeDocMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importKnowledgeDoc>>,
+    TError,
+    { data: BodyType<ImportKnowledgeDocBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof importKnowledgeDoc>>,
+  TError,
+  { data: BodyType<ImportKnowledgeDocBody> },
+  TContext
+> => {
+  const mutationKey = ["importKnowledgeDoc"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof importKnowledgeDoc>>,
+    { data: BodyType<ImportKnowledgeDocBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return importKnowledgeDoc(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ImportKnowledgeDocMutationResult = NonNullable<
+  Awaited<ReturnType<typeof importKnowledgeDoc>>
+>;
+export type ImportKnowledgeDocMutationBody = BodyType<ImportKnowledgeDocBody>;
+export type ImportKnowledgeDocMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Upload a Suno knowledge document
+ */
+export const useImportKnowledgeDoc = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importKnowledgeDoc>>,
+    TError,
+    { data: BodyType<ImportKnowledgeDocBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof importKnowledgeDoc>>,
+  TError,
+  { data: BodyType<ImportKnowledgeDocBody> },
+  TContext
+> => {
+  return useMutation(getImportKnowledgeDocMutationOptions(options));
+};
+
+/**
+ * @summary List Suno knowledge documents
+ */
+export const getGetKnowledgeDocsUrl = () => {
+  return `/api/knowledge`;
+};
+
+export const getKnowledgeDocs = async (options?: RequestInit): Promise<KnowledgeDoc[]> => {
+  return customFetch<KnowledgeDoc[]>(getGetKnowledgeDocsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetKnowledgeDocsQueryKey = () => {
+  return [`/api/knowledge`] as const;
+};
+
+export const getGetKnowledgeDocsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getKnowledgeDocs>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getKnowledgeDocs>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetKnowledgeDocsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getKnowledgeDocs>>> = ({ signal }) =>
+    getKnowledgeDocs({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getKnowledgeDocs>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetKnowledgeDocsQueryResult = NonNullable<Awaited<ReturnType<typeof getKnowledgeDocs>>>;
+export type GetKnowledgeDocsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List Suno knowledge documents
+ */
+
+export function useGetKnowledgeDocs<
+  TData = Awaited<ReturnType<typeof getKnowledgeDocs>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getKnowledgeDocs>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetKnowledgeDocsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Delete a knowledge document
+ */
+export const getDeleteKnowledgeDocUrl = (id: number) => {
+  return `/api/knowledge/${id}`;
+};
+
+export const deleteKnowledgeDoc = async (id: number, options?: RequestInit): Promise<void> => {
+  return customFetch<void>(getDeleteKnowledgeDocUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteKnowledgeDocMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteKnowledgeDoc>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteKnowledgeDoc>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteKnowledgeDoc"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteKnowledgeDoc>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteKnowledgeDoc(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteKnowledgeDocMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteKnowledgeDoc>>
+>;
+
+export type DeleteKnowledgeDocMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Delete a knowledge document
+ */
+export const useDeleteKnowledgeDoc = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteKnowledgeDoc>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteKnowledgeDoc>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteKnowledgeDocMutationOptions(options));
+};
+
+/**
+ * @summary Send a message and receive AI-generated song output
+ */
+export const getSendChatMessageUrl = () => {
+  return `/api/chat`;
+};
+
+export const sendChatMessage = async (
+  chatRequest: ChatRequest,
+  options?: RequestInit,
+): Promise<ChatResponse> => {
+  return customFetch<ChatResponse>(getSendChatMessageUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(chatRequest),
+  });
+};
+
+export const getSendChatMessageMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendChatMessage>>,
+    TError,
+    { data: BodyType<ChatRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendChatMessage>>,
+  TError,
+  { data: BodyType<ChatRequest> },
+  TContext
+> => {
+  const mutationKey = ["sendChatMessage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendChatMessage>>,
+    { data: BodyType<ChatRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return sendChatMessage(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendChatMessageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendChatMessage>>
+>;
+export type SendChatMessageMutationBody = BodyType<ChatRequest>;
+export type SendChatMessageMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Send a message and receive AI-generated song output
+ */
+export const useSendChatMessage = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendChatMessage>>,
+    TError,
+    { data: BodyType<ChatRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendChatMessage>>,
+  TError,
+  { data: BodyType<ChatRequest> },
+  TContext
+> => {
+  return useMutation(getSendChatMessageMutationOptions(options));
+};

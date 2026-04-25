@@ -10,6 +10,13 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: terms
+    description: Music keyword terms
+  - name: knowledge
+    description: Suno knowledge base documents
+  - name: chat
+    description: AI lyric generation chat
+
 paths:
   /healthz:
     get:
@@ -24,6 +31,170 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /terms/import:
+    post:
+      operationId: importTerms
+      tags: [terms]
+      summary: Import terms from an Excel file
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+                - file
+      responses:
+        "200":
+          description: Import complete
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportTermsResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /terms:
+    get:
+      operationId: getTerms
+      tags: [terms]
+      summary: List and search music terms
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Full-text search query
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: List of terms
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TermsListResponse"
+
+  /knowledge/import:
+    post:
+      operationId: importKnowledgeDoc
+      tags: [knowledge]
+      summary: Upload a Suno knowledge document
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                title:
+                  type: string
+              required:
+                - file
+      responses:
+        "201":
+          description: Document uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeDoc"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /knowledge:
+    get:
+      operationId: getKnowledgeDocs
+      tags: [knowledge]
+      summary: List Suno knowledge documents
+      responses:
+        "200":
+          description: List of knowledge documents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/KnowledgeDoc"
+
+  /knowledge/{id}:
+    delete:
+      operationId: deleteKnowledgeDoc
+      tags: [knowledge]
+      summary: Delete a knowledge document
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /chat:
+    post:
+      operationId: sendChatMessage
+      tags: [chat]
+      summary: Send a message and receive AI-generated song output
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatRequest"
+      responses:
+        "200":
+          description: AI-generated song output
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: AI error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +205,124 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    ImportTermsResponse:
+      type: object
+      properties:
+        imported:
+          type: integer
+        skipped:
+          type: integer
+        total:
+          type: integer
+      required:
+        - imported
+        - skipped
+        - total
+
+    Term:
+      type: object
+      properties:
+        id:
+          type: integer
+        keyword:
+          type: string
+        definition:
+          type: string
+        category:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - keyword
+        - definition
+        - category
+        - createdAt
+
+    TermsListResponse:
+      type: object
+      properties:
+        terms:
+          type: array
+          items:
+            $ref: "#/components/schemas/Term"
+        total:
+          type: integer
+        offset:
+          type: integer
+        limit:
+          type: integer
+      required:
+        - terms
+        - total
+        - offset
+        - limit
+
+    KnowledgeDoc:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        filename:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - filename
+        - createdAt
+
+    ChatMessage:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+      required:
+        - role
+        - content
+
+    ChatRequest:
+      type: object
+      properties:
+        message:
+          type: string
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatMessage"
+      required:
+        - message
+        - history
+
+    ChatResponse:
+      type: object
+      properties:
+        songTitle:
+          type: string
+        lyrics:
+          type: string
+        keywordStyles:
+          type: string
+        styleDescription:
+          type: string
+      required:
+        - songTitle
+        - lyrics
+        - keywordStyles
+        - styleDescription

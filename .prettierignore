@@ -1,0 +1,8 @@
+node_modules
+dist
+build
+.cache
+pnpm-lock.yaml
+lib/api-client-react/src/generated
+lib/api-zod/src/generated
+artifacts/mockup-sandbox/src/.generated

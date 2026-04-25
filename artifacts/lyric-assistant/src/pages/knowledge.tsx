@@ -1,0 +1,196 @@
+import React, { useRef } from "react";
+import {
+  useGetKnowledgeDocs,
+  useImportKnowledgeDoc,
+  useDeleteKnowledgeDoc,
+  getGetKnowledgeDocsQueryKey,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { Trash2, FileText, Loader2, AlertCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useToast } from "@/hooks/use-toast";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+export function KnowledgePage() {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const {
+    data: docs,
+    isLoading,
+    isError,
+  } = useGetKnowledgeDocs({
+    query: { queryKey: getGetKnowledgeDocsQueryKey() },
+  });
+  const importMutation = useImportKnowledgeDoc();
+  const deleteMutation = useDeleteKnowledgeDoc();
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    importMutation.mutate(
+      { data: { file, title: file.name.split(".")[0] } },
+      {
+        onSuccess: () => {
+          toast({ title: "Document uploaded successfully" });
+          queryClient.invalidateQueries({ queryKey: getGetKnowledgeDocsQueryKey() });
+          if (fileInputRef.current) fileInputRef.current.value = "";
+        },
+        onError: (err) => {
+          toast({
+            title: "Upload failed",
+            description: err.message || "Failed to upload document",
+            variant: "destructive",
+          });
+          if (fileInputRef.current) fileInputRef.current.value = "";
+        },
+      },
+    );
+  };
+
+  const handleDelete = (id: number) => {
+    if (!confirm("Are you sure you want to delete this document?")) return;
+
+    deleteMutation.mutate(
+      { id },
+      {
+        onSuccess: () => {
+          toast({ title: "Document deleted" });
+          queryClient.invalidateQueries({ queryKey: getGetKnowledgeDocsQueryKey() });
+        },
+        onError: (err) => {
+          toast({
+            title: "Deletion failed",
+            description: err.message,
+            variant: "destructive",
+          });
+        },
+      },
+    );
+  };
+
+  return (
+    <div className="flex flex-col h-full overflow-y-auto p-8 bg-background">
+      <div className="max-w-5xl mx-auto w-full space-y-8">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-3xl font-bold tracking-tight">Knowledge Base</h1>
+          <p className="text-muted-foreground text-lg">
+            Manage the reference documents that teach the AI how to generate better Suno outputs.
+          </p>
+        </div>
+
+        <Card className="border-border bg-card/50">
+          <CardHeader>
+            <CardTitle>Upload Reference Material</CardTitle>
+            <CardDescription>
+              Upload text or PDF files containing Suno prompting guides, style references, or tips.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-end gap-4">
+              <div className="grid w-full max-w-sm items-center gap-1.5">
+                <Label htmlFor="knowledge-doc">Document File</Label>
+                <Input
+                  id="knowledge-doc"
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleFileUpload}
+                  disabled={importMutation.isPending}
+                  className="bg-background cursor-pointer"
+                  data-testid="input-upload-doc"
+                />
+              </div>
+              {importMutation.isPending && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground mb-2">
+                  <Loader2 className="w-4 h-4 animate-spin" /> Uploading...
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="space-y-4">
+          <h2 className="text-xl font-semibold">Active Documents</h2>
+
+          {isLoading ? (
+            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+              <Loader2 className="w-8 h-8 animate-spin mb-4 text-primary" />
+              Loading documents...
+            </div>
+          ) : isError ? (
+            <div className="flex flex-col items-center justify-center py-12 text-destructive bg-destructive/10 rounded-lg border border-destructive/20">
+              <AlertCircle className="w-8 h-8 mb-4" />
+              Failed to load knowledge documents.
+            </div>
+          ) : !docs || docs.length === 0 ? (
+            <div className="text-center py-16 border border-dashed border-border rounded-lg bg-card/30">
+              <FileText className="w-12 h-12 mx-auto text-muted-foreground opacity-50 mb-4" />
+              <h3 className="text-lg font-medium">No documents found</h3>
+              <p className="text-muted-foreground mt-1">
+                Upload a document to give the AI more context.
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-md border border-border bg-card overflow-hidden shadow-sm">
+              <Table>
+                <TableHeader className="bg-muted/50">
+                  <TableRow>
+                    <TableHead className="w-[400px]">Title</TableHead>
+                    <TableHead>Filename</TableHead>
+                    <TableHead>Uploaded</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {docs.map((doc) => (
+                    <TableRow
+                      key={doc.id}
+                      className="hover:bg-muted/30 transition-colors"
+                      data-testid={`row-doc-${doc.id}`}
+                    >
+                      <TableCell className="font-medium flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-primary" />
+                        {doc.title || "Untitled Document"}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground font-mono text-xs">
+                        {doc.filename}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground text-sm">
+                        {doc.createdAt ? format(new Date(doc.createdAt), "MMM d, yyyy") : "Unknown"}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDelete(doc.id)}
+                          disabled={deleteMutation.isPending}
+                          className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          data-testid={`btn-delete-doc-${doc.id}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

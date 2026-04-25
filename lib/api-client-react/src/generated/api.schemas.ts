@@ -8,3 +8,78 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface ErrorResponse {
+  error: string;
+}
+
+export interface ImportTermsResponse {
+  imported: number;
+  skipped: number;
+  total: number;
+}
+
+export interface Term {
+  id: number;
+  keyword: string;
+  definition: string;
+  /** @nullable */
+  category: string | null;
+  createdAt: string;
+}
+
+export interface TermsListResponse {
+  terms: Term[];
+  total: number;
+  offset: number;
+  limit: number;
+}
+
+export interface KnowledgeDoc {
+  id: number;
+  title: string;
+  filename: string;
+  createdAt: string;
+}
+
+export type ChatMessageRole = (typeof ChatMessageRole)[keyof typeof ChatMessageRole];
+
+export const ChatMessageRole = {
+  user: "user",
+  assistant: "assistant",
+} as const;
+
+export interface ChatMessage {
+  role: ChatMessageRole;
+  content: string;
+}
+
+export interface ChatRequest {
+  message: string;
+  history: ChatMessage[];
+}
+
+export interface ChatResponse {
+  songTitle: string;
+  lyrics: string;
+  keywordStyles: string;
+  styleDescription: string;
+}
+
+export type ImportTermsBody = {
+  file: Blob;
+};
+
+export type GetTermsParams = {
+  /**
+   * Full-text search query
+   */
+  q?: string;
+  limit?: number;
+  offset?: number;
+};
+
+export type ImportKnowledgeDocBody = {
+  file: Blob;
+  title?: string;
+};

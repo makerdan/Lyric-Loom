@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "AI Lyric Assistant"
+version = "1.0.0"
+id = "artifacts/lyric-assistant"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22361
+
+[services.development]
+run = "pnpm --filter @workspace/lyric-assistant run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/lyric-assistant", "run", "build" ]
+publicDir = "artifacts/lyric-assistant/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22361"
+BASE_PATH = "/"

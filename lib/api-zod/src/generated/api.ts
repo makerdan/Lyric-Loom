@@ -14,3 +14,89 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * @summary Import terms from an Excel file
+ */
+export const ImportTermsBody = zod.object({
+  file: zod.instanceof(File),
+});
+
+export const ImportTermsResponse = zod.object({
+  imported: zod.number(),
+  skipped: zod.number(),
+  total: zod.number(),
+});
+
+/**
+ * @summary List and search music terms
+ */
+export const getTermsQueryLimitDefault = 50;
+export const getTermsQueryOffsetDefault = 0;
+
+export const GetTermsQueryParams = zod.object({
+  q: zod.coerce.string().optional().describe("Full-text search query"),
+  limit: zod.coerce.number().default(getTermsQueryLimitDefault),
+  offset: zod.coerce.number().default(getTermsQueryOffsetDefault),
+});
+
+export const GetTermsResponse = zod.object({
+  terms: zod.array(
+    zod.object({
+      id: zod.number(),
+      keyword: zod.string(),
+      definition: zod.string(),
+      category: zod.string().nullable(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  total: zod.number(),
+  offset: zod.number(),
+  limit: zod.number(),
+});
+
+/**
+ * @summary Upload a Suno knowledge document
+ */
+export const ImportKnowledgeDocBody = zod.object({
+  file: zod.instanceof(File),
+  title: zod.string().optional(),
+});
+
+/**
+ * @summary List Suno knowledge documents
+ */
+export const GetKnowledgeDocsResponseItem = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  filename: zod.string(),
+  createdAt: zod.coerce.date(),
+});
+export const GetKnowledgeDocsResponse = zod.array(GetKnowledgeDocsResponseItem);
+
+/**
+ * @summary Delete a knowledge document
+ */
+export const DeleteKnowledgeDocParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Send a message and receive AI-generated song output
+ */
+export const SendChatMessageBody = zod.object({
+  message: zod.string(),
+  history: zod.array(
+    zod.object({
+      role: zod.enum(["user", "assistant"]),
+      content: zod.string(),
+    }),
+  ),
+});
+
+export const SendChatMessageResponse = zod.object({
+  songTitle: zod.string(),
+  lyrics: zod.string(),
+  keywordStyles: zod.string(),
+  styleDescription: zod.string(),
+});
