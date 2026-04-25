@@ -242,7 +242,6 @@ export function ChatPage() {
           <Textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="E.g. A dark synthwave track about wandering through a neon city in the rain..."
             className="min-h-[60px] max-h-[200px] w-full rounded-xl pr-14 py-4 bg-card border-border shadow-sm focus-visible:ring-primary text-base"
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
