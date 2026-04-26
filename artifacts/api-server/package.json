@@ -17,7 +17,6 @@
     "cookie-parser": "^1.4.7",
     "cors": "^2",
     "drizzle-orm": "catalog:",
-    "exceljs": "^4.4.0",
     "express": "^5",
     "http-proxy-middleware": "^3.0.5",
     "multer": "^2.0.1",
@@ -26,6 +25,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "exceljs": "^4.4.0",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
