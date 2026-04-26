@@ -462,7 +462,9 @@ export function TermsPage() {
                         className="text-left flex-1 min-w-0"
                         onClick={() => toggleCard(term.id)}
                         aria-expanded={!!expandedCards[term.id]}
-                        aria-label={expandedCards[term.id] ? "Collapse definition" : "Expand definition"}
+                        aria-label={
+                          expandedCards[term.id] ? "Collapse definition" : "Expand definition"
+                        }
                       >
                         <CardTitle className="text-base font-bold text-primary group-hover:text-primary-foreground transition-colors leading-tight">
                           {term.keyword}
@@ -507,7 +509,9 @@ export function TermsPage() {
                         <button
                           onClick={() => toggleCard(term.id)}
                           aria-expanded={!!expandedCards[term.id]}
-                          aria-label={expandedCards[term.id] ? "Collapse definition" : "Expand definition"}
+                          aria-label={
+                            expandedCards[term.id] ? "Collapse definition" : "Expand definition"
+                          }
                           className="h-5 w-5 flex items-center justify-center rounded text-foreground/40 hover:text-foreground hover:bg-muted/50 transition-colors shrink-0"
                         >
                           {expandedCards[term.id] ? (
