@@ -1,0 +1,35 @@
+import { defineConfig } from "vitest/config";
+import react from "@vitejs/plugin-react";
+import path from "path";
+
+export default defineConfig({
+  test: {
+    projects: [
+      {
+        test: {
+          name: "api-server",
+          include: ["artifacts/api-server/**/*.test.ts"],
+          environment: "node",
+        },
+      },
+      {
+        plugins: [react()],
+        resolve: {
+          alias: {
+            "@": path.resolve(__dirname, "artifacts/lyric-assistant/src"),
+          },
+        },
+        test: {
+          name: "lyric-assistant",
+          include: [
+            "artifacts/lyric-assistant/**/*.test.tsx",
+            "artifacts/lyric-assistant/**/*.test.ts",
+          ],
+          environment: "jsdom",
+          globals: true,
+          setupFiles: ["./artifacts/lyric-assistant/src/test/setup.ts"],
+        },
+      },
+    ],
+  },
+});

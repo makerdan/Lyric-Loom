@@ -1184,7 +1184,11 @@ export function ChatPage() {
                 <Button
                   className="gap-2"
                   onClick={handleSaveSong}
-                  disabled={saveSongMutation.isPending || updateSongMutation.isPending || sendMessageMutation.isPending}
+                  disabled={
+                    saveSongMutation.isPending ||
+                    updateSongMutation.isPending ||
+                    sendMessageMutation.isPending
+                  }
                 >
                   <span className="relative flex items-center h-4 w-4">
                     {saveSongMutation.isPending || updateSongMutation.isPending ? (
