@@ -1435,8 +1435,8 @@ export function ChatPage() {
                     <TooltipTrigger asChild>
                       <AlertDialogTrigger asChild>
                         <Button
-                          variant="ghost"
-                          className="gap-2 text-muted-foreground hover:text-destructive"
+                          variant="outline"
+                          className="gap-2"
                           disabled={sendMessageMutation.isPending}
                         >
                           <X className="h-4 w-4" />
