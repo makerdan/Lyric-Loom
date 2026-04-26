@@ -392,7 +392,7 @@ function ReadField({ label, value }: { label: string; value: string }) {
   return (
     <div className="space-y-1">
       <p className="text-xs font-mono uppercase tracking-wider text-foreground">{label}</p>
-      <pre className="whitespace-pre-wrap font-mono text-xs text-foreground/90 bg-background/40 rounded p-2 border border-border/50">
+      <pre className="whitespace-pre-wrap font-mono text-xs text-foreground bg-background/40 rounded p-2 border border-border/50">
         {value}
       </pre>
     </div>
