@@ -524,6 +524,23 @@ components:
         - message
         - history
 
+    DebugTerm:
+      type: object
+      properties:
+        id:
+          type: integer
+        keyword:
+          type: string
+        category:
+          type: ["string", "null"]
+        tier:
+          type: ["integer", "null"]
+      required:
+        - id
+        - keyword
+        - category
+        - tier
+
     ChatResponse:
       type: object
       properties:
@@ -539,6 +556,10 @@ components:
           type: array
           items:
             type: string
+        debugTerms:
+          type: array
+          items:
+            $ref: "#/components/schemas/DebugTerm"
       required:
         - songTitle
         - lyrics

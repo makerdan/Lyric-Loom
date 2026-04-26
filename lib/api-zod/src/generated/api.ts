@@ -158,6 +158,16 @@ export const SendChatMessageResponse = zod.object({
   keywordStyles: zod.string(),
   styleDescription: zod.string(),
   alternativeTitles: zod.array(zod.string()).optional(),
+  debugTerms: zod
+    .array(
+      zod.object({
+        id: zod.number(),
+        keyword: zod.string(),
+        category: zod.string().nullable(),
+        tier: zod.number().nullable(),
+      }),
+    )
+    .optional(),
 });
 
 /**

@@ -103,12 +103,22 @@ export interface ChatRequest {
   history: ChatMessage[];
 }
 
+export interface DebugTerm {
+  id: number;
+  keyword: string;
+  /** @nullable */
+  category: string | null;
+  /** @nullable */
+  tier: number | null;
+}
+
 export interface ChatResponse {
   songTitle: string;
   lyrics: string;
   keywordStyles: string;
   styleDescription: string;
   alternativeTitles?: string[];
+  debugTerms?: DebugTerm[];
 }
 
 export interface UserSettings {

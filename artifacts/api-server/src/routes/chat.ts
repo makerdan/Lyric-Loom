@@ -35,7 +35,7 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
       ? db
           .execute(
             sql`
-          SELECT keyword, definition, category FROM terms
+          SELECT id, keyword, definition, category, tier FROM terms
           WHERE to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,''))
                 @@ websearch_to_tsquery('english', ${searchQuery})
           ORDER BY ts_rank(
@@ -48,18 +48,22 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
           .then((r) =>
             r.rows.map((t) => {
               const row = t as {
+                id: number;
                 keyword: string;
                 definition: string;
                 category: string | null;
+                tier: number | null;
               };
               return row;
             }),
           )
       : db
           .select({
+            id: terms.id,
             keyword: terms.keyword,
             definition: terms.definition,
             category: terms.category,
+            tier: terms.tier,
           })
           .from(terms)
           .limit(20),
@@ -184,7 +188,15 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
 
   try {
     const output = parseAiResponse(raw);
-    res.json(output);
+    res.json({
+      ...output,
+      debugTerms: relevantTerms.map((t) => ({
+        id: t.id,
+        keyword: t.keyword,
+        category: t.category,
+        tier: t.tier,
+      })),
+    });
   } catch (err) {
     if (err instanceof AiParseError) {
       res.status(500).json({ error: err.message });

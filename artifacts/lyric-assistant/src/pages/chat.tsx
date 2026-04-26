@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useSendChatMessage } from "@workspace/api-client-react";
-import type { ChatMessage, ChatResponse } from "@workspace/api-client-react";
-import { Send, Loader2, Copy, Check, Sparkles, Music, X } from "lucide-react";
+import type { ChatMessage, ChatResponse, DebugTerm } from "@workspace/api-client-react";
+import { Send, Loader2, Copy, Check, Sparkles, Music, X, ChevronDown, ChevronRight, Bug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -105,6 +105,86 @@ function OutputBox({
   );
 }
 
+const TIER_COLORS: Record<number, string> = {
+  1: "bg-blue-500/10 text-blue-400 border-blue-500/20",
+  2: "bg-purple-500/10 text-purple-400 border-purple-500/20",
+  3: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+  4: "bg-orange-500/10 text-orange-400 border-orange-500/20",
+};
+
+function DebugTermsPanel({
+  debugTerms,
+  keywordStyles,
+  open,
+  onToggle,
+}: {
+  debugTerms: DebugTerm[];
+  keywordStyles: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const usedSet = new Set(
+    keywordStyles
+      .split(",")
+      .map((k) => k.trim().toLowerCase())
+      .filter(Boolean),
+  );
+  const usedCount = debugTerms.filter((t) => usedSet.has(t.keyword.toLowerCase())).length;
+
+  return (
+    <div className="mt-3 rounded-lg border border-white/10 bg-background/30 overflow-hidden">
+      <button
+        onClick={onToggle}
+        className="w-full flex items-center gap-2 px-4 py-2.5 text-left hover:bg-white/5 transition-colors"
+      >
+        {open ? (
+          <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0" />
+        ) : (
+          <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0" />
+        )}
+        <Bug className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0" />
+        <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground/50">
+          Debug — Terms context
+        </span>
+        <span className="ml-auto text-[11px] font-mono text-muted-foreground/40">
+          {usedCount}/{debugTerms.length} matched
+        </span>
+      </button>
+
+      {open && (
+        <div className="border-t border-white/10 px-4 py-3">
+          <div className="flex flex-wrap gap-1.5">
+            {debugTerms.map((term) => {
+              const used = usedSet.has(term.keyword.toLowerCase());
+              return (
+                <div
+                  key={term.id}
+                  title={`ID:${term.id}${term.category ? ` · ${term.category}` : ""}${term.tier != null ? ` · T${term.tier}` : ""}`}
+                  className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono border transition-colors ${
+                    used
+                      ? "bg-primary/10 border-primary/30 text-primary"
+                      : "bg-background/40 border-white/10 text-muted-foreground/50"
+                  }`}
+                >
+                  {used && <Check className="w-2.5 h-2.5 shrink-0" />}
+                  <span>{term.keyword}</span>
+                  {term.tier != null && (
+                    <span
+                      className={`px-1 rounded text-[9px] border ml-0.5 ${TIER_COLORS[term.tier] ?? "text-muted-foreground border-border"}`}
+                    >
+                      T{term.tier}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ChatPage() {
   const [input, setInput] = useState("");
   const [interactions, setInteractions] = useState<Interaction[]>([]);
@@ -121,6 +201,8 @@ export function ChatPage() {
     styleDescription: true,
   });
   const [alternativeTitles, setAlternativeTitles] = useState<string[]>([]);
+  const [debugTerms, setDebugTerms] = useState<DebugTerm[]>([]);
+  const [debugPanelOpen, setDebugPanelOpen] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const togglesRef = useRef<OutputToggles>(toggles);
@@ -191,6 +273,8 @@ export function ChatPage() {
               : prev.styleDescription,
           }));
           setAlternativeTitles(response.alternativeTitles ?? []);
+          setDebugTerms(response.debugTerms ?? []);
+          setDebugPanelOpen(false);
         },
         onError: (error) => {
           setInteractions((prev) =>
@@ -380,6 +464,16 @@ export function ChatPage() {
                 minHeight="min-h-[120px]"
               />
             </div>
+
+            {/* Debug panel — terms injected into AI context */}
+            {debugTerms.length > 0 && (
+              <DebugTermsPanel
+                debugTerms={debugTerms}
+                keywordStyles={outputs.keywordStyles}
+                open={debugPanelOpen}
+                onToggle={() => setDebugPanelOpen((o) => !o)}
+              />
+            )}
           </div>
         </div>
       </div>
