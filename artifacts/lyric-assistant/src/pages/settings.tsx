@@ -178,9 +178,7 @@ export function SettingsPage() {
                     {updateMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
                     Save Changes
                   </Button>
-                  {dirty && (
-                    <span className="text-xs text-amber-500">Unsaved changes</span>
-                  )}
+                  {dirty && <span className="text-xs text-amber-500">Unsaved changes</span>}
                 </div>
               </>
             )}
