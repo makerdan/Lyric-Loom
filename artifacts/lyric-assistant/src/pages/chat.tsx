@@ -173,7 +173,7 @@ function OutputBox({
         <div className="flex items-center gap-1.5 shrink-0">
           {!hideLive && (
             <>
-              <span className="text-xs text-muted-foreground">Keep</span>
+              <span className="text-xs text-muted-foreground">Change</span>
               <Switch
                 checked={autoUpdate}
                 onCheckedChange={onToggleAutoUpdate}
