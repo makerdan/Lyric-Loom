@@ -21,6 +21,18 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
 
   const searchQuery = message.trim().slice(0, 500);
 
+  // Build an OR-semantics tsquery: split on whitespace, strip non-alphanumeric
+  // characters (prevents to_tsquery parse errors from hyphens etc.), deduplicate,
+  // then join with " | " so ANY matching word returns a term.
+  const orQuery = [
+    ...new Set(
+      searchQuery
+        .split(/\s+/)
+        .map((w) => w.replace(/[^a-zA-Z0-9]/g, ""))
+        .filter(Boolean),
+    ),
+  ].join(" | ");
+
   const [allDocs, relevantTerms, [userPrefs]] = await Promise.all([
     db
       .select({ title: knowledgeDocs.title, content: knowledgeDocs.content })
@@ -31,16 +43,16 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
           or(eq(knowledgeDocs.isSystem, true), eq(knowledgeDocs.userId, req.userId)),
         ),
       ),
-    searchQuery
+    orQuery
       ? db
           .execute(
             sql`
           SELECT id, keyword, definition, category, tier FROM terms
           WHERE to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,''))
-                @@ websearch_to_tsquery('english', ${searchQuery})
+                @@ to_tsquery('english', ${orQuery})
           ORDER BY ts_rank(
             to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,'')),
-            websearch_to_tsquery('english', ${searchQuery})
+            to_tsquery('english', ${orQuery})
           ) DESC
           LIMIT 40
         `,
