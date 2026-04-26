@@ -267,7 +267,7 @@ function SongCard({ song }: { song: SavedSong }) {
             <ChevronRight className="w-4 h-4 text-foreground shrink-0" />
           )}
           <Music2 className="w-4 h-4 text-primary shrink-0" />
-          <span className="font-medium text-sm truncate">{previewTitle}</span>
+          <span className="font-bold text-sm truncate">{previewTitle}</span>
         </button>
 
         <span className="text-xs text-foreground shrink-0 hidden sm:block">{formattedDate}</span>
