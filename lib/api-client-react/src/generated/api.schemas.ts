@@ -130,6 +130,13 @@ export interface ChatResponse {
   debugTerms?: DebugTerm[];
 }
 
+export type UserSettingsFontSize = "small" | "medium" | "large" | "x-large";
+export type UserSettingsTheme = "light" | "dark" | "system";
+export type UserSettingsColorAccent = "blue" | "purple" | "green" | "rose" | "orange";
+export type UserSettingsDefaultTone = "poetic" | "playful" | "serious" | "neutral";
+export type UserSettingsDefaultGenre = "hip-hop" | "pop" | "r&b" | "country" | "rock" | "jazz" | "other";
+export type UserSettingsResponseLength = "short" | "medium" | "detailed";
+
 export interface UserSettings {
   userId: string;
   /** @nullable */
@@ -137,12 +144,42 @@ export interface UserSettings {
   emailNotifications: boolean;
   isAdmin: boolean;
   updatedAt: string;
+  fontSize: UserSettingsFontSize;
+  theme: UserSettingsTheme;
+  colorAccent: UserSettingsColorAccent;
+  compactMode: boolean;
+  defaultTone: UserSettingsDefaultTone;
+  defaultGenre: UserSettingsDefaultGenre;
+  responseLength: UserSettingsResponseLength;
+  language: string;
+  autoSave: boolean;
+  showWordCount: boolean;
+  lineNumbers: boolean;
+  spellcheck: boolean;
+  reduceMotion: boolean;
+  highContrast: boolean;
+  dyslexiaFont: boolean;
 }
 
 export interface UpdateSettingsRequest {
   /** @nullable */
   displayName?: string | null;
   emailNotifications?: boolean;
+  fontSize?: UserSettingsFontSize;
+  theme?: UserSettingsTheme;
+  colorAccent?: UserSettingsColorAccent;
+  compactMode?: boolean;
+  defaultTone?: UserSettingsDefaultTone;
+  defaultGenre?: UserSettingsDefaultGenre;
+  responseLength?: UserSettingsResponseLength;
+  language?: string;
+  autoSave?: boolean;
+  showWordCount?: boolean;
+  lineNumbers?: boolean;
+  spellcheck?: boolean;
+  reduceMotion?: boolean;
+  highContrast?: boolean;
+  dyslexiaFont?: boolean;
 }
 
 export type GetTermsParams = {

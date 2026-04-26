@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useSendChatMessage } from "@workspace/api-client-react";
 import type { ChatMessage, ChatResponse, DebugTerm } from "@workspace/api-client-react";
 import {
@@ -12,11 +12,13 @@ import {
   ChevronDown,
   ChevronRight,
   Bug,
+  Save,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
+import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 
 type Interaction = {
   id: string;
@@ -39,6 +41,63 @@ type OutputToggles = {
   styleDescription: boolean;
 };
 
+const AUTO_SAVE_KEY = "lyric-loom-autosave";
+
+function countSyllables(word: string): number {
+  word = word.toLowerCase().replace(/[^a-z]/g, "");
+  if (!word) return 0;
+  if (word.length <= 3) return 1;
+  word = word.replace(/(?:[^laeiouy]es|[^laeiouy]ed|[aeiouy]e)$/, "");
+  const matches = word.match(/[aeiouy]{1,2}/g);
+  return matches ? matches.length : 1;
+}
+
+function getWordSyllableCount(text: string): { words: number; syllables: number } {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  const syllables = words.reduce((sum, w) => sum + countSyllables(w), 0);
+  return { words: words.length, syllables };
+}
+
+function LineNumberedTextarea({
+  value,
+  onChange,
+  className,
+  spellCheck,
+  testId,
+}: {
+  value: string;
+  onChange: (val: string) => void;
+  className?: string;
+  spellCheck?: boolean;
+  testId?: string;
+}) {
+  const lines = value.split("\n");
+  const lineCount = Math.max(lines.length, 1);
+
+  return (
+    <div className="relative flex">
+      <div
+        className="select-none text-right pr-3 pt-0 text-xs font-mono text-muted-foreground/40 shrink-0 leading-[1.5rem] pt-[1px]"
+        style={{ width: "2.5rem" }}
+        aria-hidden
+      >
+        {Array.from({ length: lineCount }, (_, i) => (
+          <div key={i} className="leading-[1.5rem]">
+            {i + 1}
+          </div>
+        ))}
+      </div>
+      <Textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`font-mono text-sm resize-y bg-transparent border-none focus-visible:ring-0 p-0 leading-6 flex-1 ${className ?? ""}`}
+        spellCheck={spellCheck}
+        data-testid={testId}
+      />
+    </div>
+  );
+}
+
 function OutputBox({
   label,
   value,
@@ -48,6 +107,9 @@ function OutputBox({
   onClear,
   testId,
   minHeight,
+  showLineNumbers,
+  spellCheck,
+  showWordCount,
 }: {
   label: string;
   value: string;
@@ -57,8 +119,12 @@ function OutputBox({
   onClear: () => void;
   testId: string;
   minHeight?: string;
+  showLineNumbers?: boolean;
+  spellCheck?: boolean;
+  showWordCount?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
+  const { words, syllables } = getWordSyllableCount(value);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(value);
@@ -106,12 +172,31 @@ function OutputBox({
           </Button>
         </div>
       </div>
-      <Textarea
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={`font-mono text-sm resize-y bg-transparent border border-white/30 rounded-md px-2 py-1 focus-visible:ring-1 focus-visible:ring-white/50 ${minHeight ?? "min-h-[80px]"}`}
-        data-testid={`input-${testId}`}
-      />
+
+      {showLineNumbers ? (
+        <LineNumberedTextarea
+          value={value}
+          onChange={onChange}
+          className={minHeight ?? "min-h-[80px]"}
+          spellCheck={spellCheck}
+          testId={`input-${testId}`}
+        />
+      ) : (
+        <Textarea
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className={`font-mono text-sm resize-y bg-transparent border border-white/30 rounded-md px-2 py-1 focus-visible:ring-1 focus-visible:ring-white/50 ${minHeight ?? "min-h-[80px]"}`}
+          spellCheck={spellCheck}
+          data-testid={`input-${testId}`}
+        />
+      )}
+
+      {showWordCount && value.trim() && (
+        <div className="text-xs font-mono text-muted-foreground/50 mt-1 text-right">
+          {words} {words === 1 ? "word" : "words"} · {syllables}{" "}
+          {syllables === 1 ? "syllable" : "syllables"}
+        </div>
+      )}
     </div>
   );
 }
@@ -197,13 +282,17 @@ function DebugTermsPanel({
 }
 
 export function ChatPage() {
+  const prefs = useUserPreferences();
   const [input, setInput] = useState("");
   const [interactions, setInteractions] = useState<Interaction[]>([]);
-  const [outputs, setOutputs] = useState<OutputFields>({
-    songTitle: "",
-    keywordStyles: "",
-    lyrics: "",
-    styleDescription: "",
+  const [outputs, setOutputs] = useState<OutputFields>(() => {
+    if (prefs.autoSave) {
+      try {
+        const saved = localStorage.getItem(AUTO_SAVE_KEY);
+        if (saved) return JSON.parse(saved) as OutputFields;
+      } catch {}
+    }
+    return { songTitle: "", keywordStyles: "", lyrics: "", styleDescription: "" };
   });
   const [toggles, setToggles] = useState<OutputToggles>({
     songTitle: true,
@@ -214,6 +303,7 @@ export function ChatPage() {
   const [alternativeTitles, setAlternativeTitles] = useState<string[]>([]);
   const [debugTerms, setDebugTerms] = useState<DebugTerm[]>([]);
   const [debugPanelOpen, setDebugPanelOpen] = useState(false);
+  const [lastAutoSave, setLastAutoSave] = useState<Date | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const togglesRef = useRef<OutputToggles>(toggles);
@@ -233,6 +323,19 @@ export function ChatPage() {
       scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
     }
   }, [interactions]);
+
+  const doAutoSave = useCallback(() => {
+    try {
+      localStorage.setItem(AUTO_SAVE_KEY, JSON.stringify(outputs));
+      setLastAutoSave(new Date());
+    } catch {}
+  }, [outputs]);
+
+  useEffect(() => {
+    if (!prefs.autoSave) return;
+    const timer = setTimeout(doAutoSave, 30000);
+    return () => clearTimeout(timer);
+  }, [prefs.autoSave, doAutoSave]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -326,6 +429,16 @@ export function ChatPage() {
           <Sparkles className="w-5 h-5 text-primary" />
           Studio Session
         </h1>
+        {prefs.autoSave && (
+          <div className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Save className="w-3.5 h-3.5" />
+            {lastAutoSave ? (
+              <span>Saved {lastAutoSave.toLocaleTimeString()}</span>
+            ) : (
+              <span>Auto-save on</span>
+            )}
+          </div>
+        )}
       </header>
 
       {/* Single scrollable column */}
@@ -427,6 +540,8 @@ export function ChatPage() {
                   onClear={() => clearOutput("songTitle")}
                   testId="title"
                   minHeight="min-h-[52px]"
+                  spellCheck={prefs.spellcheck}
+                  showWordCount={prefs.showWordCount}
                 />
                 {alternativeTitles.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 px-1">
@@ -455,6 +570,8 @@ export function ChatPage() {
                 onClear={() => clearOutput("keywordStyles")}
                 testId="keywords"
                 minHeight="min-h-[52px]"
+                spellCheck={prefs.spellcheck}
+                showWordCount={prefs.showWordCount}
               />
 
               {/* Lyrics */}
@@ -467,6 +584,9 @@ export function ChatPage() {
                 onClear={() => clearOutput("lyrics")}
                 testId="lyrics"
                 minHeight="min-h-[120px]"
+                showLineNumbers={prefs.lineNumbers}
+                spellCheck={prefs.spellcheck}
+                showWordCount={prefs.showWordCount}
               />
 
               {/* Style Description */}
@@ -479,6 +599,8 @@ export function ChatPage() {
                 onClear={() => clearOutput("styleDescription")}
                 testId="description"
                 minHeight="min-h-[120px]"
+                spellCheck={prefs.spellcheck}
+                showWordCount={prefs.showWordCount}
               />
             </div>
 

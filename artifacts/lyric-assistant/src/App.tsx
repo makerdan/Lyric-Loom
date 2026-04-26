@@ -13,6 +13,7 @@ import { TermsPage } from "@/pages/terms";
 import { SettingsPage } from "@/pages/settings";
 import { LandingPage } from "@/pages/landing";
 import NotFound from "@/pages/not-found";
+import { UserPreferencesProvider } from "@/contexts/UserPreferencesContext";
 
 const queryClient = new QueryClient();
 
@@ -219,10 +220,12 @@ function ClerkProviderWithRoutes() {
     >
       <QueryClientProvider client={queryClient}>
         <ClerkQueryClientCacheInvalidator />
-        <TooltipProvider>
-          <Router />
-          <Toaster />
-        </TooltipProvider>
+        <UserPreferencesProvider>
+          <TooltipProvider>
+            <Router />
+            <Toaster />
+          </TooltipProvider>
+        </UserPreferencesProvider>
       </QueryClientProvider>
     </ClerkProvider>
   );

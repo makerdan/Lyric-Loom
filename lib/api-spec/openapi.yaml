@@ -659,12 +659,63 @@ components:
         updatedAt:
           type: string
           format: date-time
+        fontSize:
+          type: string
+          enum: [small, medium, large, x-large]
+        theme:
+          type: string
+          enum: [light, dark, system]
+        colorAccent:
+          type: string
+          enum: [blue, purple, green, rose, orange]
+        compactMode:
+          type: boolean
+        defaultTone:
+          type: string
+          enum: [poetic, playful, serious, neutral]
+        defaultGenre:
+          type: string
+          enum: [hip-hop, pop, r&b, country, rock, jazz, other]
+        responseLength:
+          type: string
+          enum: [short, medium, detailed]
+        language:
+          type: string
+        autoSave:
+          type: boolean
+        showWordCount:
+          type: boolean
+        lineNumbers:
+          type: boolean
+        spellcheck:
+          type: boolean
+        reduceMotion:
+          type: boolean
+        highContrast:
+          type: boolean
+        dyslexiaFont:
+          type: boolean
       required:
         - userId
         - displayName
         - emailNotifications
         - isAdmin
         - updatedAt
+        - fontSize
+        - theme
+        - colorAccent
+        - compactMode
+        - defaultTone
+        - defaultGenre
+        - responseLength
+        - language
+        - autoSave
+        - showWordCount
+        - lineNumbers
+        - spellcheck
+        - reduceMotion
+        - highContrast
+        - dyslexiaFont
 
     UpdateSettingsRequest:
       type: object
@@ -672,4 +723,40 @@ components:
         displayName:
           type: ["string", "null"]
         emailNotifications:
+          type: boolean
+        fontSize:
+          type: string
+          enum: [small, medium, large, x-large]
+        theme:
+          type: string
+          enum: [light, dark, system]
+        colorAccent:
+          type: string
+          enum: [blue, purple, green, rose, orange]
+        compactMode:
+          type: boolean
+        defaultTone:
+          type: string
+          enum: [poetic, playful, serious, neutral]
+        defaultGenre:
+          type: string
+          enum: [hip-hop, pop, r&b, country, rock, jazz, other]
+        responseLength:
+          type: string
+          enum: [short, medium, detailed]
+        language:
+          type: string
+        autoSave:
+          type: boolean
+        showWordCount:
+          type: boolean
+        lineNumbers:
+          type: boolean
+        spellcheck:
+          type: boolean
+        reduceMotion:
+          type: boolean
+        highContrast:
+          type: boolean
+        dyslexiaFont:
           type: boolean

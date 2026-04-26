@@ -55,7 +55,13 @@ The `/__clerk` path proxies Clerk requests through the API server via `clerkProx
 2. **Studio Session** (`/studio`) — Users describe songs, AI generates complete Suno packages split into 4 editable/copyable output boxes: Song Title, Lyrics, Keyword Styles, Style Description
 3. **Knowledge Base** (`/knowledge`) — Upload and manage Suno knowledge documents (plain text/markdown) used as AI context (per-user)
 4. **Music Terms** (`/terms`) — Browse and full-text search 5,386 pre-seeded music keyword/style terms with Tier and Element Type filters. Signed-in users can personally "verify" any unverified term using a toggle icon; verifications are per-user and private. Globally verified terms show a teal BadgeCheck icon.
-5. **Settings** (`/settings`) — User preferences: display name, email notifications, sign-out
+5. **Settings** (`/settings`) — User preferences organized into five cards:
+   - **Profile**: Account info from Clerk, display name
+   - **Preferences**: Display name, email notifications
+   - **Appearance**: Font Size (small/medium/large/x-large), Theme (light/dark/system), Color Accent (blue/purple/green/rose/orange), Compact Mode
+   - **AI & Writing**: Default Tone, Default Genre, Response Length, Language/Dialect — applied as system prompt context in new Studio Sessions
+   - **Studio Session Behavior**: Auto-save, Show Word Count, Line Numbering, Spellcheck — applied to the Studio Session editor
+   - **Accessibility**: Reduce Motion, High Contrast, Dyslexia-Friendly Font (OpenDyslexic) — applied via CSS data-attributes on document root
 
 ## API Endpoints
 
@@ -77,7 +83,7 @@ The `/__clerk` path proxies Clerk requests through the API server via `clerkProx
 - `knowledge_docs` — Suno knowledge documents (id, **user_id** nullable, title, filename, content, is_active, is_system, created_at)
 - `conversations` — Chat conversations (id, **user_id** not null, title, created_at)
 - `messages` — Chat messages (id, **user_id** not null, conversation_id, role, content, created_at)
-- `user_settings` — Per-user preferences (id, **user_id** unique, display_name, email_notifications, created_at, updated_at)
+- `user_settings` — Per-user preferences (id, **user_id** unique, display_name, email_notifications, font_size, theme, color_accent, compact_mode, default_tone, default_genre, response_length, language, auto_save, show_word_count, line_numbers, spellcheck, reduce_motion, high_contrast, dyslexia_font, created_at, updated_at)
 - `user_verified_terms` — Per-user term verifications (id, **user_id** not null, **term_id** FK → terms.id, created_at). Unique constraint on (user_id, term_id).
 
 ## Environment Variables

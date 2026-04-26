@@ -1,5 +1,6 @@
 @layer theme, base, clerk, components, utilities;
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap");
+@import url("https://fonts.cdnfonts.com/css/opendyslexic");
 @import "tailwindcss";
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";
@@ -132,4 +133,215 @@
 .cl-formFieldInput::placeholder {
   color: hsl(240 5% 50%);
   opacity: 1;
+}
+
+/* ============================================================
+   FONT SIZE
+   ============================================================ */
+:root[data-font-size="small"] {
+  font-size: 13px;
+}
+:root[data-font-size="medium"],
+:root:not([data-font-size]) {
+  font-size: 15px;
+}
+:root[data-font-size="large"] {
+  font-size: 17px;
+}
+:root[data-font-size="x-large"] {
+  font-size: 19px;
+}
+
+/* ============================================================
+   LIGHT THEME
+   ============================================================ */
+:root.light-theme {
+  --background: 0 0% 98%;
+  --foreground: 240 10% 8%;
+  --border: 240 10% 85%;
+  --card: 0 0% 100%;
+  --card-foreground: 240 10% 8%;
+  --card-border: 240 10% 85%;
+
+  --sidebar: 0 0% 96%;
+  --sidebar-foreground: 240 10% 8%;
+  --sidebar-border: 240 10% 85%;
+  --sidebar-primary: 250 100% 55%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 240 10% 90%;
+  --sidebar-accent-foreground: 240 10% 8%;
+  --sidebar-ring: 250 100% 55%;
+
+  --popover: 0 0% 100%;
+  --popover-foreground: 240 10% 8%;
+  --popover-border: 240 10% 85%;
+
+  --primary: 250 100% 55%;
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 240 10% 90%;
+  --secondary-foreground: 240 10% 8%;
+
+  --muted: 240 10% 92%;
+  --muted-foreground: 240 5% 45%;
+
+  --accent: 280 100% 55%;
+  --accent-foreground: 0 0% 100%;
+
+  --destructive: 0 84% 55%;
+  --destructive-foreground: 0 0% 98%;
+
+  --input: 240 10% 88%;
+  --ring: 250 100% 55%;
+
+  --button-outline: rgba(0, 0, 0, 0.1);
+  --badge-outline: rgba(0, 0, 0, 0.05);
+  --elevate-1: rgba(0, 0, 0, 0.02);
+  --elevate-2: rgba(0, 0, 0, 0.05);
+}
+
+/* ============================================================
+   COLOR ACCENT OVERRIDES
+   accent: blue (default 250 = indigo/blue-purple), purple, green, rose, orange
+   ============================================================ */
+:root[data-accent="blue"] {
+  --primary: 221 100% 60%;
+  --ring: 221 100% 60%;
+  --sidebar-primary: 221 100% 60%;
+  --sidebar-ring: 221 100% 60%;
+}
+:root.light-theme[data-accent="blue"] {
+  --primary: 221 100% 50%;
+  --ring: 221 100% 50%;
+  --sidebar-primary: 221 100% 50%;
+  --sidebar-ring: 221 100% 50%;
+}
+
+:root[data-accent="purple"] {
+  --primary: 270 100% 65%;
+  --ring: 270 100% 65%;
+  --sidebar-primary: 270 100% 65%;
+  --sidebar-ring: 270 100% 65%;
+}
+:root.light-theme[data-accent="purple"] {
+  --primary: 270 100% 55%;
+  --ring: 270 100% 55%;
+  --sidebar-primary: 270 100% 55%;
+  --sidebar-ring: 270 100% 55%;
+}
+
+:root[data-accent="green"] {
+  --primary: 142 70% 50%;
+  --ring: 142 70% 50%;
+  --sidebar-primary: 142 70% 50%;
+  --sidebar-ring: 142 70% 50%;
+}
+:root.light-theme[data-accent="green"] {
+  --primary: 142 70% 40%;
+  --ring: 142 70% 40%;
+  --sidebar-primary: 142 70% 40%;
+  --sidebar-ring: 142 70% 40%;
+}
+
+:root[data-accent="rose"] {
+  --primary: 347 90% 62%;
+  --ring: 347 90% 62%;
+  --sidebar-primary: 347 90% 62%;
+  --sidebar-ring: 347 90% 62%;
+}
+:root.light-theme[data-accent="rose"] {
+  --primary: 347 90% 52%;
+  --ring: 347 90% 52%;
+  --sidebar-primary: 347 90% 52%;
+  --sidebar-ring: 347 90% 52%;
+}
+
+:root[data-accent="orange"] {
+  --primary: 25 95% 55%;
+  --ring: 25 95% 55%;
+  --sidebar-primary: 25 95% 55%;
+  --sidebar-ring: 25 95% 55%;
+}
+:root.light-theme[data-accent="orange"] {
+  --primary: 25 95% 45%;
+  --ring: 25 95% 45%;
+  --sidebar-primary: 25 95% 45%;
+  --sidebar-ring: 25 95% 45%;
+}
+
+/* ============================================================
+   COMPACT MODE
+   ============================================================ */
+:root[data-compact="true"] {
+  --radius: 0.3rem;
+}
+:root[data-compact="true"] .p-8 {
+  padding: 1.25rem;
+}
+:root[data-compact="true"] .space-y-8 > * + * {
+  margin-top: 1rem;
+}
+:root[data-compact="true"] .space-y-6 > * + * {
+  margin-top: 0.75rem;
+}
+:root[data-compact="true"] .py-6 {
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+:root[data-compact="true"] .px-3.py-2,
+:root[data-compact="true"] [class*="px-3"][class*="py-2"] {
+  padding: 0.2rem 0.6rem;
+}
+
+/* ============================================================
+   REDUCE MOTION
+   ============================================================ */
+:root[data-reduce-motion="true"] *,
+:root[data-reduce-motion="true"] *::before,
+:root[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* ============================================================
+   HIGH CONTRAST
+   ============================================================ */
+:root[data-high-contrast="true"] {
+  --border: 0 0% 50%;
+  --muted-foreground: 0 0% 70%;
+  --primary-foreground: 0 0% 100%;
+}
+:root[data-high-contrast="true"] .text-muted-foreground {
+  color: hsl(0 0% 70%) !important;
+}
+:root[data-high-contrast="true"] button,
+:root[data-high-contrast="true"] a {
+  outline-offset: 2px;
+}
+:root.light-theme[data-high-contrast="true"] {
+  --foreground: 0 0% 0%;
+  --background: 0 0% 100%;
+  --border: 0 0% 0%;
+  --muted-foreground: 0 0% 20%;
+}
+
+/* ============================================================
+   DYSLEXIA-FRIENDLY FONT (OpenDyslexic)
+   ============================================================ */
+:root[data-dyslexia-font="true"] {
+  --app-font-sans: "OpenDyslexic", sans-serif;
+}
+:root[data-dyslexia-font="true"] body,
+:root[data-dyslexia-font="true"] * {
+  font-family: "OpenDyslexic", sans-serif !important;
+  letter-spacing: 0.05em;
+  word-spacing: 0.1em;
+  line-height: 1.6;
+}
+:root[data-dyslexia-font="true"] .font-mono,
+:root[data-dyslexia-font="true"] code,
+:root[data-dyslexia-font="true"] pre {
+  font-family: "OpenDyslexic Mono", monospace !important;
 }

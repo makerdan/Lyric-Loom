@@ -11,6 +11,29 @@ export const userSettings = pgTable(
     emailNotifications: boolean("email_notifications").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+
+    // Appearance
+    fontSize: text("font_size").notNull().default("medium"),
+    theme: text("theme").notNull().default("system"),
+    colorAccent: text("color_accent").notNull().default("blue"),
+    compactMode: boolean("compact_mode").notNull().default(false),
+
+    // AI & Writing
+    defaultTone: text("default_tone").notNull().default("neutral"),
+    defaultGenre: text("default_genre").notNull().default("hip-hop"),
+    responseLength: text("response_length").notNull().default("medium"),
+    language: text("language").notNull().default("English"),
+
+    // Studio Session Behavior
+    autoSave: boolean("auto_save").notNull().default(false),
+    showWordCount: boolean("show_word_count").notNull().default(false),
+    lineNumbers: boolean("line_numbers").notNull().default(false),
+    spellcheck: boolean("spellcheck").notNull().default(true),
+
+    // Accessibility
+    reduceMotion: boolean("reduce_motion").notNull().default(false),
+    highContrast: boolean("high_contrast").notNull().default(false),
+    dyslexiaFont: boolean("dyslexia_font").notNull().default(false),
   },
   (t) => [unique("user_settings_user_id_unique").on(t.userId)],
 );

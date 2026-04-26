@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { knowledgeDocs, terms } from "@workspace/db";
+import { knowledgeDocs, terms, userSettings } from "@workspace/db";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { SendChatMessageBody } from "@workspace/api-zod";
 import { sql, eq, or, and } from "drizzle-orm";
@@ -21,7 +21,7 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
 
   const searchQuery = message.trim().slice(0, 500);
 
-  const [allDocs, relevantTerms] = await Promise.all([
+  const [allDocs, relevantTerms, [userPrefs]] = await Promise.all([
     db
       .select({ title: knowledgeDocs.title, content: knowledgeDocs.content })
       .from(knowledgeDocs)
@@ -67,6 +67,7 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
           })
           .from(terms)
           .limit(20),
+    db.select().from(userSettings).where(eq(userSettings.userId, req.userId)),
   ]);
 
   const knowledgeContext =
@@ -81,8 +82,33 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
           .join("\n")
       : "No relevant terms found for this query.";
 
-  const systemPrompt = `You are an AI music creation specialist with expert-level knowledge in lyric writing, musical composition, and songwriting. Your purpose is to assist users in all aspects of creating original music, including generating and refining original song lyrics, developing original musical compositions, and providing guidance throughout the creative process. When discussing composition elements, prioritize descriptive language over technical notation to ensure clarity and accessibility.
+  const toneLabel: Record<string, string> = {
+    poetic: "poetic and metaphorical",
+    playful: "playful and lighthearted",
+    serious: "serious and heartfelt",
+    neutral: "neutral and balanced",
+  };
+  const lengthLabel: Record<string, string> = {
+    short: "concise — keep lyrics shorter (1-2 verses) and style description brief",
+    medium: "medium length — standard song structure",
+    detailed: "detailed and thorough — include more verses, bridges, and a full style description",
+  };
 
+  const tone = userPrefs?.defaultTone ?? "neutral";
+  const genre = userPrefs?.defaultGenre ?? "hip-hop";
+  const length = userPrefs?.responseLength ?? "medium";
+  const language = userPrefs?.language ?? "English";
+
+  const userPrefsContext = `
+USER PREFERENCES (apply as defaults unless the user's request specifies otherwise):
+- Tone: ${toneLabel[tone] ?? tone}
+- Genre: ${genre}
+- Response length: ${lengthLabel[length] ?? length}
+- Language/Dialect: Write lyrics in ${language}
+`;
+
+  const systemPrompt = `You are an AI music creation specialist with expert-level knowledge in lyric writing, musical composition, and songwriting. Your purpose is to assist users in all aspects of creating original music, including generating and refining original song lyrics, developing original musical compositions, and providing guidance throughout the creative process. When discussing composition elements, prioritize descriptive language over technical notation to ensure clarity and accessibility.
+${userPrefsContext}
 You have access to the following Suno knowledge base documents:
 ${knowledgeContext}
 
