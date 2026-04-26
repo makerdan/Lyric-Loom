@@ -26,3 +26,13 @@ export function createMoonshotClient(): OpenAI {
     baseURL: "https://api.moonshot.ai/v1",
   });
 }
+
+export function createPoeClient(): OpenAI {
+  if (!process.env.POE_API_KEY) {
+    throw new Error("POE_API_KEY must be set to use Poe models.");
+  }
+  return new OpenAI({
+    apiKey: process.env.POE_API_KEY,
+    baseURL: "https://api.poe.com/v1",
+  });
+}

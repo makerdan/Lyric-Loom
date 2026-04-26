@@ -95,12 +95,39 @@ const MODEL_GROUPS = [
     label: "Moonshot",
     models: ["kimi-k2.5"],
   },
+  {
+    label: "Poe",
+    models: [
+      "Claude-Opus-4.7",
+      "Claude-Opus-4.6",
+      "Claude-Haiku-4.5",
+      "GPT-5.5-Pro",
+      "GPT-5.4",
+      "GPT-5.4-Mini",
+      "Gemini-3.1-Pro",
+      "Gemma-4-31B",
+      "Kimi-K2.5",
+      "MiMo-V2-Omni",
+      "Qwen3.5-Flash",
+    ],
+  },
 ] as const;
 
 type OpenAIModel = (typeof MODEL_GROUPS)[number]["models"][number];
 
 const MODEL_LABELS: Partial<Record<OpenAIModel, string>> = {
   "kimi-k2.5": "Kimi-K2.5",
+  "Claude-Opus-4.7": "Claude Opus 4.7",
+  "Claude-Opus-4.6": "Claude Opus 4.6",
+  "Claude-Haiku-4.5": "Claude Haiku 4.5",
+  "GPT-5.5-Pro": "GPT-5.5 Pro",
+  "GPT-5.4": "GPT-5.4",
+  "GPT-5.4-Mini": "GPT-5.4 Mini",
+  "Gemini-3.1-Pro": "Gemini 3.1 Pro",
+  "Gemma-4-31B": "Gemma 4 31B",
+  "Kimi-K2.5": "Kimi-K2.5 (Poe)",
+  "MiMo-V2-Omni": "MiMo V2 Omni",
+  "Qwen3.5-Flash": "Qwen 3.5 Flash",
 };
 
 const DEFAULT_MODEL = "o4-mini";

@@ -1,8 +1,12 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { knowledgeDocs, terms, userSettings } from "@workspace/db";
-import { openai, createMoonshotClient } from "@workspace/integrations-openai-ai-server";
-import { KIMI_MODELS } from "@workspace/shared-config";
+import {
+  openai,
+  createMoonshotClient,
+  createPoeClient,
+} from "@workspace/integrations-openai-ai-server";
+import { KIMI_MODELS, POE_MODELS } from "@workspace/shared-config";
 import { SendChatMessageBody } from "@workspace/api-zod";
 import { sql, eq, or, and } from "drizzle-orm";
 import { validateBody } from "../middleware/validate";
@@ -239,6 +243,7 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
 
   const selectedModel = model ?? AI_MODEL;
   const isKimi = KIMI_MODELS.has(selectedModel);
+  const isPoe = POE_MODELS.has(selectedModel);
 
   if (isKimi && !process.env.MOONSHOT_API_KEY) {
     res.status(500).json({
@@ -248,14 +253,23 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
     return;
   }
 
-  const aiClient = isKimi ? createMoonshotClient() : openai;
+  if (isPoe && !process.env.POE_API_KEY) {
+    res.status(400).json({
+      error:
+        "Poe models require a POE_API_KEY that isn't configured. Please add your Poe API key or switch to a different model.",
+    });
+    return;
+  }
+
+  const useCompatMode = isKimi || isPoe;
+  const aiClient = isPoe ? createPoeClient() : isKimi ? createMoonshotClient() : openai;
 
   let raw: string;
   try {
     const completion = await aiClient.chat.completions.create({
       model: selectedModel,
       max_completion_tokens: getTokenCap(selectedModel, "chat"),
-      ...(isKimi
+      ...(useCompatMode
         ? { response_format: { type: "json_object" } }
         : {
             response_format: {
@@ -288,7 +302,7 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
             },
           }),
       messages: [
-        { role: isKimi ? "system" : "developer", content: systemPrompt },
+        { role: useCompatMode ? "system" : "developer", content: systemPrompt },
         ...history.map((m) => ({
           role: m.role,
           content: m.content,

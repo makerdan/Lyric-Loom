@@ -15,6 +15,17 @@ const MODEL_TOKEN_CAPS: Partial<Record<string, Record<TokenCapUsage, number>>> =
   "o3-mini": { chat: 8000, refine: 6000 },
   "o4-mini": { chat: 8000, refine: 6000 },
   "kimi-k2.5": { chat: 10000, refine: 8000 },
+  "Claude-Opus-4.7": { chat: 10000, refine: 8000 },
+  "Claude-Opus-4.6": { chat: 10000, refine: 8000 },
+  "Claude-Haiku-4.5": { chat: 10000, refine: 8000 },
+  "GPT-5.5-Pro": { chat: 10000, refine: 8000 },
+  "GPT-5.4": { chat: 10000, refine: 8000 },
+  "GPT-5.4-Mini": { chat: 10000, refine: 8000 },
+  "Gemini-3.1-Pro": { chat: 10000, refine: 8000 },
+  "Gemma-4-31B": { chat: 10000, refine: 8000 },
+  "Kimi-K2.5": { chat: 10000, refine: 8000 },
+  "MiMo-V2-Omni": { chat: 10000, refine: 8000 },
+  "Qwen3.5-Flash": { chat: 10000, refine: 8000 },
 };
 
 const DEFAULT_TOKEN_CAPS: Record<TokenCapUsage, number> = {
