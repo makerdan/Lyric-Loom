@@ -264,7 +264,7 @@ function OutputBox({
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-card/50 p-4">
       <div className="flex items-center justify-between gap-2 min-w-0 border-b border-border pb-2">
-        <label className="text-xs font-mono uppercase tracking-wider text-foreground font-bold min-w-0 truncate">
+        <label className="text-xs uppercase tracking-wider text-foreground font-bold min-w-0 truncate">
           {label}
         </label>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -615,7 +615,7 @@ function TitleOptionsBox({
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-card/50 p-4">
       <div className="flex items-center justify-between gap-2 min-w-0 border-b border-border pb-2">
-        <label className="text-xs font-mono uppercase tracking-wider text-foreground font-bold min-w-0 truncate">
+        <label className="text-xs uppercase tracking-wider text-foreground font-bold min-w-0 truncate">
           Song Title Options:
         </label>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -1148,7 +1148,7 @@ export function ChatPage() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[300px] bg-primary/5 rounded-full blur-[120px] pointer-events-none" />
 
         <header className="h-16 flex items-center px-8 border-b border-border/50 backdrop-blur-md sticky top-0 z-10 shrink-0 bg-background/80">
-          <h1 className="text-xl font-semibold font-mono flex items-center gap-2">
+          <h1 className="text-xl font-semibold flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-primary" />
             Studio Session
           </h1>
