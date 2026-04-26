@@ -1436,7 +1436,7 @@ export function ChatPage() {
                       <AlertDialogTrigger asChild>
                         <Button
                           variant="outline"
-                          className="gap-2"
+                          className="gap-2 !border-border/90"
                           disabled={sendMessageMutation.isPending}
                         >
                           <X className="h-4 w-4" />
@@ -1466,7 +1466,7 @@ export function ChatPage() {
                   <TooltipTrigger asChild>
                     <Button
                       variant="outline"
-                      className="gap-2"
+                      className="gap-2 !border-border/90"
                       onClick={handleCopySong}
                       disabled={sendMessageMutation.isPending}
                     >
