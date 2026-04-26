@@ -38,6 +38,7 @@ import { useQueryClient } from "@tanstack/react-query";
 type Interaction = {
   id: string;
   prompt: string;
+  model: string;
   status: "loading" | "complete" | "error";
   responseSnapshot?: OutputFields;
 };
@@ -683,6 +684,7 @@ export function ChatPage() {
     const newInteraction: Interaction = {
       id: Date.now().toString(),
       prompt: input.trim(),
+      model: selectedModel,
       status: "loading",
     };
 
@@ -917,6 +919,14 @@ export function ChatPage() {
                       {interaction.prompt}
                     </div>
                   </div>
+
+                  {interaction.status === "complete" && (
+                    <div className="flex justify-end">
+                      <span className="text-[10px] font-mono text-muted-foreground/60 bg-muted/30 border border-border/40 rounded-full px-2 py-0.5">
+                        {interaction.model}
+                      </span>
+                    </div>
+                  )}
 
                   {interaction.status === "loading" && (
                     <div className="flex justify-start">
