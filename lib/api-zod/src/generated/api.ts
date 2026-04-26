@@ -178,6 +178,18 @@ export const SendHelpMessageResponse = zod.object({
 /**
  * @summary Send a message and receive AI-generated song output
  */
+export const ALLOWED_CHAT_MODELS = [
+  "gpt-4o",
+  "gpt-4o-mini",
+  "gpt-4-turbo",
+  "o1",
+  "o1-mini",
+  "o3-mini",
+  "o4-mini",
+] as const;
+
+export type AllowedChatModel = (typeof ALLOWED_CHAT_MODELS)[number];
+
 export const SendChatMessageBody = zod.object({
   message: zod.string(),
   history: zod.array(
@@ -186,7 +198,7 @@ export const SendChatMessageBody = zod.object({
       content: zod.string(),
     }),
   ),
-  model: zod.string().optional(),
+  model: zod.enum(ALLOWED_CHAT_MODELS).optional(),
 });
 
 export const SendChatMessageResponse = zod.object({

@@ -7,7 +7,7 @@ import { sql, eq, or, and } from "drizzle-orm";
 import { validateBody } from "../middleware/validate";
 import { parseAiResponse, AiParseError } from "../lib/parse-ai-response";
 import { requireAuth } from "../middleware/requireAuth";
-import { AI_MODEL } from "../lib/config";
+import { AI_MODEL, AllowedModel } from "../lib/config";
 import { refineLyrics } from "../lib/refine-lyrics";
 import { logger } from "../lib/logger";
 
@@ -19,7 +19,7 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
   const { message, history, model } = req.body as {
     message: string;
     history: Array<{ role: "user" | "assistant"; content: string }>;
-    model?: string;
+    model?: AllowedModel;
   };
 
   const searchQuery = message.trim().slice(0, 500);
