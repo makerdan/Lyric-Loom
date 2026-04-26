@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { knowledgeDocs, terms, userSettings } from "@workspace/db";
+import { knowledgeDocs, userSettings } from "@workspace/db";
 import {
   openai,
   createMoonshotClient,
@@ -70,10 +70,14 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
                   id, keyword, definition, category, tier, element_type,
                   ROW_NUMBER() OVER (
                     PARTITION BY element_type
-                    ORDER BY ts_rank(
-                      to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,'')),
-                      to_tsquery('english', ${orQuery})
-                    ) DESC, id ASC
+                    ORDER BY
+                      (to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,''))
+                       @@ to_tsquery('english', ${orQuery}))::int DESC,
+                      ts_rank(
+                        to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,'')),
+                        to_tsquery('english', ${orQuery})
+                      ) DESC,
+                      id ASC
                   ) AS rn
                 FROM terms
               )
@@ -93,6 +97,7 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
                  OR (element_type = 'Other'               AND rn <= 1)
                  OR (element_type IS NULL                 AND rn <= 1)
               ORDER BY element_type, rn
+              LIMIT 100
             `
           : sql`
               WITH ranked AS (
@@ -117,6 +122,7 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
                  OR (element_type = 'Other'               AND rn <= 1)
                  OR (element_type IS NULL                 AND rn <= 1)
               ORDER BY element_type, rn
+              LIMIT 100
             `,
       )
       .then((r) =>
