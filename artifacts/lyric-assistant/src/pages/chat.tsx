@@ -259,6 +259,11 @@ function DebugTermsPanel({
 }) {
   const [justAdded, setJustAdded] = useState<Set<number>>(new Set());
   const [justRemoved, setJustRemoved] = useState<Set<number>>(new Set());
+  const [filter, setFilter] = useState<"all" | "matched" | "unmatched">("all");
+
+  useEffect(() => {
+    if (!open) setFilter("all");
+  }, [open]);
 
   const usedSet = new Set(
     keywordStyles
@@ -321,14 +326,37 @@ function DebugTermsPanel({
       </button>
 
       {open && (
-        <div className="border-t border-border px-4 py-3">
-          {debugTerms.length === 0 && (
+        <div className="border-t border-border px-4 py-3 space-y-3">
+          {debugTerms.length === 0 ? (
             <p className="text-[11px] font-mono text-muted-foreground/40 italic">
               Terms will appear here after the first generation.
             </p>
+          ) : (
+            <div className="flex items-center gap-1">
+              {(["all", "matched", "unmatched"] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setFilter(f)}
+                  className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider border transition-colors ${
+                    filter === f
+                      ? "bg-white/10 border-white/20 text-foreground"
+                      : "border-transparent text-muted-foreground/40 hover:text-muted-foreground/70"
+                  }`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
           )}
           <div className="flex flex-wrap gap-1.5">
-            {debugTerms.map((term) => {
+            {debugTerms
+              .filter((term) => {
+                if (filter === "matched") return usedSet.has(term.keyword.toLowerCase());
+                if (filter === "unmatched") return !usedSet.has(term.keyword.toLowerCase());
+                return true;
+              })
+              .map((term) => {
               const used = usedSet.has(term.keyword.toLowerCase());
               const added = justAdded.has(term.id);
               const removing = justRemoved.has(term.id);
