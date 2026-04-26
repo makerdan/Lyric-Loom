@@ -144,6 +144,8 @@ export interface DebugTerm {
   category: string | null;
   /** @nullable */
   tier: number | null;
+  /** @nullable */
+  elementType: string | null;
 }
 
 export interface ChatResponse {
@@ -252,6 +254,7 @@ export interface UserSettings {
   reduceMotion: boolean;
   highContrast: boolean;
   dyslexiaFont: boolean;
+  genreWeighting: boolean;
   emojiInLyrics: UserSettingsEmojiInLyrics;
 }
 
@@ -472,6 +475,7 @@ export interface UpdateSettingsRequest {
   reduceMotion?: boolean;
   highContrast?: boolean;
   dyslexiaFont?: boolean;
+  genreWeighting?: boolean;
 }
 
 export type GetTermsParams = {

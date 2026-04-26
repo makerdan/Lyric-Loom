@@ -220,6 +220,7 @@ export const SendChatMessageResponse = zod.object({
         keyword: zod.string(),
         category: zod.string().nullable(),
         tier: zod.number().nullable(),
+        elementType: zod.string().nullable(),
       }),
     )
     .optional(),
@@ -283,6 +284,7 @@ export const GetSettingsResponse = zod.object({
   reduceMotion: zod.boolean(),
   highContrast: zod.boolean(),
   dyslexiaFont: zod.boolean(),
+  genreWeighting: zod.boolean(),
   emojiInLyrics: zod.enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"]),
 });
 
@@ -348,6 +350,7 @@ export const UpdateSettingsBody = zod.object({
   reduceMotion: zod.boolean().optional(),
   highContrast: zod.boolean().optional(),
   dyslexiaFont: zod.boolean().optional(),
+  genreWeighting: zod.boolean().optional(),
 });
 
 export const UpdateSettingsResponse = zod.object({
@@ -405,6 +408,7 @@ export const UpdateSettingsResponse = zod.object({
   reduceMotion: zod.boolean(),
   highContrast: zod.boolean(),
   dyslexiaFont: zod.boolean(),
+  genreWeighting: zod.boolean(),
   emojiInLyrics: zod.enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"]),
 });
 

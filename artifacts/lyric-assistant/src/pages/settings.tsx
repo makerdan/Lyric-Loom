@@ -278,6 +278,7 @@ export function SettingsPage() {
   const [compactMode, setCompactMode] = useState(false);
 
   /* AI & Writing */
+  const [genreWeighting, setGenreWeighting] = useState(false);
   const [selectedTones, setSelectedTones] = useState<string[]>(["neutral"]);
   const [selectedGenres, setSelectedGenres] = useState<string[]>(["hip-hop"]);
   const [customGenre, setCustomGenre] = useState("");
@@ -356,6 +357,7 @@ export function SettingsPage() {
     }
 
     setEmojiInLyrics((settings.emojiInLyrics ?? "off") as UpdateSettingsRequestEmojiInLyrics);
+    setGenreWeighting(settings.genreWeighting ?? false);
     setAutoSave(settings.autoSave);
     setShowWordCount(settings.showWordCount);
     setLineNumbers(settings.lineNumbers);
@@ -391,6 +393,7 @@ export function SettingsPage() {
     responseLength,
     language: langSelect === "__custom__" ? customLang : langSelect,
     emojiInLyrics,
+    genreWeighting,
     autoSave,
     showWordCount,
     lineNumbers,
@@ -925,6 +928,19 @@ export function SettingsPage() {
                     />
                   )}
                 </div>
+
+                <SettingRow
+                  label="Genre Weighting (Suno % syntax)"
+                  description="When genre blending is detected, the AI will express the primary genre with percentage weighting, e.g. Rock Fusion (80%), Conga (20%)."
+                >
+                  <Switch
+                    checked={genreWeighting}
+                    onCheckedChange={(v) => {
+                      setGenreWeighting(v);
+                      markDirty();
+                    }}
+                  />
+                </SettingRow>
 
                 <SaveBar dirty={dirty} isPending={updateMutation.isPending} onSave={handleSave} />
               </>

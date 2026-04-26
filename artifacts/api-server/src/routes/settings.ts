@@ -62,6 +62,7 @@ const UpdateSettingsBodySchema = z.object({
   emojiInLyrics: z
     .enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"])
     .optional(),
+  genreWeighting: z.boolean().optional(),
   // Studio Session Behavior
   autoSave: z.boolean().optional(),
   showWordCount: z.boolean().optional(),
@@ -105,6 +106,7 @@ function formatSettings(settings: NonNullable<typeof userSettings.$inferSelect>)
     responseLength: settings.responseLength,
     language: settings.language,
     emojiInLyrics: settings.emojiInLyrics,
+    genreWeighting: settings.genreWeighting,
     // Studio Session Behavior
     autoSave: settings.autoSave,
     showWordCount: settings.showWordCount,
@@ -147,6 +149,7 @@ router.patch("/settings", validateBody(UpdateSettingsBodySchema), async (req, re
     "responseLength",
     "language",
     "emojiInLyrics",
+    "genreWeighting",
     "autoSave",
     "showWordCount",
     "lineNumbers",

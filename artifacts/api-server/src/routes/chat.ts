@@ -61,42 +61,77 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
           or(eq(knowledgeDocs.isSystem, true), eq(knowledgeDocs.userId, req.userId)),
         ),
       ),
-    orQuery
-      ? db
-          .execute(
-            sql`
-          SELECT id, keyword, definition, category, tier FROM terms
-          WHERE to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,''))
-                @@ to_tsquery('english', ${orQuery})
-          ORDER BY ts_rank(
-            to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,'')),
-            to_tsquery('english', ${orQuery})
-          ) DESC
-          LIMIT 40
-        `,
-          )
-          .then((r) =>
-            r.rows.map((t) => {
-              const row = t as {
-                id: number;
-                keyword: string;
-                definition: string;
-                category: string | null;
-                tier: number | null;
-              };
-              return row;
-            }),
-          )
-      : db
-          .select({
-            id: terms.id,
-            keyword: terms.keyword,
-            definition: terms.definition,
-            category: terms.category,
-            tier: terms.tier,
-          })
-          .from(terms)
-          .limit(20),
+    db
+      .execute(
+        orQuery
+          ? sql`
+              WITH ranked AS (
+                SELECT
+                  id, keyword, definition, category, tier, element_type,
+                  ROW_NUMBER() OVER (
+                    PARTITION BY element_type
+                    ORDER BY ts_rank(
+                      to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,'')),
+                      to_tsquery('english', ${orQuery})
+                    ) DESC, id ASC
+                  ) AS rn
+                FROM terms
+              )
+              SELECT id, keyword, definition, category, tier, element_type
+              FROM ranked
+              WHERE (element_type = 'Mood'               AND rn <= 20)
+                 OR (element_type = 'Production'          AND rn <= 18)
+                 OR (element_type = 'Blended Music'       AND rn <= 14)
+                 OR (element_type = 'Style'               AND rn <= 12)
+                 OR (element_type = 'Vocal Elements'      AND rn <= 12)
+                 OR (element_type = 'Instrumentation'     AND rn <= 8)
+                 OR (element_type = 'Rhythm'              AND rn <= 7)
+                 OR (element_type = 'Genre'               AND rn <= 5)
+                 OR (element_type = 'Lyrical Composition' AND rn <= 4)
+                 OR (element_type = 'Song Structure'      AND rn <= 3)
+                 OR (element_type = 'Era'                 AND rn <= 2)
+                 OR (element_type = 'Other'               AND rn <= 1)
+                 OR (element_type IS NULL                 AND rn <= 1)
+              ORDER BY element_type, rn
+            `
+          : sql`
+              WITH ranked AS (
+                SELECT
+                  id, keyword, definition, category, tier, element_type,
+                  ROW_NUMBER() OVER (PARTITION BY element_type ORDER BY id ASC) AS rn
+                FROM terms
+              )
+              SELECT id, keyword, definition, category, tier, element_type
+              FROM ranked
+              WHERE (element_type = 'Mood'               AND rn <= 20)
+                 OR (element_type = 'Production'          AND rn <= 18)
+                 OR (element_type = 'Blended Music'       AND rn <= 14)
+                 OR (element_type = 'Style'               AND rn <= 12)
+                 OR (element_type = 'Vocal Elements'      AND rn <= 12)
+                 OR (element_type = 'Instrumentation'     AND rn <= 8)
+                 OR (element_type = 'Rhythm'              AND rn <= 7)
+                 OR (element_type = 'Genre'               AND rn <= 5)
+                 OR (element_type = 'Lyrical Composition' AND rn <= 4)
+                 OR (element_type = 'Song Structure'      AND rn <= 3)
+                 OR (element_type = 'Era'                 AND rn <= 2)
+                 OR (element_type = 'Other'               AND rn <= 1)
+                 OR (element_type IS NULL                 AND rn <= 1)
+              ORDER BY element_type, rn
+            `,
+      )
+      .then((r) =>
+        r.rows.map((t) => {
+          const row = t as {
+            id: number;
+            keyword: string;
+            definition: string;
+            category: string | null;
+            tier: number | null;
+            element_type: string | null;
+          };
+          return row;
+        }),
+      ),
     db.select().from(userSettings).where(eq(userSettings.userId, req.userId)),
   ]);
 
@@ -110,12 +145,25 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
       ? allDocs.map((d) => `=== ${d.title} ===\n${d.content}`).join("\n\n")
       : "No Suno knowledge documents have been uploaded yet.";
 
-  const termsContext =
-    relevantTerms.length > 0
-      ? relevantTerms
+  let termsContext: string;
+  if (relevantTerms.length === 0) {
+    termsContext = "No relevant terms found for this query.";
+  } else {
+    const grouped = new Map<string, typeof relevantTerms>();
+    for (const t of relevantTerms) {
+      const key = t.element_type ?? "Other";
+      if (!grouped.has(key)) grouped.set(key, []);
+      grouped.get(key)!.push(t);
+    }
+    termsContext = [...grouped.entries()]
+      .map(([type, items]) => {
+        const lines = items
           .map((t) => `- ${t.keyword}${t.category ? ` [${t.category}]` : ""}: ${t.definition}`)
-          .join("\n")
-      : "No relevant terms found for this query.";
+          .join("\n");
+        return `## ${type}\n${lines}`;
+      })
+      .join("\n\n");
+  }
 
   const toneLabel: Record<string, string> = {
     poetic: "poetic and metaphorical",
@@ -164,6 +212,7 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
   const length = userPrefs?.responseLength ?? "medium";
   const language = bodyLanguage ?? userPrefs?.language ?? "English";
   const emojiInLyrics = userPrefs?.emojiInLyrics ?? "off";
+  const useGenreWeighting = userPrefs?.genreWeighting ?? false;
 
   const emojiInstruction: Record<string, string> = {
     off: "Do not use any emoji or special symbols anywhere in the output.",
@@ -194,7 +243,7 @@ Relevant music terms and styles from the database:
 ${termsContext}
 
 KEYWORD STYLES RULES:
-When producing a complete song or when specifically requested, select style keywords that exclusively come from the knowledge base documents above to capture the melody, vibe, style, tone, and emotional qualities of the composition. Implement a strict verification process to ensure all keywords are actually present in one or more of the reference documents before including them. When uncertain if a keyword appears in the documents, default to verified alternatives.
+When producing a complete song or when specifically requested, select style keywords from the knowledge base documents AND from the Relevant Music Terms listed above to capture the melody, vibe, style, tone, and emotional qualities of the composition. You MUST include at least 3 keywords verbatim (exact spelling, hyphens preserved) from the Relevant Music Terms section — select at minimum one each from the Mood, Vocal Elements, and Production or Style categories where those categories are present in the Relevant Music Terms. Implement a strict verification process to ensure all other keywords are actually present in one or more of the reference documents before including them. When uncertain if a keyword appears in the documents or terms list, default to verified alternatives.${useGenreWeighting ? "\n\nGENRE WEIGHTING: When genre blending is evident from the request (e.g. a fusion of two styles), express the primary genre as a Suno percentage-weighted blend using the documented syntax: Primary Genre (80%), Secondary Genre (20%). Place this weighted genre term at the very start of keywordStyles. Apply percentage weighting ONLY to genre-type keywords; all other keywords remain plain (no percentages)." : ""}
 
 Use a three-tier classification system for keywords:
 - Tier 1: genre descriptors
@@ -348,6 +397,7 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
         keyword: t.keyword,
         category: t.category,
         tier: t.tier,
+        elementType: t.element_type,
       })),
     });
   } catch (err) {
