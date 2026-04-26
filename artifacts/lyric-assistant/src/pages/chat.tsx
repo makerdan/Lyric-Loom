@@ -139,6 +139,7 @@ function OutputBox({
   spellCheck,
   showWordCount,
   hideLive,
+  textareaClassName,
 }: {
   label: string;
   value: string;
@@ -152,6 +153,7 @@ function OutputBox({
   spellCheck?: boolean;
   showWordCount?: boolean;
   hideLive?: boolean;
+  textareaClassName?: string;
 }) {
   const [copied, setCopied] = useState(false);
   const { words, syllables } = getWordSyllableCount(value);
@@ -211,7 +213,7 @@ function OutputBox({
         <LineNumberedTextarea
           value={value}
           onChange={onChange}
-          className={minHeight ?? "min-h-[80px]"}
+          className={`${minHeight ?? "min-h-[80px]"} ${textareaClassName ?? ""}`}
           spellCheck={spellCheck}
           testId={`input-${testId}`}
         />
@@ -219,7 +221,7 @@ function OutputBox({
         <Textarea
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className={`font-mono text-sm resize-y bg-transparent border border-white/30 rounded-md px-2 py-1 focus-visible:ring-1 focus-visible:ring-white/50 ${minHeight ?? "min-h-[80px]"}`}
+          className={`font-mono text-sm resize-y bg-transparent border border-white/30 rounded-md px-2 py-1 focus-visible:ring-1 focus-visible:ring-white/50 ${minHeight ?? "min-h-[80px]"} ${textareaClassName ?? ""}`}
           spellCheck={spellCheck}
           data-testid={`input-${testId}`}
         />
@@ -858,6 +860,7 @@ export function ChatPage() {
                   showLineNumbers={prefs.lineNumbers}
                   spellCheck={prefs.spellcheck}
                   showWordCount={prefs.showWordCount}
+                  textareaClassName="pb-[25vh]"
                 />
               </div>
 
