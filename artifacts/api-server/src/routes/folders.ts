@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { folders, savedSongs } from "@workspace/db";
-import { eq, and, isNull, or } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import { validateBody, validateParams } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
@@ -33,16 +33,14 @@ const UpdateFolderSchema = z.object({
   smartFilter: z.record(z.unknown()).nullable().optional(),
 });
 
-const SmartFilterSchema = z.object({
-  keyword: z.string().optional(),
-  dateRange: z.enum(["all", "today", "week", "month", "year"]).optional(),
-  hasLyrics: z.boolean().optional(),
-  hasKeywords: z.boolean().optional(),
-  hasStyle: z.boolean().optional(),
-  hasNotes: z.boolean().optional(),
-});
-
-type SmartFilter = z.infer<typeof SmartFilterSchema>;
+type SmartFilter = {
+  keyword?: string;
+  dateRange?: "all" | "today" | "week" | "month" | "year";
+  hasLyrics?: boolean;
+  hasKeywords?: boolean;
+  hasStyle?: boolean;
+  hasNotes?: boolean;
+};
 
 function formatFolder(folder: typeof folders.$inferSelect) {
   return {

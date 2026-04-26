@@ -79,7 +79,6 @@ const MODEL_GROUPS = [
 ] as const;
 
 type OpenAIModel = (typeof MODEL_GROUPS)[number]["models"][number];
-const OPENAI_MODELS = MODEL_GROUPS.flatMap((g) => g.models) as unknown as OpenAIModel[];
 
 const MODEL_LABELS: Partial<Record<OpenAIModel, string>> = {
   "kimi-k2": "Kimi-K2.5",

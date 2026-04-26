@@ -7,7 +7,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Loader2, FolderOpen, Home } from "lucide-react";
+import { Loader2, Home } from "lucide-react";
 import type { Folder } from "@workspace/api-client-react";
 
 function buildTree(folders: Folder[], parentId: number | null = null): Folder[] {

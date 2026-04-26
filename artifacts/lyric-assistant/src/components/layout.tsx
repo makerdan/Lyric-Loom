@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useUser, useClerk } from "@clerk/react";
 import { useGetSettings } from "@workspace/api-client-react";
+import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -23,6 +24,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
   const { user, isLoaded } = useUser();
   const { signOut } = useClerk();
   const { data: settings } = useGetSettings();
+  const { profileImage } = useUserPreferences();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -46,11 +48,13 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
     "User";
   const initials = displayName.slice(0, 2).toUpperCase();
 
-  const avatar = user?.imageUrl ? (
+  const avatarSrc = profileImage || user?.imageUrl || null;
+
+  const avatar = avatarSrc ? (
     <img
-      src={user.imageUrl}
+      src={avatarSrc}
       alt={displayName}
-      className="w-8 h-8 rounded-full border border-border shrink-0"
+      className="w-8 h-8 rounded-full border border-border shrink-0 object-cover"
     />
   ) : (
     <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-[13px] font-bold font-mono border border-primary/30 shrink-0 text-primary">

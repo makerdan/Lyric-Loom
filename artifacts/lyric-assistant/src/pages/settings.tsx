@@ -49,78 +49,128 @@ import { cn } from "@/lib/utils";
 /* ------------------------------------------------------------------ */
 
 const THEME_OPTIONS: { value: UserSettingsTheme; label: string; bg: string; dot: string }[] = [
-  { value: "system",    label: "System",     bg: "bg-gradient-to-br from-zinc-800 to-zinc-200", dot: "bg-zinc-500" },
-  { value: "dark",      label: "Dark",       bg: "bg-zinc-900",   dot: "bg-zinc-300" },
-  { value: "light",     label: "Light",      bg: "bg-zinc-100",   dot: "bg-zinc-700" },
-  { value: "midnight",  label: "Midnight",   bg: "bg-[#080d18]",  dot: "bg-[#3b82f6]" },
-  { value: "sunset",    label: "Sunset",     bg: "bg-[#150806]",  dot: "bg-[#f97316]" },
-  { value: "forest",    label: "Forest",     bg: "bg-[#04120a]",  dot: "bg-[#22c55e]" },
-  { value: "ocean",     label: "Ocean",      bg: "bg-[#041219]",  dot: "bg-[#06b6d4]" },
-  { value: "arctic",    label: "Arctic",     bg: "bg-[#dff0f7]",  dot: "bg-[#0ea5e9]" },
-  { value: "rose-gold", label: "Rose Gold",  bg: "bg-[#180810]",  dot: "bg-[#f43f5e]" },
-  { value: "neon",      label: "Neon",       bg: "bg-[#060615]",  dot: "bg-[#00ff96]" },
-  { value: "solarized", label: "Solarized",  bg: "bg-[#002b36]",  dot: "bg-[#268bd2]" },
-  { value: "mocha",     label: "Mocha",      bg: "bg-[#120b05]",  dot: "bg-[#d97706]" },
-  { value: "ash",       label: "Ash",        bg: "bg-[#0f1013]",  dot: "bg-[#94a3b8]" },
+  {
+    value: "system",
+    label: "System",
+    bg: "bg-gradient-to-br from-zinc-800 to-zinc-200",
+    dot: "bg-zinc-500",
+  },
+  { value: "dark", label: "Dark", bg: "bg-zinc-900", dot: "bg-zinc-300" },
+  { value: "light", label: "Light", bg: "bg-zinc-100", dot: "bg-zinc-700" },
+  { value: "midnight", label: "Midnight", bg: "bg-[#080d18]", dot: "bg-[#3b82f6]" },
+  { value: "sunset", label: "Sunset", bg: "bg-[#150806]", dot: "bg-[#f97316]" },
+  { value: "forest", label: "Forest", bg: "bg-[#04120a]", dot: "bg-[#22c55e]" },
+  { value: "ocean", label: "Ocean", bg: "bg-[#041219]", dot: "bg-[#06b6d4]" },
+  { value: "arctic", label: "Arctic", bg: "bg-[#dff0f7]", dot: "bg-[#0ea5e9]" },
+  { value: "rose-gold", label: "Rose Gold", bg: "bg-[#180810]", dot: "bg-[#f43f5e]" },
+  { value: "neon", label: "Neon", bg: "bg-[#060615]", dot: "bg-[#00ff96]" },
+  { value: "solarized", label: "Solarized", bg: "bg-[#002b36]", dot: "bg-[#268bd2]" },
+  { value: "mocha", label: "Mocha", bg: "bg-[#120b05]", dot: "bg-[#d97706]" },
+  { value: "ash", label: "Ash", bg: "bg-[#0f1013]", dot: "bg-[#94a3b8]" },
 ];
 
 const ACCENT_OPTIONS: { value: string; label: string; hex: string | null }[] = [
-  { value: "blue",    label: "Blue",    hex: "#3b82f6" },
-  { value: "purple",  label: "Purple",  hex: "#a855f7" },
-  { value: "green",   label: "Green",   hex: "#22c55e" },
-  { value: "rose",    label: "Rose",    hex: "#f43f5e" },
-  { value: "orange",  label: "Orange",  hex: "#f97316" },
-  { value: "red",     label: "Red",     hex: "#ef4444" },
-  { value: "yellow",  label: "Yellow",  hex: "#eab308" },
-  { value: "teal",    label: "Teal",    hex: "#14b8a6" },
-  { value: "indigo",  label: "Indigo",  hex: "#6366f1" },
-  { value: "pink",    label: "Pink",    hex: "#ec4899" },
-  { value: "amber",   label: "Amber",   hex: "#f59e0b" },
-  { value: "cyan",    label: "Cyan",    hex: "#06b6d4" },
-  { value: "lime",    label: "Lime",    hex: "#84cc16" },
-  { value: "violet",  label: "Violet",  hex: "#8b5cf6" },
-  { value: "slate",   label: "Slate",   hex: "#64748b" },
-  { value: "custom",  label: "Custom",  hex: null },
+  { value: "blue", label: "Blue", hex: "#3b82f6" },
+  { value: "purple", label: "Purple", hex: "#a855f7" },
+  { value: "green", label: "Green", hex: "#22c55e" },
+  { value: "rose", label: "Rose", hex: "#f43f5e" },
+  { value: "orange", label: "Orange", hex: "#f97316" },
+  { value: "red", label: "Red", hex: "#ef4444" },
+  { value: "yellow", label: "Yellow", hex: "#eab308" },
+  { value: "teal", label: "Teal", hex: "#14b8a6" },
+  { value: "indigo", label: "Indigo", hex: "#6366f1" },
+  { value: "pink", label: "Pink", hex: "#ec4899" },
+  { value: "amber", label: "Amber", hex: "#f59e0b" },
+  { value: "cyan", label: "Cyan", hex: "#06b6d4" },
+  { value: "lime", label: "Lime", hex: "#84cc16" },
+  { value: "violet", label: "Violet", hex: "#8b5cf6" },
+  { value: "slate", label: "Slate", hex: "#64748b" },
+  { value: "custom", label: "Custom", hex: null },
 ];
 
 const TONE_OPTIONS = [
-  { value: "neutral",      label: "Neutral" },
-  { value: "poetic",       label: "Poetic" },
-  { value: "playful",      label: "Playful" },
-  { value: "serious",      label: "Serious" },
-  { value: "uplifting",    label: "Uplifting" },
-  { value: "melancholic",  label: "Melancholic" },
-  { value: "aggressive",   label: "Aggressive" },
-  { value: "romantic",     label: "Romantic" },
-  { value: "sarcastic",    label: "Sarcastic" },
-  { value: "inspirational",label: "Inspirational" },
-  { value: "raw",          label: "Raw" },
-  { value: "cinematic",    label: "Cinematic" },
-  { value: "nostalgic",    label: "Nostalgic" },
-  { value: "spiritual",    label: "Spiritual" },
-  { value: "dark",         label: "Dark" },
-  { value: "energetic",    label: "Energetic" },
+  { value: "neutral", label: "Neutral" },
+  { value: "poetic", label: "Poetic" },
+  { value: "playful", label: "Playful" },
+  { value: "serious", label: "Serious" },
+  { value: "uplifting", label: "Uplifting" },
+  { value: "melancholic", label: "Melancholic" },
+  { value: "aggressive", label: "Aggressive" },
+  { value: "romantic", label: "Romantic" },
+  { value: "sarcastic", label: "Sarcastic" },
+  { value: "inspirational", label: "Inspirational" },
+  { value: "raw", label: "Raw" },
+  { value: "cinematic", label: "Cinematic" },
+  { value: "nostalgic", label: "Nostalgic" },
+  { value: "spiritual", label: "Spiritual" },
+  { value: "dark", label: "Dark" },
+  { value: "energetic", label: "Energetic" },
 ];
 
 const GENRE_PRESETS = [
-  "none", "hip-hop", "pop", "r&b", "country", "rock", "jazz",
-  "gospel", "reggae", "soul", "blues", "electronic", "folk",
-  "latin", "afrobeat", "trap", "drill", "other",
+  "none",
+  "hip-hop",
+  "pop",
+  "r&b",
+  "country",
+  "rock",
+  "jazz",
+  "gospel",
+  "reggae",
+  "soul",
+  "blues",
+  "electronic",
+  "folk",
+  "latin",
+  "afrobeat",
+  "trap",
+  "drill",
+  "other",
 ];
 
 const GENRE_LABELS: Record<string, string> = {
-  "none": "None", "hip-hop": "Hip-Hop", "pop": "Pop", "r&b": "R&B",
-  "country": "Country", "rock": "Rock", "jazz": "Jazz", "gospel": "Gospel",
-  "reggae": "Reggae", "soul": "Soul", "blues": "Blues", "electronic": "Electronic",
-  "folk": "Folk", "latin": "Latin", "afrobeat": "Afrobeat", "trap": "Trap",
-  "drill": "Drill", "other": "Other",
+  none: "None",
+  "hip-hop": "Hip-Hop",
+  pop: "Pop",
+  "r&b": "R&B",
+  country: "Country",
+  rock: "Rock",
+  jazz: "Jazz",
+  gospel: "Gospel",
+  reggae: "Reggae",
+  soul: "Soul",
+  blues: "Blues",
+  electronic: "Electronic",
+  folk: "Folk",
+  latin: "Latin",
+  afrobeat: "Afrobeat",
+  trap: "Trap",
+  drill: "Drill",
+  other: "Other",
 };
 
 const LANGUAGE_PRESETS = [
-  "English", "Spanish", "French", "German", "Portuguese", "Italian",
-  "Japanese", "Korean", "Mandarin", "Hindi", "Arabic", "Dutch",
-  "Russian", "Swedish", "Polish", "Turkish", "Indonesian", "Vietnamese",
-  "Thai", "Swahili", "AAVE",
+  "English",
+  "Spanish",
+  "French",
+  "German",
+  "Portuguese",
+  "Italian",
+  "Japanese",
+  "Korean",
+  "Mandarin",
+  "Hindi",
+  "Arabic",
+  "Dutch",
+  "Russian",
+  "Swedish",
+  "Polish",
+  "Turkish",
+  "Indonesian",
+  "Vietnamese",
+  "Thai",
+  "Swahili",
+  "AAVE",
 ];
 
 /* ------------------------------------------------------------------ */
@@ -331,7 +381,11 @@ export function SettingsPage() {
           queryClient.invalidateQueries({ queryKey: getGetSettingsQueryKey() });
         },
         onError: (err) => {
-          toast({ title: "Failed to save settings", description: err.message, variant: "destructive" });
+          toast({
+            title: "Failed to save settings",
+            description: err.message,
+            variant: "destructive",
+          });
         },
       },
     );
@@ -417,13 +471,18 @@ export function SettingsPage() {
                         variant="ghost"
                         size="sm"
                         className="gap-2 text-xs text-muted-foreground hover:text-destructive"
-                        onClick={() => { setProfileImage(null); markDirty(); }}
+                        onClick={() => {
+                          setProfileImage(null);
+                          markDirty();
+                        }}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         Remove
                       </Button>
                     )}
-                    <p className="text-xs text-muted-foreground">JPG, PNG or GIF · resized to 256×256</p>
+                    <p className="text-xs text-muted-foreground">
+                      JPG, PNG or GIF · resized to 256×256
+                    </p>
                   </div>
                   <input
                     ref={fileInputRef}
@@ -440,11 +499,16 @@ export function SettingsPage() {
                     <Input
                       id="display-name"
                       value={displayName}
-                      onChange={(e) => { setDisplayName(e.target.value); markDirty(); }}
+                      onChange={(e) => {
+                        setDisplayName(e.target.value);
+                        markDirty();
+                      }}
                       placeholder="How should we call you?"
                       className="bg-background"
                     />
-                    <p className="text-xs text-muted-foreground">Shown in the sidebar. Separate from your Clerk name.</p>
+                    <p className="text-xs text-muted-foreground">
+                      Shown in the sidebar. Separate from your Clerk name.
+                    </p>
                   </div>
                 </div>
 
@@ -454,12 +518,17 @@ export function SettingsPage() {
                       <Bell className="w-4 h-4 text-muted-foreground" />
                       <Label htmlFor="email-notifications">Email Notifications</Label>
                     </div>
-                    <p className="text-xs text-muted-foreground">Receive updates and tips via email.</p>
+                    <p className="text-xs text-muted-foreground">
+                      Receive updates and tips via email.
+                    </p>
                   </div>
                   <Switch
                     id="email-notifications"
                     checked={emailNotifications}
-                    onCheckedChange={(v) => { setEmailNotifications(v); markDirty(); }}
+                    onCheckedChange={(v) => {
+                      setEmailNotifications(v);
+                      markDirty();
+                    }}
                   />
                 </div>
 
@@ -501,7 +570,10 @@ export function SettingsPage() {
                       <button
                         key={t.value}
                         type="button"
-                        onClick={() => { setTheme(t.value); markDirty(); }}
+                        onClick={() => {
+                          setTheme(t.value);
+                          markDirty();
+                        }}
                         className={cn(
                           "flex flex-col items-center gap-1.5 rounded-lg p-2 border-2 transition-all text-xs font-medium",
                           theme === t.value
@@ -509,7 +581,12 @@ export function SettingsPage() {
                             : "border-border bg-background hover:border-border/80 hover:bg-muted/50",
                         )}
                       >
-                        <div className={cn("w-8 h-6 rounded-md relative flex items-center justify-center border border-white/10", t.bg)}>
+                        <div
+                          className={cn(
+                            "w-8 h-6 rounded-md relative flex items-center justify-center border border-white/10",
+                            t.bg,
+                          )}
+                        >
                           <div className={cn("w-2.5 h-2.5 rounded-full", t.dot)} />
                         </div>
                         <span className="leading-tight text-center">{t.label}</span>
@@ -530,7 +607,10 @@ export function SettingsPage() {
                         key={a.value}
                         type="button"
                         title={a.label}
-                        onClick={() => { setColorAccent(a.value); markDirty(); }}
+                        onClick={() => {
+                          setColorAccent(a.value);
+                          markDirty();
+                        }}
                         className={cn(
                           "w-8 h-8 rounded-full border-2 transition-all flex items-center justify-center",
                           colorAccent === a.value
@@ -557,7 +637,10 @@ export function SettingsPage() {
                       <input
                         type="color"
                         value={customAccentHex}
-                        onChange={(e) => { setCustomAccentHex(e.target.value); markDirty(); }}
+                        onChange={(e) => {
+                          setCustomAccentHex(e.target.value);
+                          markDirty();
+                        }}
                         className="w-10 h-10 rounded cursor-pointer border-0 bg-transparent p-0"
                       />
                       <div>
@@ -571,7 +654,10 @@ export function SettingsPage() {
                 <SettingRow label="Font Size" description="Base text size across the app.">
                   <Select
                     value={fontSize}
-                    onValueChange={(v) => { setFontSize(v as UserSettingsFontSize); markDirty(); }}
+                    onValueChange={(v) => {
+                      setFontSize(v as UserSettingsFontSize);
+                      markDirty();
+                    }}
                   >
                     <SelectTrigger className="w-36 bg-background">
                       <SelectValue />
@@ -585,10 +671,16 @@ export function SettingsPage() {
                   </Select>
                 </SettingRow>
 
-                <SettingRow label="Compact Mode" description="Tighter spacing to fit more on screen.">
+                <SettingRow
+                  label="Compact Mode"
+                  description="Tighter spacing to fit more on screen."
+                >
                   <Switch
                     checked={compactMode}
-                    onCheckedChange={(v) => { setCompactMode(v); markDirty(); }}
+                    onCheckedChange={(v) => {
+                      setCompactMode(v);
+                      markDirty();
+                    }}
                   />
                 </SettingRow>
 
@@ -612,14 +704,25 @@ export function SettingsPage() {
               <Loader2 className="w-5 h-5 animate-spin text-primary" />
             ) : (
               <>
-                <SettingRow label="Default Tone" description="The lyrical voice the AI defaults to.">
-                  <Select value={defaultTone} onValueChange={(v) => { setDefaultTone(v); markDirty(); }}>
+                <SettingRow
+                  label="Default Tone"
+                  description="The lyrical voice the AI defaults to."
+                >
+                  <Select
+                    value={defaultTone}
+                    onValueChange={(v) => {
+                      setDefaultTone(v);
+                      markDirty();
+                    }}
+                  >
                     <SelectTrigger className="w-40 bg-background">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       {TONE_OPTIONS.map((t) => (
-                        <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
+                        <SelectItem key={t.value} value={t.value}>
+                          {t.label}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -629,18 +732,25 @@ export function SettingsPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Default Genre</Label>
-                      <p className="text-xs text-muted-foreground mt-0.5">Genre context for AI suggestions.</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Genre context for AI suggestions.
+                      </p>
                     </div>
                     <Select
                       value={genreSelect}
-                      onValueChange={(v) => { setGenreSelect(v); markDirty(); }}
+                      onValueChange={(v) => {
+                        setGenreSelect(v);
+                        markDirty();
+                      }}
                     >
                       <SelectTrigger className="w-40 bg-background">
                         <SelectValue placeholder="Select…" />
                       </SelectTrigger>
                       <SelectContent>
                         {GENRE_PRESETS.map((g) => (
-                          <SelectItem key={g} value={g}>{GENRE_LABELS[g] ?? g}</SelectItem>
+                          <SelectItem key={g} value={g}>
+                            {GENRE_LABELS[g] ?? g}
+                          </SelectItem>
                         ))}
                         <SelectItem value="__custom__">Custom…</SelectItem>
                       </SelectContent>
@@ -649,17 +759,26 @@ export function SettingsPage() {
                   {genreSelect === "__custom__" && (
                     <Input
                       value={customGenre}
-                      onChange={(e) => { setCustomGenre(e.target.value); markDirty(); }}
+                      onChange={(e) => {
+                        setCustomGenre(e.target.value);
+                        markDirty();
+                      }}
                       placeholder="e.g. Bossa Nova, Afropop, Neo-Soul…"
                       className="bg-background max-w-sm"
                     />
                   )}
                 </div>
 
-                <SettingRow label="Response Length" description="How much content the AI generates.">
+                <SettingRow
+                  label="Response Length"
+                  description="How much content the AI generates."
+                >
                   <Select
                     value={responseLength}
-                    onValueChange={(v) => { setResponseLength(v as UserSettingsResponseLength); markDirty(); }}
+                    onValueChange={(v) => {
+                      setResponseLength(v as UserSettingsResponseLength);
+                      markDirty();
+                    }}
                   >
                     <SelectTrigger className="w-40 bg-background">
                       <SelectValue />
@@ -676,18 +795,25 @@ export function SettingsPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Language / Dialect</Label>
-                      <p className="text-xs text-muted-foreground mt-0.5">The language the AI writes in.</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        The language the AI writes in.
+                      </p>
                     </div>
                     <Select
                       value={langSelect}
-                      onValueChange={(v) => { setLangSelect(v); markDirty(); }}
+                      onValueChange={(v) => {
+                        setLangSelect(v);
+                        markDirty();
+                      }}
                     >
                       <SelectTrigger className="w-40 bg-background">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         {LANGUAGE_PRESETS.map((lang) => (
-                          <SelectItem key={lang} value={lang}>{lang}</SelectItem>
+                          <SelectItem key={lang} value={lang}>
+                            {lang}
+                          </SelectItem>
                         ))}
                         <SelectItem value="__custom__">Custom…</SelectItem>
                       </SelectContent>
@@ -696,7 +822,10 @@ export function SettingsPage() {
                   {langSelect === "__custom__" && (
                     <Input
                       value={customLang}
-                      onChange={(e) => { setCustomLang(e.target.value); markDirty(); }}
+                      onChange={(e) => {
+                        setCustomLang(e.target.value);
+                        markDirty();
+                      }}
                       placeholder="e.g. Scots Gaelic, Spanglish, Patois…"
                       className="bg-background max-w-sm"
                     />
@@ -723,17 +852,53 @@ export function SettingsPage() {
               <Loader2 className="w-5 h-5 animate-spin text-primary" />
             ) : (
               <>
-                <SettingRow label="Auto-save Sessions" description="Automatically save your work every 30 seconds.">
-                  <Switch checked={autoSave} onCheckedChange={(v) => { setAutoSave(v); markDirty(); }} />
+                <SettingRow
+                  label="Auto-save Sessions"
+                  description="Automatically save your work every 30 seconds."
+                >
+                  <Switch
+                    checked={autoSave}
+                    onCheckedChange={(v) => {
+                      setAutoSave(v);
+                      markDirty();
+                    }}
+                  />
                 </SettingRow>
-                <SettingRow label="Show Word Count" description="Display live word and syllable count below the editor.">
-                  <Switch checked={showWordCount} onCheckedChange={(v) => { setShowWordCount(v); markDirty(); }} />
+                <SettingRow
+                  label="Show Word Count"
+                  description="Display live word and syllable count below the editor."
+                >
+                  <Switch
+                    checked={showWordCount}
+                    onCheckedChange={(v) => {
+                      setShowWordCount(v);
+                      markDirty();
+                    }}
+                  />
                 </SettingRow>
-                <SettingRow label="Line Numbering" description="Show line numbers in the lyrics editor.">
-                  <Switch checked={lineNumbers} onCheckedChange={(v) => { setLineNumbers(v); markDirty(); }} />
+                <SettingRow
+                  label="Line Numbering"
+                  description="Show line numbers in the lyrics editor."
+                >
+                  <Switch
+                    checked={lineNumbers}
+                    onCheckedChange={(v) => {
+                      setLineNumbers(v);
+                      markDirty();
+                    }}
+                  />
                 </SettingRow>
-                <SettingRow label="Spellcheck" description="Enable browser spellcheck on the lyrics editor.">
-                  <Switch checked={spellcheck} onCheckedChange={(v) => { setSpellcheck(v); markDirty(); }} />
+                <SettingRow
+                  label="Spellcheck"
+                  description="Enable browser spellcheck on the lyrics editor."
+                >
+                  <Switch
+                    checked={spellcheck}
+                    onCheckedChange={(v) => {
+                      setSpellcheck(v);
+                      markDirty();
+                    }}
+                  />
                 </SettingRow>
                 <SaveBar dirty={dirty} isPending={updateMutation.isPending} onSave={handleSave} />
               </>
@@ -748,7 +913,9 @@ export function SettingsPage() {
               <Accessibility className="w-4 h-4 text-primary" />
               <CardTitle>Accessibility</CardTitle>
             </div>
-            <CardDescription>Options to improve readability and reduce visual strain.</CardDescription>
+            <CardDescription>
+              Options to improve readability and reduce visual strain.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             {isLoading ? (
@@ -756,13 +923,37 @@ export function SettingsPage() {
             ) : (
               <>
                 <SettingRow label="Reduce Motion" description="Disable animations and transitions.">
-                  <Switch checked={reduceMotion} onCheckedChange={(v) => { setReduceMotion(v); markDirty(); }} />
+                  <Switch
+                    checked={reduceMotion}
+                    onCheckedChange={(v) => {
+                      setReduceMotion(v);
+                      markDirty();
+                    }}
+                  />
                 </SettingRow>
-                <SettingRow label="High Contrast" description="Increase color contrast for better legibility.">
-                  <Switch checked={highContrast} onCheckedChange={(v) => { setHighContrast(v); markDirty(); }} />
+                <SettingRow
+                  label="High Contrast"
+                  description="Increase color contrast for better legibility."
+                >
+                  <Switch
+                    checked={highContrast}
+                    onCheckedChange={(v) => {
+                      setHighContrast(v);
+                      markDirty();
+                    }}
+                  />
                 </SettingRow>
-                <SettingRow label="Dyslexia-Friendly Font" description="Switch the app font to OpenDyslexic.">
-                  <Switch checked={dyslexiaFont} onCheckedChange={(v) => { setDyslexiaFont(v); markDirty(); }} />
+                <SettingRow
+                  label="Dyslexia-Friendly Font"
+                  description="Switch the app font to OpenDyslexic."
+                >
+                  <Switch
+                    checked={dyslexiaFont}
+                    onCheckedChange={(v) => {
+                      setDyslexiaFont(v);
+                      markDirty();
+                    }}
+                  />
                 </SettingRow>
                 <SaveBar dirty={dirty} isPending={updateMutation.isPending} onSave={handleSave} />
               </>

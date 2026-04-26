@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { ChevronRight, ChevronDown, MoreHorizontal, Filter } from "lucide-react";
 import type { Folder, SavedSong } from "@workspace/api-client-react";
 import { ContextMenu, type ContextMenuEntry, type ContextMenuPosition } from "./ContextMenu";

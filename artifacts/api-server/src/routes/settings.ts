@@ -8,28 +8,38 @@ import { isAdminUser } from "../middleware/requireAdmin";
 import { validateBody } from "../middleware/validate";
 
 const THEMES = [
-  "light", "dark", "system",
-  "midnight", "sunset", "forest", "ocean", "arctic",
-  "rose-gold", "neon", "solarized", "mocha", "ash",
+  "light",
+  "dark",
+  "system",
+  "midnight",
+  "sunset",
+  "forest",
+  "ocean",
+  "arctic",
+  "rose-gold",
+  "neon",
+  "solarized",
+  "mocha",
+  "ash",
 ] as const;
 
 const ACCENTS = [
-  "blue", "purple", "green", "rose", "orange",
-  "red", "yellow", "teal", "indigo", "pink",
-  "amber", "cyan", "lime", "violet", "slate", "custom",
-] as const;
-
-const TONES = [
-  "poetic", "playful", "serious", "neutral",
-  "aggressive", "melancholic", "uplifting", "romantic",
-  "sarcastic", "inspirational", "raw", "cinematic",
-  "nostalgic", "spiritual", "dark", "energetic",
-] as const;
-
-const GENRES = [
-  "none", "hip-hop", "pop", "r&b", "country", "rock", "jazz",
-  "gospel", "reggae", "soul", "blues", "electronic", "folk",
-  "latin", "afrobeat", "trap", "drill", "other", "custom",
+  "blue",
+  "purple",
+  "green",
+  "rose",
+  "orange",
+  "red",
+  "yellow",
+  "teal",
+  "indigo",
+  "pink",
+  "amber",
+  "cyan",
+  "lime",
+  "violet",
+  "slate",
+  "custom",
 ] as const;
 
 const UpdateSettingsBodySchema = z.object({

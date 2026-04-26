@@ -390,10 +390,10 @@
   --destructive-foreground: 0 0% 98%;
   --input: 220 30% 16%;
   --ring: 210 100% 62%;
-  --button-outline: rgba(255,255,255,0.08);
-  --badge-outline: rgba(255,255,255,0.04);
-  --elevate-1: rgba(255,255,255,0.03);
-  --elevate-2: rgba(255,255,255,0.07);
+  --button-outline: rgba(255, 255, 255, 0.08);
+  --badge-outline: rgba(255, 255, 255, 0.04);
+  --elevate-1: rgba(255, 255, 255, 0.03);
+  --elevate-2: rgba(255, 255, 255, 0.07);
 }
 
 /* --- sunset --- */
@@ -427,10 +427,10 @@
   --destructive-foreground: 0 0% 98%;
   --input: 18 28% 16%;
   --ring: 25 90% 60%;
-  --button-outline: rgba(255,200,100,0.1);
-  --badge-outline: rgba(255,200,100,0.05);
-  --elevate-1: rgba(255,200,100,0.03);
-  --elevate-2: rgba(255,200,100,0.07);
+  --button-outline: rgba(255, 200, 100, 0.1);
+  --badge-outline: rgba(255, 200, 100, 0.05);
+  --elevate-1: rgba(255, 200, 100, 0.03);
+  --elevate-2: rgba(255, 200, 100, 0.07);
 }
 
 /* --- forest --- */
@@ -464,10 +464,10 @@
   --destructive-foreground: 0 0% 98%;
   --input: 140 22% 14%;
   --ring: 142 65% 48%;
-  --button-outline: rgba(100,220,100,0.08);
-  --badge-outline: rgba(100,220,100,0.04);
-  --elevate-1: rgba(100,220,100,0.03);
-  --elevate-2: rgba(100,220,100,0.07);
+  --button-outline: rgba(100, 220, 100, 0.08);
+  --badge-outline: rgba(100, 220, 100, 0.04);
+  --elevate-1: rgba(100, 220, 100, 0.03);
+  --elevate-2: rgba(100, 220, 100, 0.07);
 }
 
 /* --- ocean --- */
@@ -501,10 +501,10 @@
   --destructive-foreground: 0 0% 98%;
   --input: 200 30% 14%;
   --ring: 195 80% 52%;
-  --button-outline: rgba(50,180,220,0.1);
-  --badge-outline: rgba(50,180,220,0.05);
-  --elevate-1: rgba(50,180,220,0.03);
-  --elevate-2: rgba(50,180,220,0.07);
+  --button-outline: rgba(50, 180, 220, 0.1);
+  --badge-outline: rgba(50, 180, 220, 0.05);
+  --elevate-1: rgba(50, 180, 220, 0.03);
+  --elevate-2: rgba(50, 180, 220, 0.07);
 }
 
 /* --- arctic (light-based) --- */
@@ -538,10 +538,10 @@
   --destructive-foreground: 0 0% 98%;
   --input: 200 25% 85%;
   --ring: 200 85% 42%;
-  --button-outline: rgba(0,0,0,0.08);
-  --badge-outline: rgba(0,0,0,0.04);
-  --elevate-1: rgba(0,0,0,0.02);
-  --elevate-2: rgba(0,0,0,0.05);
+  --button-outline: rgba(0, 0, 0, 0.08);
+  --badge-outline: rgba(0, 0, 0, 0.04);
+  --elevate-1: rgba(0, 0, 0, 0.02);
+  --elevate-2: rgba(0, 0, 0, 0.05);
 }
 
 /* --- rose-gold --- */
@@ -575,10 +575,10 @@
   --destructive-foreground: 0 0% 98%;
   --input: 340 15% 16%;
   --ring: 340 75% 62%;
-  --button-outline: rgba(255,150,160,0.1);
-  --badge-outline: rgba(255,150,160,0.05);
-  --elevate-1: rgba(255,150,160,0.03);
-  --elevate-2: rgba(255,150,160,0.07);
+  --button-outline: rgba(255, 150, 160, 0.1);
+  --badge-outline: rgba(255, 150, 160, 0.05);
+  --elevate-1: rgba(255, 150, 160, 0.03);
+  --elevate-2: rgba(255, 150, 160, 0.07);
 }
 
 /* --- neon --- */
@@ -612,10 +612,10 @@
   --destructive-foreground: 0 0% 98%;
   --input: 240 15% 14%;
   --ring: 160 100% 52%;
-  --button-outline: rgba(0,255,150,0.1);
-  --badge-outline: rgba(0,255,150,0.05);
-  --elevate-1: rgba(0,255,150,0.03);
-  --elevate-2: rgba(0,255,150,0.07);
+  --button-outline: rgba(0, 255, 150, 0.1);
+  --badge-outline: rgba(0, 255, 150, 0.05);
+  --elevate-1: rgba(0, 255, 150, 0.03);
+  --elevate-2: rgba(0, 255, 150, 0.07);
 }
 
 /* --- solarized (dark) --- */
@@ -649,10 +649,10 @@
   --destructive-foreground: 0 0% 98%;
   --input: 192 60% 20%;
   --ring: 205 69% 49%;
-  --button-outline: rgba(40,200,200,0.1);
-  --badge-outline: rgba(40,200,200,0.05);
-  --elevate-1: rgba(40,200,200,0.03);
-  --elevate-2: rgba(40,200,200,0.07);
+  --button-outline: rgba(40, 200, 200, 0.1);
+  --badge-outline: rgba(40, 200, 200, 0.05);
+  --elevate-1: rgba(40, 200, 200, 0.03);
+  --elevate-2: rgba(40, 200, 200, 0.07);
 }
 
 /* --- mocha --- */
@@ -686,10 +686,10 @@
   --destructive-foreground: 0 0% 98%;
   --input: 22 16% 16%;
   --ring: 30 70% 52%;
-  --button-outline: rgba(200,140,80,0.1);
-  --badge-outline: rgba(200,140,80,0.05);
-  --elevate-1: rgba(200,140,80,0.03);
-  --elevate-2: rgba(200,140,80,0.07);
+  --button-outline: rgba(200, 140, 80, 0.1);
+  --badge-outline: rgba(200, 140, 80, 0.05);
+  --elevate-1: rgba(200, 140, 80, 0.03);
+  --elevate-2: rgba(200, 140, 80, 0.07);
 }
 
 /* --- ash --- */
@@ -723,10 +723,10 @@
   --destructive-foreground: 0 0% 98%;
   --input: 220 5% 18%;
   --ring: 220 10% 60%;
-  --button-outline: rgba(180,180,200,0.08);
-  --badge-outline: rgba(180,180,200,0.04);
-  --elevate-1: rgba(180,180,200,0.02);
-  --elevate-2: rgba(180,180,200,0.05);
+  --button-outline: rgba(180, 180, 200, 0.08);
+  --badge-outline: rgba(180, 180, 200, 0.04);
+  --elevate-1: rgba(180, 180, 200, 0.02);
+  --elevate-2: rgba(180, 180, 200, 0.05);
 }
 
 /* arctic uses light borders */

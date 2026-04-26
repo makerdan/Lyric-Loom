@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { savedSongs, folders } from "@workspace/db";
-import { eq, and, lt, or } from "drizzle-orm";
+import { savedSongs } from "@workspace/db";
+import { eq, and, lt } from "drizzle-orm";
 import { z } from "zod";
 import { validateParams } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";

@@ -1243,20 +1243,92 @@ components:
           enum: [small, medium, large, x-large]
         theme:
           type: string
-          enum: [light, dark, system, midnight, sunset, forest, ocean, arctic, rose-gold, neon, solarized, mocha, ash]
+          enum:
+            [
+              light,
+              dark,
+              system,
+              midnight,
+              sunset,
+              forest,
+              ocean,
+              arctic,
+              rose-gold,
+              neon,
+              solarized,
+              mocha,
+              ash,
+            ]
         colorAccent:
           type: string
-          enum: [blue, purple, green, rose, orange, red, yellow, teal, indigo, pink, amber, cyan, lime, violet, slate, custom]
+          enum:
+            [
+              blue,
+              purple,
+              green,
+              rose,
+              orange,
+              red,
+              yellow,
+              teal,
+              indigo,
+              pink,
+              amber,
+              cyan,
+              lime,
+              violet,
+              slate,
+              custom,
+            ]
         customAccentHex:
           type: ["string", "null"]
         compactMode:
           type: boolean
         defaultTone:
           type: string
-          enum: [poetic, playful, serious, neutral, aggressive, melancholic, uplifting, romantic, sarcastic, inspirational, raw, cinematic, nostalgic, spiritual, dark, energetic]
+          enum:
+            [
+              poetic,
+              playful,
+              serious,
+              neutral,
+              aggressive,
+              melancholic,
+              uplifting,
+              romantic,
+              sarcastic,
+              inspirational,
+              raw,
+              cinematic,
+              nostalgic,
+              spiritual,
+              dark,
+              energetic,
+            ]
         defaultGenre:
           type: string
-          enum: [none, hip-hop, pop, r&b, country, rock, jazz, gospel, reggae, soul, blues, electronic, folk, latin, afrobeat, trap, drill, other, custom]
+          enum:
+            [
+              none,
+              hip-hop,
+              pop,
+              r&b,
+              country,
+              rock,
+              jazz,
+              gospel,
+              reggae,
+              soul,
+              blues,
+              electronic,
+              folk,
+              latin,
+              afrobeat,
+              trap,
+              drill,
+              other,
+              custom,
+            ]
         responseLength:
           type: string
           enum: [short, medium, detailed]
@@ -1473,20 +1545,92 @@ components:
           enum: [small, medium, large, x-large]
         theme:
           type: string
-          enum: [light, dark, system, midnight, sunset, forest, ocean, arctic, rose-gold, neon, solarized, mocha, ash]
+          enum:
+            [
+              light,
+              dark,
+              system,
+              midnight,
+              sunset,
+              forest,
+              ocean,
+              arctic,
+              rose-gold,
+              neon,
+              solarized,
+              mocha,
+              ash,
+            ]
         colorAccent:
           type: string
-          enum: [blue, purple, green, rose, orange, red, yellow, teal, indigo, pink, amber, cyan, lime, violet, slate, custom]
+          enum:
+            [
+              blue,
+              purple,
+              green,
+              rose,
+              orange,
+              red,
+              yellow,
+              teal,
+              indigo,
+              pink,
+              amber,
+              cyan,
+              lime,
+              violet,
+              slate,
+              custom,
+            ]
         customAccentHex:
           type: ["string", "null"]
         compactMode:
           type: boolean
         defaultTone:
           type: string
-          enum: [poetic, playful, serious, neutral, aggressive, melancholic, uplifting, romantic, sarcastic, inspirational, raw, cinematic, nostalgic, spiritual, dark, energetic]
+          enum:
+            [
+              poetic,
+              playful,
+              serious,
+              neutral,
+              aggressive,
+              melancholic,
+              uplifting,
+              romantic,
+              sarcastic,
+              inspirational,
+              raw,
+              cinematic,
+              nostalgic,
+              spiritual,
+              dark,
+              energetic,
+            ]
         defaultGenre:
           type: string
-          enum: [none, hip-hop, pop, r&b, country, rock, jazz, gospel, reggae, soul, blues, electronic, folk, latin, afrobeat, trap, drill, other, custom]
+          enum:
+            [
+              none,
+              hip-hop,
+              pop,
+              r&b,
+              country,
+              rock,
+              jazz,
+              gospel,
+              reggae,
+              soul,
+              blues,
+              electronic,
+              folk,
+              latin,
+              afrobeat,
+              trap,
+              drill,
+              other,
+              custom,
+            ]
         responseLength:
           type: string
           enum: [short, medium, detailed]
