@@ -446,8 +446,11 @@ function DebugTermsPanel({
 
   return (
     <div className="mt-3 rounded-lg border border-border bg-background/30 overflow-hidden">
+      <Tooltip>
+      <TooltipTrigger asChild>
       <button
         onClick={onToggle}
+        aria-label="Toggle debug terms panel"
         className="w-full flex items-center gap-2 px-4 py-2.5 text-left hover:bg-white/5 transition-colors"
       >
         {open ? (
@@ -463,6 +466,11 @@ function DebugTermsPanel({
           {usedCount}/{debugTerms.length} matched
         </span>
       </button>
+      </TooltipTrigger>
+      <TooltipContent side="top">
+        {open ? "Hide" : "Show"} terms injected into AI context
+      </TooltipContent>
+      </Tooltip>
 
       {open && (
         <div className="border-t border-border px-4 py-3 space-y-3">
@@ -1170,36 +1178,51 @@ export function ChatPage() {
               <span className="text-xs text-muted-foreground">
                 Start a new chat? History will be cleared.
               </span>
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={doNewChat}
-                className="text-xs h-7 px-2"
-                disabled={sendMessageMutation.isPending}
-              >
-                Confirm
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowNewChatConfirm(false)}
-                className="text-xs h-7 px-2"
-                disabled={sendMessageMutation.isPending}
-              >
-                Cancel
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={doNewChat}
+                    className="text-xs h-7 px-2"
+                    disabled={sendMessageMutation.isPending}
+                  >
+                    Confirm
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">Clear history and start fresh</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowNewChatConfirm(false)}
+                    className="text-xs h-7 px-2"
+                    disabled={sendMessageMutation.isPending}
+                  >
+                    Cancel
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">Keep current chat</TooltipContent>
+              </Tooltip>
             </div>
           ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleNewChat}
-              className="gap-1.5 text-xs h-8 !border-border"
-              disabled={sendMessageMutation.isPending}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              New Chat
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleNewChat}
+                  className="gap-1.5 text-xs h-8 !border-border"
+                  disabled={sendMessageMutation.isPending}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  New Chat
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">Start a new conversation</TooltipContent>
+            </Tooltip>
           )}
         </div>
       </header>
@@ -1408,16 +1431,21 @@ export function ChatPage() {
               {/* Action buttons */}
               <div className="flex justify-between items-center pt-2">
                 <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      className="gap-2 text-muted-foreground hover:text-destructive"
-                      disabled={sendMessageMutation.isPending}
-                    >
-                      <X className="h-4 w-4" />
-                      Clear All
-                    </Button>
-                  </AlertDialogTrigger>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <AlertDialogTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          className="gap-2 text-muted-foreground hover:text-destructive"
+                          disabled={sendMessageMutation.isPending}
+                        >
+                          <X className="h-4 w-4" />
+                          Clear All
+                        </Button>
+                      </AlertDialogTrigger>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">Clear all output fields</TooltipContent>
+                  </Tooltip>
                   <AlertDialogContent>
                     <AlertDialogHeader>
                       <AlertDialogTitle>Clear all output?</AlertDialogTitle>
@@ -1434,47 +1462,57 @@ export function ChatPage() {
                 </AlertDialog>
 
                 <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  className="gap-2"
-                  onClick={handleCopySong}
-                  disabled={sendMessageMutation.isPending}
-                >
-                  <span className="relative flex items-center h-4 w-4">
-                    <Copy
-                      className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${copiedFeedback ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
-                    />
-                    <Check
-                      className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${copiedFeedback ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
-                    />
-                  </span>
-                  Copy Song
-                </Button>
-                <Button
-                  className="gap-2"
-                  onClick={handleSaveSong}
-                  disabled={
-                    saveSongMutation.isPending ||
-                    updateSongMutation.isPending ||
-                    sendMessageMutation.isPending
-                  }
-                >
-                  <span className="relative flex items-center h-4 w-4">
-                    {saveSongMutation.isPending || updateSongMutation.isPending ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <>
-                        <BookmarkPlus
-                          className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${savedFeedback ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className="gap-2"
+                      onClick={handleCopySong}
+                      disabled={sendMessageMutation.isPending}
+                    >
+                      <span className="relative flex items-center h-4 w-4">
+                        <Copy
+                          className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${copiedFeedback ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
                         />
                         <Check
-                          className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${savedFeedback ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
+                          className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${copiedFeedback ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
                         />
-                      </>
-                    )}
-                  </span>
-                  Save Song
-                </Button>
+                      </span>
+                      Copy Song
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top">Copy all fields to clipboard</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      className="gap-2"
+                      onClick={handleSaveSong}
+                      disabled={
+                        saveSongMutation.isPending ||
+                        updateSongMutation.isPending ||
+                        sendMessageMutation.isPending
+                      }
+                    >
+                      <span className="relative flex items-center h-4 w-4">
+                        {saveSongMutation.isPending || updateSongMutation.isPending ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <>
+                            <BookmarkPlus
+                              className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${savedFeedback ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
+                            />
+                            <Check
+                              className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${savedFeedback ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
+                            />
+                          </>
+                        )}
+                      </span>
+                      Save Song
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top">Save to My Songs</TooltipContent>
+                </Tooltip>
                 </div>
               </div>
             </div>
