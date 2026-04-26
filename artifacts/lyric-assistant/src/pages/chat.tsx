@@ -19,6 +19,7 @@ import {
   Bug,
   Save,
   BookmarkPlus,
+  Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -375,8 +376,9 @@ export function ChatPage() {
   const [lastAutoSave, setLastAutoSave] = useState<Date | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const lyricsRef = useRef<HTMLDivElement>(null);
   const togglesRef = useRef<OutputToggles>(toggles);
-  const prevInteractionsLengthRef = useRef(interactions.length);
+  const hasScrolledRef = useRef(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -403,14 +405,6 @@ export function ChatPage() {
   const sendMessageMutation = useSendChatMessage();
   const saveSongMutation = useSaveSong();
   const updateSongMutation = useUpdateSong();
-
-  useEffect(() => {
-    const prevLength = prevInteractionsLengthRef.current;
-    prevInteractionsLengthRef.current = interactions.length;
-    if (interactions.length > prevLength && scrollRef.current) {
-      scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-    }
-  }, [interactions]);
 
   const doAutoSave = useCallback(() => {
     try {
@@ -482,6 +476,12 @@ export function ChatPage() {
           }));
           setDebugTerms(response.debugTerms ?? []);
           setDebugPanelOpen(false);
+          if (!hasScrolledRef.current) {
+            hasScrolledRef.current = true;
+            setTimeout(() => {
+              lyricsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+            }, 80);
+          }
         },
         onError: (error) => {
           setInteractions((prev) =>
@@ -569,6 +569,13 @@ export function ChatPage() {
     }
   };
 
+  const handleNewChat = () => {
+    setInteractions([]);
+    setDebugTerms([]);
+    setDebugPanelOpen(false);
+    hasScrolledRef.current = false;
+  };
+
   return (
     <div className="flex flex-col h-full relative">
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[300px] bg-primary/5 rounded-full blur-[120px] pointer-events-none" />
@@ -578,16 +585,27 @@ export function ChatPage() {
           <Sparkles className="w-5 h-5 text-primary" />
           Studio Session
         </h1>
-        {prefs.autoSave && (
-          <div className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Save className="w-3.5 h-3.5" />
-            {lastAutoSave ? (
-              <span>Saved {lastAutoSave.toLocaleTimeString()}</span>
-            ) : (
-              <span>Auto-save on</span>
-            )}
-          </div>
-        )}
+        <div className="ml-auto flex items-center gap-3">
+          {prefs.autoSave && (
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Save className="w-3.5 h-3.5" />
+              {lastAutoSave ? (
+                <span>Saved {lastAutoSave.toLocaleTimeString()}</span>
+              ) : (
+                <span>Auto-save on</span>
+              )}
+            </div>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleNewChat}
+            className="gap-1.5 text-xs h-8"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New Chat
+          </Button>
+        </div>
       </header>
 
       {/* Single scrollable column */}
@@ -707,19 +725,21 @@ export function ChatPage() {
               />
 
               {/* Lyrics — 4× default height */}
-              <OutputBox
-                label="Lyrics"
-                value={outputs.lyrics}
-                autoUpdate={toggles.lyrics}
-                onToggleAutoUpdate={(val) => setToggle("lyrics", val)}
-                onChange={(val) => setOutput("lyrics", val)}
-                onClear={() => clearOutput("lyrics")}
-                testId="lyrics"
-                minHeight="min-h-[480px]"
-                showLineNumbers={prefs.lineNumbers}
-                spellCheck={prefs.spellcheck}
-                showWordCount={prefs.showWordCount}
-              />
+              <div ref={lyricsRef}>
+                <OutputBox
+                  label="Lyrics"
+                  value={outputs.lyrics}
+                  autoUpdate={toggles.lyrics}
+                  onToggleAutoUpdate={(val) => setToggle("lyrics", val)}
+                  onChange={(val) => setOutput("lyrics", val)}
+                  onClear={() => clearOutput("lyrics")}
+                  testId="lyrics"
+                  minHeight="min-h-[480px]"
+                  showLineNumbers={prefs.lineNumbers}
+                  spellCheck={prefs.spellcheck}
+                  showWordCount={prefs.showWordCount}
+                />
+              </div>
 
               {/* Song Title Options — 10 lines deep */}
               <OutputBox
