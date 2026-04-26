@@ -228,7 +228,7 @@ export function Layout({
                 collapsed ? "opacity-0 duration-100" : "opacity-100 duration-150 delay-150",
               )}
             >
-              My Songs
+              Workspaces:
             </div>
 
             {navItems.map((item) => {
