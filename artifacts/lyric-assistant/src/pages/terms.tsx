@@ -22,6 +22,8 @@ import {
   CircleDashed,
   ChevronDown,
   ChevronUp,
+  X,
+  Music2,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -173,6 +175,7 @@ export function TermsPage() {
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [verifiedFilter, setVerifiedFilter] = useState<string>("all");
   const [expandedCards, setExpandedCards] = useState<Record<number, boolean>>({});
+  const [genreBoostDismissed, setGenreBoostDismissed] = useState(false);
   const debouncedSearch = useDebounce(search, 300);
 
   const toggleCard = (id: number) => {
@@ -182,7 +185,15 @@ export function TermsPage() {
   const queryClient = useQueryClient();
   const { data: settingsData } = useGetSettings();
   const isAdmin = settingsData?.isAdmin ?? false;
+  const defaultGenre = settingsData?.defaultGenre ?? null;
   const patchVerified = usePatchTermVerified();
+
+  const isGenreBoostActive = !!(
+    defaultGenre &&
+    defaultGenre !== "none" &&
+    !debouncedSearch &&
+    !genreBoostDismissed
+  );
 
   const queryParams = {
     q: debouncedSearch || undefined,
@@ -191,6 +202,7 @@ export function TermsPage() {
     subElement: subElementFilter !== "all" ? subElementFilter : undefined,
     source: sourceFilter !== "all" ? sourceFilter : undefined,
     verified: verifiedFilter !== "all" ? verifiedFilter : undefined,
+    genreBoost: isGenreBoostActive ? defaultGenre! : undefined,
     limit: 50,
   };
 
@@ -431,6 +443,25 @@ export function TermsPage() {
           </div>
         )}
 
+        {isGenreBoostActive && (
+          <div className="flex items-center gap-2 text-sm text-foreground/80 bg-primary/5 border border-primary/20 rounded-lg px-3 py-2">
+            <Music2 className="w-4 h-4 text-primary/70 shrink-0" />
+            <span>
+              Showing results for your preferred genre:{" "}
+              <span className="font-semibold text-primary">{defaultGenre}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setGenreBoostDismissed(true)}
+              className="ml-auto flex items-center gap-1 text-xs text-foreground/50 hover:text-foreground transition-colors"
+              aria-label="Dismiss genre prioritisation"
+            >
+              Dismiss
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        )}
+
         <div className="space-y-4">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-20 text-foreground">
@@ -449,7 +480,7 @@ export function TermsPage() {
               <p className="text-foreground mt-1">Try a different search or filter.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
               {termsData.terms.map((term) => (
                 <Card
                   key={term.id}

@@ -6,9 +6,6 @@
  * OpenAPI spec version: 0.1.0
  */
 import * as zod from "zod";
-import { ALLOWED_MODELS } from "@workspace/shared-config";
-
-export const ALLOWED_CHAT_MODELS = ALLOWED_MODELS;
 
 /**
  * Returns server health status
@@ -67,6 +64,12 @@ export const GetTermsQueryParams = zod.object({
     .string()
     .optional()
     .describe('Filter by verified status (\"Yes\" or \"No\")'),
+  genreBoost: zod.coerce
+    .string()
+    .optional()
+    .describe(
+      "Genre keyword to prioritise in results when no search query is active (FTS rank DESC, then alphabetical)",
+    ),
   limit: zod.coerce.number().default(getTermsQueryLimitDefault),
   offset: zod.coerce.number().default(getTermsQueryOffsetDefault),
 });
@@ -190,23 +193,11 @@ export const SendChatMessageBody = zod.object({
     }),
   ),
   model: zod
-    .enum(ALLOWED_MODELS)
+    .string()
     .optional()
     .describe(
-      "Optional model ID to use for this request. Falls back to the server default when omitted.",
+      "Optional OpenAI model ID to use for this request. Falls back to the server default when omitted.",
     ),
-  tone: zod
-    .string()
-    .optional()
-    .describe("Preferred tone from user settings (e.g. neutral, poetic, playful, serious)."),
-  genre: zod
-    .string()
-    .optional()
-    .describe("Preferred genre from user settings (e.g. hip-hop, pop, rock)."),
-  language: zod
-    .string()
-    .optional()
-    .describe("Preferred language/dialect from user settings (e.g. English, Spanish)."),
 });
 
 export const SendChatMessageResponse = zod.object({

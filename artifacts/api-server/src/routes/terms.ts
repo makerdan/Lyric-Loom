@@ -21,6 +21,7 @@ router.get("/terms", validateQuery(GetTermsQueryParams), async (req, res) => {
     subElement,
     source,
     verified,
+    genreBoost,
     limit = 50,
     offset = 0,
   } = req.query as {
@@ -30,6 +31,7 @@ router.get("/terms", validateQuery(GetTermsQueryParams), async (req, res) => {
     subElement?: string;
     source?: string;
     verified?: string;
+    genreBoost?: string;
     limit?: number;
     offset?: number;
   };
@@ -96,20 +98,39 @@ router.get("/terms", validateQuery(GetTermsQueryParams), async (req, res) => {
     res.json({ terms: mapRows(termsList.rows), total, offset, limit });
   } else {
     const where = buildWhere(null);
+    const hasGenreBoost = genreBoost && genreBoost.trim();
 
     const [termsList, countResult] = await Promise.all([
-      db.execute(sql`
-        SELECT t.id, t.keyword, t.definition, t.category, t.tier,
-               t.element_type as "elementType",
-               t.sub_element as "subElement", t.verified, t.source, t.created_at as "createdAt",
-               CASE WHEN t.verified = 'Yes' THEN true ELSE false END as "globallyVerified",
-               CASE WHEN uvt.user_id IS NOT NULL THEN true ELSE false END as "userVerified"
-        FROM terms t
-        LEFT JOIN user_verified_terms uvt ON uvt.term_id = t.id AND uvt.user_id = ${userIdParam}
-        WHERE ${where}
-        ORDER BY t.keyword
-        LIMIT ${limit} OFFSET ${offset}
-      `),
+      hasGenreBoost
+        ? db.execute(sql`
+            SELECT t.id, t.keyword, t.definition, t.category, t.tier,
+                   t.element_type as "elementType",
+                   t.sub_element as "subElement", t.verified, t.source, t.created_at as "createdAt",
+                   CASE WHEN t.verified = 'Yes' THEN true ELSE false END as "globallyVerified",
+                   CASE WHEN uvt.user_id IS NOT NULL THEN true ELSE false END as "userVerified"
+            FROM terms t
+            LEFT JOIN user_verified_terms uvt ON uvt.term_id = t.id AND uvt.user_id = ${userIdParam}
+            WHERE ${where}
+            ORDER BY
+              ts_rank(
+                to_tsvector('english', coalesce(t.keyword,'') || ' ' || coalesce(t.definition,'')),
+                websearch_to_tsquery('english', ${genreBoost!.trim()})
+              ) DESC,
+              t.keyword
+            LIMIT ${limit} OFFSET ${offset}
+          `)
+        : db.execute(sql`
+            SELECT t.id, t.keyword, t.definition, t.category, t.tier,
+                   t.element_type as "elementType",
+                   t.sub_element as "subElement", t.verified, t.source, t.created_at as "createdAt",
+                   CASE WHEN t.verified = 'Yes' THEN true ELSE false END as "globallyVerified",
+                   CASE WHEN uvt.user_id IS NOT NULL THEN true ELSE false END as "userVerified"
+            FROM terms t
+            LEFT JOIN user_verified_terms uvt ON uvt.term_id = t.id AND uvt.user_id = ${userIdParam}
+            WHERE ${where}
+            ORDER BY t.keyword
+            LIMIT ${limit} OFFSET ${offset}
+          `),
       db.execute(sql`
         SELECT count(*)::int AS count
         FROM terms t

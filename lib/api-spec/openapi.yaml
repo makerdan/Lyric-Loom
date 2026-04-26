@@ -127,6 +127,12 @@ paths:
           schema:
             type: string
           description: Filter by verified status ("Yes" or "No")
+        - name: genreBoost
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Genre keyword to prioritise in results when no search query is active (FTS rank DESC, then alphabetical)
         - name: limit
           in: query
           required: false
