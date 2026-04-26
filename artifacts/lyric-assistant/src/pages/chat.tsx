@@ -322,6 +322,11 @@ function DebugTermsPanel({
 
       {open && (
         <div className="border-t border-border px-4 py-3">
+          {debugTerms.length === 0 && (
+            <p className="text-[11px] font-mono text-muted-foreground/40 italic">
+              Terms will appear here after the first generation.
+            </p>
+          )}
           <div className="flex flex-wrap gap-1.5">
             {debugTerms.map((term) => {
               const used = usedSet.has(term.keyword.toLowerCase());
@@ -867,8 +872,7 @@ export function ChatPage() {
             </div>
 
             {/* Debug panel — terms injected into AI context */}
-            {debugTerms.length > 0 && (
-              <DebugTermsPanel
+            <DebugTermsPanel
                 debugTerms={debugTerms}
                 keywordStyles={outputs.keywordStyles}
                 open={debugPanelOpen}
@@ -890,7 +894,6 @@ export function ChatPage() {
                   }))
                 }
               />
-            )}
           </div>
         </div>
       </div>
