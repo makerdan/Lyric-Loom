@@ -7,8 +7,9 @@ export const ALLOWED_MODELS = [
   "o3-mini",
   "o4-mini",
   "kimi-k2",
+  "kimi-k2.5",
 ] as const;
 
-export const KIMI_MODELS: ReadonlySet<string> = new Set(["kimi-k2"]);
+export const KIMI_MODELS: ReadonlySet<string> = new Set(["kimi-k2", "kimi-k2.5"]);
 
 export type AllowedModel = (typeof ALLOWED_MODELS)[number];

@@ -1190,6 +1190,7 @@ components:
             - o3-mini
             - o4-mini
             - kimi-k2
+            - kimi-k2.5
           description: Optional OpenAI model ID to use for this request. Falls back to the server default when omitted.
         tone:
           type: string

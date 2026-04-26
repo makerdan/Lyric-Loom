@@ -29,12 +29,7 @@ import {
 } from "lucide-react";
 import { EmojiSymbolPicker } from "@/components/EmojiSymbolPicker";
 import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -98,14 +93,15 @@ const MODEL_GROUPS = [
   },
   {
     label: "Moonshot",
-    models: ["kimi-k2"],
+    models: ["kimi-k2", "kimi-k2.5"],
   },
 ] as const;
 
 type OpenAIModel = (typeof MODEL_GROUPS)[number]["models"][number];
 
 const MODEL_LABELS: Partial<Record<OpenAIModel, string>> = {
-  "kimi-k2": "Kimi-K2.5",
+  "kimi-k2": "Kimi-K2",
+  "kimi-k2.5": "Kimi-K2.5",
 };
 
 const DEFAULT_MODEL = "o4-mini";
@@ -447,29 +443,29 @@ function DebugTermsPanel({
   return (
     <div className="mt-3 rounded-lg border border-border bg-background/30 overflow-hidden">
       <Tooltip>
-      <TooltipTrigger asChild>
-      <button
-        onClick={onToggle}
-        aria-label="Toggle debug terms panel"
-        className="w-full flex items-center gap-2 px-4 py-2.5 text-left hover:bg-white/5 transition-colors"
-      >
-        {open ? (
-          <ChevronDown className="w-3.5 h-3.5 text-foreground shrink-0" />
-        ) : (
-          <ChevronRight className="w-3.5 h-3.5 text-foreground shrink-0" />
-        )}
-        <Bug className="w-3.5 h-3.5 text-foreground shrink-0" />
-        <span className="text-[11px] font-mono uppercase tracking-wider text-foreground">
-          Debug — Terms context
-        </span>
-        <span className="ml-auto text-[11px] font-mono text-foreground">
-          {usedCount}/{debugTerms.length} matched
-        </span>
-      </button>
-      </TooltipTrigger>
-      <TooltipContent side="top">
-        {open ? "Hide" : "Show"} terms injected into AI context
-      </TooltipContent>
+        <TooltipTrigger asChild>
+          <button
+            onClick={onToggle}
+            aria-label="Toggle debug terms panel"
+            className="w-full flex items-center gap-2 px-4 py-2.5 text-left hover:bg-white/5 transition-colors"
+          >
+            {open ? (
+              <ChevronDown className="w-3.5 h-3.5 text-foreground shrink-0" />
+            ) : (
+              <ChevronRight className="w-3.5 h-3.5 text-foreground shrink-0" />
+            )}
+            <Bug className="w-3.5 h-3.5 text-foreground shrink-0" />
+            <span className="text-[11px] font-mono uppercase tracking-wider text-foreground">
+              Debug — Terms context
+            </span>
+            <span className="ml-auto text-[11px] font-mono text-foreground">
+              {usedCount}/{debugTerms.length} matched
+            </span>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="top">
+          {open ? "Hide" : "Show"} terms injected into AI context
+        </TooltipContent>
       </Tooltip>
 
       {open && (
@@ -1129,421 +1125,421 @@ export function ChatPage() {
 
   return (
     <TooltipProvider>
-    <div className="flex flex-col h-full relative">
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[300px] bg-primary/5 rounded-full blur-[120px] pointer-events-none" />
+      <div className="flex flex-col h-full relative">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[300px] bg-primary/5 rounded-full blur-[120px] pointer-events-none" />
 
-      <header className="h-16 flex items-center px-8 border-b border-border/50 backdrop-blur-md sticky top-0 z-10 shrink-0 bg-background/80">
-        <h1 className="text-xl font-semibold flex items-center gap-2">
-          <Sparkles className="w-5 h-5 text-primary" />
-          Studio Session
-        </h1>
-        <div className="ml-auto flex items-center gap-3">
-          {prefs.autoSave && (
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Save className="w-3.5 h-3.5" />
-              {lastAutoSave ? (
-                <span>Saved {lastAutoSave.toLocaleTimeString()}</span>
-              ) : (
-                <span>Auto-save on</span>
-              )}
-            </div>
-          )}
-          <Select
-            value={selectedModel}
-            onValueChange={(v) => {
-              setSelectedModel(v as ChatRequestModel);
-              updateSettingsMutation.mutate({ data: { defaultModel: v } });
-            }}
-          >
-            <SelectTrigger className="h-8 text-xs w-[110px] !border-border font-mono">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {MODEL_GROUPS.map((group) => (
-                <SelectGroup key={group.label}>
-                  <SelectLabel className="text-[10px] font-mono uppercase tracking-wider text-black underline px-2 py-1">
-                    {group.label}
-                  </SelectLabel>
-                  {group.models.map((m) => (
-                    <SelectItem key={m} value={m} className="text-xs font-mono">
-                      {MODEL_LABELS[m as OpenAIModel] ?? m}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              ))}
-            </SelectContent>
-          </Select>
-          {showNewChatConfirm ? (
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-muted-foreground">
-                Start a new chat? History will be cleared.
-              </span>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={doNewChat}
-                    className="text-xs h-7 px-2"
-                    disabled={sendMessageMutation.isPending}
-                  >
-                    Confirm
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">Clear history and start fresh</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowNewChatConfirm(false)}
-                    className="text-xs h-7 px-2"
-                    disabled={sendMessageMutation.isPending}
-                  >
-                    Cancel
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">Keep current chat</TooltipContent>
-              </Tooltip>
-            </div>
-          ) : (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleNewChat}
-                  className="gap-1.5 text-xs h-8 !border-border"
-                  disabled={sendMessageMutation.isPending}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  New Chat
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">Start a new conversation</TooltipContent>
-            </Tooltip>
-          )}
-        </div>
-      </header>
-
-      {/* Single scrollable column */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 md:px-8">
-          {/* Chat history */}
-          <div className="py-6 space-y-6 rounded-xl border-2 border-white/10 px-4 mt-4">
-            {interactions.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-[30vh] text-center space-y-4 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in duration-500">
-                <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
-                  <Music className="w-8 h-8 text-primary" />
-                </div>
-                <h2 className="text-2xl font-bold tracking-tight">What are we writing today?</h2>
-                <p className="text-muted-foreground max-w-md">
-                  Describe the vibe, genre, or lyrical theme. The AI will generate a complete
-                  Suno-ready package.
-                </p>
+        <header className="h-16 flex items-center px-8 border-b border-border/50 backdrop-blur-md sticky top-0 z-10 shrink-0 bg-background/80">
+          <h1 className="text-xl font-semibold flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-primary" />
+            Studio Session
+          </h1>
+          <div className="ml-auto flex items-center gap-3">
+            {prefs.autoSave && (
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Save className="w-3.5 h-3.5" />
+                {lastAutoSave ? (
+                  <span>Saved {lastAutoSave.toLocaleTimeString()}</span>
+                ) : (
+                  <span>Auto-save on</span>
+                )}
+              </div>
+            )}
+            <Select
+              value={selectedModel}
+              onValueChange={(v) => {
+                setSelectedModel(v as ChatRequestModel);
+                updateSettingsMutation.mutate({ data: { defaultModel: v } });
+              }}
+            >
+              <SelectTrigger className="h-8 text-xs w-[110px] !border-border font-mono">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {MODEL_GROUPS.map((group) => (
+                  <SelectGroup key={group.label}>
+                    <SelectLabel className="text-[10px] font-mono uppercase tracking-wider text-black underline px-2 py-1">
+                      {group.label}
+                    </SelectLabel>
+                    {group.models.map((m) => (
+                      <SelectItem key={m} value={m} className="text-xs font-mono">
+                        {MODEL_LABELS[m as OpenAIModel] ?? m}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ))}
+              </SelectContent>
+            </Select>
+            {showNewChatConfirm ? (
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-muted-foreground">
+                  Start a new chat? History will be cleared.
+                </span>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={doNewChat}
+                      className="text-xs h-7 px-2"
+                      disabled={sendMessageMutation.isPending}
+                    >
+                      Confirm
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">Clear history and start fresh</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowNewChatConfirm(false)}
+                      className="text-xs h-7 px-2"
+                      disabled={sendMessageMutation.isPending}
+                    >
+                      Cancel
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">Keep current chat</TooltipContent>
+                </Tooltip>
               </div>
             ) : (
-              interactions.map((interaction) => (
-                <div
-                  key={interaction.id}
-                  className="space-y-3 motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:fade-in duration-300"
-                >
-                  <div className="flex justify-end">
-                    <div className="bg-primary text-primary-foreground px-5 py-3 rounded-2xl rounded-tr-sm max-w-[80%] text-sm leading-relaxed shadow-lg shadow-primary/20">
-                      {interaction.prompt}
-                    </div>
-                  </div>
-
-                  {interaction.status === "complete" && (
-                    <div className="flex justify-end">
-                      <span className="text-[10px] font-mono text-muted-foreground/60 bg-muted/30 border border-border/40 rounded-full px-2 py-0.5">
-                        {interaction.model}
-                      </span>
-                    </div>
-                  )}
-
-                  {interaction.status === "loading" && (
-                    <div className="flex justify-start">
-                      <div className="bg-card border border-border px-5 py-4 rounded-2xl rounded-tl-sm flex items-center gap-3 text-muted-foreground text-sm">
-                        <Loader2 className="w-4 h-4 animate-spin text-primary" />
-                        Producing tracks...
-                      </div>
-                    </div>
-                  )}
-
-                  {interaction.status === "error" && (
-                    <div className="flex justify-start">
-                      <div className="bg-destructive/10 border border-destructive/20 text-destructive px-5 py-4 rounded-2xl rounded-tl-sm text-sm">
-                        Failed to generate response. Please try again.
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
-
-          {/* Chat input */}
-          <div className="border-t border-border pt-4 pb-2">
-            <form onSubmit={handleSubmit} className="relative">
-              <Textarea
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Describe the vibe, genre, or theme..."
-                className="min-h-[180px] max-h-[600px] w-full rounded-xl pr-14 py-4 bg-card border-2 border-white/30 shadow-sm focus-visible:ring-primary text-base"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSubmit(e);
-                  }
-                }}
-                data-testid="input-prompt"
-              />
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
-                    type="submit"
-                    size="icon"
-                    disabled={!input.trim() || sendMessageMutation.isPending}
-                    className="absolute right-2 bottom-2 h-10 w-10 rounded-lg shadow-md"
-                    aria-label="Send message"
-                    data-testid="button-send"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleNewChat}
+                    className="gap-1.5 text-xs h-8 !border-border"
+                    disabled={sendMessageMutation.isPending}
                   >
-                    {sendMessageMutation.isPending ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Send className="h-4 w-4" />
-                    )}
+                    <Plus className="h-3.5 w-3.5" />
+                    New Chat
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent side="left">Send (Enter)</TooltipContent>
+                <TooltipContent side="bottom">Start a new conversation</TooltipContent>
               </Tooltip>
-            </form>
-            <div className="text-center mt-2 mb-1 text-xs text-muted-foreground font-mono">
-              Press Enter to generate • Shift + Enter for new line
-            </div>
+            )}
           </div>
+        </header>
 
-          {/* Persistent output boxes — single column */}
-          <div className="pt-8 pb-[50vh]">
-            <div className="flex flex-col gap-3">
-              {/* Keyword Styles */}
-              <OutputBox
-                label="Style (Keywords):"
-                value={outputs.keywordStyles}
-                autoUpdate={toggles.keywordStyles}
-                onToggleAutoUpdate={(val) => setToggle("keywordStyles", val)}
-                onChange={(val) => setOutput("keywordStyles", val)}
-                onClear={() => clearOutput("keywordStyles")}
-                testId="keywords"
-                minHeight="min-h-[104px]"
-                spellCheck={prefs.spellcheck}
-                showWordCount={prefs.showWordCount}
-                disabled={sendMessageMutation.isPending}
-                maxChars={1000}
-                textareaRef={keywordsTextareaRef}
-              />
+        {/* Single scrollable column */}
+        <div ref={scrollRef} className="flex-1 overflow-y-auto">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 md:px-8">
+            {/* Chat history */}
+            <div className="py-6 space-y-6 rounded-xl border-2 border-white/10 px-4 mt-4">
+              {interactions.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-[30vh] text-center space-y-4 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in duration-500">
+                  <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
+                    <Music className="w-8 h-8 text-primary" />
+                  </div>
+                  <h2 className="text-2xl font-bold tracking-tight">What are we writing today?</h2>
+                  <p className="text-muted-foreground max-w-md">
+                    Describe the vibe, genre, or lyrical theme. The AI will generate a complete
+                    Suno-ready package.
+                  </p>
+                </div>
+              ) : (
+                interactions.map((interaction) => (
+                  <div
+                    key={interaction.id}
+                    className="space-y-3 motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:fade-in duration-300"
+                  >
+                    <div className="flex justify-end">
+                      <div className="bg-primary text-primary-foreground px-5 py-3 rounded-2xl rounded-tr-sm max-w-[80%] text-sm leading-relaxed shadow-lg shadow-primary/20">
+                        {interaction.prompt}
+                      </div>
+                    </div>
 
-              {/* Style Description */}
-              <OutputBox
-                label="Style (Description):"
-                value={outputs.styleDescription}
-                autoUpdate={toggles.styleDescription}
-                onToggleAutoUpdate={(val) => setToggle("styleDescription", val)}
-                onChange={(val) => setOutput("styleDescription", val)}
-                onClear={() => clearOutput("styleDescription")}
-                testId="description"
-                minHeight="min-h-[128px]"
-                spellCheck={prefs.spellcheck}
-                showWordCount={prefs.showWordCount}
-                disabled={sendMessageMutation.isPending}
-                maxChars={1000}
-                textareaRef={styleDescTextareaRef}
-              />
+                    {interaction.status === "complete" && (
+                      <div className="flex justify-end">
+                        <span className="text-[10px] font-mono text-muted-foreground/60 bg-muted/30 border border-border/40 rounded-full px-2 py-0.5">
+                          {interaction.model}
+                        </span>
+                      </div>
+                    )}
 
-              {/* Lyrics — 4× default height */}
-              <div ref={lyricsRef}>
+                    {interaction.status === "loading" && (
+                      <div className="flex justify-start">
+                        <div className="bg-card border border-border px-5 py-4 rounded-2xl rounded-tl-sm flex items-center gap-3 text-muted-foreground text-sm">
+                          <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                          Producing tracks...
+                        </div>
+                      </div>
+                    )}
+
+                    {interaction.status === "error" && (
+                      <div className="flex justify-start">
+                        <div className="bg-destructive/10 border border-destructive/20 text-destructive px-5 py-4 rounded-2xl rounded-tl-sm text-sm">
+                          Failed to generate response. Please try again.
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Chat input */}
+            <div className="border-t border-border pt-4 pb-2">
+              <form onSubmit={handleSubmit} className="relative">
+                <Textarea
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder="Describe the vibe, genre, or theme..."
+                  className="min-h-[180px] max-h-[600px] w-full rounded-xl pr-14 py-4 bg-card border-2 border-white/30 shadow-sm focus-visible:ring-primary text-base"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSubmit(e);
+                    }
+                  }}
+                  data-testid="input-prompt"
+                />
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="submit"
+                      size="icon"
+                      disabled={!input.trim() || sendMessageMutation.isPending}
+                      className="absolute right-2 bottom-2 h-10 w-10 rounded-lg shadow-md"
+                      aria-label="Send message"
+                      data-testid="button-send"
+                    >
+                      {sendMessageMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Send className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="left">Send (Enter)</TooltipContent>
+                </Tooltip>
+              </form>
+              <div className="text-center mt-2 mb-1 text-xs text-muted-foreground font-mono">
+                Press Enter to generate • Shift + Enter for new line
+              </div>
+            </div>
+
+            {/* Persistent output boxes — single column */}
+            <div className="pt-8 pb-[50vh]">
+              <div className="flex flex-col gap-3">
+                {/* Keyword Styles */}
                 <OutputBox
-                  label="Lyrics:"
-                  value={outputs.lyrics}
-                  autoUpdate={toggles.lyrics}
-                  onToggleAutoUpdate={(val) => setToggle("lyrics", val)}
-                  onChange={(val) => setOutput("lyrics", val)}
-                  onClear={() => clearOutput("lyrics")}
-                  testId="lyrics"
-                  minHeight="min-h-[480px]"
-                  showLineNumbers={prefs.lineNumbers}
+                  label="Style (Keywords):"
+                  value={outputs.keywordStyles}
+                  autoUpdate={toggles.keywordStyles}
+                  onToggleAutoUpdate={(val) => setToggle("keywordStyles", val)}
+                  onChange={(val) => setOutput("keywordStyles", val)}
+                  onClear={() => clearOutput("keywordStyles")}
+                  testId="keywords"
+                  minHeight="min-h-[104px]"
                   spellCheck={prefs.spellcheck}
                   showWordCount={prefs.showWordCount}
-                  textareaClassName="pb-[25vh]"
                   disabled={sendMessageMutation.isPending}
-                  textareaRef={lyricsTextareaRef}
-                  maxChars={LYRICS_CHAR_LIMIT}
-                  onOverLimitCopy={showLyricsLimitWarning}
+                  maxChars={1000}
+                  textareaRef={keywordsTextareaRef}
                 />
-              </div>
 
-              {/* Song Title Options — selectable/editable list */}
-              <TitleOptionsBox
-                titleOptions={titleOptions}
-                selectedIndex={selectedTitleIndex}
-                autoUpdate={toggles.songTitle}
-                onToggleAutoUpdate={(val) => setToggle("songTitle", val)}
-                onSelect={(i, title) => {
-                  setSelectedTitleIndex(i);
-                  setOutput("songTitle", title);
-                  setToggle("songTitle", false);
-                }}
-                onEdit={(i, value) => {
-                  setTitleOptions((prev) => {
-                    const next = [...prev];
-                    next[i] = value;
-                    return next;
-                  });
-                  if (selectedTitleIndex === i) {
-                    setOutput("songTitle", value);
-                  }
-                }}
-                onClear={() => {
-                  setTitleOptions([]);
-                  setSelectedTitleIndex(null);
-                  clearOutput("songTitle");
-                }}
-                disabled={sendMessageMutation.isPending}
-              />
+                {/* Style Description */}
+                <OutputBox
+                  label="Style (Description):"
+                  value={outputs.styleDescription}
+                  autoUpdate={toggles.styleDescription}
+                  onToggleAutoUpdate={(val) => setToggle("styleDescription", val)}
+                  onChange={(val) => setOutput("styleDescription", val)}
+                  onClear={() => clearOutput("styleDescription")}
+                  testId="description"
+                  minHeight="min-h-[128px]"
+                  spellCheck={prefs.spellcheck}
+                  showWordCount={prefs.showWordCount}
+                  disabled={sendMessageMutation.isPending}
+                  maxChars={1000}
+                  textareaRef={styleDescTextareaRef}
+                />
 
-              {/* Notes — manual, no live toggle */}
-              <OutputBox
-                label="Notes:"
-                value={notes}
-                autoUpdate={false}
-                onToggleAutoUpdate={() => {}}
-                onChange={(val) => setNotes(val)}
-                onClear={() => setNotes("")}
-                testId="notes"
-                minHeight="min-h-[100px]"
-                spellCheck={prefs.spellcheck}
-                hideLive
-                disabled={sendMessageMutation.isPending}
-              />
+                {/* Lyrics — 4× default height */}
+                <div ref={lyricsRef}>
+                  <OutputBox
+                    label="Lyrics:"
+                    value={outputs.lyrics}
+                    autoUpdate={toggles.lyrics}
+                    onToggleAutoUpdate={(val) => setToggle("lyrics", val)}
+                    onChange={(val) => setOutput("lyrics", val)}
+                    onClear={() => clearOutput("lyrics")}
+                    testId="lyrics"
+                    minHeight="min-h-[480px]"
+                    showLineNumbers={prefs.lineNumbers}
+                    spellCheck={prefs.spellcheck}
+                    showWordCount={prefs.showWordCount}
+                    textareaClassName="pb-[25vh]"
+                    disabled={sendMessageMutation.isPending}
+                    textareaRef={lyricsTextareaRef}
+                    maxChars={LYRICS_CHAR_LIMIT}
+                    onOverLimitCopy={showLyricsLimitWarning}
+                  />
+                </div>
 
-              {/* Action buttons */}
-              <div className="flex justify-between items-center pt-2">
-                <AlertDialog>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <AlertDialogTrigger asChild>
+                {/* Song Title Options — selectable/editable list */}
+                <TitleOptionsBox
+                  titleOptions={titleOptions}
+                  selectedIndex={selectedTitleIndex}
+                  autoUpdate={toggles.songTitle}
+                  onToggleAutoUpdate={(val) => setToggle("songTitle", val)}
+                  onSelect={(i, title) => {
+                    setSelectedTitleIndex(i);
+                    setOutput("songTitle", title);
+                    setToggle("songTitle", false);
+                  }}
+                  onEdit={(i, value) => {
+                    setTitleOptions((prev) => {
+                      const next = [...prev];
+                      next[i] = value;
+                      return next;
+                    });
+                    if (selectedTitleIndex === i) {
+                      setOutput("songTitle", value);
+                    }
+                  }}
+                  onClear={() => {
+                    setTitleOptions([]);
+                    setSelectedTitleIndex(null);
+                    clearOutput("songTitle");
+                  }}
+                  disabled={sendMessageMutation.isPending}
+                />
+
+                {/* Notes — manual, no live toggle */}
+                <OutputBox
+                  label="Notes:"
+                  value={notes}
+                  autoUpdate={false}
+                  onToggleAutoUpdate={() => {}}
+                  onChange={(val) => setNotes(val)}
+                  onClear={() => setNotes("")}
+                  testId="notes"
+                  minHeight="min-h-[100px]"
+                  spellCheck={prefs.spellcheck}
+                  hideLive
+                  disabled={sendMessageMutation.isPending}
+                />
+
+                {/* Action buttons */}
+                <div className="flex justify-between items-center pt-2">
+                  <AlertDialog>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className="gap-2 !border-border/90"
+                            disabled={sendMessageMutation.isPending}
+                          >
+                            <X className="h-4 w-4" />
+                            Clear All
+                          </Button>
+                        </AlertDialogTrigger>
+                      </TooltipTrigger>
+                      <TooltipContent side="top">Clear all output fields</TooltipContent>
+                    </Tooltip>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Clear all output?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          This will clear Keyword Styles, Style Description, Lyrics, Song Title, and
+                          Notes. This cannot be undone.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleClearAll}>Clear All</AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+
+                  <div className="flex gap-2">
+                    <Tooltip>
+                      <TooltipTrigger asChild>
                         <Button
                           variant="outline"
                           className="gap-2 !border-border/90"
+                          onClick={handleCopySong}
                           disabled={sendMessageMutation.isPending}
                         >
-                          <X className="h-4 w-4" />
-                          Clear All
-                        </Button>
-                      </AlertDialogTrigger>
-                    </TooltipTrigger>
-                    <TooltipContent side="top">Clear all output fields</TooltipContent>
-                  </Tooltip>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Clear all output?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        This will clear Keyword Styles, Style Description, Lyrics, Song Title, and
-                        Notes. This cannot be undone.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={handleClearAll}>Clear All</AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-
-                <div className="flex gap-2">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="outline"
-                      className="gap-2 !border-border/90"
-                      onClick={handleCopySong}
-                      disabled={sendMessageMutation.isPending}
-                    >
-                      <span className="relative flex items-center h-4 w-4">
-                        <Copy
-                          className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${copiedFeedback ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
-                        />
-                        <Check
-                          className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${copiedFeedback ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
-                        />
-                      </span>
-                      Copy Song
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="top">Copy all fields to clipboard</TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      className="gap-2"
-                      onClick={handleSaveSong}
-                      disabled={
-                        saveSongMutation.isPending ||
-                        updateSongMutation.isPending ||
-                        sendMessageMutation.isPending
-                      }
-                    >
-                      <span className="relative flex items-center h-4 w-4">
-                        {saveSongMutation.isPending || updateSongMutation.isPending ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <>
-                            <BookmarkPlus
-                              className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${savedFeedback ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
+                          <span className="relative flex items-center h-4 w-4">
+                            <Copy
+                              className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${copiedFeedback ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
                             />
                             <Check
-                              className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${savedFeedback ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
+                              className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${copiedFeedback ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
                             />
-                          </>
-                        )}
-                      </span>
-                      Save Song
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="top">Save to My Songs</TooltipContent>
-                </Tooltip>
+                          </span>
+                          Copy Song
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent side="top">Copy all fields to clipboard</TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          className="gap-2"
+                          onClick={handleSaveSong}
+                          disabled={
+                            saveSongMutation.isPending ||
+                            updateSongMutation.isPending ||
+                            sendMessageMutation.isPending
+                          }
+                        >
+                          <span className="relative flex items-center h-4 w-4">
+                            {saveSongMutation.isPending || updateSongMutation.isPending ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <>
+                                <BookmarkPlus
+                                  className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${savedFeedback ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
+                                />
+                                <Check
+                                  className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${savedFeedback ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
+                                />
+                              </>
+                            )}
+                          </span>
+                          Save Song
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent side="top">Save to My Songs</TooltipContent>
+                    </Tooltip>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Debug panel — terms injected into AI context */}
-            <DebugTermsPanel
-              debugTerms={debugTerms}
-              keywordStyles={outputs.keywordStyles}
-              open={debugPanelOpen}
-              onToggle={() => setDebugPanelOpen((o) => !o)}
-              onAppendKeyword={(kw) =>
-                setOutputs((prev) => ({
-                  ...prev,
-                  keywordStyles: prev.keywordStyles ? `${prev.keywordStyles}, ${kw}` : kw,
-                }))
-              }
-              onRemoveKeyword={(kw) =>
-                setOutputs((prev) => ({
-                  ...prev,
-                  keywordStyles: prev.keywordStyles
-                    .split(",")
-                    .map((k) => k.trim())
-                    .filter((k) => k.toLowerCase() !== kw.toLowerCase())
-                    .join(", "),
-                }))
-              }
-            />
+              {/* Debug panel — terms injected into AI context */}
+              <DebugTermsPanel
+                debugTerms={debugTerms}
+                keywordStyles={outputs.keywordStyles}
+                open={debugPanelOpen}
+                onToggle={() => setDebugPanelOpen((o) => !o)}
+                onAppendKeyword={(kw) =>
+                  setOutputs((prev) => ({
+                    ...prev,
+                    keywordStyles: prev.keywordStyles ? `${prev.keywordStyles}, ${kw}` : kw,
+                  }))
+                }
+                onRemoveKeyword={(kw) =>
+                  setOutputs((prev) => ({
+                    ...prev,
+                    keywordStyles: prev.keywordStyles
+                      .split(",")
+                      .map((k) => k.trim())
+                      .filter((k) => k.toLowerCase() !== kw.toLowerCase())
+                      .join(", "),
+                  }))
+                }
+              />
+            </div>
           </div>
         </div>
       </div>
-    </div>
     </TooltipProvider>
   );
 }

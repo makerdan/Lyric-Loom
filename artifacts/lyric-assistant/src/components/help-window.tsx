@@ -72,8 +72,8 @@ function GuideContent({ activeSection }: { activeSection: string }) {
           <p className="text-sm text-muted-foreground">
             Use the model selector dropdown in the Studio toolbar to pick which AI model generates
             your response. Your default model is set in{" "}
-            <span className="text-foreground font-medium">Settings → AI</span>. Each response in
-            the chat history shows a small label indicating which model produced it.
+            <span className="text-foreground font-medium">Settings → AI</span>. Each response in the
+            chat history shows a small label indicating which model produced it.
           </p>
         </div>
         <div>
@@ -129,16 +129,17 @@ function GuideContent({ activeSection }: { activeSection: string }) {
         <div>
           <h4 className="text-sm font-semibold text-foreground mb-2">Terms Debug Panel</h4>
           <p className="text-sm text-muted-foreground">
-            Open the Debug Panel from the Studio toolbar to see which Music Terms the AI matched
-            for your prompt. Each matched term appears as a chip — click a chip to add or remove it
-            from Style Keywords. Use the{" "}
-            <span className="text-foreground font-medium">Matched</span> /{" "}
+            Open the Debug Panel from the Studio toolbar to see which Music Terms the AI matched for
+            your prompt. Each matched term appears as a chip — click a chip to add or remove it from
+            Style Keywords. Use the <span className="text-foreground font-medium">Matched</span> /{" "}
             <span className="text-foreground font-medium">Unmatched</span> filter tabs (with chip
             counts) to browse all terms the AI considered.
           </p>
         </div>
         <div>
-          <h4 className="text-sm font-semibold text-foreground mb-2">Clear All &amp; session history</h4>
+          <h4 className="text-sm font-semibold text-foreground mb-2">
+            Clear All &amp; session history
+          </h4>
           <p className="text-sm text-muted-foreground">
             The <span className="text-foreground font-medium">Clear All</span> button resets the
             current session — all prompts and responses are removed. Session history is kept
@@ -206,26 +207,25 @@ function GuideContent({ activeSection }: { activeSection: string }) {
         <div>
           <h4 className="text-sm font-semibold text-foreground mb-2">Search and filter</h4>
           <p className="text-sm text-muted-foreground">
-            Use the search bar at the top of My Songs to find a song by title or keyword. Filter
-            the list by folder, date, or other criteria using the filter controls — results update
-            as you type.
+            Use the search bar at the top of My Songs to find a song by title or keyword. Filter the
+            list by folder, date, or other criteria using the filter controls — results update as
+            you type.
           </p>
         </div>
         <div>
           <h4 className="text-sm font-semibold text-foreground mb-2">Opening a song in Studio</h4>
           <p className="text-sm text-muted-foreground">
-            Click a song&apos;s{" "}
-            <span className="text-foreground font-medium">Open in Studio</span> button to load it
-            back into Studio Session. If Studio already has unsaved content, an overwrite warning
-            will appear — confirm to replace the current session with the saved song, or cancel to
-            go back.
+            Click a song&apos;s <span className="text-foreground font-medium">Open in Studio</span>{" "}
+            button to load it back into Studio Session. If Studio already has unsaved content, an
+            overwrite warning will appear — confirm to replace the current session with the saved
+            song, or cancel to go back.
           </p>
         </div>
         <div>
           <h4 className="text-sm font-semibold text-foreground mb-2">Copy title</h4>
           <p className="text-sm text-muted-foreground">
-            Each song card has a copy-title button that copies just the song title to your
-            clipboard — handy when entering the title directly in Suno.
+            Each song card has a copy-title button that copies just the song title to your clipboard
+            — handy when entering the title directly in Suno.
           </p>
         </div>
       </div>
@@ -269,8 +269,8 @@ function GuideContent({ activeSection }: { activeSection: string }) {
         <div>
           <h4 className="text-sm font-semibold text-foreground mb-2">Type column</h4>
           <p className="text-sm text-muted-foreground">
-            The <span className="text-foreground font-medium">Type</span> column shows the format
-            of each document (e.g. <span className="font-mono text-xs">text/plain</span> for{" "}
+            The <span className="text-foreground font-medium">Type</span> column shows the format of
+            each document (e.g. <span className="font-mono text-xs">text/plain</span> for{" "}
             <span className="font-mono text-xs">.txt</span> files,{" "}
             <span className="font-mono text-xs">text/markdown</span> for{" "}
             <span className="font-mono text-xs">.md</span> files). Use it to quickly identify what
@@ -283,8 +283,8 @@ function GuideContent({ activeSection }: { activeSection: string }) {
             <li>
               <span className="text-foreground font-medium">Built-in</span> (shield icon +
               &quot;Built-in&quot; badge) — These are provided by Lyric Loom. They can be toggled
-              but not deleted. The Built-in group is collapsible — click the group header to
-              expand or collapse it.
+              but not deleted. The Built-in group is collapsible — click the group header to expand
+              or collapse it.
             </li>
             <li>
               <span className="text-foreground font-medium">Your documents</span> — Files you
