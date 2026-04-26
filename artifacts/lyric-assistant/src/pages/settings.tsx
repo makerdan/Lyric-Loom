@@ -34,6 +34,15 @@ export function SettingsPage() {
     }
   }, [settings]);
 
+  useEffect(() => {
+    if (!dirty) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [dirty]);
+
   const handleSave = async () => {
     updateMutation.mutate(
       {
@@ -160,14 +169,19 @@ export function SettingsPage() {
                   />
                 </div>
 
-                <Button
-                  onClick={handleSave}
-                  disabled={!dirty || updateMutation.isPending}
-                  className="gap-2"
-                >
-                  {updateMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-                  Save Changes
-                </Button>
+                <div className="flex items-center gap-3">
+                  <Button
+                    onClick={handleSave}
+                    disabled={!dirty || updateMutation.isPending}
+                    className="gap-2"
+                  >
+                    {updateMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+                    Save Changes
+                  </Button>
+                  {dirty && (
+                    <span className="text-xs text-amber-500">Unsaved changes</span>
+                  )}
+                </div>
               </>
             )}
           </CardContent>
@@ -175,8 +189,8 @@ export function SettingsPage() {
 
         <Card className="border-border bg-card/50">
           <CardHeader>
-            <CardTitle className="text-destructive">Danger Zone</CardTitle>
-            <CardDescription>Sign out of your account.</CardDescription>
+            <CardTitle>Account</CardTitle>
+            <CardDescription>Sign out of your Lyric Loom session.</CardDescription>
           </CardHeader>
           <CardContent>
             <Button

@@ -73,7 +73,7 @@ function OutputBox({
           {label}
         </label>
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="text-xs text-muted-foreground hidden lg:inline">Live</span>
+          <span className="text-xs text-muted-foreground">Live</span>
           <Switch
             checked={autoUpdate}
             onCheckedChange={onToggleAutoUpdate}

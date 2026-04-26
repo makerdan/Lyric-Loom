@@ -109,7 +109,9 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
         {avatar}
         <div className="flex flex-col flex-1 min-w-0">
           <span className="text-sm font-medium leading-none truncate">{displayName}</span>
-          <span className="text-xs text-muted-foreground mt-1 truncate">Creator</span>
+          <span className="text-xs text-muted-foreground mt-1 truncate">
+            {user?.primaryEmailAddress?.emailAddress ?? ""}
+          </span>
         </div>
         <ChevronDown
           className={cn(

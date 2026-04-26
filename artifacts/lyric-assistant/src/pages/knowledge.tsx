@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import {
   useGetKnowledgeDocs,
   useImportKnowledgeDoc,
@@ -25,6 +25,16 @@ import {
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export function KnowledgePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -32,6 +42,7 @@ export function KnowledgePage() {
   const queryClient = useQueryClient();
   const { user, isLoaded } = useUser();
   const isSignedIn = isLoaded && !!user;
+  const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
 
   const {
     data: docs,
@@ -69,14 +80,18 @@ export function KnowledgePage() {
   };
 
   const handleDelete = (id: number) => {
-    if (!confirm("Are you sure you want to delete this document?")) return;
+    setDeleteTarget(id);
+  };
 
+  const confirmDelete = () => {
+    if (deleteTarget === null) return;
     deleteMutation.mutate(
-      { id },
+      { id: deleteTarget },
       {
         onSuccess: () => {
           toast({ title: "Document deleted" });
           queryClient.invalidateQueries({ queryKey: getGetKnowledgeDocsQueryKey() });
+          setDeleteTarget(null);
         },
         onError: (err) => {
           toast({
@@ -84,6 +99,7 @@ export function KnowledgePage() {
             description: err.message,
             variant: "destructive",
           });
+          setDeleteTarget(null);
         },
       },
     );
@@ -108,6 +124,27 @@ export function KnowledgePage() {
   };
 
   return (
+    <>
+    <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete document?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This document will be permanently removed from your Knowledge Base and can't be
+            recovered.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={confirmDelete}
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+          >
+            Delete
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
     <div className="flex flex-col h-full overflow-y-auto p-8 pb-[50vh] bg-background">
       <div className="max-w-5xl mx-auto w-full space-y-8">
         <div className="flex flex-col gap-2">
@@ -265,5 +302,6 @@ export function KnowledgePage() {
         </div>
       </div>
     </div>
+    </>
   );
 }
