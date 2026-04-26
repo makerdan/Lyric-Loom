@@ -131,6 +131,13 @@ Settings are organised into four groups:
 - High contrast: increase colour contrast throughout the UI
 - Dyslexia-friendly font: switch to a font designed for easier reading
 
+### Trash
+- Deleting a song moves it to Trash — it is a soft-delete, so the song is not immediately gone
+- Deleted songs can be viewed and restored from the Trash page at any time
+- Restoring a song moves it back to its original folder (or the root library if the folder no longer exists)
+- Songs in Trash are automatically and permanently deleted after 30 days
+- Users can also empty the trash immediately using the "Empty Trash" / purge-all option, which permanently deletes all trashed songs right away
+
 ## Suno Knowledge Base Documents Available:
 ${knowledgeContext}
 
