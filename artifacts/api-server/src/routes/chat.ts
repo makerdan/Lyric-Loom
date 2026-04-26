@@ -8,7 +8,7 @@ import { sql, eq, or, and } from "drizzle-orm";
 import { validateBody } from "../middleware/validate";
 import { parseAiResponse, AiParseError } from "../lib/parse-ai-response";
 import { requireAuth } from "../middleware/requireAuth";
-import { AI_MODEL, AllowedModel } from "../lib/config";
+import { AI_MODEL, AllowedModel, getTokenCap } from "../lib/config";
 import { refineLyrics } from "../lib/refine-lyrics";
 import { logger } from "../lib/logger";
 
@@ -245,7 +245,7 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
   try {
     const completion = await aiClient.chat.completions.create({
       model: selectedModel,
-      max_completion_tokens: 8000,
+      max_completion_tokens: getTokenCap(selectedModel, "chat"),
       ...(isKimi
         ? { response_format: { type: "json_object" } }
         : {

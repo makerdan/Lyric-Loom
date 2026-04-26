@@ -1,5 +1,5 @@
 import { openai, type OpenAI } from "@workspace/integrations-openai-ai-server";
-import { AI_MODEL } from "./config";
+import { AI_MODEL, getTokenCap } from "./config";
 
 export const CLICHE_LIST: string[] = [
   "dance in the rain",
@@ -127,7 +127,7 @@ RULES:
 
   const completion = await aiClient.chat.completions.create({
     model,
-    max_completion_tokens: 6000,
+    max_completion_tokens: getTokenCap(model, "refine"),
     messages: [
       { role: "system", content: systemPrompt },
       {
