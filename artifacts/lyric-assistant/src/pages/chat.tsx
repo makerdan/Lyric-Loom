@@ -689,6 +689,8 @@ export function ChatPage() {
     e.preventDefault();
     if (!input.trim() || sendMessageMutation.isPending) return;
 
+    setShowNewChatConfirm(false);
+
     const newInteraction: Interaction = {
       id: Date.now().toString(),
       prompt: input.trim(),
