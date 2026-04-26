@@ -210,7 +210,7 @@ export function Layout({
 
             <button
               onClick={toggleCollapsed}
-              className="flex items-center justify-center w-8 h-8 rounded-md hover:bg-muted transition-colors text-muted-foreground shrink-0"
+              className="flex items-center justify-center w-8 h-8 rounded-md hover:bg-muted transition-colors text-foreground shrink-0"
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             >
               {collapsed ? (
@@ -224,7 +224,7 @@ export function Layout({
           <nav className="flex-1 py-6 px-2 space-y-1 overflow-y-auto">
             <div
               className={cn(
-                "text-xs font-mono text-muted-foreground uppercase tracking-wider mb-4 px-2 transition-opacity",
+                "text-xs font-mono text-foreground uppercase tracking-wider mb-4 px-2 transition-opacity",
                 collapsed ? "opacity-0 duration-100" : "opacity-100 duration-150 delay-150",
               )}
             >
@@ -245,7 +245,7 @@ export function Layout({
                           : "gap-3 px-3 py-2 text-sm font-medium",
                         isActive
                           ? "bg-primary/10 text-primary"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                          : "text-foreground hover:bg-muted",
                       )}
                       data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
                       aria-label={collapsed ? item.label : undefined}
@@ -273,7 +273,7 @@ export function Layout({
                 <button
                   onClick={onHelpOpen}
                   className={cn(
-                    "flex items-center rounded-md transition-colors text-muted-foreground hover:bg-muted hover:text-foreground",
+                    "flex items-center rounded-md transition-colors text-foreground hover:bg-muted",
                     collapsed
                       ? "justify-center w-10 h-10 mx-auto mt-1"
                       : "gap-3 px-3 py-2 w-full text-left mt-2 text-sm font-medium",
