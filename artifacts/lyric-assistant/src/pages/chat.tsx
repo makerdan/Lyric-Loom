@@ -381,7 +381,7 @@ export function ChatPage() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Describe the vibe, genre, or theme..."
-                className="min-h-[60px] max-h-[200px] w-full rounded-xl pr-14 py-4 bg-card border border-white/30 shadow-sm focus-visible:ring-primary text-base"
+                className="min-h-[60px] max-h-[200px] w-full rounded-xl pr-14 py-4 bg-card border border-border shadow-sm focus-visible:ring-primary text-base"
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();
@@ -428,13 +428,15 @@ export function ChatPage() {
                 {alternativeTitles.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 px-1">
                     {alternativeTitles.map((title, i) => (
-                      <button
+                      <Button
                         key={i}
+                        variant="outline"
+                        size="sm"
                         onClick={() => setOutput("songTitle", title)}
-                        className="px-2.5 py-1 rounded-md text-xs border border-white/20 bg-background/50 hover:bg-primary/10 hover:border-primary/40 hover:text-primary transition-colors text-left focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                        className="h-auto px-2.5 py-1 text-xs text-left"
                       >
                         {title}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 )}

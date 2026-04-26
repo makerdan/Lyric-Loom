@@ -43,10 +43,10 @@ const TIER_LABELS: Record<number, string> = {
 };
 
 const TIER_COLORS: Record<number, string> = {
-  1: "bg-blue-500/10 text-blue-400 border-blue-500/20",
-  2: "bg-purple-500/10 text-purple-400 border-purple-500/20",
-  3: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  4: "bg-orange-500/10 text-orange-400 border-orange-500/20",
+  1: "bg-primary/10 text-primary border-primary/20",
+  2: "bg-accent/50 text-accent-foreground border-accent/50",
+  3: "bg-destructive/10 text-destructive border-destructive/20",
+  4: "bg-muted text-muted-foreground border-muted-foreground/20",
 };
 
 const ELEMENT_TYPES = [

@@ -14,12 +14,7 @@ import {
 import { useUser, useClerk } from "@clerk/react";
 import { useGetSettings } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const SIDEBAR_COLLAPSED_KEY = "lyric-loom-sidebar-collapsed";
 
@@ -235,9 +230,7 @@ export function Layout({
             </div>
 
             {navItems.map((item) => {
-              const isActive = item.exact
-                ? location === item.href
-                : location.startsWith(item.href);
+              const isActive = item.exact ? location === item.href : location.startsWith(item.href);
               return (
                 <Tooltip key={item.href}>
                   <TooltipTrigger asChild>

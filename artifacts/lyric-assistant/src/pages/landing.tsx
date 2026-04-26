@@ -1,5 +1,14 @@
 import { Link } from "wouter";
-import { Sparkles, Music, Library, BookOpen, ArrowRight, FileText, Wand2, Copy } from "lucide-react";
+import {
+  Sparkles,
+  Music,
+  Library,
+  BookOpen,
+  ArrowRight,
+  FileText,
+  Wand2,
+  Copy,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function LandingPage() {
