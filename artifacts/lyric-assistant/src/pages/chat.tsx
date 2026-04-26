@@ -143,7 +143,7 @@ function DebugTermsPanel({
   const usedCount = debugTerms.filter((t) => usedSet.has(t.keyword.toLowerCase())).length;
 
   return (
-    <div className="mt-3 rounded-lg border border-white/10 bg-background/30 overflow-hidden">
+    <div className="mt-3 rounded-lg border border-border bg-background/30 overflow-hidden">
       <button
         onClick={onToggle}
         className="w-full flex items-center gap-2 px-4 py-2.5 text-left hover:bg-white/5 transition-colors"
@@ -163,7 +163,7 @@ function DebugTermsPanel({
       </button>
 
       {open && (
-        <div className="border-t border-white/10 px-4 py-3">
+        <div className="border-t border-border px-4 py-3">
           <div className="flex flex-wrap gap-1.5">
             {debugTerms.map((term) => {
               const used = usedSet.has(term.keyword.toLowerCase());
@@ -174,7 +174,7 @@ function DebugTermsPanel({
                   className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono border transition-colors ${
                     used
                       ? "bg-primary/10 border-primary/30 text-primary"
-                      : "bg-background/40 border-white/10 text-muted-foreground/50"
+                      : "bg-background/40 border-border text-muted-foreground/50"
                   }`}
                 >
                   {used && <Check className="w-2.5 h-2.5 shrink-0" />}
