@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useLocation } from "wouter";
 import {
   FolderOpen,
@@ -12,8 +12,11 @@ import {
   X,
   Check,
   Clapperboard,
+  Search,
+  ArrowUpDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 
@@ -396,6 +399,29 @@ function NewSongPanel({ onDone }: { onDone: () => void }) {
 export function WorkspacePage() {
   const { data: songs, isLoading } = useListSongs();
   const [showNewForm, setShowNewForm] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
+
+  const filteredAndSortedSongs = useMemo(() => {
+    if (!songs) return [];
+    const query = searchQuery.trim().toLowerCase();
+    const filtered = query
+      ? songs.filter(
+          (song) =>
+            song.songTitle.toLowerCase().includes(query) ||
+            song.lyrics.toLowerCase().includes(query) ||
+            song.keywordStyles.toLowerCase().includes(query) ||
+            song.styleDescription.toLowerCase().includes(query) ||
+            song.notes.toLowerCase().includes(query),
+        )
+      : songs;
+    return [...filtered].sort((a, b) => {
+      const diff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      return sortOrder === "newest" ? -diff : diff;
+    });
+  }, [songs, searchQuery, sortOrder]);
+
+  const hasSongs = songs && songs.length > 0;
 
   return (
     <div className="flex flex-col h-full overflow-y-auto p-8 bg-background">
@@ -404,11 +430,7 @@ export function WorkspacePage() {
           <FolderOpen className="w-6 h-6 text-primary" />
           <h1 className="text-3xl font-bold tracking-tight">My Songs</h1>
           <div className="ml-auto">
-            <Button
-              size="sm"
-              className="gap-2"
-              onClick={() => setShowNewForm((v) => !v)}
-            >
+            <Button size="sm" className="gap-2" onClick={() => setShowNewForm((v) => !v)}>
               {showNewForm ? (
                 <>
                   <X className="w-4 h-4" />
@@ -424,12 +446,33 @@ export function WorkspacePage() {
           </div>
         </div>
 
-        <p className="text-muted-foreground text-sm -mt-3">
-          Your saved songs and lyric drafts.
-        </p>
+        <p className="text-muted-foreground text-sm -mt-3">Your saved songs and lyric drafts.</p>
 
-        {showNewForm && (
-          <NewSongPanel onDone={() => setShowNewForm(false)} />
+        {showNewForm && <NewSongPanel onDone={() => setShowNewForm(false)} />}
+
+        {hasSongs && (
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+              <Input
+                type="search"
+                placeholder="Search by title, lyrics, or style…"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-8 h-9 text-sm"
+              />
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 gap-1.5 shrink-0"
+              onClick={() => setSortOrder((o) => (o === "newest" ? "oldest" : "newest"))}
+              aria-label={`Sort ${sortOrder === "newest" ? "oldest first" : "newest first"}`}
+            >
+              <ArrowUpDown className="w-3.5 h-3.5" />
+              <span className="text-xs">{sortOrder === "newest" ? "Newest" : "Oldest"}</span>
+            </Button>
+          </div>
         )}
 
         {isLoading ? (
@@ -437,7 +480,7 @@ export function WorkspacePage() {
             <Loader2 className="w-4 h-4 animate-spin" />
             <span className="text-sm">Loading...</span>
           </div>
-        ) : !songs || songs.length === 0 ? (
+        ) : !hasSongs ? (
           !showNewForm && (
             <div className="flex flex-col items-center justify-center py-24 text-center space-y-4">
               <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
@@ -450,9 +493,22 @@ export function WorkspacePage() {
               </p>
             </div>
           )
+        ) : filteredAndSortedSongs.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 text-center space-y-3">
+            <Search className="w-8 h-8 text-muted-foreground/40" />
+            <p className="text-muted-foreground text-sm">
+              No songs match &ldquo;{searchQuery}&rdquo;
+            </p>
+            <button
+              className="text-xs text-primary underline underline-offset-2"
+              onClick={() => setSearchQuery("")}
+            >
+              Clear search
+            </button>
+          </div>
         ) : (
           <div className="space-y-3">
-            {songs.map((song) => (
+            {filteredAndSortedSongs.map((song) => (
               <SongCard key={song.id} song={song} />
             ))}
           </div>

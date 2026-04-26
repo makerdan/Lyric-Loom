@@ -332,7 +332,10 @@ export function SettingsPage() {
                   </Select>
                 </SettingRow>
 
-                <SettingRow label="Color Accent" description="Primary accent color used throughout.">
+                <SettingRow
+                  label="Color Accent"
+                  description="Primary accent color used throughout."
+                >
                   <Select
                     value={colorAccent}
                     onValueChange={(v) => {
@@ -379,9 +382,7 @@ export function SettingsPage() {
               <BrainCircuit className="w-4 h-4 text-primary" />
               <CardTitle>AI &amp; Writing</CardTitle>
             </div>
-            <CardDescription>
-              Default AI behavior applied to new Studio Sessions.
-            </CardDescription>
+            <CardDescription>Default AI behavior applied to new Studio Sessions.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             {isLoading ? (
@@ -567,10 +568,7 @@ export function SettingsPage() {
               <Loader2 className="w-5 h-5 animate-spin text-primary" />
             ) : (
               <>
-                <SettingRow
-                  label="Reduce Motion"
-                  description="Disable animations and transitions."
-                >
+                <SettingRow label="Reduce Motion" description="Disable animations and transitions.">
                   <Switch
                     checked={reduceMotion}
                     onCheckedChange={(v) => {

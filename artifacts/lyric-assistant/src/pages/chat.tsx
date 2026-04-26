@@ -1,9 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import {
-  useSendChatMessage,
-  useSaveSong,
-  getListSongsQueryKey,
-} from "@workspace/api-client-react";
+import { useSendChatMessage, useSaveSong, getListSongsQueryKey } from "@workspace/api-client-react";
 import type { ChatMessage, ChatResponse, DebugTerm } from "@workspace/api-client-react";
 import {
   Send,
@@ -381,7 +377,7 @@ export function ChatPage() {
         });
       } catch {}
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -713,11 +709,7 @@ export function ChatPage() {
 
               {/* Action buttons */}
               <div className="flex justify-end gap-2 pt-2">
-                <Button
-                  variant="outline"
-                  className="gap-2"
-                  onClick={handleCopySong}
-                >
+                <Button variant="outline" className="gap-2" onClick={handleCopySong}>
                   <Copy className="h-4 w-4" />
                   Copy Song
                 </Button>

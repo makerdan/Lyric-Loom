@@ -97,6 +97,7 @@ export function UserPreferencesProvider({ children }: { children: React.ReactNod
 
   useEffect(() => {
     applyPreferences(prefs);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     prefs.fontSize,
     prefs.theme,
@@ -113,11 +114,10 @@ export function UserPreferencesProvider({ children }: { children: React.ReactNod
     const handler = () => applyPreferences(prefs);
     mq.addEventListener("change", handler);
     return () => mq.removeEventListener("change", handler);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefs.theme]);
 
   return (
-    <UserPreferencesContext.Provider value={prefs}>
-      {children}
-    </UserPreferencesContext.Provider>
+    <UserPreferencesContext.Provider value={prefs}>{children}</UserPreferencesContext.Provider>
   );
 }
