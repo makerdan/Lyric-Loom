@@ -1306,7 +1306,7 @@ export function ChatPage() {
                     type="submit"
                     size="icon"
                     disabled={!input.trim() || sendMessageMutation.isPending}
-                    className="absolute right-2 top-2 h-10 w-10 rounded-lg shadow-md"
+                    className="absolute right-2 bottom-2 h-10 w-10 rounded-lg shadow-md"
                     aria-label="Send message"
                     data-testid="button-send"
                   >
