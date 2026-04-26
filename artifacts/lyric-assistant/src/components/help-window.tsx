@@ -801,7 +801,7 @@ export function HelpWindow({ onClose, geometry, onGeometryChange }: HelpWindowPr
 
 export function defaultHelpGeometry(): HelpGeometry {
   return {
-    pos: { x: Math.max(0, window.innerWidth - DEFAULT_SIZE.w - 20), y: 80 },
+    pos: { x: 20, y: Math.max(0, window.innerHeight - DEFAULT_SIZE.h - 20) },
     size: DEFAULT_SIZE,
     windowState: "normal",
   };
