@@ -167,7 +167,7 @@ function OutputBox({
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-card/50 p-4">
       <div className="flex items-center justify-between gap-2 min-w-0 border-b border-border pb-2">
-        <label className="text-xs font-mono uppercase tracking-wider text-muted-foreground min-w-0 truncate">
+        <label className="text-xs font-mono uppercase tracking-wider text-foreground min-w-0 truncate">
           {label}
         </label>
         <div className="flex items-center gap-1.5 shrink-0">
