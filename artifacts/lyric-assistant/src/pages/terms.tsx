@@ -466,7 +466,7 @@ export function TermsPage() {
                           expandedCards[term.id] ? "Collapse definition" : "Expand definition"
                         }
                       >
-                        <CardTitle className="text-base font-bold text-primary group-hover:text-primary-foreground transition-colors leading-tight">
+                        <CardTitle className="text-base font-bold text-primary group-hover:text-primary/80 transition-colors leading-tight">
                           {term.keyword}
                         </CardTitle>
                       </button>
