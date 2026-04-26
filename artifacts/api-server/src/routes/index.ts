@@ -7,6 +7,8 @@ import chatRouter from "./chat";
 import helpRouter from "./help";
 import settingsRouter from "./settings";
 import songsRouter from "./songs";
+import foldersRouter from "./folders";
+import trashRouter from "./trash";
 
 const router: IRouter = Router();
 
@@ -18,5 +20,7 @@ router.use(chatRouter);
 router.use(helpRouter);
 router.use(settingsRouter);
 router.use(songsRouter);
+router.use(foldersRouter);
+router.use(trashRouter);
 
 export default router;

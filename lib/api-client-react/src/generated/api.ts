@@ -19,7 +19,10 @@ import type {
 import type {
   ChatRequest,
   ChatResponse,
+  CreateFolderRequest,
   ErrorResponse,
+  ExportSongParams,
+  Folder,
   GetTermsParams,
   HealthStatus,
   HelpRequest,
@@ -27,11 +30,14 @@ import type {
   ImportKnowledgeDocBody,
   KnowledgeDoc,
   KnowledgeDocToggleResponse,
+  MoveSongRequest,
   PatchTermVerifiedRequest,
   SaveSongRequest,
   SavedSong,
   Term,
   TermsListResponse,
+  TrashResponse,
+  UpdateFolderRequest,
   UpdateSettingsRequest,
   UserSettings,
   UserVerifyTermResponse,
@@ -1326,4 +1332,1152 @@ export const useDeleteSong = <TError = ErrorType<ErrorResponse>, TContext = unkn
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<Awaited<ReturnType<typeof deleteSong>>, TError, { id: number }, TContext> => {
   return useMutation(getDeleteSongMutationOptions(options));
+};
+
+/**
+ * @summary List starred songs
+ */
+export const getListStarredSongsUrl = () => {
+  return `/api/songs/starred`;
+};
+
+export const listStarredSongs = async (options?: RequestInit): Promise<SavedSong[]> => {
+  return customFetch<SavedSong[]>(getListStarredSongsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListStarredSongsQueryKey = () => {
+  return [`/api/songs/starred`] as const;
+};
+
+export const getListStarredSongsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listStarredSongs>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listStarredSongs>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListStarredSongsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listStarredSongs>>> = ({ signal }) =>
+    listStarredSongs({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listStarredSongs>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListStarredSongsQueryResult = NonNullable<Awaited<ReturnType<typeof listStarredSongs>>>;
+export type ListStarredSongsQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary List starred songs
+ */
+
+export function useListStarredSongs<
+  TData = Awaited<ReturnType<typeof listStarredSongs>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listStarredSongs>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListStarredSongsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List recently opened songs (last 10)
+ */
+export const getListRecentSongsUrl = () => {
+  return `/api/songs/recents`;
+};
+
+export const listRecentSongs = async (options?: RequestInit): Promise<SavedSong[]> => {
+  return customFetch<SavedSong[]>(getListRecentSongsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListRecentSongsQueryKey = () => {
+  return [`/api/songs/recents`] as const;
+};
+
+export const getListRecentSongsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listRecentSongs>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listRecentSongs>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListRecentSongsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listRecentSongs>>> = ({ signal }) =>
+    listRecentSongs({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listRecentSongs>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListRecentSongsQueryResult = NonNullable<Awaited<ReturnType<typeof listRecentSongs>>>;
+export type ListRecentSongsQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary List recently opened songs (last 10)
+ */
+
+export function useListRecentSongs<
+  TData = Awaited<ReturnType<typeof listRecentSongs>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listRecentSongs>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListRecentSongsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Duplicate a saved song
+ */
+export const getDuplicateSongUrl = (id: number) => {
+  return `/api/songs/${id}/duplicate`;
+};
+
+export const duplicateSong = async (id: number, options?: RequestInit): Promise<SavedSong> => {
+  return customFetch<SavedSong>(getDuplicateSongUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getDuplicateSongMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof duplicateSong>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof duplicateSong>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["duplicateSong"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof duplicateSong>>, { id: number }> = (
+    props,
+  ) => {
+    const { id } = props ?? {};
+
+    return duplicateSong(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DuplicateSongMutationResult = NonNullable<Awaited<ReturnType<typeof duplicateSong>>>;
+
+export type DuplicateSongMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Duplicate a saved song
+ */
+export const useDuplicateSong = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof duplicateSong>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof duplicateSong>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDuplicateSongMutationOptions(options));
+};
+
+/**
+ * @summary Move a song to a folder
+ */
+export const getMoveSongUrl = (id: number) => {
+  return `/api/songs/${id}/move`;
+};
+
+export const moveSong = async (
+  id: number,
+  moveSongRequest: MoveSongRequest,
+  options?: RequestInit,
+): Promise<SavedSong> => {
+  return customFetch<SavedSong>(getMoveSongUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(moveSongRequest),
+  });
+};
+
+export const getMoveSongMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof moveSong>>,
+    TError,
+    { id: number; data: BodyType<MoveSongRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof moveSong>>,
+  TError,
+  { id: number; data: BodyType<MoveSongRequest> },
+  TContext
+> => {
+  const mutationKey = ["moveSong"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof moveSong>>,
+    { id: number; data: BodyType<MoveSongRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return moveSong(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MoveSongMutationResult = NonNullable<Awaited<ReturnType<typeof moveSong>>>;
+export type MoveSongMutationBody = BodyType<MoveSongRequest>;
+export type MoveSongMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Move a song to a folder
+ */
+export const useMoveSong = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof moveSong>>,
+    TError,
+    { id: number; data: BodyType<MoveSongRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof moveSong>>,
+  TError,
+  { id: number; data: BodyType<MoveSongRequest> },
+  TContext
+> => {
+  return useMutation(getMoveSongMutationOptions(options));
+};
+
+/**
+ * @summary Toggle starred status on a song
+ */
+export const getStarSongUrl = (id: number) => {
+  return `/api/songs/${id}/star`;
+};
+
+export const starSong = async (id: number, options?: RequestInit): Promise<SavedSong> => {
+  return customFetch<SavedSong>(getStarSongUrl(id), {
+    ...options,
+    method: "PATCH",
+  });
+};
+
+export const getStarSongMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof starSong>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<Awaited<ReturnType<typeof starSong>>, TError, { id: number }, TContext> => {
+  const mutationKey = ["starSong"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof starSong>>, { id: number }> = (
+    props,
+  ) => {
+    const { id } = props ?? {};
+
+    return starSong(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type StarSongMutationResult = NonNullable<Awaited<ReturnType<typeof starSong>>>;
+
+export type StarSongMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Toggle starred status on a song
+ */
+export const useStarSong = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof starSong>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<Awaited<ReturnType<typeof starSong>>, TError, { id: number }, TContext> => {
+  return useMutation(getStarSongMutationOptions(options));
+};
+
+/**
+ * @summary Update last-opened timestamp on a song
+ */
+export const getTouchSongUrl = (id: number) => {
+  return `/api/songs/${id}/touch`;
+};
+
+export const touchSong = async (id: number, options?: RequestInit): Promise<SavedSong> => {
+  return customFetch<SavedSong>(getTouchSongUrl(id), {
+    ...options,
+    method: "PATCH",
+  });
+};
+
+export const getTouchSongMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof touchSong>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<Awaited<ReturnType<typeof touchSong>>, TError, { id: number }, TContext> => {
+  const mutationKey = ["touchSong"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof touchSong>>, { id: number }> = (
+    props,
+  ) => {
+    const { id } = props ?? {};
+
+    return touchSong(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type TouchSongMutationResult = NonNullable<Awaited<ReturnType<typeof touchSong>>>;
+
+export type TouchSongMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Update last-opened timestamp on a song
+ */
+export const useTouchSong = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof touchSong>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<Awaited<ReturnType<typeof touchSong>>, TError, { id: number }, TContext> => {
+  return useMutation(getTouchSongMutationOptions(options));
+};
+
+/**
+ * @summary Download a song as txt or md file
+ */
+export const getExportSongUrl = (id: number, params?: ExportSongParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/songs/${id}/export?${stringifiedParams}`
+    : `/api/songs/${id}/export`;
+};
+
+export const exportSong = async (
+  id: number,
+  params?: ExportSongParams,
+  options?: RequestInit,
+): Promise<string> => {
+  return customFetch<string>(getExportSongUrl(id, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getExportSongQueryKey = (id: number, params?: ExportSongParams) => {
+  return [`/api/songs/${id}/export`, ...(params ? [params] : [])] as const;
+};
+
+export const getExportSongQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportSong>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  params?: ExportSongParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof exportSong>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportSongQueryKey(id, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof exportSong>>> = ({ signal }) =>
+    exportSong(id, params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportSong>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ExportSongQueryResult = NonNullable<Awaited<ReturnType<typeof exportSong>>>;
+export type ExportSongQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Download a song as txt or md file
+ */
+
+export function useExportSong<
+  TData = Awaited<ReturnType<typeof exportSong>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  params?: ExportSongParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof exportSong>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getExportSongQueryOptions(id, params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List all folders for the current user
+ */
+export const getListFoldersUrl = () => {
+  return `/api/folders`;
+};
+
+export const listFolders = async (options?: RequestInit): Promise<Folder[]> => {
+  return customFetch<Folder[]>(getListFoldersUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListFoldersQueryKey = () => {
+  return [`/api/folders`] as const;
+};
+
+export const getListFoldersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFolders>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listFolders>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListFoldersQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listFolders>>> = ({ signal }) =>
+    listFolders({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listFolders>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListFoldersQueryResult = NonNullable<Awaited<ReturnType<typeof listFolders>>>;
+export type ListFoldersQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary List all folders for the current user
+ */
+
+export function useListFolders<
+  TData = Awaited<ReturnType<typeof listFolders>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listFolders>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListFoldersQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a new folder
+ */
+export const getCreateFolderUrl = () => {
+  return `/api/folders`;
+};
+
+export const createFolder = async (
+  createFolderRequest: CreateFolderRequest,
+  options?: RequestInit,
+): Promise<Folder> => {
+  return customFetch<Folder>(getCreateFolderUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createFolderRequest),
+  });
+};
+
+export const getCreateFolderMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createFolder>>,
+    TError,
+    { data: BodyType<CreateFolderRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createFolder>>,
+  TError,
+  { data: BodyType<CreateFolderRequest> },
+  TContext
+> => {
+  const mutationKey = ["createFolder"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createFolder>>,
+    { data: BodyType<CreateFolderRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createFolder(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateFolderMutationResult = NonNullable<Awaited<ReturnType<typeof createFolder>>>;
+export type CreateFolderMutationBody = BodyType<CreateFolderRequest>;
+export type CreateFolderMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Create a new folder
+ */
+export const useCreateFolder = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createFolder>>,
+    TError,
+    { data: BodyType<CreateFolderRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createFolder>>,
+  TError,
+  { data: BodyType<CreateFolderRequest> },
+  TContext
+> => {
+  return useMutation(getCreateFolderMutationOptions(options));
+};
+
+/**
+ * @summary Update a folder (rename, recolor, re-icon, re-sort, re-parent)
+ */
+export const getUpdateFolderUrl = (id: number) => {
+  return `/api/folders/${id}`;
+};
+
+export const updateFolder = async (
+  id: number,
+  updateFolderRequest: UpdateFolderRequest,
+  options?: RequestInit,
+): Promise<Folder> => {
+  return customFetch<Folder>(getUpdateFolderUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateFolderRequest),
+  });
+};
+
+export const getUpdateFolderMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateFolder>>,
+    TError,
+    { id: number; data: BodyType<UpdateFolderRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateFolder>>,
+  TError,
+  { id: number; data: BodyType<UpdateFolderRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateFolder"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateFolder>>,
+    { id: number; data: BodyType<UpdateFolderRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateFolder(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateFolderMutationResult = NonNullable<Awaited<ReturnType<typeof updateFolder>>>;
+export type UpdateFolderMutationBody = BodyType<UpdateFolderRequest>;
+export type UpdateFolderMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Update a folder (rename, recolor, re-icon, re-sort, re-parent)
+ */
+export const useUpdateFolder = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateFolder>>,
+    TError,
+    { id: number; data: BodyType<UpdateFolderRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateFolder>>,
+  TError,
+  { id: number; data: BodyType<UpdateFolderRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateFolderMutationOptions(options));
+};
+
+/**
+ * @summary Delete a folder (soft-deletes all contained songs)
+ */
+export const getDeleteFolderUrl = (id: number) => {
+  return `/api/folders/${id}`;
+};
+
+export const deleteFolder = async (id: number, options?: RequestInit): Promise<void> => {
+  return customFetch<void>(getDeleteFolderUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteFolderMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteFolder>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteFolder>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteFolder"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteFolder>>, { id: number }> = (
+    props,
+  ) => {
+    const { id } = props ?? {};
+
+    return deleteFolder(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteFolderMutationResult = NonNullable<Awaited<ReturnType<typeof deleteFolder>>>;
+
+export type DeleteFolderMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Delete a folder (soft-deletes all contained songs)
+ */
+export const useDeleteFolder = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteFolder>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteFolder>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteFolderMutationOptions(options));
+};
+
+/**
+ * @summary List songs in a folder (evaluates smart filter if applicable)
+ */
+export const getListFolderSongsUrl = (id: number) => {
+  return `/api/folders/${id}/songs`;
+};
+
+export const listFolderSongs = async (id: number, options?: RequestInit): Promise<SavedSong[]> => {
+  return customFetch<SavedSong[]>(getListFolderSongsUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListFolderSongsQueryKey = (id: number) => {
+  return [`/api/folders/${id}/songs`] as const;
+};
+
+export const getListFolderSongsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFolderSongs>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof listFolderSongs>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListFolderSongsQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listFolderSongs>>> = ({ signal }) =>
+    listFolderSongs(id, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listFolderSongs>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListFolderSongsQueryResult = NonNullable<Awaited<ReturnType<typeof listFolderSongs>>>;
+export type ListFolderSongsQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary List songs in a folder (evaluates smart filter if applicable)
+ */
+
+export function useListFolderSongs<
+  TData = Awaited<ReturnType<typeof listFolderSongs>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof listFolderSongs>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListFolderSongsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Download all songs in a folder as a ZIP file
+ */
+export const getExportFolderUrl = (id: number) => {
+  return `/api/folders/${id}/export`;
+};
+
+export const exportFolder = async (id: number, options?: RequestInit): Promise<Blob> => {
+  return customFetch<Blob>(getExportFolderUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getExportFolderQueryKey = (id: number) => {
+  return [`/api/folders/${id}/export`] as const;
+};
+
+export const getExportFolderQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportFolder>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof exportFolder>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportFolderQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof exportFolder>>> = ({ signal }) =>
+    exportFolder(id, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportFolder>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ExportFolderQueryResult = NonNullable<Awaited<ReturnType<typeof exportFolder>>>;
+export type ExportFolderQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Download all songs in a folder as a ZIP file
+ */
+
+export function useExportFolder<
+  TData = Awaited<ReturnType<typeof exportFolder>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof exportFolder>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getExportFolderQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get soft-deleted songs
+ */
+export const getGetTrashUrl = () => {
+  return `/api/trash`;
+};
+
+export const getTrash = async (options?: RequestInit): Promise<TrashResponse> => {
+  return customFetch<TrashResponse>(getGetTrashUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTrashQueryKey = () => {
+  return [`/api/trash`] as const;
+};
+
+export const getGetTrashQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTrash>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getTrash>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTrashQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTrash>>> = ({ signal }) =>
+    getTrash({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTrash>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTrashQueryResult = NonNullable<Awaited<ReturnType<typeof getTrash>>>;
+export type GetTrashQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get soft-deleted songs
+ */
+
+export function useGetTrash<
+  TData = Awaited<ReturnType<typeof getTrash>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getTrash>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTrashQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Restore a song from trash
+ */
+export const getRestoreFromTrashUrl = (type: "song" | "folder", id: number) => {
+  return `/api/trash/${type}/${id}/restore`;
+};
+
+export const restoreFromTrash = async (
+  type: "song" | "folder",
+  id: number,
+  options?: RequestInit,
+): Promise<SavedSong> => {
+  return customFetch<SavedSong>(getRestoreFromTrashUrl(type, id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRestoreFromTrashMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restoreFromTrash>>,
+    TError,
+    { type: "song" | "folder"; id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof restoreFromTrash>>,
+  TError,
+  { type: "song" | "folder"; id: number },
+  TContext
+> => {
+  const mutationKey = ["restoreFromTrash"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof restoreFromTrash>>,
+    { type: "song" | "folder"; id: number }
+  > = (props) => {
+    const { type, id } = props ?? {};
+
+    return restoreFromTrash(type, id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RestoreFromTrashMutationResult = NonNullable<
+  Awaited<ReturnType<typeof restoreFromTrash>>
+>;
+
+export type RestoreFromTrashMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Restore a song from trash
+ */
+export const useRestoreFromTrash = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restoreFromTrash>>,
+    TError,
+    { type: "song" | "folder"; id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof restoreFromTrash>>,
+  TError,
+  { type: "song" | "folder"; id: number },
+  TContext
+> => {
+  return useMutation(getRestoreFromTrashMutationOptions(options));
+};
+
+/**
+ * @summary Hard-delete items from trash older than 30 days
+ */
+export const getEmptyTrashUrl = () => {
+  return `/api/trash/empty`;
+};
+
+export const emptyTrash = async (options?: RequestInit): Promise<void> => {
+  return customFetch<void>(getEmptyTrashUrl(), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getEmptyTrashMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof emptyTrash>>, TError, void, TContext>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<Awaited<ReturnType<typeof emptyTrash>>, TError, void, TContext> => {
+  const mutationKey = ["emptyTrash"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof emptyTrash>>, void> = () => {
+    return emptyTrash(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type EmptyTrashMutationResult = NonNullable<Awaited<ReturnType<typeof emptyTrash>>>;
+
+export type EmptyTrashMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Hard-delete items from trash older than 30 days
+ */
+export const useEmptyTrash = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof emptyTrash>>, TError, void, TContext>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<Awaited<ReturnType<typeof emptyTrash>>, TError, void, TContext> => {
+  return useMutation(getEmptyTrashMutationOptions(options));
+};
+
+/**
+ * @summary Hard-delete all items from trash
+ */
+export const getPurgeAllTrashUrl = () => {
+  return `/api/trash/purge-all`;
+};
+
+export const purgeAllTrash = async (options?: RequestInit): Promise<void> => {
+  return customFetch<void>(getPurgeAllTrashUrl(), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getPurgeAllTrashMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof purgeAllTrash>>, TError, void, TContext>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<Awaited<ReturnType<typeof purgeAllTrash>>, TError, void, TContext> => {
+  const mutationKey = ["purgeAllTrash"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof purgeAllTrash>>, void> = () => {
+    return purgeAllTrash(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PurgeAllTrashMutationResult = NonNullable<Awaited<ReturnType<typeof purgeAllTrash>>>;
+
+export type PurgeAllTrashMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Hard-delete all items from trash
+ */
+export const usePurgeAllTrash = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof purgeAllTrash>>, TError, void, TContext>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<Awaited<ReturnType<typeof purgeAllTrash>>, TError, void, TContext> => {
+  return useMutation(getPurgeAllTrashMutationOptions(options));
 };

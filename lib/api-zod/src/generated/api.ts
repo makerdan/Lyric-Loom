@@ -6,7 +6,6 @@
  * OpenAPI spec version: 0.1.0
  */
 import * as zod from "zod";
-import { ALLOWED_MODELS } from "@workspace/shared-config";
 
 /**
  * Returns server health status
@@ -179,9 +178,6 @@ export const SendHelpMessageResponse = zod.object({
 /**
  * @summary Send a message and receive AI-generated song output
  */
-export { ALLOWED_MODELS as ALLOWED_CHAT_MODELS } from "@workspace/shared-config";
-export type { AllowedModel as AllowedChatModel } from "@workspace/shared-config";
-
 export const SendChatMessageBody = zod.object({
   message: zod.string(),
   history: zod.array(
@@ -190,7 +186,12 @@ export const SendChatMessageBody = zod.object({
       content: zod.string(),
     }),
   ),
-  model: zod.enum(ALLOWED_MODELS).optional(),
+  model: zod
+    .string()
+    .optional()
+    .describe(
+      "Optional OpenAI model ID to use for this request. Falls back to the server default when omitted.",
+    ),
 });
 
 export const SendChatMessageResponse = zod.object({
@@ -294,6 +295,12 @@ export const ListSongsResponseItem = zod.object({
   styleDescription: zod.string(),
   notes: zod.string(),
   createdAt: zod.coerce.date(),
+  folderId: zod.number().nullable(),
+  isStarred: zod.boolean(),
+  lastOpenedAt: zod.coerce.date().nullable(),
+  isDeleted: zod.boolean(),
+  deletedAt: zod.coerce.date().nullable(),
+  originalFolderId: zod.number().nullable(),
 });
 export const ListSongsResponse = zod.array(ListSongsResponseItem);
 
@@ -306,6 +313,7 @@ export const SaveSongBody = zod.object({
   keywordStyles: zod.string(),
   styleDescription: zod.string(),
   notes: zod.string(),
+  folderId: zod.number().nullish(),
 });
 
 /**
@@ -321,6 +329,7 @@ export const UpdateSongBody = zod.object({
   keywordStyles: zod.string(),
   styleDescription: zod.string(),
   notes: zod.string(),
+  folderId: zod.number().nullish(),
 });
 
 export const UpdateSongResponse = zod.object({
@@ -331,6 +340,12 @@ export const UpdateSongResponse = zod.object({
   styleDescription: zod.string(),
   notes: zod.string(),
   createdAt: zod.coerce.date(),
+  folderId: zod.number().nullable(),
+  isStarred: zod.boolean(),
+  lastOpenedAt: zod.coerce.date().nullable(),
+  isDeleted: zod.boolean(),
+  deletedAt: zod.coerce.date().nullable(),
+  originalFolderId: zod.number().nullable(),
 });
 
 /**
@@ -338,4 +353,277 @@ export const UpdateSongResponse = zod.object({
  */
 export const DeleteSongParams = zod.object({
   id: zod.coerce.number(),
+});
+
+/**
+ * @summary List starred songs
+ */
+export const ListStarredSongsResponseItem = zod.object({
+  id: zod.number(),
+  songTitle: zod.string(),
+  lyrics: zod.string(),
+  keywordStyles: zod.string(),
+  styleDescription: zod.string(),
+  notes: zod.string(),
+  createdAt: zod.coerce.date(),
+  folderId: zod.number().nullable(),
+  isStarred: zod.boolean(),
+  lastOpenedAt: zod.coerce.date().nullable(),
+  isDeleted: zod.boolean(),
+  deletedAt: zod.coerce.date().nullable(),
+  originalFolderId: zod.number().nullable(),
+});
+export const ListStarredSongsResponse = zod.array(ListStarredSongsResponseItem);
+
+/**
+ * @summary List recently opened songs (last 10)
+ */
+export const ListRecentSongsResponseItem = zod.object({
+  id: zod.number(),
+  songTitle: zod.string(),
+  lyrics: zod.string(),
+  keywordStyles: zod.string(),
+  styleDescription: zod.string(),
+  notes: zod.string(),
+  createdAt: zod.coerce.date(),
+  folderId: zod.number().nullable(),
+  isStarred: zod.boolean(),
+  lastOpenedAt: zod.coerce.date().nullable(),
+  isDeleted: zod.boolean(),
+  deletedAt: zod.coerce.date().nullable(),
+  originalFolderId: zod.number().nullable(),
+});
+export const ListRecentSongsResponse = zod.array(ListRecentSongsResponseItem);
+
+/**
+ * @summary Duplicate a saved song
+ */
+export const DuplicateSongParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Move a song to a folder
+ */
+export const MoveSongParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const MoveSongBody = zod.object({
+  folderId: zod.number().nullable(),
+});
+
+export const MoveSongResponse = zod.object({
+  id: zod.number(),
+  songTitle: zod.string(),
+  lyrics: zod.string(),
+  keywordStyles: zod.string(),
+  styleDescription: zod.string(),
+  notes: zod.string(),
+  createdAt: zod.coerce.date(),
+  folderId: zod.number().nullable(),
+  isStarred: zod.boolean(),
+  lastOpenedAt: zod.coerce.date().nullable(),
+  isDeleted: zod.boolean(),
+  deletedAt: zod.coerce.date().nullable(),
+  originalFolderId: zod.number().nullable(),
+});
+
+/**
+ * @summary Toggle starred status on a song
+ */
+export const StarSongParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const StarSongResponse = zod.object({
+  id: zod.number(),
+  songTitle: zod.string(),
+  lyrics: zod.string(),
+  keywordStyles: zod.string(),
+  styleDescription: zod.string(),
+  notes: zod.string(),
+  createdAt: zod.coerce.date(),
+  folderId: zod.number().nullable(),
+  isStarred: zod.boolean(),
+  lastOpenedAt: zod.coerce.date().nullable(),
+  isDeleted: zod.boolean(),
+  deletedAt: zod.coerce.date().nullable(),
+  originalFolderId: zod.number().nullable(),
+});
+
+/**
+ * @summary Update last-opened timestamp on a song
+ */
+export const TouchSongParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const TouchSongResponse = zod.object({
+  id: zod.number(),
+  songTitle: zod.string(),
+  lyrics: zod.string(),
+  keywordStyles: zod.string(),
+  styleDescription: zod.string(),
+  notes: zod.string(),
+  createdAt: zod.coerce.date(),
+  folderId: zod.number().nullable(),
+  isStarred: zod.boolean(),
+  lastOpenedAt: zod.coerce.date().nullable(),
+  isDeleted: zod.boolean(),
+  deletedAt: zod.coerce.date().nullable(),
+  originalFolderId: zod.number().nullable(),
+});
+
+/**
+ * @summary Download a song as txt or md file
+ */
+export const ExportSongParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ExportSongQueryParams = zod.object({
+  format: zod.enum(["txt", "md"]).optional(),
+});
+
+/**
+ * @summary List all folders for the current user
+ */
+export const ListFoldersResponseItem = zod.object({
+  id: zod.number(),
+  parentId: zod.number().nullable(),
+  name: zod.string(),
+  color: zod.string(),
+  icon: zod.string(),
+  sortOrder: zod.enum(["name_asc", "name_desc", "newest", "oldest"]),
+  isSmart: zod.boolean(),
+  smartFilter: zod.object({}).passthrough().nullable(),
+  createdAt: zod.coerce.date(),
+});
+export const ListFoldersResponse = zod.array(ListFoldersResponseItem);
+
+/**
+ * @summary Create a new folder
+ */
+export const CreateFolderBody = zod.object({
+  name: zod.string(),
+  parentId: zod.number().nullish(),
+  color: zod.string().optional(),
+  icon: zod.string().optional(),
+  sortOrder: zod.enum(["name_asc", "name_desc", "newest", "oldest"]).optional(),
+  isSmart: zod.boolean().optional(),
+  smartFilter: zod.object({}).passthrough().nullish(),
+});
+
+/**
+ * @summary Update a folder (rename, recolor, re-icon, re-sort, re-parent)
+ */
+export const UpdateFolderParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateFolderBody = zod.object({
+  name: zod.string().optional(),
+  parentId: zod.number().nullish(),
+  color: zod.string().optional(),
+  icon: zod.string().optional(),
+  sortOrder: zod.enum(["name_asc", "name_desc", "newest", "oldest"]).optional(),
+  smartFilter: zod.object({}).passthrough().nullish(),
+});
+
+export const UpdateFolderResponse = zod.object({
+  id: zod.number(),
+  parentId: zod.number().nullable(),
+  name: zod.string(),
+  color: zod.string(),
+  icon: zod.string(),
+  sortOrder: zod.enum(["name_asc", "name_desc", "newest", "oldest"]),
+  isSmart: zod.boolean(),
+  smartFilter: zod.object({}).passthrough().nullable(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete a folder (soft-deletes all contained songs)
+ */
+export const DeleteFolderParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary List songs in a folder (evaluates smart filter if applicable)
+ */
+export const ListFolderSongsParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ListFolderSongsResponseItem = zod.object({
+  id: zod.number(),
+  songTitle: zod.string(),
+  lyrics: zod.string(),
+  keywordStyles: zod.string(),
+  styleDescription: zod.string(),
+  notes: zod.string(),
+  createdAt: zod.coerce.date(),
+  folderId: zod.number().nullable(),
+  isStarred: zod.boolean(),
+  lastOpenedAt: zod.coerce.date().nullable(),
+  isDeleted: zod.boolean(),
+  deletedAt: zod.coerce.date().nullable(),
+  originalFolderId: zod.number().nullable(),
+});
+export const ListFolderSongsResponse = zod.array(ListFolderSongsResponseItem);
+
+/**
+ * @summary Download all songs in a folder as a ZIP file
+ */
+export const ExportFolderParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Get soft-deleted songs
+ */
+export const GetTrashResponse = zod.object({
+  songs: zod.array(
+    zod.object({
+      id: zod.number(),
+      songTitle: zod.string(),
+      lyrics: zod.string(),
+      keywordStyles: zod.string(),
+      styleDescription: zod.string(),
+      notes: zod.string(),
+      createdAt: zod.coerce.date(),
+      folderId: zod.number().nullable(),
+      isStarred: zod.boolean(),
+      lastOpenedAt: zod.coerce.date().nullable(),
+      isDeleted: zod.boolean(),
+      deletedAt: zod.coerce.date().nullable(),
+      originalFolderId: zod.number().nullable(),
+    }),
+  ),
+});
+
+/**
+ * @summary Restore a song from trash
+ */
+export const RestoreFromTrashParams = zod.object({
+  type: zod.enum(["song", "folder"]),
+  id: zod.coerce.number(),
+});
+
+export const RestoreFromTrashResponse = zod.object({
+  id: zod.number(),
+  songTitle: zod.string(),
+  lyrics: zod.string(),
+  keywordStyles: zod.string(),
+  styleDescription: zod.string(),
+  notes: zod.string(),
+  createdAt: zod.coerce.date(),
+  folderId: zod.number().nullable(),
+  isStarred: zod.boolean(),
+  lastOpenedAt: zod.coerce.date().nullable(),
+  isDeleted: zod.boolean(),
+  deletedAt: zod.coerce.date().nullable(),
+  originalFolderId: zod.number().nullable(),
 });

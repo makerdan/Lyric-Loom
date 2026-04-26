@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { savedSongs } from "@workspace/db";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { validateBody, validateParams } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
@@ -15,13 +15,14 @@ const SaveSongBodySchema = z.object({
   keywordStyles: z.string(),
   styleDescription: z.string(),
   notes: z.string(),
+  folderId: z.number().int().positive().nullable().optional(),
 });
 
 const IdParamsSchema = z.object({
   id: z.string().regex(/^\d+$/, "id must be a positive integer").transform(Number),
 });
 
-function formatSong(song: typeof savedSongs.$inferSelect) {
+export function formatSong(song: typeof savedSongs.$inferSelect) {
   return {
     id: song.id,
     songTitle: song.songTitle,
@@ -30,14 +31,71 @@ function formatSong(song: typeof savedSongs.$inferSelect) {
     styleDescription: song.styleDescription,
     notes: song.notes,
     createdAt: song.createdAt.toISOString(),
+    folderId: song.folderId,
+    isStarred: song.isStarred,
+    lastOpenedAt: song.lastOpenedAt?.toISOString() ?? null,
+    isDeleted: song.isDeleted,
+    deletedAt: song.deletedAt?.toISOString() ?? null,
+    originalFolderId: song.originalFolderId,
   };
 }
+
+function songToText(song: typeof savedSongs.$inferSelect, fmt: "txt" | "md"): string {
+  if (fmt === "md") {
+    const parts: string[] = [`# ${song.songTitle.split("\n")[0] || "Untitled"}`, ""];
+    if (song.keywordStyles)
+      parts.push("## Keyword Styles", "", "```", song.keywordStyles, "```", "");
+    if (song.styleDescription)
+      parts.push("## Style Description", "", song.styleDescription, "");
+    if (song.lyrics) parts.push("## Lyrics", "", song.lyrics, "");
+    if (song.notes) parts.push("## Notes", "", song.notes, "");
+    return parts.join("\n");
+  }
+  const sep = "─".repeat(40);
+  const parts: string[] = [song.songTitle || "Untitled", sep];
+  if (song.keywordStyles) parts.push("KEYWORD STYLES:", song.keywordStyles, "");
+  if (song.styleDescription) parts.push("STYLE DESCRIPTION:", song.styleDescription, "");
+  if (song.lyrics) parts.push("LYRICS:", song.lyrics, "");
+  if (song.notes) parts.push("NOTES:", song.notes, "");
+  return parts.join("\n");
+}
+
+router.get("/songs/starred", async (req, res) => {
+  const rows = await db
+    .select()
+    .from(savedSongs)
+    .where(
+      and(
+        eq(savedSongs.userId, req.userId),
+        eq(savedSongs.isStarred, true),
+        eq(savedSongs.isDeleted, false),
+      ),
+    )
+    .orderBy(desc(savedSongs.createdAt));
+  res.json(rows.map(formatSong));
+});
+
+router.get("/songs/recents", async (req, res) => {
+  const rows = await db
+    .select()
+    .from(savedSongs)
+    .where(
+      and(
+        eq(savedSongs.userId, req.userId),
+        isNotNull(savedSongs.lastOpenedAt),
+        eq(savedSongs.isDeleted, false),
+      ),
+    )
+    .orderBy(desc(savedSongs.lastOpenedAt))
+    .limit(10);
+  res.json(rows.map(formatSong));
+});
 
 router.get("/songs", async (req, res) => {
   const rows = await db
     .select()
     .from(savedSongs)
-    .where(eq(savedSongs.userId, req.userId))
+    .where(and(eq(savedSongs.userId, req.userId), eq(savedSongs.isDeleted, false)))
     .orderBy(desc(savedSongs.createdAt));
   res.json(rows.map(formatSong));
 });
@@ -52,6 +110,7 @@ router.post("/songs", validateBody(SaveSongBodySchema), async (req, res) => {
       keywordStyles: req.body.keywordStyles,
       styleDescription: req.body.styleDescription,
       notes: req.body.notes,
+      folderId: req.body.folderId ?? null,
     })
     .returning();
   res.status(201).json(formatSong(row!));
@@ -84,15 +143,121 @@ router.patch(
 
 router.delete("/songs/:id", validateParams(IdParamsSchema), async (req, res) => {
   const id = (req.params as unknown as { id: number }).id;
-  const result = await db
-    .delete(savedSongs)
+  const existing = await db
+    .select()
+    .from(savedSongs)
     .where(and(eq(savedSongs.id, id), eq(savedSongs.userId, req.userId)))
-    .returning({ id: savedSongs.id });
+    .limit(1);
+  if (existing.length === 0) {
+    res.status(404).json({ error: "Song not found" });
+    return;
+  }
+  const song = existing[0]!;
+  await db
+    .update(savedSongs)
+    .set({ isDeleted: true, deletedAt: new Date(), originalFolderId: song.folderId })
+    .where(and(eq(savedSongs.id, id), eq(savedSongs.userId, req.userId)));
+  res.status(204).send();
+});
+
+router.post("/songs/:id/duplicate", validateParams(IdParamsSchema), async (req, res) => {
+  const id = (req.params as unknown as { id: number }).id;
+  const existing = await db
+    .select()
+    .from(savedSongs)
+    .where(and(eq(savedSongs.id, id), eq(savedSongs.userId, req.userId)))
+    .limit(1);
+  if (existing.length === 0) {
+    res.status(404).json({ error: "Song not found" });
+    return;
+  }
+  const orig = existing[0]!;
+  const [row] = await db
+    .insert(savedSongs)
+    .values({
+      userId: req.userId,
+      songTitle: orig.songTitle + " (copy)",
+      lyrics: orig.lyrics,
+      keywordStyles: orig.keywordStyles,
+      styleDescription: orig.styleDescription,
+      notes: orig.notes,
+      folderId: orig.folderId,
+    })
+    .returning();
+  res.status(201).json(formatSong(row!));
+});
+
+router.patch(
+  "/songs/:id/move",
+  validateParams(IdParamsSchema),
+  validateBody(z.object({ folderId: z.number().int().positive().nullable() })),
+  async (req, res) => {
+    const id = (req.params as unknown as { id: number }).id;
+    const result = await db
+      .update(savedSongs)
+      .set({ folderId: req.body.folderId })
+      .where(and(eq(savedSongs.id, id), eq(savedSongs.userId, req.userId)))
+      .returning();
+    if (result.length === 0) {
+      res.status(404).json({ error: "Song not found" });
+      return;
+    }
+    res.json(formatSong(result[0]!));
+  },
+);
+
+router.patch("/songs/:id/star", validateParams(IdParamsSchema), async (req, res) => {
+  const id = (req.params as unknown as { id: number }).id;
+  const existing = await db
+    .select()
+    .from(savedSongs)
+    .where(and(eq(savedSongs.id, id), eq(savedSongs.userId, req.userId)))
+    .limit(1);
+  if (existing.length === 0) {
+    res.status(404).json({ error: "Song not found" });
+    return;
+  }
+  const result = await db
+    .update(savedSongs)
+    .set({ isStarred: !existing[0]!.isStarred })
+    .where(and(eq(savedSongs.id, id), eq(savedSongs.userId, req.userId)))
+    .returning();
+  res.json(formatSong(result[0]!));
+});
+
+router.patch("/songs/:id/touch", validateParams(IdParamsSchema), async (req, res) => {
+  const id = (req.params as unknown as { id: number }).id;
+  const result = await db
+    .update(savedSongs)
+    .set({ lastOpenedAt: new Date() })
+    .where(and(eq(savedSongs.id, id), eq(savedSongs.userId, req.userId)))
+    .returning();
   if (result.length === 0) {
     res.status(404).json({ error: "Song not found" });
     return;
   }
-  res.status(204).send();
+  res.json(formatSong(result[0]!));
+});
+
+router.get("/songs/:id/export", validateParams(IdParamsSchema), async (req, res) => {
+  const id = (req.params as unknown as { id: number }).id;
+  const format = (req.query.format as string) === "txt" ? "txt" : "md";
+  const existing = await db
+    .select()
+    .from(savedSongs)
+    .where(and(eq(savedSongs.id, id), eq(savedSongs.userId, req.userId)))
+    .limit(1);
+  if (existing.length === 0) {
+    res.status(404).json({ error: "Song not found" });
+    return;
+  }
+  const song = existing[0]!;
+  const safeName = (song.songTitle.split("\n")[0] || "untitled")
+    .replace(/[/\\?%*:|"<>]/g, "-")
+    .slice(0, 80);
+  res.setHeader("Content-Type", "text/plain; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="${safeName}.${format}"`);
+  res.send(songToText(song, format));
 });
 
 export default router;

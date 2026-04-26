@@ -110,6 +110,7 @@ export interface ChatMessage {
 export interface ChatRequest {
   message: string;
   history: ChatMessage[];
+  /** Optional OpenAI model ID to use for this request. Falls back to the server default when omitted. */
   model?: string;
 }
 
@@ -223,6 +224,16 @@ export interface SavedSong {
   styleDescription: string;
   notes: string;
   createdAt: string;
+  /** @nullable */
+  folderId: number | null;
+  isStarred: boolean;
+  /** @nullable */
+  lastOpenedAt: string | null;
+  isDeleted: boolean;
+  /** @nullable */
+  deletedAt: string | null;
+  /** @nullable */
+  originalFolderId: number | null;
 }
 
 export interface SaveSongRequest {
@@ -231,6 +242,98 @@ export interface SaveSongRequest {
   keywordStyles: string;
   styleDescription: string;
   notes: string;
+  /** @nullable */
+  folderId?: number | null;
+}
+
+export type FolderSortOrder = (typeof FolderSortOrder)[keyof typeof FolderSortOrder];
+
+export const FolderSortOrder = {
+  name_asc: "name_asc",
+  name_desc: "name_desc",
+  newest: "newest",
+  oldest: "oldest",
+} as const;
+
+/**
+ * @nullable
+ */
+export type FolderSmartFilter = { [key: string]: unknown } | null;
+
+export interface Folder {
+  id: number;
+  /** @nullable */
+  parentId: number | null;
+  name: string;
+  color: string;
+  icon: string;
+  sortOrder: FolderSortOrder;
+  isSmart: boolean;
+  /** @nullable */
+  smartFilter: FolderSmartFilter;
+  createdAt: string;
+}
+
+export type CreateFolderRequestSortOrder =
+  (typeof CreateFolderRequestSortOrder)[keyof typeof CreateFolderRequestSortOrder];
+
+export const CreateFolderRequestSortOrder = {
+  name_asc: "name_asc",
+  name_desc: "name_desc",
+  newest: "newest",
+  oldest: "oldest",
+} as const;
+
+/**
+ * @nullable
+ */
+export type CreateFolderRequestSmartFilter = { [key: string]: unknown } | null;
+
+export interface CreateFolderRequest {
+  name: string;
+  /** @nullable */
+  parentId?: number | null;
+  color?: string;
+  icon?: string;
+  sortOrder?: CreateFolderRequestSortOrder;
+  isSmart?: boolean;
+  /** @nullable */
+  smartFilter?: CreateFolderRequestSmartFilter;
+}
+
+export type UpdateFolderRequestSortOrder =
+  (typeof UpdateFolderRequestSortOrder)[keyof typeof UpdateFolderRequestSortOrder];
+
+export const UpdateFolderRequestSortOrder = {
+  name_asc: "name_asc",
+  name_desc: "name_desc",
+  newest: "newest",
+  oldest: "oldest",
+} as const;
+
+/**
+ * @nullable
+ */
+export type UpdateFolderRequestSmartFilter = { [key: string]: unknown } | null;
+
+export interface UpdateFolderRequest {
+  name?: string;
+  /** @nullable */
+  parentId?: number | null;
+  color?: string;
+  icon?: string;
+  sortOrder?: UpdateFolderRequestSortOrder;
+  /** @nullable */
+  smartFilter?: UpdateFolderRequestSmartFilter;
+}
+
+export interface MoveSongRequest {
+  /** @nullable */
+  folderId: number | null;
+}
+
+export interface TrashResponse {
+  songs: SavedSong[];
 }
 
 export type UpdateSettingsRequestFontSize =
@@ -349,3 +452,14 @@ export type ImportKnowledgeDocBody = {
   file: Blob;
   title?: string;
 };
+
+export type ExportSongParams = {
+  format?: ExportSongFormat;
+};
+
+export type ExportSongFormat = (typeof ExportSongFormat)[keyof typeof ExportSongFormat];
+
+export const ExportSongFormat = {
+  txt: "txt",
+  md: "md",
+} as const;

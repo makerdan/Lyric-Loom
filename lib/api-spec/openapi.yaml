@@ -517,6 +517,472 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /songs/starred:
+    get:
+      operationId: listStarredSongs
+      tags: [songs]
+      summary: List starred songs
+      responses:
+        "200":
+          description: Starred songs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SavedSong"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /songs/recents:
+    get:
+      operationId: listRecentSongs
+      tags: [songs]
+      summary: List recently opened songs (last 10)
+      responses:
+        "200":
+          description: Recent songs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SavedSong"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /songs/{id}/duplicate:
+    post:
+      operationId: duplicateSong
+      tags: [songs]
+      summary: Duplicate a saved song
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "201":
+          description: Duplicated song
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedSong"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /songs/{id}/move:
+    patch:
+      operationId: moveSong
+      tags: [songs]
+      summary: Move a song to a folder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoveSongRequest"
+      responses:
+        "200":
+          description: Moved song
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedSong"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /songs/{id}/star:
+    patch:
+      operationId: starSong
+      tags: [songs]
+      summary: Toggle starred status on a song
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated song
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedSong"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /songs/{id}/touch:
+    patch:
+      operationId: touchSong
+      tags: [songs]
+      summary: Update last-opened timestamp on a song
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated song
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedSong"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /songs/{id}/export:
+    get:
+      operationId: exportSong
+      tags: [songs]
+      summary: Download a song as txt or md file
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: format
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [txt, md]
+      responses:
+        "200":
+          description: File download
+          content:
+            text/plain:
+              schema:
+                type: string
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /folders:
+    get:
+      operationId: listFolders
+      tags: [songs]
+      summary: List all folders for the current user
+      responses:
+        "200":
+          description: List of folders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Folder"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: createFolder
+      tags: [songs]
+      summary: Create a new folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFolderRequest"
+      responses:
+        "201":
+          description: Created folder
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Folder"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /folders/{id}:
+    patch:
+      operationId: updateFolder
+      tags: [songs]
+      summary: Update a folder (rename, recolor, re-icon, re-sort, re-parent)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateFolderRequest"
+      responses:
+        "200":
+          description: Updated folder
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Folder"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteFolder
+      tags: [songs]
+      summary: Delete a folder (soft-deletes all contained songs)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /folders/{id}/songs:
+    get:
+      operationId: listFolderSongs
+      tags: [songs]
+      summary: List songs in a folder (evaluates smart filter if applicable)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Songs in folder
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SavedSong"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /folders/{id}/export:
+    get:
+      operationId: exportFolder
+      tags: [songs]
+      summary: Download all songs in a folder as a ZIP file
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: ZIP download
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /trash:
+    get:
+      operationId: getTrash
+      tags: [songs]
+      summary: Get soft-deleted songs
+      responses:
+        "200":
+          description: Trash contents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrashResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /trash/{type}/{id}/restore:
+    post:
+      operationId: restoreFromTrash
+      tags: [songs]
+      summary: Restore a song from trash
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [song, folder]
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Restored item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedSong"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /trash/empty:
+    delete:
+      operationId: emptyTrash
+      tags: [songs]
+      summary: Hard-delete items from trash older than 30 days
+      responses:
+        "204":
+          description: Purged
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /trash/purge-all:
+    delete:
+      operationId: purgeAllTrash
+      tags: [songs]
+      summary: Hard-delete all items from trash
+      responses:
+        "204":
+          description: Purged
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -846,6 +1312,20 @@ components:
         createdAt:
           type: string
           format: date-time
+        folderId:
+          type: ["integer", "null"]
+        isStarred:
+          type: boolean
+        lastOpenedAt:
+          type: ["string", "null"]
+          format: date-time
+        isDeleted:
+          type: boolean
+        deletedAt:
+          type: ["string", "null"]
+          format: date-time
+        originalFolderId:
+          type: ["integer", "null"]
       required:
         - id
         - songTitle
@@ -854,6 +1334,12 @@ components:
         - styleDescription
         - notes
         - createdAt
+        - folderId
+        - isStarred
+        - lastOpenedAt
+        - isDeleted
+        - deletedAt
+        - originalFolderId
 
     SaveSongRequest:
       type: object
@@ -868,12 +1354,104 @@ components:
           type: string
         notes:
           type: string
+        folderId:
+          type: ["integer", "null"]
       required:
         - songTitle
         - lyrics
         - keywordStyles
         - styleDescription
         - notes
+
+    Folder:
+      type: object
+      properties:
+        id:
+          type: integer
+        parentId:
+          type: ["integer", "null"]
+        name:
+          type: string
+        color:
+          type: string
+        icon:
+          type: string
+        sortOrder:
+          type: string
+          enum: [name_asc, name_desc, newest, oldest]
+        isSmart:
+          type: boolean
+        smartFilter:
+          type: ["object", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - parentId
+        - name
+        - color
+        - icon
+        - sortOrder
+        - isSmart
+        - smartFilter
+        - createdAt
+
+    CreateFolderRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        parentId:
+          type: ["integer", "null"]
+        color:
+          type: string
+        icon:
+          type: string
+        sortOrder:
+          type: string
+          enum: [name_asc, name_desc, newest, oldest]
+        isSmart:
+          type: boolean
+        smartFilter:
+          type: ["object", "null"]
+      required:
+        - name
+
+    UpdateFolderRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        parentId:
+          type: ["integer", "null"]
+        color:
+          type: string
+        icon:
+          type: string
+        sortOrder:
+          type: string
+          enum: [name_asc, name_desc, newest, oldest]
+        smartFilter:
+          type: ["object", "null"]
+
+    MoveSongRequest:
+      type: object
+      properties:
+        folderId:
+          type: ["integer", "null"]
+      required:
+        - folderId
+
+    TrashResponse:
+      type: object
+      properties:
+        songs:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavedSong"
+      required:
+        - songs
 
     UpdateSettingsRequest:
       type: object
