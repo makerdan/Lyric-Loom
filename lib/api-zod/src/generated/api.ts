@@ -195,6 +195,18 @@ export const SendChatMessageBody = zod.object({
     .describe(
       "Optional model ID to use for this request. Falls back to the server default when omitted.",
     ),
+  tone: zod
+    .string()
+    .optional()
+    .describe("Preferred tone from user settings (e.g. neutral, poetic, playful, serious)."),
+  genre: zod
+    .string()
+    .optional()
+    .describe("Preferred genre from user settings (e.g. hip-hop, pop, rock)."),
+  language: zod
+    .string()
+    .optional()
+    .describe("Preferred language/dialect from user settings (e.g. English, Spanish)."),
 });
 
 export const SendChatMessageResponse = zod.object({

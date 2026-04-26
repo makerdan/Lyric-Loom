@@ -731,7 +731,16 @@ export function ChatPage() {
       });
 
     sendMessageMutation.mutate(
-      { data: { message: newInteraction.prompt, history, model: selectedModel } },
+      {
+        data: {
+          message: newInteraction.prompt,
+          history,
+          model: selectedModel,
+          tone: prefs.defaultTone ?? undefined,
+          genre: prefs.defaultGenre ?? undefined,
+          language: prefs.language ?? undefined,
+        },
+      },
       {
         onSuccess: (response: ChatResponse) => {
           const allTitlesArr = [response.songTitle, ...(response.alternativeTitles ?? [])].filter(

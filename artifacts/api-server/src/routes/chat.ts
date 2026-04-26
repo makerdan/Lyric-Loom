@@ -17,10 +17,20 @@ const router = Router();
 router.use(requireAuth);
 
 router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
-  const { message, history, model } = req.body as {
+  const {
+    message,
+    history,
+    model,
+    tone: bodyTone,
+    genre: bodyGenre,
+    language: bodyLanguage,
+  } = req.body as {
     message: string;
     history: Array<{ role: "user" | "assistant"; content: string }>;
     model?: AllowedModel;
+    tone?: string;
+    genre?: string;
+    language?: string;
   };
 
   const searchQuery = message.trim().slice(0, 500);
@@ -110,10 +120,10 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
     detailed: "detailed and thorough — include more verses, bridges, and a full style description",
   };
 
-  const tone = userPrefs?.defaultTone ?? "neutral";
-  const genre = userPrefs?.defaultGenre ?? "hip-hop";
+  const tone = bodyTone ?? userPrefs?.defaultTone ?? "neutral";
+  const genre = bodyGenre ?? userPrefs?.defaultGenre ?? "hip-hop";
   const length = userPrefs?.responseLength ?? "medium";
-  const language = userPrefs?.language ?? "English";
+  const language = bodyLanguage ?? userPrefs?.language ?? "English";
 
   const userPrefsContext = `
 USER PREFERENCES (apply as defaults unless the user's request specifies otherwise):
@@ -245,10 +255,8 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
 
     if (output.lyrics) {
       const songContext = [
-        userPrefs?.defaultGenre ? `Genre: ${userPrefs.defaultGenre}` : null,
-        userPrefs?.defaultTone
-          ? `Tone: ${toneLabel[userPrefs.defaultTone] ?? userPrefs.defaultTone}`
-          : null,
+        genre ? `Genre: ${genre}` : null,
+        tone ? `Tone: ${toneLabel[tone] ?? tone}` : null,
         output.styleDescription ? `Style: ${output.styleDescription.slice(0, 300)}` : null,
       ]
         .filter(Boolean)

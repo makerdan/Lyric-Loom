@@ -112,6 +112,12 @@ export interface ChatRequest {
   history: ChatMessage[];
   /** Optional OpenAI model ID to use for this request. Falls back to the server default when omitted. */
   model?: string;
+  /** Preferred tone from user settings (e.g. neutral, poetic, playful, serious). */
+  tone?: string;
+  /** Preferred genre from user settings (e.g. hip-hop, pop, rock). */
+  genre?: string;
+  /** Preferred language/dialect from user settings (e.g. English, Spanish). */
+  language?: string;
 }
 
 export interface DebugTerm {

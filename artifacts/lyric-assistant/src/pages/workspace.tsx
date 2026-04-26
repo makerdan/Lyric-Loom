@@ -23,7 +23,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -62,15 +61,15 @@ import { useQueryClient } from "@tanstack/react-query";
 import { FolderTree } from "@/components/workspace/FolderTree";
 import { SongCardFull } from "@/components/workspace/SongCardFull";
 import { FolderDialog, type FolderDialogValues } from "@/components/workspace/FolderDialog";
-import { SmartFolderDialog, type SmartFolderValues } from "@/components/workspace/SmartFolderDialog";
+import {
+  SmartFolderDialog,
+  type SmartFolderValues,
+} from "@/components/workspace/SmartFolderDialog";
 import { MoveSongDialog } from "@/components/workspace/MoveSongDialog";
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                              */
 /* ------------------------------------------------------------------ */
-
-const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
-const AUTO_SAVE_KEY = "lyric-loom-autosave";
 
 type SongFormFields = {
   songTitle: string;
@@ -87,21 +86,6 @@ const EMPTY_FORM: SongFormFields = {
   lyrics: "",
   notes: "",
 };
-
-function hasUnsavedStudioContent(): boolean {
-  try {
-    const raw = localStorage.getItem(AUTO_SAVE_KEY);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw) as { outputs?: Record<string, string>; notes?: string };
-    const outputsHaveContent =
-      parsed.outputs &&
-      Object.values(parsed.outputs).some((v) => typeof v === "string" && v.trim().length > 0);
-    const notesHaveContent = typeof parsed.notes === "string" && parsed.notes.trim().length > 0;
-    return !!(outputsHaveContent || notesHaveContent);
-  } catch {
-    return false;
-  }
-}
 
 /* ------------------------------------------------------------------ */
 /* New Song Panel (inline form)                                         */
@@ -139,9 +123,24 @@ function NewSongPanel({ onDone }: { onDone: () => void }) {
       <div className="space-y-3">
         {(
           [
-            { key: "songTitle", label: "Song Title Options", ph: "Title option 1\nTitle option 2…", rows: 3 },
-            { key: "keywordStyles", label: "Keyword Styles (Suno)", ph: "lo-fi, hip-hop, chill…", rows: 2 },
-            { key: "styleDescription", label: "Style Description", ph: "A slow-burning lo-fi track…", rows: 2 },
+            {
+              key: "songTitle",
+              label: "Song Title Options",
+              ph: "Title option 1\nTitle option 2…",
+              rows: 3,
+            },
+            {
+              key: "keywordStyles",
+              label: "Style (Keywords)",
+              ph: "lo-fi, hip-hop, chill…",
+              rows: 2,
+            },
+            {
+              key: "styleDescription",
+              label: "Style (Description)",
+              ph: "A slow-burning lo-fi track…",
+              rows: 2,
+            },
             { key: "lyrics", label: "Lyrics", ph: "[Verse 1]\n…\n\n[Chorus]\n…", rows: 6 },
             { key: "notes", label: "Notes", ph: "Tempo ideas, references…", rows: 2 },
           ] as const
@@ -232,10 +231,7 @@ export function WorkspacePage() {
   /* Derived lists */
   const activeSongs = useMemo(() => allSongs.filter((s) => !s.isDeleted), [allSongs]);
   const trashedSongs = useMemo(() => allSongs.filter((s) => s.isDeleted), [allSongs]);
-  const unfiledSongs = useMemo(
-    () => activeSongs.filter((s) => s.folderId === null),
-    [activeSongs],
-  );
+  const unfiledSongs = useMemo(() => activeSongs.filter((s) => s.folderId === null), [activeSongs]);
 
   /* Search / sort */
   const [searchQuery, setSearchQuery] = useState("");
@@ -311,7 +307,14 @@ export function WorkspacePage() {
   /* ---- Folder operations ---- */
   const handleCreateFolder = (values: FolderDialogValues) => {
     createFolderMutation.mutate(
-      { data: { name: values.name, color: values.color, icon: values.icon, sortOrder: values.sortOrder } },
+      {
+        data: {
+          name: values.name,
+          color: values.color,
+          icon: values.icon,
+          sortOrder: values.sortOrder,
+        },
+      },
       {
         onSuccess: () => {
           toast({ title: "Folder created" });
@@ -319,7 +322,11 @@ export function WorkspacePage() {
           invalidateAll();
         },
         onError: (err) => {
-          toast({ title: "Failed to create folder", description: err.message, variant: "destructive" });
+          toast({
+            title: "Failed to create folder",
+            description: err.message,
+            variant: "destructive",
+          });
         },
       },
     );
@@ -328,7 +335,15 @@ export function WorkspacePage() {
   const handleEditFolder = (values: FolderDialogValues) => {
     if (!folderDialog.folder) return;
     updateFolderMutation.mutate(
-      { id: folderDialog.folder.id, data: { name: values.name, color: values.color, icon: values.icon, sortOrder: values.sortOrder } },
+      {
+        id: folderDialog.folder.id,
+        data: {
+          name: values.name,
+          color: values.color,
+          icon: values.icon,
+          sortOrder: values.sortOrder,
+        },
+      },
       {
         onSuccess: () => {
           toast({ title: "Folder updated" });
@@ -336,7 +351,11 @@ export function WorkspacePage() {
           invalidateAll();
         },
         onError: (err) => {
-          toast({ title: "Failed to update folder", description: err.message, variant: "destructive" });
+          toast({
+            title: "Failed to update folder",
+            description: err.message,
+            variant: "destructive",
+          });
         },
       },
     );
@@ -344,7 +363,15 @@ export function WorkspacePage() {
 
   const handleCreateSmartFolder = (values: SmartFolderValues) => {
     createFolderMutation.mutate(
-      { data: { name: values.name, color: values.color, icon: values.icon, isSmart: true, smartFilter: values.smartFilter as Record<string, unknown> } },
+      {
+        data: {
+          name: values.name,
+          color: values.color,
+          icon: values.icon,
+          isSmart: true,
+          smartFilter: values.smartFilter as Record<string, unknown>,
+        },
+      },
       {
         onSuccess: () => {
           toast({ title: "Smart folder created" });
@@ -352,7 +379,11 @@ export function WorkspacePage() {
           invalidateAll();
         },
         onError: (err) => {
-          toast({ title: "Failed to create smart folder", description: err.message, variant: "destructive" });
+          toast({
+            title: "Failed to create smart folder",
+            description: err.message,
+            variant: "destructive",
+          });
         },
       },
     );
@@ -369,7 +400,11 @@ export function WorkspacePage() {
           invalidateAll();
         },
         onError: (err) => {
-          toast({ title: "Failed to delete folder", description: err.message, variant: "destructive" });
+          toast({
+            title: "Failed to delete folder",
+            description: err.message,
+            variant: "destructive",
+          });
         },
       },
     );
@@ -390,7 +425,11 @@ export function WorkspacePage() {
           invalidateAll();
         },
         onError: (err) => {
-          toast({ title: "Failed to move folder", description: err.message, variant: "destructive" });
+          toast({
+            title: "Failed to move folder",
+            description: err.message,
+            variant: "destructive",
+          });
         },
       },
     );
@@ -479,12 +518,7 @@ export function WorkspacePage() {
   return (
     <div className="flex flex-col h-full overflow-y-auto p-8 pb-[50vh] bg-background">
       {/* Accessibility live region */}
-      <div
-        id="workspace-live-region"
-        role="status"
-        aria-live="polite"
-        className="sr-only"
-      />
+      <div id="workspace-live-region" role="status" aria-live="polite" className="sr-only" />
 
       <div className="max-w-3xl mx-auto w-full space-y-6">
         {/* ---- Header ---- */}
@@ -520,9 +554,7 @@ export function WorkspacePage() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  onClick={() => setFolderDialog({ open: true, mode: "create" })}
-                >
+                <DropdownMenuItem onClick={() => setFolderDialog({ open: true, mode: "create" })}>
                   <FolderPlus className="w-4 h-4 mr-2" />
                   New Folder
                 </DropdownMenuItem>
@@ -588,9 +620,7 @@ export function WorkspacePage() {
         {/* ---- Selection Bar ---- */}
         {selectMode && (
           <div className="flex items-center gap-3 px-3 py-2 rounded-lg bg-primary/10 border border-primary/20">
-            <span className="text-sm font-medium text-primary">
-              {selectedSongs.size} selected
-            </span>
+            <span className="text-sm font-medium text-primary">{selectedSongs.size} selected</span>
             <Button
               variant="ghost"
               size="sm"
@@ -659,9 +689,7 @@ export function WorkspacePage() {
                     folders={folders}
                     songs={activeSongs}
                     renderSong={renderSong}
-                    onFolderEdit={(folder) =>
-                      setFolderDialog({ open: true, mode: "edit", folder })
-                    }
+                    onFolderEdit={(folder) => setFolderDialog({ open: true, mode: "edit", folder })}
                     onFolderDelete={(folder) => setDeleteFolderTarget(folder)}
                     onFolderMove={handleFolderMove}
                     onFolderExport={handleFolderExport}
@@ -674,15 +702,16 @@ export function WorkspacePage() {
                 </div>
               </section>
             ) : (
-              !showNewForm && allSongs.length === 0 && (
+              !showNewForm &&
+              allSongs.length === 0 && (
                 <div className="flex flex-col items-center justify-center py-24 text-center space-y-4">
                   <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
                     <Music2 className="w-8 h-8 text-primary" />
                   </div>
                   <h2 className="text-xl font-semibold">No saved songs yet</h2>
                   <p className="text-muted-foreground max-w-sm text-sm">
-                    Click <strong>New Song</strong> to add one manually, or save a session from
-                    the Studio.
+                    Click <strong>New Song</strong> to add one manually, or save a session from the
+                    Studio.
                   </p>
                 </div>
               )
@@ -801,9 +830,8 @@ export function WorkspacePage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete folder?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will delete the folder{" "}
-              <strong>&ldquo;{deleteFolderTarget?.name}&rdquo;</strong>. Songs inside will
-              become unfiled. This cannot be undone.
+              This will delete the folder <strong>&ldquo;{deleteFolderTarget?.name}&rdquo;</strong>.
+              Songs inside will become unfiled. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

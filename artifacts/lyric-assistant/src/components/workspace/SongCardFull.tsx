@@ -550,10 +550,10 @@ export function SongCardFull({
             <div className="space-y-4 text-sm">
               {song.songTitle && <ReadField label="Song Title Options" value={song.songTitle} />}
               {song.keywordStyles && (
-                <ReadField label="Keyword Styles (Suno)" value={song.keywordStyles} />
+                <ReadField label="Style (Keywords)" value={song.keywordStyles} />
               )}
               {song.styleDescription && (
-                <ReadField label="Style Description (Prose)" value={song.styleDescription} />
+                <ReadField label="Style (Description)" value={song.styleDescription} />
               )}
               {song.lyrics && <ReadField label="Lyrics" value={song.lyrics} />}
               {song.notes && <ReadField label="Notes" value={song.notes} />}
