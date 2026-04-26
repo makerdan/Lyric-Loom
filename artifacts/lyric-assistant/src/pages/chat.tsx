@@ -272,6 +272,12 @@ function DebugTermsPanel({
       .filter(Boolean),
   );
   const usedCount = debugTerms.filter((t) => usedSet.has(t.keyword.toLowerCase())).length;
+  const unusedCount = debugTerms.length - usedCount;
+  const filterCounts: Record<"all" | "matched" | "unmatched", number> = {
+    all: debugTerms.length,
+    matched: usedCount,
+    unmatched: unusedCount,
+  };
 
   const handleAppend = (term: DebugTerm) => {
     onAppendKeyword(term.keyword);
@@ -341,10 +347,15 @@ function DebugTermsPanel({
                   className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider border transition-colors ${
                     filter === f
                       ? "bg-white/10 border-white/20 text-foreground"
-                      : "border-transparent text-muted-foreground/40 hover:text-muted-foreground/70"
+                      : filterCounts[f] === 0
+                        ? "border-transparent text-muted-foreground/20 cursor-default"
+                        : "border-transparent text-muted-foreground/40 hover:text-muted-foreground/70"
                   }`}
                 >
-                  {f}
+                  {f}{" "}
+                  <span className={filter === f ? "opacity-60" : "opacity-50"}>
+                    {filterCounts[f]}
+                  </span>
                 </button>
               ))}
             </div>
