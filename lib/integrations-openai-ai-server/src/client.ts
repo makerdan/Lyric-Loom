@@ -23,6 +23,6 @@ export function createMoonshotClient(): OpenAI {
   }
   return new OpenAI({
     apiKey: process.env.MOONSHOT_API_KEY,
-    baseURL: "https://api.moonshot.cn/v1",
+    baseURL: "https://api.moonshot.ai/v1",
   });
 }

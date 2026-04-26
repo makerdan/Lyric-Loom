@@ -121,7 +121,7 @@ export const ChatRequestModel = {
   "o3-mini": "o3-mini",
   "o4-mini": "o4-mini",
   "kimi-k2": "kimi-k2",
-  "kimi-k2.5": "kimi-k2.5",
+  "kimi-k25": "kimi-k2.5",
 } as const;
 
 export interface ChatRequest {

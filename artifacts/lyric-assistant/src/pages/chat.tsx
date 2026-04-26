@@ -93,14 +93,13 @@ const MODEL_GROUPS = [
   },
   {
     label: "Moonshot",
-    models: ["kimi-k2", "kimi-k2.5"],
+    models: ["kimi-k2.5"],
   },
 ] as const;
 
 type OpenAIModel = (typeof MODEL_GROUPS)[number]["models"][number];
 
 const MODEL_LABELS: Partial<Record<OpenAIModel, string>> = {
-  "kimi-k2": "Kimi-K2",
   "kimi-k2.5": "Kimi-K2.5",
 };
 
