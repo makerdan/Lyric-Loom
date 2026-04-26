@@ -27,6 +27,7 @@ export const userSettings = pgTable(
     defaultGenre: text("default_genre").notNull().default("hip-hop"),
     responseLength: text("response_length").notNull().default("medium"),
     language: text("language").notNull().default("English"),
+    emojiInLyrics: text("emoji_in_lyrics").notNull().default("off"),
 
     // Studio Session Behavior
     autoSave: boolean("auto_save").notNull().default(false),

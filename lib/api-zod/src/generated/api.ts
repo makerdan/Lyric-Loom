@@ -193,11 +193,26 @@ export const SendChatMessageBody = zod.object({
     }),
   ),
   model: zod
-    .string()
+    .enum([
+      "gpt-4o",
+      "gpt-4o-mini",
+      "gpt-4-turbo",
+      "o1",
+      "o1-mini",
+      "o3-mini",
+      "o4-mini",
+      "kimi-k2",
+    ])
     .optional()
     .describe(
       "Optional OpenAI model ID to use for this request. Falls back to the server default when omitted.",
     ),
+  tone: zod.string().optional().describe("Override the user's default tone for this request."),
+  genre: zod.string().optional().describe("Override the user's default genre for this request."),
+  language: zod
+    .string()
+    .optional()
+    .describe("Override the user's default language for this request."),
 });
 
 export const SendChatMessageResponse = zod.object({
@@ -275,12 +290,16 @@ export const GetSettingsResponse = zod.object({
   reduceMotion: zod.boolean(),
   highContrast: zod.boolean(),
   dyslexiaFont: zod.boolean(),
+  emojiInLyrics: zod.enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"]),
 });
 
 /**
  * @summary Update current user settings
  */
 export const UpdateSettingsBody = zod.object({
+  emojiInLyrics: zod
+    .enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"])
+    .optional(),
   displayName: zod.string().nullish(),
   emailNotifications: zod.boolean().optional(),
   profileImage: zod.string().nullish(),
@@ -391,6 +410,7 @@ export const UpdateSettingsResponse = zod.object({
   reduceMotion: zod.boolean(),
   highContrast: zod.boolean(),
   dyslexiaFont: zod.boolean(),
+  emojiInLyrics: zod.enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"]),
 });
 
 /**

@@ -12,6 +12,7 @@ import type {
   UpdateSettingsRequest,
   UpdateSettingsRequestColorAccent,
   UpdateSettingsRequestTheme,
+  UpdateSettingsRequestEmojiInLyrics,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -284,6 +285,7 @@ export function SettingsPage() {
   const [langSelect, setLangSelect] = useState("English");
   const [customLang, setCustomLang] = useState("");
   const [responseLength, setResponseLength] = useState<UserSettingsResponseLength>("medium");
+  const [emojiInLyrics, setEmojiInLyrics] = useState<UpdateSettingsRequestEmojiInLyrics>("off");
 
   /* Studio Session Behavior */
   const [autoSave, setAutoSave] = useState(false);
@@ -353,6 +355,7 @@ export function SettingsPage() {
       setCustomLang(settings.language);
     }
 
+    setEmojiInLyrics((settings.emojiInLyrics ?? "off") as UpdateSettingsRequestEmojiInLyrics);
     setAutoSave(settings.autoSave);
     setShowWordCount(settings.showWordCount);
     setLineNumbers(settings.lineNumbers);
@@ -387,6 +390,7 @@ export function SettingsPage() {
     ],
     responseLength,
     language: langSelect === "__custom__" ? customLang : langSelect,
+    emojiInLyrics,
     autoSave,
     showWordCount,
     lineNumbers,
@@ -857,6 +861,30 @@ export function SettingsPage() {
                       <SelectItem value="short">Short</SelectItem>
                       <SelectItem value="medium">Medium</SelectItem>
                       <SelectItem value="detailed">Detailed</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </SettingRow>
+
+                <SettingRow
+                  label="Emoji in generated lyrics"
+                  description="Where the AI may include emoji or symbols."
+                >
+                  <Select
+                    value={emojiInLyrics}
+                    onValueChange={(v) => {
+                      setEmojiInLyrics(v as UpdateSettingsRequestEmojiInLyrics);
+                      markDirty();
+                    }}
+                  >
+                    <SelectTrigger className="w-48 bg-background">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="off">Off</SelectItem>
+                      <SelectItem value="title-only">Song title only</SelectItem>
+                      <SelectItem value="headers-only">Section headers only</SelectItem>
+                      <SelectItem value="title-and-headers">Title &amp; section headers</SelectItem>
+                      <SelectItem value="anywhere">Anywhere</SelectItem>
                     </SelectContent>
                   </Select>
                 </SettingRow>

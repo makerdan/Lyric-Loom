@@ -148,6 +148,18 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
 
   const length = userPrefs?.responseLength ?? "medium";
   const language = bodyLanguage ?? userPrefs?.language ?? "English";
+  const emojiInLyrics = userPrefs?.emojiInLyrics ?? "off";
+
+  const emojiInstruction: Record<string, string> = {
+    off: "Do not use any emoji or special symbols anywhere in the output.",
+    "title-only": "You may include emoji only in the song title. Do not use emoji anywhere else.",
+    "headers-only":
+      "You may include emoji only inside section labels (e.g. [Chorus 🎵]). Do not use emoji in the title or in the lyric body.",
+    "title-and-headers":
+      "You may include emoji in the song title and inside section labels. Do not use emoji in the lyric body.",
+    anywhere:
+      "You may freely include emoji and symbols throughout the lyrics, title, and section labels.",
+  };
 
   const userPrefsContext = `
 USER PREFERENCES (apply as defaults unless the user's request specifies otherwise):
@@ -155,6 +167,7 @@ USER PREFERENCES (apply as defaults unless the user's request specifies otherwis
 - Genre: ${genreDisplay}
 - Response length: ${lengthLabel[length] ?? length}
 - Language/Dialect: Write lyrics in ${language}
+- Emoji usage: ${emojiInstruction[emojiInLyrics] ?? emojiInstruction["off"]}
 `;
 
   const systemPrompt = `You are an AI music creation specialist with expert-level knowledge in lyric writing, musical composition, and songwriting. Your purpose is to assist users in all aspects of creating original music, including generating and refining original song lyrics, developing original musical compositions, and providing guidance throughout the creative process. When discussing composition elements, prioritize descriptive language over technical notation to ensure clarity and accessibility.

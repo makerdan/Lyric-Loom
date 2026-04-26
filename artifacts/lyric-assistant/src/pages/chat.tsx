@@ -5,7 +5,12 @@ import {
   useUpdateSong,
   getListSongsQueryKey,
 } from "@workspace/api-client-react";
-import type { ChatMessage, ChatResponse, DebugTerm } from "@workspace/api-client-react";
+import type {
+  ChatMessage,
+  ChatResponse,
+  ChatRequestModel,
+  DebugTerm,
+} from "@workspace/api-client-react";
 import {
   Send,
   Loader2,
@@ -20,7 +25,6 @@ import {
   Save,
   BookmarkPlus,
   Plus,
-  SmilePlus,
 } from "lucide-react";
 import { EmojiSymbolPicker } from "@/components/EmojiSymbolPicker";
 import { Button } from "@/components/ui/button";
@@ -126,7 +130,7 @@ function getWordSyllableCount(text: string): { words: number; syllables: number 
 }
 
 function insertAtCursor(
-  ref: React.RefObject<HTMLTextAreaElement | HTMLInputElement>,
+  ref: React.RefObject<HTMLTextAreaElement | HTMLInputElement | null>,
   char: string,
   onChange: (val: string) => void,
 ) {
@@ -156,7 +160,7 @@ function LineNumberedTextarea({
   className?: string;
   spellCheck?: boolean;
   testId?: string;
-  textareaRef?: React.RefObject<HTMLTextAreaElement>;
+  textareaRef?: React.RefObject<HTMLTextAreaElement | null>;
 }) {
   const lines = value.split("\n");
   const lineCount = Math.max(lines.length, 1);
@@ -220,7 +224,7 @@ function OutputBox({
   textareaClassName?: string;
   disabled?: boolean;
   maxChars?: number;
-  textareaRef?: React.RefObject<HTMLTextAreaElement>;
+  textareaRef?: React.RefObject<HTMLTextAreaElement | null>;
   onOverLimitCopy?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
@@ -562,10 +566,8 @@ function TitleOptionsBox({
     const idx = lastFocusedIndex.current;
     const el = idx !== null ? (inputRefsMap.current.get(idx) ?? null) : null;
     if (el !== null && idx !== null) {
-      insertAtCursor(
-        { current: el } as React.RefObject<HTMLInputElement>,
-        char,
-        (val) => onEdit(idx, val),
+      insertAtCursor({ current: el } as React.RefObject<HTMLInputElement>, char, (val) =>
+        onEdit(idx, val),
       );
     }
   };
@@ -625,7 +627,9 @@ function TitleOptionsBox({
                 }`}
               />
               <input
-                ref={(el) => { inputRefsMap.current.set(i, el); }}
+                ref={(el) => {
+                  inputRefsMap.current.set(i, el);
+                }}
                 type="text"
                 value={title}
                 onChange={(e) => {
@@ -653,7 +657,9 @@ function TitleOptionsBox({
 export function ChatPage() {
   const prefs = useUserPreferences();
   const [input, setInput] = useState("");
-  const [selectedModel, setSelectedModel] = useState<string>(DEFAULT_MODEL);
+  const [selectedModel, setSelectedModel] = useState<ChatRequestModel>(
+    DEFAULT_MODEL as ChatRequestModel,
+  );
   const [interactions, setInteractions] = useState<Interaction[]>([]);
   const [outputs, setOutputs] = useState<OutputFields>(() => {
     const loaded = peekStudioLoad();
@@ -1051,7 +1057,10 @@ export function ChatPage() {
               )}
             </div>
           )}
-          <Select value={selectedModel} onValueChange={setSelectedModel}>
+          <Select
+            value={selectedModel}
+            onValueChange={(v) => setSelectedModel(v as ChatRequestModel)}
+          >
             <SelectTrigger className="h-8 text-xs w-[110px] !border-border font-mono">
               <SelectValue />
             </SelectTrigger>

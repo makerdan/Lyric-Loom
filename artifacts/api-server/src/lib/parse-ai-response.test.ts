@@ -3,7 +3,8 @@ import { parseAiResponse, AiParseError } from "./parse-ai-response";
 
 const validOutput = {
   songTitle: "Neon Rain",
-  lyrics: "[Verse 1]\nWalking through the neon rain",
+  lyrics:
+    "[Verse 1]\nWalking through the neon rain\nElectric lights reflect on wet cobblestones\nA city breathing smoke and synth\nEcho chambers carved from chrome and bone\n\n[Pre-Chorus]\nThe signal fades but never dies\nPulsing underneath the midnight skies\n\n[Chorus]\nNeon rain, wash it all away\nCircuit hearts that learned to pray\nNeon rain, flood the empty street\nWhere the lost and lonely meet\n\n[Verse 2]\nShadows flicker on the overpass\nA ghost in static, moving through the glass",
   keywordStyles: "synthwave, dark, electronic, reverb",
   styleDescription: "A dark synthwave track with pulsing synths and reverb.",
   alternativeTitles: [
@@ -39,7 +40,8 @@ describe("parseAiResponse", () => {
     it("handles multi-line lyrics", () => {
       const input = {
         ...validOutput,
-        lyrics: "[Verse 1]\nLine one\nLine two\n\n[Chorus]\nChorus line one\nChorus line two",
+        lyrics:
+          "[Verse 1]\nLine one\nLine two\nLine three continues the verse\nLine four builds momentum\nLine five wraps the verse\n\n[Chorus]\nChorus line one soaring high\nChorus line two reaching the sky\nChorus line three holds the feeling\nChorus line four keeps you believing\n\n[Verse 2]\nLine one of the second verse now\nLine two exploring deeper somehow\nLine three and the melody flows\nLine four as the emotion grows\nLine five brings it back around",
       };
       const result = parseAiResponse(JSON.stringify(input));
       expect(result.lyrics).toContain("[Chorus]");

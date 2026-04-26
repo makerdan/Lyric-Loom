@@ -13,6 +13,7 @@ type UserPreferences = Pick<
   | "defaultGenre"
   | "responseLength"
   | "language"
+  | "emojiInLyrics"
   | "autoSave"
   | "showWordCount"
   | "lineNumbers"
@@ -33,6 +34,7 @@ const defaults: UserPreferences = {
   defaultGenre: ["hip-hop"],
   responseLength: "medium",
   language: "English",
+  emojiInLyrics: "off",
   autoSave: false,
   showWordCount: false,
   lineNumbers: false,
@@ -138,6 +140,7 @@ export function UserPreferencesProvider({ children }: { children: React.ReactNod
         defaultGenre: settings.defaultGenre,
         responseLength: settings.responseLength,
         language: settings.language,
+        emojiInLyrics: settings.emojiInLyrics,
         autoSave: settings.autoSave,
         showWordCount: settings.showWordCount,
         lineNumbers: settings.lineNumbers,

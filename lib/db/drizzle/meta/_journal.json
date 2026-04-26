@@ -8,6 +8,13 @@
       "when": 1777153155668,
       "tag": "0000_tan_sharon_ventura",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1777232227774,
+      "tag": "0001_pale_dreaming_celestial",
+      "breakpoints": true
     }
   ]
 }

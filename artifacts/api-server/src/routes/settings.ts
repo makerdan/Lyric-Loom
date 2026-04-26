@@ -58,6 +58,9 @@ const UpdateSettingsBodySchema = z.object({
   defaultGenre: z.array(z.string().max(100)).min(1).optional(),
   responseLength: z.enum(["short", "medium", "detailed"]).optional(),
   language: z.string().max(200).optional(),
+  emojiInLyrics: z
+    .enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"])
+    .optional(),
   // Studio Session Behavior
   autoSave: z.boolean().optional(),
   showWordCount: z.boolean().optional(),
@@ -93,6 +96,7 @@ function formatSettings(settings: NonNullable<typeof userSettings.$inferSelect>)
     defaultGenre: settings.defaultGenre.split(",").map((g) => g.trim()).filter(Boolean),
     responseLength: settings.responseLength,
     language: settings.language,
+    emojiInLyrics: settings.emojiInLyrics,
     // Studio Session Behavior
     autoSave: settings.autoSave,
     showWordCount: settings.showWordCount,
@@ -133,6 +137,7 @@ router.patch("/settings", validateBody(UpdateSettingsBodySchema), async (req, re
     "compactMode",
     "responseLength",
     "language",
+    "emojiInLyrics",
     "autoSave",
     "showWordCount",
     "lineNumbers",

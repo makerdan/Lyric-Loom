@@ -107,11 +107,33 @@ export interface ChatMessage {
   content: string;
 }
 
+/**
+ * Optional OpenAI model ID to use for this request. Falls back to the server default when omitted.
+ */
+export type ChatRequestModel = (typeof ChatRequestModel)[keyof typeof ChatRequestModel];
+
+export const ChatRequestModel = {
+  "gpt-4o": "gpt-4o",
+  "gpt-4o-mini": "gpt-4o-mini",
+  "gpt-4-turbo": "gpt-4-turbo",
+  o1: "o1",
+  "o1-mini": "o1-mini",
+  "o3-mini": "o3-mini",
+  "o4-mini": "o4-mini",
+  "kimi-k2": "kimi-k2",
+} as const;
+
 export interface ChatRequest {
   message: string;
   history: ChatMessage[];
   /** Optional OpenAI model ID to use for this request. Falls back to the server default when omitted. */
-  model?: string;
+  model?: ChatRequestModel;
+  /** Override the user's default tone for this request. */
+  tone?: string;
+  /** Override the user's default genre for this request. */
+  genre?: string;
+  /** Override the user's default language for this request. */
+  language?: string;
 }
 
 export interface DebugTerm {
@@ -190,6 +212,17 @@ export const UserSettingsResponseLength = {
   detailed: "detailed",
 } as const;
 
+export type UserSettingsEmojiInLyrics =
+  (typeof UserSettingsEmojiInLyrics)[keyof typeof UserSettingsEmojiInLyrics];
+
+export const UserSettingsEmojiInLyrics = {
+  off: "off",
+  "title-only": "title-only",
+  "headers-only": "headers-only",
+  "title-and-headers": "title-and-headers",
+  anywhere: "anywhere",
+} as const;
+
 export interface UserSettings {
   userId: string;
   /** @nullable */
@@ -216,6 +249,7 @@ export interface UserSettings {
   reduceMotion: boolean;
   highContrast: boolean;
   dyslexiaFont: boolean;
+  emojiInLyrics: UserSettingsEmojiInLyrics;
 }
 
 export interface SavedSong {
@@ -338,6 +372,17 @@ export interface TrashResponse {
   songs: SavedSong[];
 }
 
+export type UpdateSettingsRequestEmojiInLyrics =
+  (typeof UpdateSettingsRequestEmojiInLyrics)[keyof typeof UpdateSettingsRequestEmojiInLyrics];
+
+export const UpdateSettingsRequestEmojiInLyrics = {
+  off: "off",
+  "title-only": "title-only",
+  "headers-only": "headers-only",
+  "title-and-headers": "title-and-headers",
+  anywhere: "anywhere",
+} as const;
+
 export type UpdateSettingsRequestFontSize =
   (typeof UpdateSettingsRequestFontSize)[keyof typeof UpdateSettingsRequestFontSize];
 
@@ -399,6 +444,7 @@ export const UpdateSettingsRequestResponseLength = {
 } as const;
 
 export interface UpdateSettingsRequest {
+  emojiInLyrics?: UpdateSettingsRequestEmojiInLyrics;
   /** @nullable */
   displayName?: string | null;
   emailNotifications?: boolean;

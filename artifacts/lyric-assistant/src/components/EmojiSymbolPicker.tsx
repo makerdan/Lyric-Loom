@@ -51,7 +51,11 @@ export function EmojiSymbolPicker({
           <SmilePlus className="h-3.5 w-3.5" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[288px] p-2" align="end" onOpenAutoFocus={(e) => e.preventDefault()}>
+      <PopoverContent
+        className="w-[288px] p-2"
+        align="end"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
         <Tabs defaultValue="emoji">
           <TabsList className="grid w-full grid-cols-2 h-7 mb-2">
             <TabsTrigger value="emoji" className="text-xs h-6">
