@@ -33,6 +33,7 @@ const DEFAULT_SIZE = { w: 520, h: 600 };
 
 const SECTIONS = [
   { id: "studio", label: "Studio Session" },
+  { id: "mysongs", label: "My Songs" },
   { id: "knowledge", label: "Knowledge Base" },
   { id: "terms", label: "Music Terms" },
   { id: "settings", label: "Settings" },
@@ -46,7 +47,8 @@ function GuideContent({ activeSection }: { activeSection: string }) {
           <h3 className="text-base font-semibold text-foreground mb-2">Studio Session</h3>
           <p className="text-sm text-muted-foreground leading-relaxed">
             The Studio is your main workspace for generating Suno-ready song packages. Describe what
-            you want and the AI builds everything you need.
+            you want and the AI builds everything you need. Use the collapse button on the left edge
+            of the sidebar to hide the navigation and give Studio more screen space.
           </p>
         </div>
         <div>
@@ -66,28 +68,83 @@ function GuideContent({ activeSection }: { activeSection: string }) {
           </ol>
         </div>
         <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Choosing a model</h4>
+          <p className="text-sm text-muted-foreground">
+            Use the model selector dropdown in the Studio toolbar to pick which AI model generates
+            your response. Your default model is set in{" "}
+            <span className="text-foreground font-medium">Settings → AI</span>. Each response in
+            the chat history shows a small label indicating which model produced it.
+          </p>
+        </div>
+        <div>
           <h4 className="text-sm font-semibold text-foreground mb-2">The four output fields</h4>
           <ul className="space-y-3 text-sm text-muted-foreground">
             <li>
               <span className="text-foreground font-medium">Song Title</span> — A creative, fitting
-              name for the song.
+              name for the song. Click the copy-title button to copy just the title.
             </li>
             <li>
-              <span className="text-foreground font-medium">Keyword Styles</span> — Comma-separated
+              <span className="text-foreground font-medium">Style Keywords</span> — Comma-separated
               style tags you paste into Suno&apos;s Style field (e.g. &quot;indie rock, dreamy,
-              reverb, female vocals&quot;). Limited to 1000 characters (all character types count).
+              reverb, female vocals&quot;). Limited to{" "}
+              <span className="text-foreground font-medium">1,000 characters</span> — a warning
+              appears as you approach the limit and the field truncates at the cap.
             </li>
             <li>
               <span className="text-foreground font-medium">Lyrics</span> — Full lyrics using Suno
-              section tags like [Verse], [Chorus], [Bridge].
+              section tags like [Verse], [Chorus], [Bridge]. When you copy lyrics that exceed{" "}
+              <span className="text-foreground font-medium">5,000 characters</span> a warning is
+              shown. If generated lyrics are shorter than{" "}
+              <span className="text-foreground font-medium">300 characters</span> a notice prompts
+              you to regenerate.
             </li>
             <li>
-              <span className="text-foreground font-medium">Style Description</span> — A 1-3
+              <span className="text-foreground font-medium">Style Description</span> — A 1–3
               sentence prose description of musical mood, instruments, and production — paste this
-              into Suno&apos;s description box. Limited to 1000 characters (all character types
-              count).
+              into Suno&apos;s description box. Limited to{" "}
+              <span className="text-foreground font-medium">1,000 characters</span> with the same
+              truncation warning as Style Keywords.
             </li>
           </ul>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Cliché filter</h4>
+          <p className="text-sm text-muted-foreground">
+            After lyrics are generated, the cliché filter automatically scans for overused phrases
+            and replaces them with fresher alternatives. This runs in the background — no action
+            needed. You can turn the filter off in{" "}
+            <span className="text-foreground font-medium">Settings → Studio</span>.
+          </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Emoji &amp; symbol picker</h4>
+          <p className="text-sm text-muted-foreground">
+            Click the emoji button in any output field toolbar to open the picker and insert
+            characters at the cursor. You can also enable{" "}
+            <span className="text-foreground font-medium">AI emoji placement</span> in{" "}
+            <span className="text-foreground font-medium">Settings → AI</span> — when on, the AI
+            automatically adds expressive emoji to generated lyrics.
+          </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Terms Debug Panel</h4>
+          <p className="text-sm text-muted-foreground">
+            Open the Debug Panel from the Studio toolbar to see which Music Terms the AI matched
+            for your prompt. Each matched term appears as a chip — click a chip to add or remove it
+            from Style Keywords. Use the{" "}
+            <span className="text-foreground font-medium">Matched</span> /{" "}
+            <span className="text-foreground font-medium">Unmatched</span> filter tabs (with chip
+            counts) to browse all terms the AI considered.
+          </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Clear All &amp; session history</h4>
+          <p className="text-sm text-muted-foreground">
+            The <span className="text-foreground font-medium">Clear All</span> button resets the
+            current session — all prompts and responses are removed. Session history is kept
+            on-screen while the page is open and used as context for follow-up requests; describe
+            what to change and the AI will refine the previous result.
+          </p>
         </div>
         <div>
           <h4 className="text-sm font-semibold text-foreground mb-2">Editing and copying</h4>
@@ -103,12 +160,72 @@ function GuideContent({ activeSection }: { activeSection: string }) {
             tempo, and any lyrical themes you want explored.
           </p>
         </div>
+      </div>
+    );
+  }
+
+  if (activeSection === "mysongs") {
+    return (
+      <div className="space-y-5">
         <div>
-          <h4 className="text-sm font-semibold text-foreground mb-2">Session history</h4>
+          <h3 className="text-base font-semibold text-foreground mb-2">My Songs</h3>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            My Songs is your personal library of saved song packages. Every song you save from
+            Studio Session appears here, and you can also create songs manually from scratch.
+          </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Saving from Studio Session</h4>
           <p className="text-sm text-muted-foreground">
-            All your prompts and responses are kept on-screen while the page is open. The AI also
-            uses your previous exchanges as context for follow-up requests — so you can refine
-            results by describing what to change.
+            After generating a result you like, click the{" "}
+            <span className="text-foreground font-medium">Save to My Songs</span> button in the
+            Studio toolbar. The song is saved with its title, style keywords, lyrics, and style
+            description.
+          </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Creating a song manually</h4>
+          <ol className="space-y-2 text-sm text-muted-foreground list-decimal list-inside">
+            <li>
+              Go to <span className="text-foreground font-medium">My Songs</span> in the sidebar
+            </li>
+            <li>
+              Click <span className="text-foreground font-medium">New Song</span>
+            </li>
+            <li>Fill in the title and any fields you want, then save</li>
+          </ol>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Folders</h4>
+          <p className="text-sm text-muted-foreground">
+            Organise your library by creating folders. Drag songs into a folder or assign a folder
+            from the song&apos;s edit view. Folders appear in the left panel of My Songs and can be
+            renamed or deleted at any time.
+          </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Search and filter</h4>
+          <p className="text-sm text-muted-foreground">
+            Use the search bar at the top of My Songs to find a song by title or keyword. Filter
+            the list by folder, date, or other criteria using the filter controls — results update
+            as you type.
+          </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Opening a song in Studio</h4>
+          <p className="text-sm text-muted-foreground">
+            Click a song&apos;s{" "}
+            <span className="text-foreground font-medium">Open in Studio</span> button to load it
+            back into Studio Session. If Studio already has unsaved content, an overwrite warning
+            will appear — confirm to replace the current session with the saved song, or cancel to
+            go back.
+          </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Copy title</h4>
+          <p className="text-sm text-muted-foreground">
+            Each song card has a copy-title button that copies just the song title to your
+            clipboard — handy when entering the title directly in Suno.
           </p>
         </div>
       </div>
@@ -123,7 +240,7 @@ function GuideContent({ activeSection }: { activeSection: string }) {
           <p className="text-sm text-muted-foreground leading-relaxed">
             The Knowledge Base lets you teach the AI about your Suno workflow. Upload guides, style
             references, or any prompting tips — the AI reads these every time it generates a
-            response.
+            response. You must be signed in to access this page.
           </p>
         </div>
         <div>
@@ -150,12 +267,24 @@ function GuideContent({ activeSection }: { activeSection: string }) {
           </p>
         </div>
         <div>
-          <h4 className="text-sm font-semibold text-foreground mb-2">System vs. user documents</h4>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Type column</h4>
+          <p className="text-sm text-muted-foreground">
+            The <span className="text-foreground font-medium">Type</span> column shows the format
+            of each document (e.g. <span className="font-mono text-xs">text/plain</span> for{" "}
+            <span className="font-mono text-xs">.txt</span> files,{" "}
+            <span className="font-mono text-xs">text/markdown</span> for{" "}
+            <span className="font-mono text-xs">.md</span> files). Use it to quickly identify what
+            kind of content a document contains.
+          </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Built-in documents</h4>
           <ul className="space-y-2 text-sm text-muted-foreground">
             <li>
               <span className="text-foreground font-medium">Built-in</span> (shield icon +
               &quot;Built-in&quot; badge) — These are provided by Lyric Loom. They can be toggled
-              but not deleted.
+              but not deleted. The Built-in group is collapsible — click the group header to
+              expand or collapse it.
             </li>
             <li>
               <span className="text-foreground font-medium">Your documents</span> — Files you
@@ -192,6 +321,16 @@ function GuideContent({ activeSection }: { activeSection: string }) {
             Type any genre, mood, instrument, or descriptive word into the search box at the top.
             Results update live as you type — no need to press Enter. The search looks at both the
             keyword and its definition.
+          </p>
+        </div>
+
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Term verification</h4>
+          <p className="text-sm text-muted-foreground">
+            Each term card has a checkmark icon you can click to mark that term as personally
+            verified — useful for flagging keywords you&apos;ve tested and confirmed work well in
+            Suno. Your verifications are tied to your account and visible only to you. Admins can
+            also mark terms as shared-verified, which makes them appear as verified for all users.
           </p>
         </div>
 
@@ -332,6 +471,10 @@ function GuideContent({ activeSection }: { activeSection: string }) {
               <span className="text-foreground font-medium">Definition</span> — What the term means
               in a Suno context, plus usage guidance
             </li>
+            <li>
+              <span className="text-foreground font-medium">Checkmark</span> — Click to mark the
+              term as personally verified; click again to remove your verification
+            </li>
           </ul>
         </div>
 
@@ -354,35 +497,60 @@ function GuideContent({ activeSection }: { activeSection: string }) {
         <div>
           <h3 className="text-base font-semibold text-foreground mb-2">Settings</h3>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            The Settings page lets you customize your Lyric Loom account preferences.
+            The Settings page lets you customize your Lyric Loom experience across several tabs. If
+            you navigate away from Settings with unsaved changes, a prompt will warn you and let you
+            save or discard before leaving.
           </p>
         </div>
         <div>
-          <h4 className="text-sm font-semibold text-foreground mb-2">Account information</h4>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Profile</h4>
           <p className="text-sm text-muted-foreground">
-            Your account is linked to the email you signed up with. You can see your account details
-            and manage your session here.
+            Update your <span className="text-foreground font-medium">display name</span>, upload a{" "}
+            <span className="text-foreground font-medium">profile image</span>, and view the email
+            address linked to your account.
           </p>
         </div>
         <div>
-          <h4 className="text-sm font-semibold text-foreground mb-2">Display name</h4>
-          <ol className="space-y-2 text-sm text-muted-foreground list-decimal list-inside">
-            <li>
-              Go to <span className="text-foreground font-medium">Settings</span> via the user menu
-              at the bottom of the sidebar
-            </li>
-            <li>Enter a new display name in the text field</li>
-            <li>
-              Click <span className="text-foreground font-medium">Save</span> — your name updates
-              immediately in the sidebar
-            </li>
-          </ol>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Appearance</h4>
+          <p className="text-sm text-muted-foreground">
+            Choose your preferred <span className="text-foreground font-medium">theme</span> (light,
+            dark, or system) and pick an{" "}
+            <span className="text-foreground font-medium">accent color</span> used throughout the
+            interface.
+          </p>
         </div>
         <div>
-          <h4 className="text-sm font-semibold text-foreground mb-2">Email notifications</h4>
+          <h4 className="text-sm font-semibold text-foreground mb-2">AI</h4>
           <p className="text-sm text-muted-foreground">
-            Toggle whether you&apos;d like to receive email updates from Lyric Loom. This can be
-            changed at any time.
+            Set your <span className="text-foreground font-medium">default AI model</span> — this is
+            the model pre-selected in Studio Session each time you start a new session. Toggle{" "}
+            <span className="text-foreground font-medium">AI emoji placement</span> to have the AI
+            automatically add expressive emoji to generated lyrics.
+          </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Studio</h4>
+          <p className="text-sm text-muted-foreground">
+            Configure Studio Session defaults: your preferred{" "}
+            <span className="text-foreground font-medium">genres</span>,{" "}
+            <span className="text-foreground font-medium">tones</span>, and{" "}
+            <span className="text-foreground font-medium">language</span>. You can also toggle the{" "}
+            <span className="text-foreground font-medium">cliché filter</span> on or off from this
+            tab.
+          </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Accessibility</h4>
+          <p className="text-sm text-muted-foreground">
+            Adjust options that affect how you interact with the app, such as motion and contrast
+            preferences.
+          </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Suno</h4>
+          <p className="text-sm text-muted-foreground">
+            Manage Suno-specific preferences, including any settings that tailor how the AI formats
+            output for Suno&apos;s prompt fields.
           </p>
         </div>
         <div>
@@ -689,24 +857,22 @@ export function HelpWindow({ onClose, geometry, onGeometryChange }: HelpWindowPr
                         Ask me anything about Lyric Loom or Suno music concepts.
                       </p>
                       <button
+                        onClick={() => setChatInput("How do I save a song to My Songs?")}
+                        className="text-xs text-left w-full px-3 py-2 rounded-lg border border-border bg-muted/30 hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+                      >
+                        How do I save a song to My Songs?
+                      </button>
+                      <button
+                        onClick={() => setChatInput("How do I change the AI model in Studio?")}
+                        className="text-xs text-left w-full px-3 py-2 rounded-lg border border-border bg-muted/30 hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+                      >
+                        How do I change the AI model in Studio?
+                      </button>
+                      <button
                         onClick={() => setChatInput("How do I upload a Knowledge Base document?")}
                         className="text-xs text-left w-full px-3 py-2 rounded-lg border border-border bg-muted/30 hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
                       >
                         How do I upload a Knowledge Base document?
-                      </button>
-                      <button
-                        onClick={() =>
-                          setChatInput("What are Keyword Styles and how do I use them in Suno?")
-                        }
-                        className="text-xs text-left w-full px-3 py-2 rounded-lg border border-border bg-muted/30 hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-                      >
-                        What are Keyword Styles and how do I use them in Suno?
-                      </button>
-                      <button
-                        onClick={() => setChatInput("How do I import music terms?")}
-                        className="text-xs text-left w-full px-3 py-2 rounded-lg border border-border bg-muted/30 hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-                      >
-                        How do I import music terms?
                       </button>
                     </div>
                   )}
