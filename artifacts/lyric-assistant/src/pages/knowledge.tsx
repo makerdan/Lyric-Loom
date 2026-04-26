@@ -7,8 +7,9 @@ import {
   getGetKnowledgeDocsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useUser } from "@clerk/react";
 import { format } from "date-fns";
-import { Trash2, FileText, Loader2, AlertCircle, ShieldCheck } from "lucide-react";
+import { Trash2, FileText, Loader2, AlertCircle, ShieldCheck, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,13 +30,15 @@ export function KnowledgePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { user, isLoaded } = useUser();
+  const isSignedIn = isLoaded && !!user;
 
   const {
     data: docs,
     isLoading,
     isError,
   } = useGetKnowledgeDocs({
-    query: { queryKey: getGetKnowledgeDocsQueryKey() },
+    query: { queryKey: getGetKnowledgeDocsQueryKey(), enabled: isSignedIn },
   });
   const importMutation = useImportKnowledgeDoc();
   const deleteMutation = useDeleteKnowledgeDoc();
@@ -132,7 +135,7 @@ export function KnowledgePage() {
                   accept=".txt,.md,.text"
                   ref={fileInputRef}
                   onChange={handleFileUpload}
-                  disabled={importMutation.isPending}
+                  disabled={!isSignedIn || importMutation.isPending}
                   className="bg-background cursor-pointer"
                   data-testid="input-upload-doc"
                 />
@@ -149,10 +152,25 @@ export function KnowledgePage() {
         <div className="space-y-4">
           <h2 className="text-xl font-semibold">Documents</h2>
 
-          {isLoading ? (
+          {!isLoaded || (isSignedIn && isLoading) ? (
             <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
               <Loader2 className="w-8 h-8 animate-spin mb-4 text-primary" />
               Loading documents...
+            </div>
+          ) : !isSignedIn ? (
+            <div className="flex flex-col items-center justify-center py-16 text-center border border-dashed border-border rounded-lg bg-card/30 gap-4">
+              <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center border border-primary/20">
+                <LogIn className="w-5 h-5 text-primary" />
+              </div>
+              <div>
+                <h3 className="text-lg font-medium">Sign in to access your Knowledge Base</h3>
+                <p className="text-muted-foreground mt-1 text-sm">
+                  Your documents are private to your account. Please sign in to view or upload them.
+                </p>
+              </div>
+              <Button asChild variant="default" size="sm">
+                <a href="/sign-in">Sign in</a>
+              </Button>
             </div>
           ) : isError ? (
             <div className="flex flex-col items-center justify-center py-12 text-destructive bg-destructive/10 rounded-lg border border-destructive/20">
