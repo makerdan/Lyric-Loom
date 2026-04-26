@@ -217,6 +217,7 @@ export function ChatPage() {
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const togglesRef = useRef<OutputToggles>(toggles);
+  const prevInteractionsLengthRef = useRef(interactions.length);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -226,7 +227,9 @@ export function ChatPage() {
   const sendMessageMutation = useSendChatMessage();
 
   useEffect(() => {
-    if (scrollRef.current) {
+    const prevLength = prevInteractionsLengthRef.current;
+    prevInteractionsLengthRef.current = interactions.length;
+    if (interactions.length > prevLength && scrollRef.current) {
       scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
     }
   }, [interactions]);
