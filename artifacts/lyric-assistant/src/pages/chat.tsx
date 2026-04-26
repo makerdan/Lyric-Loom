@@ -440,6 +440,93 @@ function DebugTermsPanel({
   );
 }
 
+function TitleOptionsBox({
+  titleOptions,
+  selectedIndex,
+  autoUpdate,
+  onToggleAutoUpdate,
+  onSelect,
+  onEdit,
+  onClear,
+}: {
+  titleOptions: string[];
+  selectedIndex: number | null;
+  autoUpdate: boolean;
+  onToggleAutoUpdate: (val: boolean) => void;
+  onSelect: (index: number, title: string) => void;
+  onEdit: (index: number, value: string) => void;
+  onClear: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-border bg-card/50 p-4">
+      <div className="flex items-center justify-between gap-2 min-w-0 border-b border-border pb-2">
+        <label className="text-xs font-mono uppercase tracking-wider text-foreground min-w-0 truncate">
+          Song Title Options
+        </label>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="text-xs text-muted-foreground">Change</span>
+          <Switch
+            checked={autoUpdate}
+            onCheckedChange={onToggleAutoUpdate}
+            aria-label="Auto-update Song Title Options"
+            data-testid="toggle-title"
+          />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6 text-muted-foreground hover:text-foreground"
+            onClick={onClear}
+            aria-label="Clear"
+            data-testid="btn-clear-title"
+          >
+            <X className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      </div>
+
+      {titleOptions.length === 0 ? (
+        <p className="text-[12px] font-mono text-muted-foreground/40 italic py-2 px-1">
+          Titles will appear here after the first generation.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-0.5">
+          {titleOptions.map((title, i) => (
+            <div
+              key={i}
+              onClick={() => onSelect(i, title)}
+              className={`flex items-center gap-2 rounded-md px-2 py-1.5 cursor-pointer transition-colors group ${
+                selectedIndex === i
+                  ? "bg-primary/10 border border-primary/30"
+                  : "border border-transparent hover:bg-muted/50"
+              }`}
+            >
+              <div
+                className={`w-2 h-2 rounded-full shrink-0 transition-colors ${
+                  selectedIndex === i ? "bg-primary" : "bg-muted-foreground/20 group-hover:bg-muted-foreground/40"
+                }`}
+              />
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => {
+                  e.stopPropagation();
+                  onEdit(i, e.target.value);
+                }}
+                onClick={(e) => e.stopPropagation()}
+                onFocus={() => onSelect(i, title)}
+                className={`flex-1 bg-transparent text-sm font-mono border-none outline-none focus:outline-none min-w-0 ${
+                  selectedIndex === i ? "text-foreground" : "text-muted-foreground"
+                }`}
+                data-testid={`title-option-${i}`}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ChatPage() {
   const prefs = useUserPreferences();
   const [input, setInput] = useState("");
@@ -447,8 +534,9 @@ export function ChatPage() {
   const [outputs, setOutputs] = useState<OutputFields>(() => {
     const loaded = peekStudioLoad();
     if (loaded) {
+      const firstTitle = loaded.songTitle.split("\n").filter(Boolean)[0] ?? loaded.songTitle;
       return {
-        songTitle: loaded.songTitle,
+        songTitle: firstTitle,
         keywordStyles: loaded.keywordStyles,
         lyrics: loaded.lyrics,
         styleDescription: loaded.styleDescription,
@@ -459,8 +547,9 @@ export function ChatPage() {
         const saved = localStorage.getItem(AUTO_SAVE_KEY);
         if (saved) {
           const parsed = JSON.parse(saved) as { outputs?: OutputFields };
-          if (parsed.outputs) return parsed.outputs;
-          return parsed as OutputFields;
+          const raw = parsed.outputs ?? (parsed as OutputFields);
+          const firstTitle = (raw.songTitle ?? "").split("\n").filter(Boolean)[0] ?? raw.songTitle ?? "";
+          return { ...raw, songTitle: firstTitle };
         }
       } catch {}
     }
@@ -480,6 +569,23 @@ export function ChatPage() {
     }
     return "";
   });
+  const [titleOptions, setTitleOptions] = useState<string[]>(() => {
+    const loaded = peekStudioLoad();
+    if (loaded) return loaded.songTitle.split("\n").filter(Boolean);
+    if (prefs.autoSave) {
+      try {
+        const saved = localStorage.getItem(AUTO_SAVE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved) as { outputs?: OutputFields };
+          const raw = parsed.outputs ?? (parsed as OutputFields);
+          return (raw.songTitle ?? "").split("\n").filter(Boolean);
+        }
+      } catch {}
+    }
+    return [];
+  });
+  const [selectedTitleIndex, setSelectedTitleIndex] = useState<number | null>(null);
+
   const [toggles, setToggles] = useState<OutputToggles>({
     songTitle: true,
     keywordStyles: true,
@@ -576,11 +682,12 @@ export function ChatPage() {
       { data: { message: newInteraction.prompt, history } },
       {
         onSuccess: (response: ChatResponse) => {
-          const allTitles = [response.songTitle, ...(response.alternativeTitles ?? [])]
-            .filter(Boolean)
-            .join("\n");
+          const allTitlesArr = [response.songTitle, ...(response.alternativeTitles ?? [])].filter(
+            Boolean,
+          );
+          const primaryTitle = allTitlesArr[0] ?? "";
           const snapshot: OutputFields = {
-            songTitle: allTitles,
+            songTitle: primaryTitle,
             keywordStyles: response.keywordStyles,
             lyrics: response.lyrics,
             styleDescription: response.styleDescription,
@@ -593,8 +700,12 @@ export function ChatPage() {
             ),
           );
           const liveToggles = togglesRef.current;
+          if (liveToggles.songTitle) {
+            setTitleOptions(allTitlesArr);
+            setSelectedTitleIndex(null);
+          }
           setOutputs((prev) => ({
-            songTitle: liveToggles.songTitle ? allTitles : prev.songTitle,
+            songTitle: liveToggles.songTitle ? primaryTitle : prev.songTitle,
             keywordStyles: liveToggles.keywordStyles ? response.keywordStyles : prev.keywordStyles,
             lyrics: liveToggles.lyrics ? response.lyrics : prev.lyrics,
             styleDescription: liveToggles.styleDescription
@@ -638,7 +749,7 @@ export function ChatPage() {
 
   const handleCopySong = () => {
     const parts: string[] = [];
-    if (outputs.songTitle) parts.push(`Song Title Options:\n${outputs.songTitle}`);
+    if (outputs.songTitle) parts.push(`Song Title:\n${outputs.songTitle}`);
     if (outputs.keywordStyles) parts.push(`Keyword Styles (Suno):\n${outputs.keywordStyles}`);
     if (outputs.styleDescription)
       parts.push(`Style Description (Prose):\n${outputs.styleDescription}`);
@@ -706,6 +817,8 @@ export function ChatPage() {
     setInteractions([]);
     setDebugTerms([]);
     setDebugPanelOpen(false);
+    setTitleOptions([]);
+    setSelectedTitleIndex(null);
     hasScrolledRef.current = false;
   };
 
@@ -875,18 +988,32 @@ export function ChatPage() {
                 />
               </div>
 
-              {/* Song Title Options — 10 lines deep */}
-              <OutputBox
-                label="Song Title Options"
-                value={outputs.songTitle}
+              {/* Song Title Options — selectable/editable list */}
+              <TitleOptionsBox
+                titleOptions={titleOptions}
+                selectedIndex={selectedTitleIndex}
                 autoUpdate={toggles.songTitle}
                 onToggleAutoUpdate={(val) => setToggle("songTitle", val)}
-                onChange={(val) => setOutput("songTitle", val)}
-                onClear={() => clearOutput("songTitle")}
-                testId="title"
-                minHeight="min-h-[240px]"
-                spellCheck={prefs.spellcheck}
-                showWordCount={prefs.showWordCount}
+                onSelect={(i, title) => {
+                  setSelectedTitleIndex(i);
+                  setOutput("songTitle", title);
+                  setToggle("songTitle", false);
+                }}
+                onEdit={(i, value) => {
+                  setTitleOptions((prev) => {
+                    const next = [...prev];
+                    next[i] = value;
+                    return next;
+                  });
+                  if (selectedTitleIndex === i) {
+                    setOutput("songTitle", value);
+                  }
+                }}
+                onClear={() => {
+                  setTitleOptions([]);
+                  setSelectedTitleIndex(null);
+                  clearOutput("songTitle");
+                }}
               />
 
               {/* Notes — manual, no live toggle */}
