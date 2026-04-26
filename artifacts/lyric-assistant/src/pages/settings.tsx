@@ -28,6 +28,7 @@ import {
   Camera,
   Trash2,
   Check,
+  Music2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -959,6 +960,17 @@ export function SettingsPage() {
               </>
             )}
           </CardContent>
+        </Card>
+
+        {/* ---- Suno Card ---- */}
+        <Card className="border-border bg-card/50">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Music2 className="w-4 h-4 text-primary" />
+              <CardTitle>Suno</CardTitle>
+            </div>
+            <CardDescription>Settings specific to your Suno workflow.</CardDescription>
+          </CardHeader>
         </Card>
 
         {/* ---- Account Card ---- */}
