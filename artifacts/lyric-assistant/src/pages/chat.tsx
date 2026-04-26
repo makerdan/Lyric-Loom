@@ -233,7 +233,6 @@ export function ChatPage() {
       {/* Single scrollable column */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto">
         <div className="max-w-4xl mx-auto px-8">
-
           {/* Chat history */}
           <div className="py-6 space-y-6">
             {interactions.length === 0 ? (
@@ -316,7 +315,7 @@ export function ChatPage() {
           </div>
 
           {/* Persistent output boxes */}
-          <div className="pt-2 pb-12">
+          <div className="pt-2 pb-[50vh]">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {/* Song Title */}
               <div className="flex flex-col gap-2">
@@ -382,7 +381,6 @@ export function ChatPage() {
               />
             </div>
           </div>
-
         </div>
       </div>
     </div>
