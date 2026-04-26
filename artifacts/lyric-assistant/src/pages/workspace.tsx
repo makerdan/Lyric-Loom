@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import {
@@ -41,6 +41,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { useUser } from "@clerk/react";
 
 const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
 const AUTO_SAVE_KEY = "lyric-loom-autosave";
@@ -438,16 +439,84 @@ function NewSongPanel({ onDone }: { onDone: () => void }) {
   );
 }
 
+const SONGS_FILTER_KEY = "lyric-loom-songs-filters";
+
+type DateRange = "all" | "today" | "week" | "month" | "year";
+
+type SongsFilters = { dateRange: DateRange; content: string[] };
+
+const DEFAULT_SONGS_FILTERS: SongsFilters = { dateRange: "all", content: [] };
+
+const DATE_RANGES: { id: DateRange; label: string }[] = [
+  { id: "all", label: "All time" },
+  { id: "today", label: "Today" },
+  { id: "week", label: "This week" },
+  { id: "month", label: "This month" },
+  { id: "year", label: "This year" },
+];
+
+const CONTENT_FILTERS = [
+  { id: "lyrics", label: "Has Lyrics" },
+  { id: "keywords", label: "Has Keywords" },
+  { id: "style", label: "Has Style" },
+  { id: "notes", label: "Has Notes" },
+];
+
+function dateRangeStart(range: DateRange): Date | null {
+  if (range === "all") return null;
+  const now = new Date();
+  switch (range) {
+    case "today":
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    case "week": {
+      const d = new Date(now);
+      d.setDate(d.getDate() - 7);
+      return d;
+    }
+    case "month":
+      return new Date(now.getFullYear(), now.getMonth(), 1);
+    case "year":
+      return new Date(now.getFullYear(), 0, 1);
+  }
+}
+
 export function WorkspacePage() {
   const { data: songs, isLoading } = useListSongs();
+  const { user } = useUser();
+  const userId = user?.id;
   const [showNewForm, setShowNewForm] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
+  const [filters, setFilters] = useState<SongsFilters>(DEFAULT_SONGS_FILTERS);
+
+  useEffect(() => {
+    if (!userId) return;
+    try {
+      const raw = localStorage.getItem(`${SONGS_FILTER_KEY}-${userId}`);
+      if (raw) setFilters({ ...DEFAULT_SONGS_FILTERS, ...(JSON.parse(raw) as Partial<SongsFilters>) });
+    } catch {}
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId) return;
+    try {
+      localStorage.setItem(`${SONGS_FILTER_KEY}-${userId}`, JSON.stringify(filters));
+    } catch {}
+  }, [filters, userId]);
+
+  const setDateRange = (range: DateRange) => setFilters((f) => ({ ...f, dateRange: range }));
+  const toggleContent = (id: string) =>
+    setFilters((f) => ({
+      ...f,
+      content: f.content.includes(id) ? f.content.filter((c) => c !== id) : [...f.content, id],
+    }));
+  const clearFilters = () => setFilters(DEFAULT_SONGS_FILTERS);
+  const hasActiveFilters = filters.dateRange !== "all" || filters.content.length > 0;
 
   const filteredAndSortedSongs = useMemo(() => {
     if (!songs) return [];
     const query = searchQuery.trim().toLowerCase();
-    const filtered = query
+    let result = query
       ? songs.filter(
           (song) =>
             song.songTitle.toLowerCase().includes(query) ||
@@ -456,12 +525,20 @@ export function WorkspacePage() {
             song.styleDescription.toLowerCase().includes(query) ||
             song.notes.toLowerCase().includes(query),
         )
-      : songs;
-    return [...filtered].sort((a, b) => {
+      : [...songs];
+
+    const start = dateRangeStart(filters.dateRange);
+    if (start) result = result.filter((s) => new Date(s.createdAt) >= start);
+    if (filters.content.includes("lyrics")) result = result.filter((s) => s.lyrics.trim().length > 0);
+    if (filters.content.includes("keywords")) result = result.filter((s) => s.keywordStyles.trim().length > 0);
+    if (filters.content.includes("style")) result = result.filter((s) => s.styleDescription.trim().length > 0);
+    if (filters.content.includes("notes")) result = result.filter((s) => s.notes.trim().length > 0);
+
+    return result.sort((a, b) => {
       const diff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
       return sortOrder === "newest" ? -diff : diff;
     });
-  }, [songs, searchQuery, sortOrder]);
+  }, [songs, searchQuery, sortOrder, filters]);
 
   const hasSongs = songs && songs.length > 0;
 
@@ -493,27 +570,72 @@ export function WorkspacePage() {
         {showNewForm && <NewSongPanel onDone={() => setShowNewForm(false)} />}
 
         {hasSongs && (
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground pointer-events-none" />
-              <Input
-                type="search"
-                placeholder="Search by title, lyrics, or style…"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 h-9 text-sm"
-              />
+          <div className="flex flex-col gap-2">
+            {/* Search + sort */}
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground pointer-events-none" />
+                <Input
+                  type="search"
+                  placeholder="Search by title, lyrics, or style…"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-8 h-9 text-sm"
+                />
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 gap-1.5 shrink-0"
+                onClick={() => setSortOrder((o) => (o === "newest" ? "oldest" : "newest"))}
+                aria-label={`Sort ${sortOrder === "newest" ? "oldest first" : "newest first"}`}
+              >
+                <ArrowUpDown className="w-3.5 h-3.5" />
+                <span className="text-xs">{sortOrder === "newest" ? "Newest" : "Oldest"}</span>
+              </Button>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-9 gap-1.5 shrink-0"
-              onClick={() => setSortOrder((o) => (o === "newest" ? "oldest" : "newest"))}
-              aria-label={`Sort ${sortOrder === "newest" ? "oldest first" : "newest first"}`}
-            >
-              <ArrowUpDown className="w-3.5 h-3.5" />
-              <span className="text-xs">{sortOrder === "newest" ? "Newest" : "Oldest"}</span>
-            </Button>
+
+            {/* Row 1: date range */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {DATE_RANGES.map(({ id, label }) => (
+                <button
+                  key={id}
+                  onClick={() => setDateRange(id)}
+                  className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors border ${
+                    filters.dateRange === id
+                      ? "bg-primary/10 border-primary/30 text-primary"
+                      : "border-border text-foreground/60 hover:border-foreground/30 hover:text-foreground"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {/* Row 2: content filters */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {CONTENT_FILTERS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  onClick={() => toggleContent(id)}
+                  className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors border ${
+                    filters.content.includes(id)
+                      ? "bg-primary/10 border-primary/30 text-primary"
+                      : "border-border text-foreground/60 hover:border-foreground/30 hover:text-foreground"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+              {hasActiveFilters && (
+                <button
+                  onClick={clearFilters}
+                  className="px-2.5 py-1 rounded-full text-xs font-medium transition-colors text-foreground/50 hover:text-foreground underline underline-offset-2 ml-1"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -538,12 +660,16 @@ export function WorkspacePage() {
         ) : filteredAndSortedSongs.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center space-y-3">
             <Search className="w-8 h-8 text-foreground/40" />
-            <p className="text-foreground text-sm">No songs match &ldquo;{searchQuery}&rdquo;</p>
+            <p className="text-foreground text-sm">
+              {searchQuery
+                ? `No songs match "${searchQuery}"`
+                : "No songs match the current filters"}
+            </p>
             <button
               className="text-xs text-primary underline underline-offset-2"
-              onClick={() => setSearchQuery("")}
+              onClick={() => { setSearchQuery(""); clearFilters(); }}
             >
-              Clear search
+              Clear search &amp; filters
             </button>
           </div>
         ) : (
