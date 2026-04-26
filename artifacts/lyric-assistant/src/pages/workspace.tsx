@@ -1,35 +1,31 @@
-import { useState, useMemo, useEffect } from "react";
-import { useLocation } from "wouter";
-import { useUserPreferences } from "@/contexts/UserPreferencesContext";
+import { useState, useMemo, useRef, useCallback } from "react";
 import {
   FolderOpen,
+  Loader2,
+  Music2,
+  Plus,
+  X,
+  Star,
+  Clock,
   Trash2,
   ChevronDown,
   ChevronRight,
-  Loader2,
-  Music2,
-  Pencil,
-  Plus,
-  X,
-  Check,
-  Clapperboard,
+  FolderPlus,
+  Filter,
   Search,
   ArrowUpDown,
+  ChevronsUpDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-
 import {
-  useListSongs,
-  useDeleteSong,
-  useSaveSong,
-  useUpdateSong,
-  getListSongsQueryKey,
-  type SavedSong,
-} from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -39,27 +35,42 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { useUser } from "@clerk/react";
+
+import {
+  useListSongs,
+  useListFolders,
+  useListStarredSongs,
+  useListRecentSongs,
+  useSaveSong,
+  useCreateFolder,
+  useUpdateFolder,
+  useDeleteFolder,
+  useMoveSong,
+  useRestoreFromTrash,
+  useEmptyTrash,
+  getListSongsQueryKey,
+  getListFoldersQueryKey,
+  getListStarredSongsQueryKey,
+  getListRecentSongsQueryKey,
+  getExportFolderUrl,
+  type SavedSong,
+  type Folder,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+
+import { FolderTree } from "@/components/workspace/FolderTree";
+import { SongCardFull } from "@/components/workspace/SongCardFull";
+import { FolderDialog, type FolderDialogValues } from "@/components/workspace/FolderDialog";
+import { SmartFolderDialog, type SmartFolderValues } from "@/components/workspace/SmartFolderDialog";
+import { MoveSongDialog } from "@/components/workspace/MoveSongDialog";
+
+/* ------------------------------------------------------------------ */
+/* Helpers                                                              */
+/* ------------------------------------------------------------------ */
 
 const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
 const AUTO_SAVE_KEY = "lyric-loom-autosave";
-
-function hasUnsavedStudioContent(): boolean {
-  try {
-    const raw = localStorage.getItem(AUTO_SAVE_KEY);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw) as { outputs?: Record<string, string>; notes?: string };
-    const outputsHaveContent =
-      parsed.outputs &&
-      Object.values(parsed.outputs).some((v) => typeof v === "string" && v.trim().length > 0);
-    const notesHaveContent = typeof parsed.notes === "string" && parsed.notes.trim().length > 0;
-    return !!(outputsHaveContent || notesHaveContent);
-  } catch {
-    return false;
-  }
-}
 
 type SongFormFields = {
   songTitle: string;
@@ -77,337 +88,33 @@ const EMPTY_FORM: SongFormFields = {
   notes: "",
 };
 
-function FormField({
-  label,
-  value,
-  onChange,
-  minHeight,
-  placeholder,
-}: {
-  label: string;
-  value: string;
-  onChange: (val: string) => void;
-  minHeight?: string;
-  placeholder?: string;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <label className="text-xs font-mono uppercase tracking-wider text-foreground">{label}</label>
-      <Textarea
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className={`font-mono text-sm resize-y bg-transparent border border-white/30 rounded-md px-2 py-1 focus-visible:ring-1 focus-visible:ring-white/50 ${minHeight ?? "min-h-[80px]"}`}
-      />
-    </div>
-  );
+function hasUnsavedStudioContent(): boolean {
+  try {
+    const raw = localStorage.getItem(AUTO_SAVE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { outputs?: Record<string, string>; notes?: string };
+    const outputsHaveContent =
+      parsed.outputs &&
+      Object.values(parsed.outputs).some((v) => typeof v === "string" && v.trim().length > 0);
+    const notesHaveContent = typeof parsed.notes === "string" && parsed.notes.trim().length > 0;
+    return !!(outputsHaveContent || notesHaveContent);
+  } catch {
+    return false;
+  }
 }
 
-function SongEditorForm({
-  initial,
-  onSave,
-  onCancel,
-  isSaving,
-}: {
-  initial: SongFormFields;
-  onSave: (fields: SongFormFields) => void;
-  onCancel: () => void;
-  isSaving: boolean;
-}) {
-  const [fields, setFields] = useState<SongFormFields>(initial);
-  const set = (key: keyof SongFormFields) => (val: string) =>
-    setFields((prev) => ({ ...prev, [key]: val }));
-
-  return (
-    <div className="space-y-4">
-      <FormField
-        label="Song Title Options"
-        value={fields.songTitle}
-        onChange={set("songTitle")}
-        minHeight="min-h-[120px]"
-        placeholder={"Title option 1\nTitle option 2\nTitle option 3…"}
-      />
-      <FormField
-        label="Keyword Styles (Suno)"
-        value={fields.keywordStyles}
-        onChange={set("keywordStyles")}
-        minHeight="min-h-[60px]"
-        placeholder="lo-fi, hip-hop, chill, melancholic…"
-      />
-      <FormField
-        label="Style Description (Prose)"
-        value={fields.styleDescription}
-        onChange={set("styleDescription")}
-        minHeight="min-h-[80px]"
-        placeholder="A slow-burning lo-fi track with…"
-      />
-      <FormField
-        label="Lyrics"
-        value={fields.lyrics}
-        onChange={set("lyrics")}
-        minHeight="min-h-[240px]"
-        placeholder={"[Verse 1]\n…\n\n[Chorus]\n…"}
-      />
-      <FormField
-        label="Notes"
-        value={fields.notes}
-        onChange={set("notes")}
-        minHeight="min-h-[80px]"
-        placeholder="Tempo ideas, references, remix notes…"
-      />
-      <div className="flex justify-end gap-2 pt-1">
-        <Button variant="outline" size="sm" onClick={onCancel} disabled={isSaving}>
-          <X className="h-3.5 w-3.5 mr-1.5" />
-          Cancel
-        </Button>
-        <Button size="sm" onClick={() => onSave(fields)} disabled={isSaving}>
-          {isSaving ? (
-            <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-          ) : (
-            <Check className="h-3.5 w-3.5 mr-1.5" />
-          )}
-          Save
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function SongCard({ song }: { song: SavedSong }) {
-  const [expanded, setExpanded] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
-  const [showOverwriteDialog, setShowOverwriteDialog] = useState(false);
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
-  const deleteMutation = useDeleteSong();
-  const updateMutation = useUpdateSong();
-  const [, navigate] = useLocation();
-  const prefs = useUserPreferences();
-
-  const doOpenInStudio = () => {
-    try {
-      sessionStorage.setItem(
-        STUDIO_LOAD_KEY,
-        JSON.stringify({
-          id: song.id,
-          songTitle: song.songTitle,
-          keywordStyles: song.keywordStyles,
-          styleDescription: song.styleDescription,
-          lyrics: song.lyrics,
-          notes: song.notes,
-        }),
-      );
-    } catch {}
-    navigate("/studio");
-  };
-
-  const handleOpenInStudio = () => {
-    if (prefs.autoSave && hasUnsavedStudioContent()) {
-      setShowOverwriteDialog(true);
-    } else {
-      doOpenInStudio();
-    }
-  };
-
-  const handleDelete = () => {
-    deleteMutation.mutate(
-      { id: song.id },
-      {
-        onSuccess: () => {
-          toast({ title: "Song deleted" });
-          queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
-        },
-        onError: (err) => {
-          toast({ title: "Failed to delete", description: err.message, variant: "destructive" });
-        },
-      },
-    );
-  };
-
-  const handleUpdate = (fields: SongFormFields) => {
-    updateMutation.mutate(
-      { id: song.id, data: fields },
-      {
-        onSuccess: () => {
-          toast({ title: "Song updated" });
-          queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
-          setIsEditing(false);
-          setExpanded(true);
-        },
-        onError: (err) => {
-          toast({ title: "Failed to update", description: err.message, variant: "destructive" });
-        },
-      },
-    );
-  };
-
-  const formattedDate = new Date(song.createdAt).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
-  const previewTitle = song.songTitle.split("\n")[0] || "Untitled";
-
-  return (
-    <div className="rounded-lg border border-border bg-card/50 overflow-hidden">
-      <div className="flex items-center gap-3 px-4 py-3">
-        <button
-          onClick={() => {
-            if (isEditing) return;
-            setExpanded((v) => !v);
-          }}
-          className="flex items-center gap-2 flex-1 min-w-0 text-left"
-          aria-label={expanded ? "Collapse song" : "Expand song"}
-        >
-          {expanded || isEditing ? (
-            <ChevronDown className="w-4 h-4 text-foreground shrink-0" />
-          ) : (
-            <ChevronRight className="w-4 h-4 text-foreground shrink-0" />
-          )}
-          <Music2 className="w-4 h-4 text-primary shrink-0" />
-          <span className="font-bold text-sm truncate">{previewTitle}</span>
-        </button>
-
-        <span className="text-xs text-foreground shrink-0 hidden sm:block">{formattedDate}</span>
-
-        {!isEditing && (
-          <>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 text-foreground hover:text-primary shrink-0"
-              aria-label="Open in Studio Session"
-              title="Open in Studio Session"
-              onClick={handleOpenInStudio}
-            >
-              <Clapperboard className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 text-foreground hover:text-foreground shrink-0"
-              aria-label="Edit song"
-              title="Edit song"
-              onClick={() => {
-                setIsEditing(true);
-                setExpanded(true);
-              }}
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </Button>
-          </>
-        )}
-
-        <AlertDialog open={showOverwriteDialog} onOpenChange={setShowOverwriteDialog}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Replace Studio Session content?</AlertDialogTitle>
-              <AlertDialogDescription>
-                You have unsaved Studio Session content. Opening &ldquo;{previewTitle}&rdquo; will
-                replace it. Continue?
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={doOpenInStudio}>Open anyway</AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 text-foreground hover:text-destructive shrink-0"
-              aria-label="Delete song"
-              title="Delete song"
-              disabled={deleteMutation.isPending}
-            >
-              {deleteMutation.isPending ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Trash2 className="h-3.5 w-3.5" />
-              )}
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Delete song?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This will permanently delete &ldquo;{previewTitle}&rdquo;. This action cannot be
-                undone.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={handleDelete}
-                className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
-              >
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </div>
-
-      {(expanded || isEditing) && (
-        <div className="border-t border-border px-4 py-4">
-          {isEditing ? (
-            <SongEditorForm
-              initial={{
-                songTitle: song.songTitle,
-                keywordStyles: song.keywordStyles,
-                styleDescription: song.styleDescription,
-                lyrics: song.lyrics,
-                notes: song.notes,
-              }}
-              onSave={handleUpdate}
-              onCancel={() => {
-                setIsEditing(false);
-              }}
-              isSaving={updateMutation.isPending}
-            />
-          ) : (
-            <div className="space-y-4 text-sm">
-              {song.songTitle && <ReadField label="Song Title Options" value={song.songTitle} />}
-              {song.keywordStyles && (
-                <ReadField label="Style (Keywords)" value={song.keywordStyles} />
-              )}
-              {song.styleDescription && (
-                <ReadField label="Style (Description)" value={song.styleDescription} />
-              )}
-              {song.lyrics && <ReadField label="Lyrics" value={song.lyrics} />}
-              {song.notes && <ReadField label="Notes" value={song.notes} />}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ReadField({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="space-y-1">
-      <p className="text-xs font-mono uppercase tracking-wider text-foreground">{label}</p>
-      <pre className="whitespace-pre-wrap font-mono text-xs text-foreground bg-background/40 rounded p-2 border border-border/50">
-        {value}
-      </pre>
-    </div>
-  );
-}
-
+/* ------------------------------------------------------------------ */
+/* New Song Panel (inline form)                                         */
+/* ------------------------------------------------------------------ */
 function NewSongPanel({ onDone }: { onDone: () => void }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const saveMutation = useSaveSong();
+  const [fields, setFields] = useState<SongFormFields>(EMPTY_FORM);
+  const set = (key: keyof SongFormFields) => (val: string) =>
+    setFields((prev) => ({ ...prev, [key]: val }));
 
-  const handleSave = (fields: SongFormFields) => {
+  const handleSave = () => {
     saveMutation.mutate(
       { data: fields },
       {
@@ -424,136 +131,373 @@ function NewSongPanel({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <div className="rounded-lg border border-primary/30 bg-card/50 p-5 space-y-1">
-      <h2 className="text-sm font-semibold mb-4 flex items-center gap-2">
+    <div className="rounded-lg border border-primary/30 bg-card/50 p-5 space-y-4">
+      <h2 className="text-sm font-semibold flex items-center gap-2">
         <Plus className="w-4 h-4 text-primary" />
         New Song
       </h2>
-      <SongEditorForm
-        initial={EMPTY_FORM}
-        onSave={handleSave}
-        onCancel={onDone}
-        isSaving={saveMutation.isPending}
-      />
+      <div className="space-y-3">
+        {(
+          [
+            { key: "songTitle", label: "Song Title Options", ph: "Title option 1\nTitle option 2…", rows: 3 },
+            { key: "keywordStyles", label: "Keyword Styles (Suno)", ph: "lo-fi, hip-hop, chill…", rows: 2 },
+            { key: "styleDescription", label: "Style Description", ph: "A slow-burning lo-fi track…", rows: 2 },
+            { key: "lyrics", label: "Lyrics", ph: "[Verse 1]\n…\n\n[Chorus]\n…", rows: 6 },
+            { key: "notes", label: "Notes", ph: "Tempo ideas, references…", rows: 2 },
+          ] as const
+        ).map(({ key, label, ph, rows }) => (
+          <div key={key} className="space-y-1">
+            <label className="text-xs font-mono uppercase tracking-wider">{label}</label>
+            <textarea
+              value={fields[key]}
+              onChange={(e) => set(key)(e.target.value)}
+              placeholder={ph}
+              rows={rows}
+              className="w-full font-mono text-sm resize-y bg-transparent border border-border rounded-md px-3 py-2 focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+          </div>
+        ))}
+      </div>
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={onDone} disabled={saveMutation.isPending}>
+          <X className="h-3.5 w-3.5 mr-1.5" />
+          Cancel
+        </Button>
+        <Button size="sm" onClick={handleSave} disabled={saveMutation.isPending}>
+          {saveMutation.isPending ? (
+            <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+          ) : (
+            <Plus className="h-3.5 w-3.5 mr-1.5" />
+          )}
+          Save
+        </Button>
+      </div>
     </div>
   );
 }
 
-const SONGS_FILTER_KEY = "lyric-loom-songs-filters";
-
-type DateRange = "all" | "today" | "week" | "month" | "year";
-
-type SongsFilters = { dateRange: DateRange; content: string[] };
-
-const DEFAULT_SONGS_FILTERS: SongsFilters = { dateRange: "all", content: [] };
-
-const DATE_RANGES: { id: DateRange; label: string }[] = [
-  { id: "all", label: "All time" },
-  { id: "today", label: "Today" },
-  { id: "week", label: "This week" },
-  { id: "month", label: "This month" },
-  { id: "year", label: "This year" },
-];
-
-const CONTENT_FILTERS = [
-  { id: "lyrics", label: "Has Lyrics" },
-  { id: "keywords", label: "Has Keywords" },
-  { id: "style", label: "Has Style" },
-  { id: "notes", label: "Has Notes" },
-];
-
-function dateRangeStart(range: DateRange): Date | null {
-  if (range === "all") return null;
-  const now = new Date();
-  switch (range) {
-    case "today":
-      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    case "week": {
-      const d = new Date(now);
-      d.setDate(d.getDate() - 7);
-      return d;
-    }
-    case "month":
-      return new Date(now.getFullYear(), now.getMonth(), 1);
-    case "year":
-      return new Date(now.getFullYear(), 0, 1);
-  }
+/* ------------------------------------------------------------------ */
+/* Collapsible Section Heading                                          */
+/* ------------------------------------------------------------------ */
+function SectionHeading({
+  icon,
+  label,
+  count,
+  open,
+  onToggle,
+  action,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  count?: number;
+  open: boolean;
+  onToggle: () => void;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-2 select-none">
+      <button
+        onClick={onToggle}
+        className="flex items-center gap-2 flex-1 min-w-0 py-1 text-left hover:text-foreground transition-colors"
+      >
+        {open ? (
+          <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+        ) : (
+          <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+        )}
+        {icon}
+        <span className="text-sm font-semibold">{label}</span>
+        {count !== undefined && (
+          <span className="text-xs text-muted-foreground font-normal ml-0.5">({count})</span>
+        )}
+      </button>
+      {action}
+    </div>
+  );
 }
 
+/* ------------------------------------------------------------------ */
+/* Main WorkspacePage                                                   */
+/* ------------------------------------------------------------------ */
 export function WorkspacePage() {
-  const { data: songs, isLoading } = useListSongs();
-  const { user } = useUser();
-  const userId = user?.id;
-  const [showNewForm, setShowNewForm] = useState(false);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  /* Data queries */
+  const { data: allSongs = [], isLoading: songsLoading } = useListSongs();
+  const { data: folders = [], isLoading: foldersLoading } = useListFolders();
+  const { data: starredSongs = [] } = useListStarredSongs();
+  const { data: recentSongs = [] } = useListRecentSongs();
+
+  /* Derived lists */
+  const activeSongs = useMemo(() => allSongs.filter((s) => !s.isDeleted), [allSongs]);
+  const trashedSongs = useMemo(() => allSongs.filter((s) => s.isDeleted), [allSongs]);
+  const unfiledSongs = useMemo(
+    () => activeSongs.filter((s) => s.folderId === null),
+    [activeSongs],
+  );
+
+  /* Search / sort */
   const [searchQuery, setSearchQuery] = useState("");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
-  const [filters, setFilters] = useState<SongsFilters>(DEFAULT_SONGS_FILTERS);
 
-  useEffect(() => {
-    if (!userId) return;
-    try {
-      const raw = localStorage.getItem(`${SONGS_FILTER_KEY}-${userId}`);
-      if (raw)
-        setFilters({ ...DEFAULT_SONGS_FILTERS, ...(JSON.parse(raw) as Partial<SongsFilters>) });
-    } catch {}
-  }, [userId]);
-
-  useEffect(() => {
-    if (!userId) return;
-    try {
-      localStorage.setItem(`${SONGS_FILTER_KEY}-${userId}`, JSON.stringify(filters));
-    } catch {}
-  }, [filters, userId]);
-
-  const setDateRange = (range: DateRange) => setFilters((f) => ({ ...f, dateRange: range }));
-  const toggleContent = (id: string) =>
-    setFilters((f) => ({
-      ...f,
-      content: f.content.includes(id) ? f.content.filter((c) => c !== id) : [...f.content, id],
-    }));
-  const clearFilters = () => setFilters(DEFAULT_SONGS_FILTERS);
-  const hasActiveFilters = filters.dateRange !== "all" || filters.content.length > 0;
-
-  const filteredAndSortedSongs = useMemo(() => {
-    if (!songs) return [];
-    const query = searchQuery.trim().toLowerCase();
-    let result = query
-      ? songs.filter(
-          (song) =>
-            song.songTitle.toLowerCase().includes(query) ||
-            song.lyrics.toLowerCase().includes(query) ||
-            song.keywordStyles.toLowerCase().includes(query) ||
-            song.styleDescription.toLowerCase().includes(query) ||
-            song.notes.toLowerCase().includes(query),
+  const filteredUnfiled = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    let list = q
+      ? unfiledSongs.filter(
+          (s) =>
+            s.songTitle.toLowerCase().includes(q) ||
+            s.lyrics.toLowerCase().includes(q) ||
+            s.keywordStyles.toLowerCase().includes(q),
         )
-      : [...songs];
-
-    const start = dateRangeStart(filters.dateRange);
-    if (start) result = result.filter((s) => new Date(s.createdAt) >= start);
-    if (filters.content.includes("lyrics"))
-      result = result.filter((s) => s.lyrics.trim().length > 0);
-    if (filters.content.includes("keywords"))
-      result = result.filter((s) => s.keywordStyles.trim().length > 0);
-    if (filters.content.includes("style"))
-      result = result.filter((s) => s.styleDescription.trim().length > 0);
-    if (filters.content.includes("notes")) result = result.filter((s) => s.notes.trim().length > 0);
-
-    return result.sort((a, b) => {
+      : [...unfiledSongs];
+    return list.sort((a, b) => {
       const diff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
       return sortOrder === "newest" ? -diff : diff;
     });
-  }, [songs, searchQuery, sortOrder, filters]);
+  }, [unfiledSongs, searchQuery, sortOrder]);
 
-  const hasSongs = songs && songs.length > 0;
+  /* Mutations */
+  const createFolderMutation = useCreateFolder();
+  const updateFolderMutation = useUpdateFolder();
+  const deleteFolderMutation = useDeleteFolder();
+  const moveSongMutation = useMoveSong();
+  const restoreTrashMutation = useRestoreFromTrash();
+  const emptyTrashMutation = useEmptyTrash();
 
+  /* Section open/close state */
+  const [showNewForm, setShowNewForm] = useState(false);
+  const [starredOpen, setStarredOpen] = useState(true);
+  const [recentOpen, setRecentOpen] = useState(true);
+  const [unfiledOpen, setUnfiledOpen] = useState(true);
+  const [trashOpen, setTrashOpen] = useState(false);
+
+  /* Folder dialogs */
+  const [folderDialog, setFolderDialog] = useState<{
+    open: boolean;
+    mode: "create" | "edit";
+    folder?: Folder;
+  }>({ open: false, mode: "create" });
+  const [smartFolderDialog, setSmartFolderDialog] = useState(false);
+  const [deleteFolderTarget, setDeleteFolderTarget] = useState<Folder | null>(null);
+
+  /* Move dialogs */
+  const [moveSongTarget, setMoveSongTarget] = useState<SavedSong | null>(null);
+  const [moveFolderTarget, setMoveFolderTarget] = useState<Folder | null>(null);
+
+  /* Selection mode */
+  const [selectedSongs, setSelectedSongs] = useState<Set<number>>(new Set());
+  const selectMode = selectedSongs.size > 0;
+
+  /* Collapse/expand all (ticker pattern for FolderTree) */
+  const [collapseAllTick, setCollapseAllTick] = useState(0);
+  const [expandAllTick, setExpandAllTick] = useState(0);
+
+  /* Accessibility live region */
+  const announceRef = useRef<((msg: string) => void) | null>(null);
+  announceRef.current = (msg: string) => {
+    const el = document.getElementById("workspace-live-region");
+    if (el) el.textContent = msg;
+  };
+
+  /* ---- Invalidate helpers ---- */
+  const invalidateAll = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getListFoldersQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getListStarredSongsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getListRecentSongsQueryKey() });
+  }, [queryClient]);
+
+  /* ---- Folder operations ---- */
+  const handleCreateFolder = (values: FolderDialogValues) => {
+    createFolderMutation.mutate(
+      { data: { name: values.name, color: values.color, icon: values.icon, sortOrder: values.sortOrder } },
+      {
+        onSuccess: () => {
+          toast({ title: "Folder created" });
+          setFolderDialog({ open: false, mode: "create" });
+          invalidateAll();
+        },
+        onError: (err) => {
+          toast({ title: "Failed to create folder", description: err.message, variant: "destructive" });
+        },
+      },
+    );
+  };
+
+  const handleEditFolder = (values: FolderDialogValues) => {
+    if (!folderDialog.folder) return;
+    updateFolderMutation.mutate(
+      { id: folderDialog.folder.id, data: { name: values.name, color: values.color, icon: values.icon, sortOrder: values.sortOrder } },
+      {
+        onSuccess: () => {
+          toast({ title: "Folder updated" });
+          setFolderDialog({ open: false, mode: "edit" });
+          invalidateAll();
+        },
+        onError: (err) => {
+          toast({ title: "Failed to update folder", description: err.message, variant: "destructive" });
+        },
+      },
+    );
+  };
+
+  const handleCreateSmartFolder = (values: SmartFolderValues) => {
+    createFolderMutation.mutate(
+      { data: { name: values.name, color: values.color, icon: values.icon, isSmart: true, smartFilter: values.smartFilter as Record<string, unknown> } },
+      {
+        onSuccess: () => {
+          toast({ title: "Smart folder created" });
+          setSmartFolderDialog(false);
+          invalidateAll();
+        },
+        onError: (err) => {
+          toast({ title: "Failed to create smart folder", description: err.message, variant: "destructive" });
+        },
+      },
+    );
+  };
+
+  const handleDeleteFolder = () => {
+    if (!deleteFolderTarget) return;
+    deleteFolderMutation.mutate(
+      { id: deleteFolderTarget.id },
+      {
+        onSuccess: () => {
+          toast({ title: "Folder deleted" });
+          setDeleteFolderTarget(null);
+          invalidateAll();
+        },
+        onError: (err) => {
+          toast({ title: "Failed to delete folder", description: err.message, variant: "destructive" });
+        },
+      },
+    );
+  };
+
+  const handleFolderMove = (folder: Folder) => {
+    setMoveFolderTarget(folder);
+  };
+
+  const handleFolderMoveConfirm = (targetFolderId: number | null) => {
+    if (!moveFolderTarget) return;
+    updateFolderMutation.mutate(
+      { id: moveFolderTarget.id, data: { parentId: targetFolderId } },
+      {
+        onSuccess: () => {
+          toast({ title: "Folder moved" });
+          setMoveFolderTarget(null);
+          invalidateAll();
+        },
+        onError: (err) => {
+          toast({ title: "Failed to move folder", description: err.message, variant: "destructive" });
+        },
+      },
+    );
+  };
+
+  const handleFolderExport = (folder: Folder) => {
+    const url = getExportFolderUrl(folder.id);
+    window.open(url, "_blank");
+  };
+
+  /* ---- Song move ---- */
+  const handleMoveSongConfirm = (targetFolderId: number | null) => {
+    if (!moveSongTarget) return;
+    moveSongMutation.mutate(
+      { id: moveSongTarget.id, data: { folderId: targetFolderId } },
+      {
+        onSuccess: () => {
+          toast({ title: "Song moved" });
+          setMoveSongTarget(null);
+          invalidateAll();
+        },
+        onError: (err) => {
+          toast({ title: "Failed to move song", description: err.message, variant: "destructive" });
+        },
+      },
+    );
+  };
+
+  /* ---- Trash operations ---- */
+  const handleRestoreSong = (song: SavedSong) => {
+    restoreTrashMutation.mutate(
+      { type: "song", id: song.id },
+      {
+        onSuccess: () => {
+          toast({ title: "Song restored" });
+          invalidateAll();
+        },
+        onError: (err) => {
+          toast({ title: "Failed to restore", description: err.message, variant: "destructive" });
+        },
+      },
+    );
+  };
+
+  const handleEmptyTrash = () => {
+    emptyTrashMutation.mutate(undefined, {
+      onSuccess: () => {
+        toast({ title: "Trash emptied" });
+        invalidateAll();
+      },
+      onError: (err) => {
+        toast({ title: "Failed to empty trash", description: err.message, variant: "destructive" });
+      },
+    });
+  };
+
+  /* ---- Selection ---- */
+  const handleToggleSelect = (song: SavedSong, shift?: boolean) => {
+    setSelectedSongs((prev) => {
+      const next = new Set(prev);
+      if (next.has(song.id)) {
+        next.delete(song.id);
+      } else {
+        next.add(song.id);
+      }
+      return next;
+    });
+    void shift;
+  };
+
+  const renderSong = (song: SavedSong, _folderId: number | null) => (
+    <SongCardFull
+      key={song.id}
+      song={song}
+      onMoveRequest={(s) => setMoveSongTarget(s)}
+      isSelected={selectedSongs.has(song.id)}
+      onToggleSelect={handleToggleSelect}
+      selectMode={selectMode}
+      announceRef={announceRef}
+    />
+  );
+
+  const isLoading = songsLoading || foldersLoading;
+
+  /* ---------------------------------------------------------------- */
   return (
     <div className="flex flex-col h-full overflow-y-auto p-8 pb-[50vh] bg-background">
+      {/* Accessibility live region */}
+      <div
+        id="workspace-live-region"
+        role="status"
+        aria-live="polite"
+        className="sr-only"
+      />
+
       <div className="max-w-3xl mx-auto w-full space-y-6">
+        {/* ---- Header ---- */}
         <div className="flex items-center gap-3">
           <FolderOpen className="w-6 h-6 text-primary" />
           <h1 className="text-3xl font-bold tracking-tight">My Songs</h1>
-          <div className="ml-auto">
-            <Button size="sm" className="gap-2" onClick={() => setShowNewForm((v) => !v)}>
+          <div className="ml-auto flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-2"
+              onClick={() => setShowNewForm((v) => !v)}
+            >
               {showNewForm ? (
                 <>
                   <X className="w-4 h-4" />
@@ -566,127 +510,339 @@ export function WorkspacePage() {
                 </>
               )}
             </Button>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" className="gap-2">
+                  <FolderPlus className="w-4 h-4" />
+                  New Folder
+                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onClick={() => setFolderDialog({ open: true, mode: "create" })}
+                >
+                  <FolderPlus className="w-4 h-4 mr-2" />
+                  New Folder
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setSmartFolderDialog(true)}>
+                  <Filter className="w-4 h-4 mr-2" />
+                  New Smart Folder
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
 
-        <p className="text-foreground text-sm -mt-3">Your saved songs and lyric drafts.</p>
+        <p className="text-muted-foreground text-sm -mt-3">
+          Your saved songs and lyric drafts, organized into folders.
+        </p>
 
+        {/* ---- New Song Panel ---- */}
         {showNewForm && <NewSongPanel onDone={() => setShowNewForm(false)} />}
 
-        {hasSongs && (
-          <div className="flex flex-col gap-2">
-            {/* Search + sort */}
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground pointer-events-none" />
-                <Input
-                  type="search"
-                  placeholder="Search by title, lyrics, or style…"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 h-9 text-sm"
-                />
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 gap-1.5 shrink-0"
-                onClick={() => setSortOrder((o) => (o === "newest" ? "oldest" : "newest"))}
-                aria-label={`Sort ${sortOrder === "newest" ? "oldest first" : "newest first"}`}
-              >
-                <ArrowUpDown className="w-3.5 h-3.5" />
-                <span className="text-xs">{sortOrder === "newest" ? "Newest" : "Oldest"}</span>
-              </Button>
+        {/* ---- Search + Sort + Collapse/Expand ---- */}
+        {!isLoading && (
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+              <Input
+                type="search"
+                placeholder="Search unfiled songs…"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-8 h-9 text-sm"
+              />
             </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 gap-1.5 shrink-0"
+              onClick={() => setSortOrder((o) => (o === "newest" ? "oldest" : "newest"))}
+            >
+              <ArrowUpDown className="w-3.5 h-3.5" />
+              <span className="text-xs">{sortOrder === "newest" ? "Newest" : "Oldest"}</span>
+            </Button>
+            {folders.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="h-9 gap-1.5 shrink-0">
+                    <ChevronsUpDown className="w-3.5 h-3.5" />
+                    <span className="text-xs">All Folders</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => setExpandAllTick((n) => n + 1)}>
+                    Expand All
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setCollapseAllTick((n) => n + 1)}>
+                    Collapse All
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
+        )}
 
-            {/* Row 1: date range */}
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {DATE_RANGES.map(({ id, label }) => (
-                <button
-                  key={id}
-                  onClick={() => setDateRange(id)}
-                  className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors border ${
-                    filters.dateRange === id
-                      ? "bg-primary/10 border-primary/30 text-primary"
-                      : "border-border text-foreground/60 hover:border-foreground/30 hover:text-foreground"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            {/* Row 2: content filters */}
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {CONTENT_FILTERS.map(({ id, label }) => (
-                <button
-                  key={id}
-                  onClick={() => toggleContent(id)}
-                  className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors border ${
-                    filters.content.includes(id)
-                      ? "bg-primary/10 border-primary/30 text-primary"
-                      : "border-border text-foreground/60 hover:border-foreground/30 hover:text-foreground"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-              {hasActiveFilters && (
-                <button
-                  onClick={clearFilters}
-                  className="px-2.5 py-1 rounded-full text-xs font-medium transition-colors text-foreground/50 hover:text-foreground underline underline-offset-2 ml-1"
-                >
-                  Clear filters
-                </button>
-              )}
-            </div>
+        {/* ---- Selection Bar ---- */}
+        {selectMode && (
+          <div className="flex items-center gap-3 px-3 py-2 rounded-lg bg-primary/10 border border-primary/20">
+            <span className="text-sm font-medium text-primary">
+              {selectedSongs.size} selected
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="ml-auto h-7 text-xs"
+              onClick={() => setSelectedSongs(new Set())}
+            >
+              <X className="w-3.5 h-3.5 mr-1" />
+              Deselect all
+            </Button>
           </div>
         )}
 
         {isLoading ? (
-          <div className="flex items-center gap-2 text-foreground">
+          <div className="flex items-center gap-2 text-muted-foreground py-8">
             <Loader2 className="w-4 h-4 animate-spin" />
-            <span className="text-sm">Loading...</span>
-          </div>
-        ) : !hasSongs ? (
-          !showNewForm && (
-            <div className="flex flex-col items-center justify-center py-24 text-center space-y-4">
-              <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
-                <Music2 className="w-8 h-8 text-primary" />
-              </div>
-              <h2 className="text-xl font-semibold">No saved songs yet</h2>
-              <p className="text-foreground max-w-sm text-sm">
-                Click &ldquo;New Song&rdquo; above to add one manually, or use the &ldquo;Save
-                Song&rdquo; button in Studio Session.
-              </p>
-            </div>
-          )
-        ) : filteredAndSortedSongs.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center space-y-3">
-            <Search className="w-8 h-8 text-foreground/40" />
-            <p className="text-foreground text-sm">
-              {searchQuery
-                ? `No songs match "${searchQuery}"`
-                : "No songs match the current filters"}
-            </p>
-            <button
-              className="text-xs text-primary underline underline-offset-2"
-              onClick={() => {
-                setSearchQuery("");
-                clearFilters();
-              }}
-            >
-              Clear search &amp; filters
-            </button>
+            <span className="text-sm">Loading…</span>
           </div>
         ) : (
-          <div className="space-y-3">
-            {filteredAndSortedSongs.map((song) => (
-              <SongCard key={song.id} song={song} />
-            ))}
-          </div>
+          <>
+            {/* ---- Starred ---- */}
+            {starredSongs.length > 0 && (
+              <section className="space-y-2">
+                <SectionHeading
+                  icon={<Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0" />}
+                  label="Starred"
+                  count={starredSongs.length}
+                  open={starredOpen}
+                  onToggle={() => setStarredOpen((v) => !v)}
+                />
+                {starredOpen && (
+                  <div className="space-y-1.5 pl-5">
+                    {starredSongs.map((song) => renderSong(song, song.folderId))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* ---- Recently Opened ---- */}
+            {recentSongs.length > 0 && (
+              <section className="space-y-2">
+                <SectionHeading
+                  icon={<Clock className="w-3.5 h-3.5 text-blue-400 shrink-0" />}
+                  label="Recently Opened"
+                  count={recentSongs.length}
+                  open={recentOpen}
+                  onToggle={() => setRecentOpen((v) => !v)}
+                />
+                {recentOpen && (
+                  <div className="space-y-1.5 pl-5">
+                    {recentSongs.map((song) => renderSong(song, song.folderId))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* ---- My Folders (FolderTree) ---- */}
+            {folders.length > 0 ? (
+              <section className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <FolderOpen className="w-3.5 h-3.5 text-primary shrink-0" />
+                  <span className="text-sm font-semibold">My Folders</span>
+                  <span className="text-xs text-muted-foreground">({folders.length})</span>
+                </div>
+                <div className="border border-border rounded-lg p-2 bg-card/30">
+                  <FolderTree
+                    folders={folders}
+                    songs={activeSongs}
+                    renderSong={renderSong}
+                    onFolderEdit={(folder) =>
+                      setFolderDialog({ open: true, mode: "edit", folder })
+                    }
+                    onFolderDelete={(folder) => setDeleteFolderTarget(folder)}
+                    onFolderMove={handleFolderMove}
+                    onFolderExport={handleFolderExport}
+                    collapseAll={collapseAllTick}
+                    expandAll={expandAllTick}
+                    announceRef={announceRef}
+                    cutItemId={null}
+                    onPaste={undefined}
+                  />
+                </div>
+              </section>
+            ) : (
+              !showNewForm && allSongs.length === 0 && (
+                <div className="flex flex-col items-center justify-center py-24 text-center space-y-4">
+                  <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
+                    <Music2 className="w-8 h-8 text-primary" />
+                  </div>
+                  <h2 className="text-xl font-semibold">No saved songs yet</h2>
+                  <p className="text-muted-foreground max-w-sm text-sm">
+                    Click <strong>New Song</strong> to add one manually, or save a session from
+                    the Studio.
+                  </p>
+                </div>
+              )
+            )}
+
+            {/* ---- Unfiled ---- */}
+            {filteredUnfiled.length > 0 && (
+              <section className="space-y-2">
+                <SectionHeading
+                  icon={<Music2 className="w-3.5 h-3.5 text-muted-foreground shrink-0" />}
+                  label="Unfiled"
+                  count={filteredUnfiled.length}
+                  open={unfiledOpen}
+                  onToggle={() => setUnfiledOpen((v) => !v)}
+                />
+                {unfiledOpen && (
+                  <div className="space-y-1.5 pl-5">
+                    {filteredUnfiled.map((song) => renderSong(song, null))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* ---- Trash ---- */}
+            {trashedSongs.length > 0 && (
+              <section className="space-y-2">
+                <SectionHeading
+                  icon={<Trash2 className="w-3.5 h-3.5 text-destructive shrink-0" />}
+                  label="Trash"
+                  count={trashedSongs.length}
+                  open={trashOpen}
+                  onToggle={() => setTrashOpen((v) => !v)}
+                  action={
+                    trashOpen && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+                        onClick={handleEmptyTrash}
+                        disabled={emptyTrashMutation.isPending}
+                      >
+                        {emptyTrashMutation.isPending ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          "Empty Trash"
+                        )}
+                      </Button>
+                    )
+                  }
+                />
+                {trashOpen && (
+                  <div className="space-y-1.5 pl-5">
+                    {trashedSongs.map((song) => (
+                      <div
+                        key={song.id}
+                        className="flex items-center gap-3 px-3 py-2 rounded-lg border border-border bg-card/30 opacity-60 hover:opacity-80 transition-opacity"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 text-destructive shrink-0" />
+                        <span className="text-sm truncate flex-1">
+                          {song.songTitle.split("\n")[0] || "Untitled"}
+                        </span>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 text-xs shrink-0"
+                          onClick={() => handleRestoreSong(song)}
+                          disabled={restoreTrashMutation.isPending}
+                        >
+                          Restore
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+          </>
         )}
       </div>
+
+      {/* ---- Dialogs ---- */}
+
+      {/* Create / Edit Folder */}
+      <FolderDialog
+        open={folderDialog.open}
+        onOpenChange={(open) => setFolderDialog((d) => ({ ...d, open }))}
+        mode={folderDialog.mode}
+        initial={
+          folderDialog.folder
+            ? {
+                name: folderDialog.folder.name,
+                color: folderDialog.folder.color,
+                icon: folderDialog.folder.icon,
+                sortOrder: folderDialog.folder.sortOrder,
+              }
+            : undefined
+        }
+        onSave={folderDialog.mode === "create" ? handleCreateFolder : handleEditFolder}
+        isSaving={createFolderMutation.isPending || updateFolderMutation.isPending}
+      />
+
+      {/* Smart Folder */}
+      <SmartFolderDialog
+        open={smartFolderDialog}
+        onOpenChange={setSmartFolderDialog}
+        onSave={handleCreateSmartFolder}
+        isSaving={createFolderMutation.isPending}
+      />
+
+      {/* Delete Folder confirm */}
+      <AlertDialog
+        open={!!deleteFolderTarget}
+        onOpenChange={(open) => !open && setDeleteFolderTarget(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete folder?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will delete the folder{" "}
+              <strong>&ldquo;{deleteFolderTarget?.name}&rdquo;</strong>. Songs inside will
+              become unfiled. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteFolder}
+              className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+              disabled={deleteFolderMutation.isPending}
+            >
+              {deleteFolderMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin mr-2" />
+              ) : null}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Move Song */}
+      <MoveSongDialog
+        open={!!moveSongTarget}
+        onOpenChange={(open) => !open && setMoveSongTarget(null)}
+        folders={folders}
+        currentFolderId={moveSongTarget?.folderId ?? null}
+        onMove={handleMoveSongConfirm}
+        isSaving={moveSongMutation.isPending}
+        title={moveSongTarget?.songTitle.split("\n")[0] ?? "Song"}
+      />
+
+      {/* Move Folder */}
+      <MoveSongDialog
+        open={!!moveFolderTarget}
+        onOpenChange={(open) => !open && setMoveFolderTarget(null)}
+        folders={folders.filter((f) => f.id !== moveFolderTarget?.id)}
+        currentFolderId={moveFolderTarget?.parentId ?? null}
+        onMove={handleFolderMoveConfirm}
+        isSaving={updateFolderMutation.isPending}
+        title={`Move "${moveFolderTarget?.name ?? "Folder"}"`}
+      />
     </div>
   );
 }
