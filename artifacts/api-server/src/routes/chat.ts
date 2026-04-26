@@ -100,6 +100,11 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
     db.select().from(userSettings).where(eq(userSettings.userId, req.userId)),
   ]);
 
+  logger.info(
+    { orQuery, docsCount: allDocs.length, termsCount: relevantTerms.length },
+    "chat context loaded",
+  );
+
   const knowledgeContext =
     allDocs.length > 0
       ? allDocs.map((d) => `=== ${d.title} ===\n${d.content}`).join("\n\n")
