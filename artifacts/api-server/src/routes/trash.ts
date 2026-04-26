@@ -11,7 +11,7 @@ const router = Router();
 router.use(requireAuth);
 
 const TypeIdParamsSchema = z.object({
-  type: z.enum(["song", "folder"]),
+  type: z.enum(["song"]),
   id: z.string().regex(/^\d+$/).transform(Number),
 });
 
@@ -27,7 +27,7 @@ router.get("/trash", async (req, res) => {
 });
 
 router.post("/trash/:type/:id/restore", validateParams(TypeIdParamsSchema), async (req, res) => {
-  const { type, id } = req.params as unknown as { type: "song" | "folder"; id: number };
+  const { type, id } = req.params as unknown as { type: "song"; id: number };
 
   if (type === "song") {
     const existing = await db

@@ -127,6 +127,7 @@ RULES:
 
   const completion = await aiClient.chat.completions.create({
     model,
+    max_completion_tokens: 6000,
     messages: [
       { role: "system", content: systemPrompt },
       {

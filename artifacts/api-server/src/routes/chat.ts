@@ -245,6 +245,7 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
   try {
     const completion = await aiClient.chat.completions.create({
       model: selectedModel,
+      max_completion_tokens: 8000,
       ...(isKimi
         ? { response_format: { type: "json_object" } }
         : {

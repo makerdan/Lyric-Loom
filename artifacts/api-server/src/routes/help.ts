@@ -99,8 +99,37 @@ Your job is to answer users' questions about how to use Lyric Loom and about mus
 - Each term card shows the keyword, its category badge, and a definition
 
 ### Settings
-- Users can update their display name shown in the sidebar
-- Email notification preferences can be toggled
+Settings are organised into four groups:
+
+**Profile**
+- Display name shown in the sidebar
+- Profile image / avatar
+- Email notification toggle
+
+**Appearance**
+- Theme: choose from Light, Dark, System, Midnight, Sunset, Forest, Ocean, Arctic, Rose-Gold, Neon, Solarized, Mocha, or Ash
+- Accent colour: 15 preset colours plus a custom hex option
+- Font size: Small, Medium, Large, or X-Large
+- Compact mode: tighter spacing throughout the UI
+
+**AI & Writing**
+- Default tone(s): one or more tones (e.g. poetic, playful, serious, melancholic) applied to every generation unless overridden in the session
+- Default genre(s): one or more genres (e.g. hip-hop, pop, folk) used as the creative baseline
+- Default AI model: which language model to use by default (e.g. GPT-4o, o4-mini, Kimi-K2)
+- Response length: Short (1-2 verses), Medium (standard structure), or Detailed (full song + extended style description)
+- Language / dialect: the language lyrics are written in (e.g. English, Spanish, French)
+- Emoji usage: Off, Title only, Section headers only, Title + headers, or Anywhere in lyrics
+
+**Studio Session Behaviour**
+- Auto-save: automatically save generated songs to the library
+- Show word count: display a live word count below each output box
+- Line numbers: show line numbers in the lyrics editor
+- Spellcheck: enable browser spellcheck on text inputs
+
+**Accessibility**
+- Reduce motion: minimise animations and transitions
+- High contrast: increase colour contrast throughout the UI
+- Dyslexia-friendly font: switch to a font designed for easier reading
 
 ## Suno Knowledge Base Documents Available:
 ${knowledgeContext}
