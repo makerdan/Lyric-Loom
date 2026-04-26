@@ -178,6 +178,7 @@ function OutputBox({
   hideLive,
   textareaClassName,
   disabled,
+  maxChars,
 }: {
   label: string;
   value: string;
@@ -193,6 +194,7 @@ function OutputBox({
   hideLive?: boolean;
   textareaClassName?: string;
   disabled?: boolean;
+  maxChars?: number;
 }) {
   const [copied, setCopied] = useState(false);
   const { words, syllables } = getWordSyllableCount(value);
@@ -275,6 +277,13 @@ function OutputBox({
         <div className="text-xs font-mono text-muted-foreground/50 mt-1 text-right">
           {words} {words === 1 ? "word" : "words"} · {syllables}{" "}
           {syllables === 1 ? "syllable" : "syllables"}
+        </div>
+      )}
+      {maxChars !== undefined && (
+        <div
+          className={`text-xs font-mono mt-1 text-right ${value.length > maxChars ? "text-red-500" : "text-muted-foreground/50"}`}
+        >
+          {value.length} / {maxChars}
         </div>
       )}
     </div>
@@ -1115,6 +1124,7 @@ export function ChatPage() {
                 spellCheck={prefs.spellcheck}
                 showWordCount={prefs.showWordCount}
                 disabled={sendMessageMutation.isPending}
+                maxChars={1000}
               />
 
               {/* Style Description */}
@@ -1130,6 +1140,7 @@ export function ChatPage() {
                 spellCheck={prefs.spellcheck}
                 showWordCount={prefs.showWordCount}
                 disabled={sendMessageMutation.isPending}
+                maxChars={1000}
               />
 
               {/* Lyrics — 4× default height */}

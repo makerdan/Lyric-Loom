@@ -157,7 +157,7 @@ Implement a rigorous stepwise keyword selection algorithm:
 5. Optimize remaining character space by prioritizing shorter keywords
 6. Arrange keywords with special handling for the final position
 
-Continuously update a character count: add keyword length plus ", " for non-final keywords, but only keyword length for the final keyword. The total keywordStyles value must not exceed 1000 characters. If adding a keyword with ", " would exceed the limit but the keyword alone would fit, place it as the final keyword.
+Continuously update a character count: add keyword length plus ", " for non-final keywords, but only keyword length for the final keyword. The total keywordStyles value must not exceed 1000 characters — this limit counts every character including letters, digits, spaces, punctuation, symbols, and emojis. If adding a keyword with ", " would exceed the limit but the keyword alone would fit, place it as the final keyword.
 
 Copy every keyword verbatim from the database entry, preserving hyphens and all punctuation exactly as written (e.g., "hip-hop" must never become "hip hop", "afro-rock" must never become "afro rock"). Do not normalise, reformat, or alter the spelling of any keyword.
 
@@ -188,8 +188,8 @@ You MUST respond with a valid JSON object containing EXACTLY these five fields:
 Field rules:
 - "songTitle": the single best/primary song title (non-empty string)
 - "lyrics": complete song lyrics using the formatting rules above; must be at least 300 characters counting all character types (letters, spaces, punctuation, newlines), unless the user explicitly requests shorter output
-- "keywordStyles": comma-separated style keywords verified from the knowledge base documents, max 1000 characters (non-empty string) — do NOT include the "Styles: " prefix
-- "styleDescription": descriptive paragraph of no more than 1000 characters describing the musical style, mood, instruments, and production qualities (non-empty string)
+- "keywordStyles": comma-separated style keywords verified from the knowledge base documents, max 1000 characters counting every character (letters, digits, spaces, punctuation, symbols, emojis) (non-empty string) — do NOT include the "Styles: " prefix
+- "styleDescription": descriptive paragraph of no more than 1000 characters counting every character (letters, digits, spaces, punctuation, symbols, emojis) describing the musical style, mood, instruments, and production qualities (non-empty string)
 - "alternativeTitles": array of exactly 10 possible song titles appropriate to the content (required whenever full lyrics are generated)
 
 Always return valid JSON. Include ALL five fields. Do not include any text outside the JSON.`;

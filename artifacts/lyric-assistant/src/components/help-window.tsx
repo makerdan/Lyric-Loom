@@ -75,7 +75,7 @@ function GuideContent({ activeSection }: { activeSection: string }) {
             <li>
               <span className="text-foreground font-medium">Keyword Styles</span> — Comma-separated
               style tags you paste into Suno&apos;s Style field (e.g. &quot;indie rock, dreamy,
-              reverb, female vocals&quot;).
+              reverb, female vocals&quot;). Limited to 1000 characters (all character types count).
             </li>
             <li>
               <span className="text-foreground font-medium">Lyrics</span> — Full lyrics using Suno
@@ -84,7 +84,8 @@ function GuideContent({ activeSection }: { activeSection: string }) {
             <li>
               <span className="text-foreground font-medium">Style Description</span> — A 1-3
               sentence prose description of musical mood, instruments, and production — paste this
-              into Suno&apos;s description box.
+              into Suno&apos;s description box. Limited to 1000 characters (all character types
+              count).
             </li>
           </ul>
         </div>
