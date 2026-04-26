@@ -56,6 +56,7 @@ const UpdateSettingsBodySchema = z.object({
   // AI & Writing
   defaultTone: z.array(z.string().max(100)).min(1).optional(),
   defaultGenre: z.array(z.string().max(100)).min(1).optional(),
+  defaultModel: z.string().max(100).nullable().optional(),
   responseLength: z.enum(["short", "medium", "detailed"]).optional(),
   language: z.string().max(200).optional(),
   emojiInLyrics: z
@@ -100,6 +101,7 @@ function formatSettings(settings: NonNullable<typeof userSettings.$inferSelect>)
       .split(",")
       .map((g) => g.trim())
       .filter(Boolean),
+    defaultModel: settings.defaultModel,
     responseLength: settings.responseLength,
     language: settings.language,
     emojiInLyrics: settings.emojiInLyrics,
@@ -141,6 +143,7 @@ router.patch("/settings", validateBody(UpdateSettingsBodySchema), async (req, re
     "colorAccent",
     "customAccentHex",
     "compactMode",
+    "defaultModel",
     "responseLength",
     "language",
     "emojiInLyrics",

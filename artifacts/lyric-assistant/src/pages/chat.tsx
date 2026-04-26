@@ -3,6 +3,7 @@ import {
   useSendChatMessage,
   useSaveSong,
   useUpdateSong,
+  useUpdateSettings,
   getListSongsQueryKey,
 } from "@workspace/api-client-react";
 import type {
@@ -28,6 +29,12 @@ import {
 } from "lucide-react";
 import { EmojiSymbolPicker } from "@/components/EmojiSymbolPicker";
 import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -282,35 +289,45 @@ function OutputBox({
               disabled={disabled}
             />
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-6 w-6 text-foreground hover:text-foreground"
-            onClick={onClear}
-            aria-label="Clear"
-            data-testid={`btn-clear-${testId}`}
-            disabled={disabled}
-          >
-            <X className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-6 w-6 text-foreground hover:text-foreground"
-            onClick={handleCopy}
-            aria-label="Copy"
-            data-testid={`btn-copy-${testId}`}
-            disabled={disabled}
-          >
-            <span className="relative flex items-center h-3.5 w-3.5">
-              <Copy
-                className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 ${copied ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
-              />
-              <Check
-                className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 text-primary ${copied ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
-              />
-            </span>
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-6 w-6 text-foreground hover:text-foreground"
+                onClick={onClear}
+                aria-label="Clear"
+                data-testid={`btn-clear-${testId}`}
+                disabled={disabled}
+              >
+                <X className="h-3.5 w-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top">Clear</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-6 w-6 text-foreground hover:text-foreground"
+                onClick={handleCopy}
+                aria-label="Copy"
+                data-testid={`btn-copy-${testId}`}
+                disabled={disabled}
+              >
+                <span className="relative flex items-center h-3.5 w-3.5">
+                  <Copy
+                    className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 ${copied ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
+                  />
+                  <Check
+                    className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 text-primary ${copied ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
+                  />
+                </span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top">Copy</TooltipContent>
+          </Tooltip>
         </div>
       </div>
 
@@ -608,17 +625,22 @@ function TitleOptionsBox({
           {titleOptions.length > 0 && (
             <EmojiSymbolPicker onInsert={handlePickerInsert} disabled={disabled} />
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-6 w-6 text-foreground hover:text-foreground"
-            onClick={onClear}
-            aria-label="Clear"
-            data-testid="btn-clear-title"
-            disabled={disabled}
-          >
-            <X className="h-3.5 w-3.5" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-6 w-6 text-foreground hover:text-foreground"
+                onClick={onClear}
+                aria-label="Clear"
+                data-testid="btn-clear-title"
+                disabled={disabled}
+              >
+                <X className="h-3.5 w-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top">Clear titles</TooltipContent>
+          </Tooltip>
         </div>
       </div>
 
@@ -666,24 +688,29 @@ function TitleOptionsBox({
                 data-testid={`title-option-${i}`}
               />
               {selectedIndex === i && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-6 w-6 shrink-0 text-foreground hover:text-foreground"
-                  onClick={(e) => handleCopyTitle(e, i, title)}
-                  aria-label="Copy title"
-                  data-testid={`btn-copy-title-${i}`}
-                  disabled={disabled}
-                >
-                  <span className="relative flex items-center h-3.5 w-3.5">
-                    <Copy
-                      className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 ${copiedTitleIndex === i ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
-                    />
-                    <Check
-                      className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 text-primary ${copiedTitleIndex === i ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
-                    />
-                  </span>
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6 shrink-0 text-foreground hover:text-foreground"
+                      onClick={(e) => handleCopyTitle(e, i, title)}
+                      aria-label="Copy title"
+                      data-testid={`btn-copy-title-${i}`}
+                      disabled={disabled}
+                    >
+                      <span className="relative flex items-center h-3.5 w-3.5">
+                        <Copy
+                          className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 ${copiedTitleIndex === i ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
+                        />
+                        <Check
+                          className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 text-primary ${copiedTitleIndex === i ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
+                        />
+                      </span>
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top">Copy title</TooltipContent>
+                </Tooltip>
               )}
             </div>
           ))}
@@ -813,6 +840,15 @@ export function ChatPage() {
   const sendMessageMutation = useSendChatMessage();
   const saveSongMutation = useSaveSong();
   const updateSongMutation = useUpdateSong();
+  const updateSettingsMutation = useUpdateSettings();
+  const modelInitializedRef = useRef(false);
+
+  useEffect(() => {
+    if (!modelInitializedRef.current && prefs.defaultModel) {
+      modelInitializedRef.current = true;
+      setSelectedModel(prefs.defaultModel as ChatRequestModel);
+    }
+  }, [prefs.defaultModel]);
 
   const doAutoSave = useCallback(() => {
     try {
@@ -1084,6 +1120,7 @@ export function ChatPage() {
   };
 
   return (
+    <TooltipProvider>
     <div className="flex flex-col h-full relative">
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[300px] bg-primary/5 rounded-full blur-[120px] pointer-events-none" />
 
@@ -1105,7 +1142,10 @@ export function ChatPage() {
           )}
           <Select
             value={selectedModel}
-            onValueChange={(v) => setSelectedModel(v as ChatRequestModel)}
+            onValueChange={(v) => {
+              setSelectedModel(v as ChatRequestModel);
+              updateSettingsMutation.mutate({ data: { defaultModel: v } });
+            }}
           >
             <SelectTrigger className="h-8 text-xs w-[110px] !border-border font-mono">
               <SelectValue />
@@ -1237,20 +1277,25 @@ export function ChatPage() {
                 }}
                 data-testid="input-prompt"
               />
-              <Button
-                type="submit"
-                size="icon"
-                disabled={!input.trim() || sendMessageMutation.isPending}
-                className="absolute right-2 top-2 h-10 w-10 rounded-lg shadow-md"
-                aria-label="Send message"
-                data-testid="button-send"
-              >
-                {sendMessageMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="submit"
+                    size="icon"
+                    disabled={!input.trim() || sendMessageMutation.isPending}
+                    className="absolute right-2 top-2 h-10 w-10 rounded-lg shadow-md"
+                    aria-label="Send message"
+                    data-testid="button-send"
+                  >
+                    {sendMessageMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4" />
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="left">Send (Enter)</TooltipContent>
+              </Tooltip>
             </form>
             <div className="text-center mt-2 mb-1 text-xs text-muted-foreground font-mono">
               Press Enter to generate • Shift + Enter for new line
@@ -1461,5 +1506,6 @@ export function ChatPage() {
         </div>
       </div>
     </div>
+    </TooltipProvider>
   );
 }

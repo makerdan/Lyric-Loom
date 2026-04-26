@@ -11,6 +11,7 @@ type UserPreferences = Pick<
   | "compactMode"
   | "defaultTone"
   | "defaultGenre"
+  | "defaultModel"
   | "responseLength"
   | "language"
   | "emojiInLyrics"
@@ -32,6 +33,7 @@ const defaults: UserPreferences = {
   compactMode: false,
   defaultTone: ["neutral"],
   defaultGenre: ["hip-hop"],
+  defaultModel: null,
   responseLength: "medium",
   language: "English",
   emojiInLyrics: "off",
@@ -138,6 +140,7 @@ export function UserPreferencesProvider({ children }: { children: React.ReactNod
         compactMode: settings.compactMode,
         defaultTone: settings.defaultTone,
         defaultGenre: settings.defaultGenre,
+        defaultModel: settings.defaultModel,
         responseLength: settings.responseLength,
         language: settings.language,
         emojiInLyrics: settings.emojiInLyrics,

@@ -25,6 +25,7 @@ export const userSettings = pgTable(
     // AI & Writing
     defaultTone: text("default_tone").notNull().default("neutral"),
     defaultGenre: text("default_genre").notNull().default("hip-hop"),
+    defaultModel: text("default_model"),
     responseLength: text("response_length").notNull().default("medium"),
     language: text("language").notNull().default("English"),
     emojiInLyrics: text("emoji_in_lyrics").notNull().default("off"),

@@ -240,6 +240,8 @@ export interface UserSettings {
   compactMode: boolean;
   defaultTone: string[];
   defaultGenre: string[];
+  /** @nullable */
+  defaultModel: string | null;
   responseLength: UserSettingsResponseLength;
   language: string;
   autoSave: boolean;
@@ -458,6 +460,8 @@ export interface UpdateSettingsRequest {
   compactMode?: boolean;
   defaultTone?: string[];
   defaultGenre?: string[];
+  /** @nullable */
+  defaultModel?: string | null;
   responseLength?: UpdateSettingsRequestResponseLength;
   language?: string;
   autoSave?: boolean;
