@@ -242,7 +242,8 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
 
   if (isKimi && !process.env.MOONSHOT_API_KEY) {
     res.status(500).json({
-      error: "Kimi models require a Moonshot API key that isn't configured. Please switch to a different model.",
+      error:
+        "Kimi models require a Moonshot API key that isn't configured. Please switch to a different model.",
     });
     return;
   }
