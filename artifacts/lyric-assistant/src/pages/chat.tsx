@@ -248,14 +248,17 @@ function DebugTermsPanel({
   open,
   onToggle,
   onAppendKeyword,
+  onRemoveKeyword,
 }: {
   debugTerms: DebugTerm[];
   keywordStyles: string;
   open: boolean;
   onToggle: () => void;
   onAppendKeyword: (keyword: string) => void;
+  onRemoveKeyword: (keyword: string) => void;
 }) {
   const [justAdded, setJustAdded] = useState<Set<number>>(new Set());
+  const [justRemoved, setJustRemoved] = useState<Set<number>>(new Set());
 
   const usedSet = new Set(
     keywordStyles
@@ -279,6 +282,22 @@ function DebugTermsPanel({
         return next;
       });
     }, 1200);
+  };
+
+  const handleRemove = (term: DebugTerm) => {
+    setJustRemoved((prev) => {
+      const next = new Set(prev);
+      next.add(term.id);
+      return next;
+    });
+    setTimeout(() => {
+      onRemoveKeyword(term.keyword);
+      setJustRemoved((prev) => {
+        const next = new Set(prev);
+        next.delete(term.id);
+        return next;
+      });
+    }, 300);
   };
 
   return (
@@ -307,14 +326,25 @@ function DebugTermsPanel({
             {debugTerms.map((term) => {
               const used = usedSet.has(term.keyword.toLowerCase());
               const added = justAdded.has(term.id);
+              const removing = justRemoved.has(term.id);
               if (used) {
                 return (
-                  <div
+                  <button
                     key={term.id}
-                    title={`ID:${term.id}${term.category ? ` · ${term.category}` : ""}${term.tier != null ? ` · T${term.tier}` : ""}`}
-                    className="flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono border bg-primary/10 border-primary/30 text-primary"
+                    type="button"
+                    onClick={() => handleRemove(term)}
+                    title={`Click to remove from Keyword Styles${term.category ? ` · ${term.category}` : ""}${term.tier != null ? ` · T${term.tier}` : ""}`}
+                    className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono border cursor-pointer transition-all ${
+                      removing
+                        ? "bg-destructive/10 border-destructive/30 text-destructive/70 opacity-50"
+                        : "bg-primary/10 border-primary/30 text-primary hover:bg-destructive/10 hover:border-destructive/30 hover:text-destructive"
+                    }`}
                   >
-                    <Check className="w-2.5 h-2.5 shrink-0" />
+                    {removing ? (
+                      <X className="w-2.5 h-2.5 shrink-0" />
+                    ) : (
+                      <Check className="w-2.5 h-2.5 shrink-0" />
+                    )}
                     <span>{term.keyword}</span>
                     {term.tier != null && (
                       <span
@@ -323,7 +353,7 @@ function DebugTermsPanel({
                         T{term.tier}
                       </span>
                     )}
-                  </div>
+                  </button>
                 );
               }
               return (
@@ -847,6 +877,16 @@ export function ChatPage() {
                   setOutputs((prev) => ({
                     ...prev,
                     keywordStyles: prev.keywordStyles ? `${prev.keywordStyles}, ${kw}` : kw,
+                  }))
+                }
+                onRemoveKeyword={(kw) =>
+                  setOutputs((prev) => ({
+                    ...prev,
+                    keywordStyles: prev.keywordStyles
+                      .split(",")
+                      .map((k) => k.trim())
+                      .filter((k) => k.toLowerCase() !== kw.toLowerCase())
+                      .join(", "),
                   }))
                 }
               />
