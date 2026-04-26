@@ -1,5 +1,10 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import { useSendChatMessage, useSaveSong, getListSongsQueryKey } from "@workspace/api-client-react";
+import {
+  useSendChatMessage,
+  useSaveSong,
+  useUpdateSong,
+  getListSongsQueryKey,
+} from "@workspace/api-client-react";
 import type { ChatMessage, ChatResponse, DebugTerm } from "@workspace/api-client-react";
 import {
   Send,
@@ -47,6 +52,7 @@ const AUTO_SAVE_KEY = "lyric-loom-autosave";
 const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
 
 type StudioLoadPayload = {
+  id?: number;
   songTitle: string;
   keywordStyles: string;
   styleDescription: string;
@@ -354,6 +360,16 @@ export function ChatPage() {
     lyrics: true,
     styleDescription: true,
   });
+  const [loadedSongId] = useState<number | null>(() => {
+    try {
+      const raw = sessionStorage.getItem(STUDIO_LOAD_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as StudioLoadPayload;
+      return parsed.id ?? null;
+    } catch {
+      return null;
+    }
+  });
   const [debugTerms, setDebugTerms] = useState<DebugTerm[]>([]);
   const [debugPanelOpen, setDebugPanelOpen] = useState(false);
   const [lastAutoSave, setLastAutoSave] = useState<Date | null>(null);
@@ -386,6 +402,7 @@ export function ChatPage() {
 
   const sendMessageMutation = useSendChatMessage();
   const saveSongMutation = useSaveSong();
+  const updateSongMutation = useUpdateSong();
 
   useEffect(() => {
     const prevLength = prevInteractionsLengthRef.current;
@@ -505,26 +522,49 @@ export function ChatPage() {
   };
 
   const handleSaveSong = () => {
-    saveSongMutation.mutate(
-      {
-        data: {
-          songTitle: outputs.songTitle,
-          lyrics: outputs.lyrics,
-          keywordStyles: outputs.keywordStyles,
-          styleDescription: outputs.styleDescription,
-          notes,
+    const songData = {
+      songTitle: outputs.songTitle,
+      lyrics: outputs.lyrics,
+      keywordStyles: outputs.keywordStyles,
+      styleDescription: outputs.styleDescription,
+      notes,
+    };
+
+    if (loadedSongId != null) {
+      updateSongMutation.mutate(
+        { id: loadedSongId, data: songData },
+        {
+          onSuccess: () => {
+            toast({ title: "Song updated in Workspace" });
+            queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
+          },
+          onError: (err) => {
+            toast({
+              title: "Failed to update song",
+              description: err.message,
+              variant: "destructive",
+            });
+          },
         },
-      },
-      {
-        onSuccess: () => {
-          toast({ title: "Song saved to My Songs" });
-          queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
+      );
+    } else {
+      saveSongMutation.mutate(
+        { data: songData },
+        {
+          onSuccess: () => {
+            toast({ title: "Song saved to My Songs" });
+            queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
+          },
+          onError: (err) => {
+            toast({
+              title: "Failed to save song",
+              description: err.message,
+              variant: "destructive",
+            });
+          },
         },
-        onError: (err) => {
-          toast({ title: "Failed to save song", description: err.message, variant: "destructive" });
-        },
-      },
-    );
+      );
+    }
   };
 
   return (
@@ -716,9 +756,9 @@ export function ChatPage() {
                 <Button
                   className="gap-2"
                   onClick={handleSaveSong}
-                  disabled={saveSongMutation.isPending}
+                  disabled={saveSongMutation.isPending || updateSongMutation.isPending}
                 >
-                  {saveSongMutation.isPending ? (
+                  {saveSongMutation.isPending || updateSongMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
                     <BookmarkPlus className="h-4 w-4" />

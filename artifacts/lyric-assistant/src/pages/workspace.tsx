@@ -171,6 +171,7 @@ function SongCard({ song }: { song: SavedSong }) {
       sessionStorage.setItem(
         STUDIO_LOAD_KEY,
         JSON.stringify({
+          id: song.id,
           songTitle: song.songTitle,
           keywordStyles: song.keywordStyles,
           styleDescription: song.styleDescription,
