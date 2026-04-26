@@ -11,6 +11,7 @@ import {
   HelpCircle,
   PanelLeftClose,
   PanelLeftOpen,
+  Microscope,
 } from "lucide-react";
 import { useUser, useClerk } from "@clerk/react";
 import { useGetSettings } from "@workspace/api-client-react";
@@ -175,6 +176,7 @@ export function Layout({
   const navItems = [
     { href: "/studio", label: "Studio Session", icon: MessageSquare, exact: true },
     { href: "/workspace", label: "My Songs", icon: FolderOpen },
+    { href: "/lyric-lens", label: "Lyric Lens", icon: Microscope },
     { href: "/knowledge", label: "Knowledge Base", icon: Library },
     { href: "/terms", label: "Music Terms Database", icon: BookOpen },
   ];

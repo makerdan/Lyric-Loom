@@ -13,6 +13,7 @@ import { KnowledgePage } from "@/pages/knowledge";
 import { TermsPage } from "@/pages/terms";
 import { SettingsPage } from "@/pages/settings";
 import { WorkspacePage } from "@/pages/workspace";
+import { LyricLensPage } from "@/pages/lyric-lens";
 import { LandingPage } from "@/pages/landing";
 import NotFound from "@/pages/not-found";
 import { UserPreferencesProvider } from "@/contexts/UserPreferencesContext";
@@ -202,6 +203,9 @@ function Router() {
         </Route>
         <Route path="/workspace">
           <ProtectedRoute component={WorkspacePage} onHelpOpen={openHelp} />
+        </Route>
+        <Route path="/lyric-lens">
+          <ProtectedRoute component={LyricLensPage} onHelpOpen={openHelp} />
         </Route>
         <Route component={NotFound} />
       </Switch>
