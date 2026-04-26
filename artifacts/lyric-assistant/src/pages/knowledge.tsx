@@ -9,7 +9,17 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useUser } from "@clerk/react";
 import { format } from "date-fns";
-import { Trash2, FileText, Loader2, AlertCircle, ShieldCheck, LogIn } from "lucide-react";
+import {
+  Trash2,
+  FileText,
+  Loader2,
+  AlertCircle,
+  ShieldCheck,
+  LogIn,
+  ChevronDown,
+  ChevronRight,
+} from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,6 +46,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+const BUILTIN_GROUP_KEY = "lyric-loom-kb-builtin-open";
+
 export function KnowledgePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -43,6 +55,24 @@ export function KnowledgePage() {
   const { user, isLoaded } = useUser();
   const isSignedIn = isLoaded && !!user;
   const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
+  const [builtinGroupOpen, setBuiltinGroupOpen] = useState<boolean>(() => {
+    try {
+      const stored = localStorage.getItem(BUILTIN_GROUP_KEY);
+      return stored === null ? true : stored === "true";
+    } catch {
+      return true;
+    }
+  });
+
+  const toggleBuiltinGroup = () => {
+    setBuiltinGroupOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(BUILTIN_GROUP_KEY, String(next));
+      } catch {}
+      return next;
+    });
+  };
 
   const {
     data: docs,
@@ -227,83 +257,124 @@ export function KnowledgePage() {
                 </p>
               </div>
             ) : (
-              <div className="rounded-md border border-border bg-card overflow-hidden shadow-sm">
-                <Table>
-                  <TableHeader className="bg-muted/50">
-                    <TableRow>
-                      <TableHead className="w-[360px]">Title</TableHead>
-                      <TableHead>Filename</TableHead>
-                      <TableHead>Uploaded</TableHead>
-                      <TableHead className="text-center">Active</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {docs.map((doc) => (
-                      <TableRow
-                        key={doc.id}
-                        className="hover:bg-muted/30 transition-colors"
-                        data-testid={`row-doc-${doc.id}`}
-                      >
-                        <TableCell className="font-medium">
-                          <div className="flex items-center gap-2">
-                            {doc.isSystem ? (
-                              <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
-                            ) : (
-                              <FileText className="w-4 h-4 text-primary shrink-0" />
-                            )}
-                            <span
-                              className={doc.isActive ? "" : "text-muted-foreground line-through"}
+              (() => {
+                const systemDocs = docs.filter((d) => d.isSystem);
+                const userDocs = docs.filter((d) => !d.isSystem);
+
+                const renderDocRow = (doc: (typeof docs)[number]) => (
+                  <TableRow
+                    key={doc.id}
+                    className="hover:bg-muted/30 transition-colors"
+                    data-testid={`row-doc-${doc.id}`}
+                  >
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-2">
+                        {doc.isSystem ? (
+                          <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
+                        ) : (
+                          <FileText className="w-4 h-4 text-primary shrink-0" />
+                        )}
+                        <span
+                          className={doc.isActive ? "" : "text-muted-foreground line-through"}
+                        >
+                          {doc.title || "Untitled Document"}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-xs font-mono text-foreground/70">
+                      {doc.isSystem ? (
+                        <Badge
+                          variant="secondary"
+                          className="text-xs shrink-0"
+                          data-testid={`badge-system-${doc.id}`}
+                        >
+                          Built-in
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-xs shrink-0">
+                          Uploaded
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-foreground/70">
+                      {doc.filename}
+                    </TableCell>
+                    <TableCell className="text-sm text-foreground/70">
+                      {doc.createdAt
+                        ? format(new Date(doc.createdAt), "MMM d, yyyy")
+                        : "Unknown"}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Switch
+                        checked={doc.isActive}
+                        onCheckedChange={() => handleToggle(doc.id)}
+                        disabled={toggleMutation.isPending}
+                        aria-label={`Toggle ${doc.title}`}
+                        data-testid={`toggle-doc-${doc.id}`}
+                      />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {!doc.isSystem && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDelete(doc.id)}
+                          disabled={deleteMutation.isPending}
+                          className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          data-testid={`btn-delete-doc-${doc.id}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+
+                return (
+                  <div className="rounded-md border border-border bg-card overflow-hidden shadow-sm">
+                    <Table>
+                      <TableHeader className="bg-muted/50">
+                        <TableRow>
+                          <TableHead className="w-[300px]">Title</TableHead>
+                          <TableHead className="w-[100px]">Type</TableHead>
+                          <TableHead>Filename</TableHead>
+                          <TableHead>Uploaded</TableHead>
+                          <TableHead className="text-center">Active</TableHead>
+                          <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {systemDocs.length > 0 && (
+                          <>
+                            <TableRow
+                              className="bg-muted/30 hover:bg-muted/40 cursor-pointer select-none"
+                              onClick={toggleBuiltinGroup}
+                              data-testid="group-header-builtin"
                             >
-                              {doc.title || "Untitled Document"}
-                            </span>
-                            {doc.isSystem && (
-                              <Badge
-                                variant="secondary"
-                                className="text-xs shrink-0"
-                                data-testid={`badge-system-${doc.id}`}
-                              >
-                                Built-in
-                              </Badge>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground font-mono text-xs">
-                          {doc.filename}
-                        </TableCell>
-                        <TableCell className="text-muted-foreground text-sm">
-                          {doc.createdAt
-                            ? format(new Date(doc.createdAt), "MMM d, yyyy")
-                            : "Unknown"}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Switch
-                            checked={doc.isActive}
-                            onCheckedChange={() => handleToggle(doc.id)}
-                            disabled={toggleMutation.isPending}
-                            aria-label={`Toggle ${doc.title}`}
-                            data-testid={`toggle-doc-${doc.id}`}
-                          />
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {!doc.isSystem && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleDelete(doc.id)}
-                              disabled={deleteMutation.isPending}
-                              className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                              data-testid={`btn-delete-doc-${doc.id}`}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+                              <TableCell colSpan={6} className="py-2">
+                                <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-foreground/70">
+                                  {builtinGroupOpen ? (
+                                    <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                                  ) : (
+                                    <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                                  )}
+                                  <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
+                                  <span>Built-in</span>
+                                  <span className="text-foreground/40 normal-case font-normal tracking-normal">
+                                    ({systemDocs.length})
+                                  </span>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                            {builtinGroupOpen && systemDocs.map(renderDocRow)}
+                          </>
+                        )}
+                        {userDocs.map(renderDocRow)}
+                      </TableBody>
+                    </Table>
+                  </div>
+                );
+              })()
             )}
           </div>
         </div>
