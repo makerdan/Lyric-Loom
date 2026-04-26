@@ -200,11 +200,14 @@ function OutputBox({
             aria-label="Copy"
             data-testid={`btn-copy-${testId}`}
           >
-            {copied ? (
-              <Check className="h-3.5 w-3.5 text-primary" />
-            ) : (
-              <Copy className="h-3.5 w-3.5" />
-            )}
+            <span className="relative flex items-center h-3.5 w-3.5">
+              <Copy
+                className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 ${copied ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
+              />
+              <Check
+                className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 text-primary ${copied ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
+              />
+            </span>
           </Button>
         </div>
       </div>
