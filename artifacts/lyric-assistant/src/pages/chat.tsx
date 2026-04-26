@@ -28,6 +28,17 @@ import {
 } from "lucide-react";
 import { EmojiSymbolPicker } from "@/components/EmojiSymbolPicker";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -1018,6 +1029,13 @@ export function ChatPage() {
     }
   };
 
+  const handleClearAll = () => {
+    setOutputs({ keywordStyles: "", styleDescription: "", lyrics: "", songTitle: "" });
+    setTitleOptions([]);
+    setSelectedTitleIndex(null);
+    setNotes("");
+  };
+
   const handleNewChat = () => {
     if (interactions.length > 0) {
       setShowNewChatConfirm(true);
@@ -1315,7 +1333,34 @@ export function ChatPage() {
               />
 
               {/* Action buttons */}
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-between items-center pt-2">
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      className="gap-2 text-muted-foreground hover:text-destructive"
+                      disabled={sendMessageMutation.isPending}
+                    >
+                      <X className="h-4 w-4" />
+                      Clear All
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Clear all output?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This will clear Keyword Styles, Style Description, Lyrics, Song Title, and
+                        Notes. This cannot be undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={handleClearAll}>Clear All</AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+
+                <div className="flex gap-2">
                 <Button
                   variant="outline"
                   className="gap-2"
@@ -1357,6 +1402,7 @@ export function ChatPage() {
                   </span>
                   Save Song
                 </Button>
+                </div>
               </div>
             </div>
 
