@@ -731,6 +731,9 @@ export function ChatPage() {
     DEFAULT_MODEL as ChatRequestModel,
   );
   const [interactions, setInteractions] = useState<Interaction[]>([]);
+  // Tracks whether any auto-save localStorage parse failed during state initialisation.
+  // Checked in the mount useEffect to fire a toast after hooks are fully set up.
+  const autoSaveErrorRef = useRef(false);
   const [outputs, setOutputs] = useState<OutputFields>(() => {
     const loaded = peekStudioLoad();
     if (loaded) {
@@ -752,7 +755,9 @@ export function ChatPage() {
             (raw.songTitle ?? "").split("\n").filter(Boolean)[0] ?? raw.songTitle ?? "";
           return { ...raw, songTitle: firstTitle };
         }
-      } catch {}
+      } catch {
+        autoSaveErrorRef.current = true;
+      }
     }
     return { songTitle: "", keywordStyles: "", lyrics: "", styleDescription: "" };
   });
@@ -766,7 +771,9 @@ export function ChatPage() {
           const parsed = JSON.parse(saved) as { notes?: string };
           return parsed.notes ?? "";
         }
-      } catch {}
+      } catch {
+        autoSaveErrorRef.current = true;
+      }
     }
     return "";
   });
@@ -781,7 +788,9 @@ export function ChatPage() {
           const raw = parsed.outputs ?? (parsed as OutputFields);
           return (raw.songTitle ?? "").split("\n").filter(Boolean);
         }
-      } catch {}
+      } catch {
+        autoSaveErrorRef.current = true;
+      }
     }
     return [];
   });
@@ -822,6 +831,14 @@ export function ChatPage() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
+    if (autoSaveErrorRef.current) {
+      toast({
+        title: "Session restore failed",
+        description:
+          "Your saved session could not be restored (data may be corrupted). Starting with blank fields.",
+        variant: "destructive",
+      });
+    }
     const loaded = sessionStorage.getItem(STUDIO_LOAD_KEY);
     sessionStorage.removeItem(STUDIO_LOAD_KEY);
     if (loaded) {
@@ -834,6 +851,8 @@ export function ChatPage() {
         });
       } catch {}
     }
+    // `toast` and `autoSaveErrorRef` are stable references that never change identity;
+    // listing them would cause no extra runs but the exhaustive-deps rule flags them anyway.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1157,7 +1176,7 @@ export function ChatPage() {
               <SelectContent>
                 {MODEL_GROUPS.map((group) => (
                   <SelectGroup key={group.label}>
-                    <SelectLabel className="text-[10px] font-mono uppercase tracking-wider text-black underline px-2 py-1">
+                    <SelectLabel className="text-[10px] font-mono uppercase tracking-wider text-foreground underline px-2 py-1">
                       {group.label}
                     </SelectLabel>
                     {group.models.map((m) => (
