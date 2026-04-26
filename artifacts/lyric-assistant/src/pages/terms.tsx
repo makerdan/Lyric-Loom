@@ -141,7 +141,7 @@ export function TermsPage() {
               <Filter className="w-4 h-4 text-muted-foreground shrink-0" />
               <Select value={tierFilter} onValueChange={setTierFilter}>
                   <SelectTrigger
-                    className="h-12 w-[160px] bg-card border-border rounded-xl"
+                    className="h-12 w-[160px] bg-card border border-white/20 rounded-xl"
                     data-testid="select-tier-filter"
                   >
                     <SelectValue placeholder="All Tiers" />
@@ -159,7 +159,7 @@ export function TermsPage() {
 
               <Select value={elementTypeFilter} onValueChange={setElementTypeFilter}>
                 <SelectTrigger
-                  className="h-12 w-[180px] bg-card border-border rounded-xl"
+                  className="h-12 w-[180px] bg-card border border-white/20 rounded-xl"
                   data-testid="select-element-type-filter"
                 >
                   <SelectValue placeholder="All Types" />
@@ -181,7 +181,7 @@ export function TermsPage() {
               <Filter className="w-4 h-4 text-muted-foreground/40 shrink-0" />
               <Select value={subElementFilter} onValueChange={setSubElementFilter}>
                 <SelectTrigger
-                  className="h-10 w-[190px] bg-card border-border rounded-xl text-sm"
+                  className="h-10 w-[190px] bg-card border border-white/20 rounded-xl text-sm"
                   data-testid="select-sub-element-filter"
                 >
                   <SelectValue placeholder="All Sub-Elements" />
@@ -199,7 +199,7 @@ export function TermsPage() {
 
             <Select value={sourceFilter} onValueChange={setSourceFilter}>
               <SelectTrigger
-                className="h-10 w-[190px] bg-card border-border rounded-xl text-sm"
+                className="h-10 w-[190px] bg-card border border-white/20 rounded-xl text-sm"
                 data-testid="select-source-filter"
               >
                 <SelectValue placeholder="All Sources" />
@@ -216,7 +216,7 @@ export function TermsPage() {
 
             <Select value={verifiedFilter} onValueChange={setVerifiedFilter}>
               <SelectTrigger
-                className="h-10 w-[160px] bg-card border-border rounded-xl text-sm"
+                className="h-10 w-[160px] bg-card border border-white/20 rounded-xl text-sm"
                 data-testid="select-verified-filter"
               >
                 <SelectValue placeholder="Any Status" />
