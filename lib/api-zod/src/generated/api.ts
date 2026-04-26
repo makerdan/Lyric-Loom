@@ -304,6 +304,31 @@ export const SaveSongBody = zod.object({
 });
 
 /**
+ * @summary Update a saved song
+ */
+export const UpdateSongParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateSongBody = zod.object({
+  songTitle: zod.string(),
+  lyrics: zod.string(),
+  keywordStyles: zod.string(),
+  styleDescription: zod.string(),
+  notes: zod.string(),
+});
+
+export const UpdateSongResponse = zod.object({
+  id: zod.number(),
+  songTitle: zod.string(),
+  lyrics: zod.string(),
+  keywordStyles: zod.string(),
+  styleDescription: zod.string(),
+  notes: zod.string(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
  * @summary Delete a saved song
  */
 export const DeleteSongParams = zod.object({

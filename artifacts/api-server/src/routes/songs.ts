@@ -57,6 +57,26 @@ router.post("/songs", validateBody(SaveSongBodySchema), async (req, res) => {
   res.status(201).json(formatSong(row!));
 });
 
+router.patch("/songs/:id", validateParams(IdParamsSchema), validateBody(SaveSongBodySchema), async (req, res) => {
+  const id = (req.params as unknown as { id: number }).id;
+  const result = await db
+    .update(savedSongs)
+    .set({
+      songTitle: req.body.songTitle,
+      lyrics: req.body.lyrics,
+      keywordStyles: req.body.keywordStyles,
+      styleDescription: req.body.styleDescription,
+      notes: req.body.notes,
+    })
+    .where(and(eq(savedSongs.id, id), eq(savedSongs.userId, req.userId)))
+    .returning();
+  if (result.length === 0) {
+    res.status(404).json({ error: "Song not found" });
+    return;
+  }
+  res.json(formatSong(result[0]!));
+});
+
 router.delete("/songs/:id", validateParams(IdParamsSchema), async (req, res) => {
   const id = (req.params as unknown as { id: number }).id;
   const result = await db

@@ -1,10 +1,24 @@
 import { useState } from "react";
-import { FolderOpen, Trash2, ChevronDown, ChevronRight, Loader2, Music2 } from "lucide-react";
+import {
+  FolderOpen,
+  Trash2,
+  ChevronDown,
+  ChevronRight,
+  Loader2,
+  Music2,
+  Pencil,
+  Plus,
+  X,
+  Check,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import {
   useListSongs,
   useDeleteSong,
+  useSaveSong,
+  useUpdateSong,
   getListSongsQueryKey,
   type SavedSong,
 } from "@workspace/api-client-react";
@@ -21,11 +35,127 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
+type SongFormFields = {
+  songTitle: string;
+  keywordStyles: string;
+  styleDescription: string;
+  lyrics: string;
+  notes: string;
+};
+
+const EMPTY_FORM: SongFormFields = {
+  songTitle: "",
+  keywordStyles: "",
+  styleDescription: "",
+  lyrics: "",
+  notes: "",
+};
+
+function FormField({
+  label,
+  value,
+  onChange,
+  minHeight,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChange: (val: string) => void;
+  minHeight?: string;
+  placeholder?: string;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
+        {label}
+      </label>
+      <Textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className={`font-mono text-sm resize-y bg-transparent border border-white/30 rounded-md px-2 py-1 focus-visible:ring-1 focus-visible:ring-white/50 ${minHeight ?? "min-h-[80px]"}`}
+      />
+    </div>
+  );
+}
+
+function SongEditorForm({
+  initial,
+  onSave,
+  onCancel,
+  isSaving,
+}: {
+  initial: SongFormFields;
+  onSave: (fields: SongFormFields) => void;
+  onCancel: () => void;
+  isSaving: boolean;
+}) {
+  const [fields, setFields] = useState<SongFormFields>(initial);
+  const set = (key: keyof SongFormFields) => (val: string) =>
+    setFields((prev) => ({ ...prev, [key]: val }));
+
+  return (
+    <div className="space-y-4">
+      <FormField
+        label="Song Title Options"
+        value={fields.songTitle}
+        onChange={set("songTitle")}
+        minHeight="min-h-[120px]"
+        placeholder={"Title option 1\nTitle option 2\nTitle option 3…"}
+      />
+      <FormField
+        label="Keyword Styles (Suno)"
+        value={fields.keywordStyles}
+        onChange={set("keywordStyles")}
+        minHeight="min-h-[60px]"
+        placeholder="lo-fi, hip-hop, chill, melancholic…"
+      />
+      <FormField
+        label="Style Description (Prose)"
+        value={fields.styleDescription}
+        onChange={set("styleDescription")}
+        minHeight="min-h-[80px]"
+        placeholder="A slow-burning lo-fi track with…"
+      />
+      <FormField
+        label="Lyrics"
+        value={fields.lyrics}
+        onChange={set("lyrics")}
+        minHeight="min-h-[240px]"
+        placeholder={"[Verse 1]\n…\n\n[Chorus]\n…"}
+      />
+      <FormField
+        label="Notes"
+        value={fields.notes}
+        onChange={set("notes")}
+        minHeight="min-h-[80px]"
+        placeholder="Tempo ideas, references, remix notes…"
+      />
+      <div className="flex justify-end gap-2 pt-1">
+        <Button variant="outline" size="sm" onClick={onCancel} disabled={isSaving}>
+          <X className="h-3.5 w-3.5 mr-1.5" />
+          Cancel
+        </Button>
+        <Button size="sm" onClick={() => onSave(fields)} disabled={isSaving}>
+          {isSaving ? (
+            <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+          ) : (
+            <Check className="h-3.5 w-3.5 mr-1.5" />
+          )}
+          Save
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function SongCard({ song }: { song: SavedSong }) {
   const [expanded, setExpanded] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const deleteMutation = useDeleteSong();
+  const updateMutation = useUpdateSong();
 
   const handleDelete = () => {
     deleteMutation.mutate(
@@ -37,6 +167,23 @@ function SongCard({ song }: { song: SavedSong }) {
         },
         onError: (err) => {
           toast({ title: "Failed to delete", description: err.message, variant: "destructive" });
+        },
+      },
+    );
+  };
+
+  const handleUpdate = (fields: SongFormFields) => {
+    updateMutation.mutate(
+      { id: song.id, data: fields },
+      {
+        onSuccess: () => {
+          toast({ title: "Song updated" });
+          queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
+          setIsEditing(false);
+          setExpanded(true);
+        },
+        onError: (err) => {
+          toast({ title: "Failed to update", description: err.message, variant: "destructive" });
         },
       },
     );
@@ -56,11 +203,14 @@ function SongCard({ song }: { song: SavedSong }) {
     <div className="rounded-lg border border-border bg-card/50 overflow-hidden">
       <div className="flex items-center gap-3 px-4 py-3">
         <button
-          onClick={() => setExpanded((v) => !v)}
+          onClick={() => {
+            if (isEditing) return;
+            setExpanded((v) => !v);
+          }}
           className="flex items-center gap-2 flex-1 min-w-0 text-left"
           aria-label={expanded ? "Collapse song" : "Expand song"}
         >
-          {expanded ? (
+          {expanded || isEditing ? (
             <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />
           ) : (
             <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
@@ -68,7 +218,26 @@ function SongCard({ song }: { song: SavedSong }) {
           <Music2 className="w-4 h-4 text-primary shrink-0" />
           <span className="font-medium text-sm truncate">{previewTitle}</span>
         </button>
-        <span className="text-xs text-muted-foreground shrink-0 hidden sm:block">{formattedDate}</span>
+
+        <span className="text-xs text-muted-foreground shrink-0 hidden sm:block">
+          {formattedDate}
+        </span>
+
+        {!isEditing && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-muted-foreground hover:text-foreground shrink-0"
+            aria-label="Edit song"
+            onClick={() => {
+              setIsEditing(true);
+              setExpanded(true);
+            }}
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </Button>
+        )}
+
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button
@@ -106,22 +275,35 @@ function SongCard({ song }: { song: SavedSong }) {
         </AlertDialog>
       </div>
 
-      {expanded && (
-        <div className="border-t border-border px-4 py-4 space-y-4 text-sm">
-          {song.songTitle && (
-            <Field label="Song Title Options" value={song.songTitle} />
-          )}
-          {song.keywordStyles && (
-            <Field label="Keyword Styles (Suno)" value={song.keywordStyles} />
-          )}
-          {song.styleDescription && (
-            <Field label="Style Description (Prose)" value={song.styleDescription} />
-          )}
-          {song.lyrics && (
-            <Field label="Lyrics" value={song.lyrics} />
-          )}
-          {song.notes && (
-            <Field label="Notes" value={song.notes} />
+      {(expanded || isEditing) && (
+        <div className="border-t border-border px-4 py-4">
+          {isEditing ? (
+            <SongEditorForm
+              initial={{
+                songTitle: song.songTitle,
+                keywordStyles: song.keywordStyles,
+                styleDescription: song.styleDescription,
+                lyrics: song.lyrics,
+                notes: song.notes,
+              }}
+              onSave={handleUpdate}
+              onCancel={() => {
+                setIsEditing(false);
+              }}
+              isSaving={updateMutation.isPending}
+            />
+          ) : (
+            <div className="space-y-4 text-sm">
+              {song.songTitle && <ReadField label="Song Title Options" value={song.songTitle} />}
+              {song.keywordStyles && (
+                <ReadField label="Keyword Styles (Suno)" value={song.keywordStyles} />
+              )}
+              {song.styleDescription && (
+                <ReadField label="Style Description (Prose)" value={song.styleDescription} />
+              )}
+              {song.lyrics && <ReadField label="Lyrics" value={song.lyrics} />}
+              {song.notes && <ReadField label="Notes" value={song.notes} />}
+            </div>
           )}
         </div>
       )}
@@ -129,7 +311,7 @@ function SongCard({ song }: { song: SavedSong }) {
   );
 }
 
-function Field({ label, value }: { label: string; value: string }) {
+function ReadField({ label, value }: { label: string; value: string }) {
   return (
     <div className="space-y-1">
       <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">{label}</p>
@@ -140,8 +322,46 @@ function Field({ label, value }: { label: string; value: string }) {
   );
 }
 
+function NewSongPanel({ onDone }: { onDone: () => void }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const saveMutation = useSaveSong();
+
+  const handleSave = (fields: SongFormFields) => {
+    saveMutation.mutate(
+      { data: fields },
+      {
+        onSuccess: () => {
+          toast({ title: "Song saved to Workspace" });
+          queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
+          onDone();
+        },
+        onError: (err) => {
+          toast({ title: "Failed to save", description: err.message, variant: "destructive" });
+        },
+      },
+    );
+  };
+
+  return (
+    <div className="rounded-lg border border-primary/30 bg-card/50 p-5 space-y-1">
+      <h2 className="text-sm font-semibold mb-4 flex items-center gap-2">
+        <Plus className="w-4 h-4 text-primary" />
+        New Song
+      </h2>
+      <SongEditorForm
+        initial={EMPTY_FORM}
+        onSave={handleSave}
+        onCancel={onDone}
+        isSaving={saveMutation.isPending}
+      />
+    </div>
+  );
+}
+
 export function WorkspacePage() {
   const { data: songs, isLoading } = useListSongs();
+  const [showNewForm, setShowNewForm] = useState(false);
 
   return (
     <div className="flex flex-col h-full overflow-y-auto p-8 bg-background">
@@ -149,8 +369,34 @@ export function WorkspacePage() {
         <div className="flex items-center gap-3">
           <FolderOpen className="w-6 h-6 text-primary" />
           <h1 className="text-3xl font-bold tracking-tight">Workspace</h1>
+          <div className="ml-auto">
+            <Button
+              size="sm"
+              className="gap-2"
+              onClick={() => setShowNewForm((v) => !v)}
+            >
+              {showNewForm ? (
+                <>
+                  <X className="w-4 h-4" />
+                  Cancel
+                </>
+              ) : (
+                <>
+                  <Plus className="w-4 h-4" />
+                  New Song
+                </>
+              )}
+            </Button>
+          </div>
         </div>
-        <p className="text-muted-foreground text-sm">Your saved songs and lyric drafts.</p>
+
+        <p className="text-muted-foreground text-sm -mt-3">
+          Your saved songs and lyric drafts.
+        </p>
+
+        {showNewForm && (
+          <NewSongPanel onDone={() => setShowNewForm(false)} />
+        )}
 
         {isLoading ? (
           <div className="flex items-center gap-2 text-muted-foreground">
@@ -158,15 +404,18 @@ export function WorkspacePage() {
             <span className="text-sm">Loading...</span>
           </div>
         ) : !songs || songs.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-24 text-center space-y-4">
-            <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
-              <Music2 className="w-8 h-8 text-primary" />
+          !showNewForm && (
+            <div className="flex flex-col items-center justify-center py-24 text-center space-y-4">
+              <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
+                <Music2 className="w-8 h-8 text-primary" />
+              </div>
+              <h2 className="text-xl font-semibold">No saved songs yet</h2>
+              <p className="text-muted-foreground max-w-sm text-sm">
+                Click &ldquo;New Song&rdquo; above to add one manually, or use the &ldquo;Save
+                Song&rdquo; button in Studio Session.
+              </p>
             </div>
-            <h2 className="text-xl font-semibold">No saved songs yet</h2>
-            <p className="text-muted-foreground max-w-sm text-sm">
-              Use the &ldquo;Save Song&rdquo; button in Studio Session to save your work here.
-            </p>
-          </div>
+          )
         ) : (
           <div className="space-y-3">
             {songs.map((song) => (

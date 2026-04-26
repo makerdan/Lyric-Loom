@@ -1181,6 +1181,86 @@ export const useSaveSong = <TError = ErrorType<ErrorResponse>, TContext = unknow
 };
 
 /**
+ * @summary Update a saved song
+ */
+export const getUpdateSongUrl = (id: number) => {
+  return `/api/songs/${id}`;
+};
+
+export const updateSong = async (
+  id: number,
+  saveSongRequest: SaveSongRequest,
+  options?: RequestInit,
+): Promise<SavedSong> => {
+  return customFetch<SavedSong>(getUpdateSongUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(saveSongRequest),
+  });
+};
+
+export const getUpdateSongMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateSong>>,
+    TError,
+    { id: number; data: BodyType<SaveSongRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateSong>>,
+  TError,
+  { id: number; data: BodyType<SaveSongRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateSong"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateSong>>,
+    { id: number; data: BodyType<SaveSongRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateSong(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateSongMutationResult = NonNullable<Awaited<ReturnType<typeof updateSong>>>;
+export type UpdateSongMutationBody = BodyType<SaveSongRequest>;
+export type UpdateSongMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Update a saved song
+ */
+export const useUpdateSong = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateSong>>,
+    TError,
+    { id: number; data: BodyType<SaveSongRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateSong>>,
+  TError,
+  { id: number; data: BodyType<SaveSongRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateSongMutationOptions(options));
+};
+
+/**
  * @summary Delete a saved song
  */
 export const getDeleteSongUrl = (id: number) => {
