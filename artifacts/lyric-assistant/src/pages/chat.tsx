@@ -1,5 +1,9 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import { useSendChatMessage } from "@workspace/api-client-react";
+import {
+  useSendChatMessage,
+  useSaveSong,
+  getListSongsQueryKey,
+} from "@workspace/api-client-react";
 import type { ChatMessage, ChatResponse, DebugTerm } from "@workspace/api-client-react";
 import {
   Send,
@@ -13,12 +17,14 @@ import {
   ChevronRight,
   Bug,
   Save,
+  BookmarkPlus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
+import { useQueryClient } from "@tanstack/react-query";
 
 type Interaction = {
   id: string;
@@ -90,7 +96,7 @@ function LineNumberedTextarea({
       <Textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`font-mono text-sm resize-y bg-transparent border-none focus-visible:ring-0 p-0 leading-6 flex-1 ${className ?? ""}`}
+        className={`font-mono text-sm resize-y bg-transparent border border-white/30 rounded-md px-2 py-1 focus-visible:ring-1 focus-visible:ring-white/50 leading-6 flex-1 ${className ?? ""}`}
         spellCheck={spellCheck}
         data-testid={testId}
       />
@@ -110,6 +116,7 @@ function OutputBox({
   showLineNumbers,
   spellCheck,
   showWordCount,
+  hideLive,
 }: {
   label: string;
   value: string;
@@ -122,6 +129,7 @@ function OutputBox({
   showLineNumbers?: boolean;
   spellCheck?: boolean;
   showWordCount?: boolean;
+  hideLive?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const { words, syllables } = getWordSyllableCount(value);
@@ -139,13 +147,17 @@ function OutputBox({
           {label}
         </label>
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="text-xs text-muted-foreground">Live</span>
-          <Switch
-            checked={autoUpdate}
-            onCheckedChange={onToggleAutoUpdate}
-            aria-label={`Auto-update ${label}`}
-            data-testid={`toggle-${testId}`}
-          />
+          {!hideLive && (
+            <>
+              <span className="text-xs text-muted-foreground">Live</span>
+              <Switch
+                checked={autoUpdate}
+                onCheckedChange={onToggleAutoUpdate}
+                aria-label={`Auto-update ${label}`}
+                data-testid={`toggle-${testId}`}
+              />
+            </>
+          )}
           <Button
             variant="ghost"
             size="icon"
@@ -289,10 +301,26 @@ export function ChatPage() {
     if (prefs.autoSave) {
       try {
         const saved = localStorage.getItem(AUTO_SAVE_KEY);
-        if (saved) return JSON.parse(saved) as OutputFields;
+        if (saved) {
+          const parsed = JSON.parse(saved) as { outputs?: OutputFields };
+          if (parsed.outputs) return parsed.outputs;
+          return parsed as OutputFields;
+        }
       } catch {}
     }
     return { songTitle: "", keywordStyles: "", lyrics: "", styleDescription: "" };
+  });
+  const [notes, setNotes] = useState<string>(() => {
+    if (prefs.autoSave) {
+      try {
+        const saved = localStorage.getItem(AUTO_SAVE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved) as { notes?: string };
+          return parsed.notes ?? "";
+        }
+      } catch {}
+    }
+    return "";
   });
   const [toggles, setToggles] = useState<OutputToggles>({
     songTitle: true,
@@ -300,7 +328,6 @@ export function ChatPage() {
     lyrics: true,
     styleDescription: true,
   });
-  const [alternativeTitles, setAlternativeTitles] = useState<string[]>([]);
   const [debugTerms, setDebugTerms] = useState<DebugTerm[]>([]);
   const [debugPanelOpen, setDebugPanelOpen] = useState(false);
   const [lastAutoSave, setLastAutoSave] = useState<Date | null>(null);
@@ -309,12 +336,14 @@ export function ChatPage() {
   const togglesRef = useRef<OutputToggles>(toggles);
   const prevInteractionsLengthRef = useRef(interactions.length);
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     togglesRef.current = toggles;
   }, [toggles]);
 
   const sendMessageMutation = useSendChatMessage();
+  const saveSongMutation = useSaveSong();
 
   useEffect(() => {
     const prevLength = prevInteractionsLengthRef.current;
@@ -326,10 +355,10 @@ export function ChatPage() {
 
   const doAutoSave = useCallback(() => {
     try {
-      localStorage.setItem(AUTO_SAVE_KEY, JSON.stringify(outputs));
+      localStorage.setItem(AUTO_SAVE_KEY, JSON.stringify({ outputs, notes }));
       setLastAutoSave(new Date());
     } catch {}
-  }, [outputs]);
+  }, [outputs, notes]);
 
   useEffect(() => {
     if (!prefs.autoSave) return;
@@ -367,8 +396,11 @@ export function ChatPage() {
       { data: { message: newInteraction.prompt, history } },
       {
         onSuccess: (response: ChatResponse) => {
+          const allTitles = [response.songTitle, ...(response.alternativeTitles ?? [])]
+            .filter(Boolean)
+            .join("\n");
           const snapshot: OutputFields = {
-            songTitle: response.songTitle,
+            songTitle: allTitles,
             keywordStyles: response.keywordStyles,
             lyrics: response.lyrics,
             styleDescription: response.styleDescription,
@@ -382,14 +414,13 @@ export function ChatPage() {
           );
           const liveToggles = togglesRef.current;
           setOutputs((prev) => ({
-            songTitle: liveToggles.songTitle ? response.songTitle : prev.songTitle,
+            songTitle: liveToggles.songTitle ? allTitles : prev.songTitle,
             keywordStyles: liveToggles.keywordStyles ? response.keywordStyles : prev.keywordStyles,
             lyrics: liveToggles.lyrics ? response.lyrics : prev.lyrics,
             styleDescription: liveToggles.styleDescription
               ? response.styleDescription
               : prev.styleDescription,
           }));
-          setAlternativeTitles(response.alternativeTitles ?? []);
           setDebugTerms(response.debugTerms ?? []);
           setDebugPanelOpen(false);
         },
@@ -417,7 +448,41 @@ export function ChatPage() {
 
   const clearOutput = (field: keyof OutputFields) => {
     setOutputs((prev) => ({ ...prev, [field]: "" }));
-    if (field === "songTitle") setAlternativeTitles([]);
+  };
+
+  const handleCopySong = () => {
+    const parts: string[] = [];
+    if (outputs.songTitle) parts.push(`Song Title Options:\n${outputs.songTitle}`);
+    if (outputs.keywordStyles) parts.push(`Keyword Styles (Suno):\n${outputs.keywordStyles}`);
+    if (outputs.styleDescription)
+      parts.push(`Style Description (Prose):\n${outputs.styleDescription}`);
+    if (outputs.lyrics) parts.push(`Lyrics:\n${outputs.lyrics}`);
+    if (notes) parts.push(`Notes:\n${notes}`);
+    navigator.clipboard.writeText(parts.join("\n\n"));
+    toast({ title: "Copied to clipboard" });
+  };
+
+  const handleSaveSong = () => {
+    saveSongMutation.mutate(
+      {
+        data: {
+          songTitle: outputs.songTitle,
+          lyrics: outputs.lyrics,
+          keywordStyles: outputs.keywordStyles,
+          styleDescription: outputs.styleDescription,
+          notes,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast({ title: "Song saved to Workspace" });
+          queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
+        },
+        onError: (err) => {
+          toast({ title: "Failed to save song", description: err.message, variant: "destructive" });
+        },
+      },
+    );
   };
 
   return (
@@ -526,40 +591,9 @@ export function ChatPage() {
             </div>
           </div>
 
-          {/* Persistent output boxes */}
+          {/* Persistent output boxes — single column */}
           <div className="pt-8 pb-[50vh]">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {/* Song Title */}
-              <div className="flex flex-col gap-2">
-                <OutputBox
-                  label="Song Title"
-                  value={outputs.songTitle}
-                  autoUpdate={toggles.songTitle}
-                  onToggleAutoUpdate={(val) => setToggle("songTitle", val)}
-                  onChange={(val) => setOutput("songTitle", val)}
-                  onClear={() => clearOutput("songTitle")}
-                  testId="title"
-                  minHeight="min-h-[52px]"
-                  spellCheck={prefs.spellcheck}
-                  showWordCount={prefs.showWordCount}
-                />
-                {alternativeTitles.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 px-1">
-                    {alternativeTitles.map((title, i) => (
-                      <Button
-                        key={i}
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setOutput("songTitle", title)}
-                        className="h-auto px-2.5 py-1 text-xs text-left"
-                      >
-                        {title}
-                      </Button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
+            <div className="flex flex-col gap-3">
               {/* Keyword Styles */}
               <OutputBox
                 label="Keyword Styles (Suno)"
@@ -569,22 +603,7 @@ export function ChatPage() {
                 onChange={(val) => setOutput("keywordStyles", val)}
                 onClear={() => clearOutput("keywordStyles")}
                 testId="keywords"
-                minHeight="min-h-[52px]"
-                spellCheck={prefs.spellcheck}
-                showWordCount={prefs.showWordCount}
-              />
-
-              {/* Lyrics */}
-              <OutputBox
-                label="Lyrics"
-                value={outputs.lyrics}
-                autoUpdate={toggles.lyrics}
-                onToggleAutoUpdate={(val) => setToggle("lyrics", val)}
-                onChange={(val) => setOutput("lyrics", val)}
-                onClear={() => clearOutput("lyrics")}
-                testId="lyrics"
-                minHeight="min-h-[120px]"
-                showLineNumbers={prefs.lineNumbers}
+                minHeight="min-h-[80px]"
                 spellCheck={prefs.spellcheck}
                 showWordCount={prefs.showWordCount}
               />
@@ -598,10 +617,77 @@ export function ChatPage() {
                 onChange={(val) => setOutput("styleDescription", val)}
                 onClear={() => clearOutput("styleDescription")}
                 testId="description"
-                minHeight="min-h-[120px]"
+                minHeight="min-h-[80px]"
                 spellCheck={prefs.spellcheck}
                 showWordCount={prefs.showWordCount}
               />
+
+              {/* Lyrics — 4× default height */}
+              <OutputBox
+                label="Lyrics"
+                value={outputs.lyrics}
+                autoUpdate={toggles.lyrics}
+                onToggleAutoUpdate={(val) => setToggle("lyrics", val)}
+                onChange={(val) => setOutput("lyrics", val)}
+                onClear={() => clearOutput("lyrics")}
+                testId="lyrics"
+                minHeight="min-h-[480px]"
+                showLineNumbers={prefs.lineNumbers}
+                spellCheck={prefs.spellcheck}
+                showWordCount={prefs.showWordCount}
+              />
+
+              {/* Song Title Options — 10 lines deep */}
+              <OutputBox
+                label="Song Title Options"
+                value={outputs.songTitle}
+                autoUpdate={toggles.songTitle}
+                onToggleAutoUpdate={(val) => setToggle("songTitle", val)}
+                onChange={(val) => setOutput("songTitle", val)}
+                onClear={() => clearOutput("songTitle")}
+                testId="title"
+                minHeight="min-h-[240px]"
+                spellCheck={prefs.spellcheck}
+                showWordCount={prefs.showWordCount}
+              />
+
+              {/* Notes — manual, no live toggle */}
+              <OutputBox
+                label="Notes"
+                value={notes}
+                autoUpdate={false}
+                onToggleAutoUpdate={() => {}}
+                onChange={(val) => setNotes(val)}
+                onClear={() => setNotes("")}
+                testId="notes"
+                minHeight="min-h-[100px]"
+                spellCheck={prefs.spellcheck}
+                hideLive
+              />
+
+              {/* Action buttons */}
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  variant="outline"
+                  className="gap-2"
+                  onClick={handleCopySong}
+                >
+                  <Copy className="h-4 w-4" />
+                  Copy Song
+                </Button>
+                <Button
+                  className="gap-2"
+                  onClick={handleSaveSong}
+                  disabled={saveSongMutation.isPending}
+                >
+                  {saveSongMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <BookmarkPlus className="h-4 w-4" />
+                  )}
+                  Save Song
+                </Button>
+              </div>
             </div>
 
             {/* Debug panel — terms injected into AI context */}

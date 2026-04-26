@@ -215,6 +215,21 @@ export const GetSettingsResponse = zod.object({
   emailNotifications: zod.boolean(),
   isAdmin: zod.boolean(),
   updatedAt: zod.coerce.date(),
+  fontSize: zod.enum(["small", "medium", "large", "x-large"]),
+  theme: zod.enum(["light", "dark", "system"]),
+  colorAccent: zod.enum(["blue", "purple", "green", "rose", "orange"]),
+  compactMode: zod.boolean(),
+  defaultTone: zod.enum(["poetic", "playful", "serious", "neutral"]),
+  defaultGenre: zod.enum(["hip-hop", "pop", "r&b", "country", "rock", "jazz", "other"]),
+  responseLength: zod.enum(["short", "medium", "detailed"]),
+  language: zod.string(),
+  autoSave: zod.boolean(),
+  showWordCount: zod.boolean(),
+  lineNumbers: zod.boolean(),
+  spellcheck: zod.boolean(),
+  reduceMotion: zod.boolean(),
+  highContrast: zod.boolean(),
+  dyslexiaFont: zod.boolean(),
 });
 
 /**
@@ -223,6 +238,21 @@ export const GetSettingsResponse = zod.object({
 export const UpdateSettingsBody = zod.object({
   displayName: zod.string().nullish(),
   emailNotifications: zod.boolean().optional(),
+  fontSize: zod.enum(["small", "medium", "large", "x-large"]).optional(),
+  theme: zod.enum(["light", "dark", "system"]).optional(),
+  colorAccent: zod.enum(["blue", "purple", "green", "rose", "orange"]).optional(),
+  compactMode: zod.boolean().optional(),
+  defaultTone: zod.enum(["poetic", "playful", "serious", "neutral"]).optional(),
+  defaultGenre: zod.enum(["hip-hop", "pop", "r&b", "country", "rock", "jazz", "other"]).optional(),
+  responseLength: zod.enum(["short", "medium", "detailed"]).optional(),
+  language: zod.string().optional(),
+  autoSave: zod.boolean().optional(),
+  showWordCount: zod.boolean().optional(),
+  lineNumbers: zod.boolean().optional(),
+  spellcheck: zod.boolean().optional(),
+  reduceMotion: zod.boolean().optional(),
+  highContrast: zod.boolean().optional(),
+  dyslexiaFont: zod.boolean().optional(),
 });
 
 export const UpdateSettingsResponse = zod.object({
@@ -231,4 +261,51 @@ export const UpdateSettingsResponse = zod.object({
   emailNotifications: zod.boolean(),
   isAdmin: zod.boolean(),
   updatedAt: zod.coerce.date(),
+  fontSize: zod.enum(["small", "medium", "large", "x-large"]),
+  theme: zod.enum(["light", "dark", "system"]),
+  colorAccent: zod.enum(["blue", "purple", "green", "rose", "orange"]),
+  compactMode: zod.boolean(),
+  defaultTone: zod.enum(["poetic", "playful", "serious", "neutral"]),
+  defaultGenre: zod.enum(["hip-hop", "pop", "r&b", "country", "rock", "jazz", "other"]),
+  responseLength: zod.enum(["short", "medium", "detailed"]),
+  language: zod.string(),
+  autoSave: zod.boolean(),
+  showWordCount: zod.boolean(),
+  lineNumbers: zod.boolean(),
+  spellcheck: zod.boolean(),
+  reduceMotion: zod.boolean(),
+  highContrast: zod.boolean(),
+  dyslexiaFont: zod.boolean(),
+});
+
+/**
+ * @summary List saved songs
+ */
+export const ListSongsResponseItem = zod.object({
+  id: zod.number(),
+  songTitle: zod.string(),
+  lyrics: zod.string(),
+  keywordStyles: zod.string(),
+  styleDescription: zod.string(),
+  notes: zod.string(),
+  createdAt: zod.coerce.date(),
+});
+export const ListSongsResponse = zod.array(ListSongsResponseItem);
+
+/**
+ * @summary Save a song to the workspace
+ */
+export const SaveSongBody = zod.object({
+  songTitle: zod.string(),
+  lyrics: zod.string(),
+  keywordStyles: zod.string(),
+  styleDescription: zod.string(),
+  notes: zod.string(),
+});
+
+/**
+ * @summary Delete a saved song
+ */
+export const DeleteSongParams = zod.object({
+  id: zod.coerce.number(),
 });

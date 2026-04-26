@@ -130,12 +130,65 @@ export interface ChatResponse {
   debugTerms?: DebugTerm[];
 }
 
-export type UserSettingsFontSize = "small" | "medium" | "large" | "x-large";
-export type UserSettingsTheme = "light" | "dark" | "system";
-export type UserSettingsColorAccent = "blue" | "purple" | "green" | "rose" | "orange";
-export type UserSettingsDefaultTone = "poetic" | "playful" | "serious" | "neutral";
-export type UserSettingsDefaultGenre = "hip-hop" | "pop" | "r&b" | "country" | "rock" | "jazz" | "other";
-export type UserSettingsResponseLength = "short" | "medium" | "detailed";
+export type UserSettingsFontSize = (typeof UserSettingsFontSize)[keyof typeof UserSettingsFontSize];
+
+export const UserSettingsFontSize = {
+  small: "small",
+  medium: "medium",
+  large: "large",
+  "x-large": "x-large",
+} as const;
+
+export type UserSettingsTheme = (typeof UserSettingsTheme)[keyof typeof UserSettingsTheme];
+
+export const UserSettingsTheme = {
+  light: "light",
+  dark: "dark",
+  system: "system",
+} as const;
+
+export type UserSettingsColorAccent =
+  (typeof UserSettingsColorAccent)[keyof typeof UserSettingsColorAccent];
+
+export const UserSettingsColorAccent = {
+  blue: "blue",
+  purple: "purple",
+  green: "green",
+  rose: "rose",
+  orange: "orange",
+} as const;
+
+export type UserSettingsDefaultTone =
+  (typeof UserSettingsDefaultTone)[keyof typeof UserSettingsDefaultTone];
+
+export const UserSettingsDefaultTone = {
+  poetic: "poetic",
+  playful: "playful",
+  serious: "serious",
+  neutral: "neutral",
+} as const;
+
+export type UserSettingsDefaultGenre =
+  (typeof UserSettingsDefaultGenre)[keyof typeof UserSettingsDefaultGenre];
+
+export const UserSettingsDefaultGenre = {
+  "hip-hop": "hip-hop",
+  pop: "pop",
+  "r&b": "r&b",
+  country: "country",
+  rock: "rock",
+  jazz: "jazz",
+  other: "other",
+} as const;
+
+export type UserSettingsResponseLength =
+  (typeof UserSettingsResponseLength)[keyof typeof UserSettingsResponseLength];
+
+export const UserSettingsResponseLength = {
+  short: "short",
+  medium: "medium",
+  detailed: "detailed",
+} as const;
 
 export interface UserSettings {
   userId: string;
@@ -161,17 +214,97 @@ export interface UserSettings {
   dyslexiaFont: boolean;
 }
 
+export interface SavedSong {
+  id: number;
+  songTitle: string;
+  lyrics: string;
+  keywordStyles: string;
+  styleDescription: string;
+  notes: string;
+  createdAt: string;
+}
+
+export interface SaveSongRequest {
+  songTitle: string;
+  lyrics: string;
+  keywordStyles: string;
+  styleDescription: string;
+  notes: string;
+}
+
+export type UpdateSettingsRequestFontSize =
+  (typeof UpdateSettingsRequestFontSize)[keyof typeof UpdateSettingsRequestFontSize];
+
+export const UpdateSettingsRequestFontSize = {
+  small: "small",
+  medium: "medium",
+  large: "large",
+  "x-large": "x-large",
+} as const;
+
+export type UpdateSettingsRequestTheme =
+  (typeof UpdateSettingsRequestTheme)[keyof typeof UpdateSettingsRequestTheme];
+
+export const UpdateSettingsRequestTheme = {
+  light: "light",
+  dark: "dark",
+  system: "system",
+} as const;
+
+export type UpdateSettingsRequestColorAccent =
+  (typeof UpdateSettingsRequestColorAccent)[keyof typeof UpdateSettingsRequestColorAccent];
+
+export const UpdateSettingsRequestColorAccent = {
+  blue: "blue",
+  purple: "purple",
+  green: "green",
+  rose: "rose",
+  orange: "orange",
+} as const;
+
+export type UpdateSettingsRequestDefaultTone =
+  (typeof UpdateSettingsRequestDefaultTone)[keyof typeof UpdateSettingsRequestDefaultTone];
+
+export const UpdateSettingsRequestDefaultTone = {
+  poetic: "poetic",
+  playful: "playful",
+  serious: "serious",
+  neutral: "neutral",
+} as const;
+
+export type UpdateSettingsRequestDefaultGenre =
+  (typeof UpdateSettingsRequestDefaultGenre)[keyof typeof UpdateSettingsRequestDefaultGenre];
+
+export const UpdateSettingsRequestDefaultGenre = {
+  "hip-hop": "hip-hop",
+  pop: "pop",
+  "r&b": "r&b",
+  country: "country",
+  rock: "rock",
+  jazz: "jazz",
+  other: "other",
+} as const;
+
+export type UpdateSettingsRequestResponseLength =
+  (typeof UpdateSettingsRequestResponseLength)[keyof typeof UpdateSettingsRequestResponseLength];
+
+export const UpdateSettingsRequestResponseLength = {
+  short: "short",
+  medium: "medium",
+  detailed: "detailed",
+} as const;
+
 export interface UpdateSettingsRequest {
   /** @nullable */
   displayName?: string | null;
   emailNotifications?: boolean;
-  fontSize?: UserSettingsFontSize;
-  theme?: UserSettingsTheme;
-  colorAccent?: UserSettingsColorAccent;
+  fontSize?: UpdateSettingsRequestFontSize;
+  theme?: UpdateSettingsRequestTheme;
+  colorAccent?: UpdateSettingsRequestColorAccent;
   compactMode?: boolean;
-  defaultTone?: UserSettingsDefaultTone;
-  defaultGenre?: UserSettingsDefaultGenre;
-  responseLength?: UserSettingsResponseLength;
+  defaultTone?: UpdateSettingsRequestDefaultTone;
+  defaultGenre?: UpdateSettingsRequestDefaultGenre;
+  responseLength?: UpdateSettingsRequestResponseLength;
   language?: string;
   autoSave?: boolean;
   showWordCount?: boolean;

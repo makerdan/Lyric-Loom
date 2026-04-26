@@ -4,6 +4,7 @@ import {
   MessageSquare,
   Library,
   BookOpen,
+  FolderOpen,
   Settings,
   LogOut,
   ChevronDown,
@@ -169,6 +170,7 @@ export function Layout({
 
   const navItems = [
     { href: "/studio", label: "Studio Session", icon: MessageSquare, exact: true },
+    { href: "/workspace", label: "Workspace", icon: FolderOpen },
     { href: "/knowledge", label: "Knowledge Base", icon: Library },
     { href: "/terms", label: "Music Terms Database", icon: BookOpen },
   ];

@@ -28,6 +28,8 @@ import type {
   KnowledgeDoc,
   KnowledgeDocToggleResponse,
   PatchTermVerifiedRequest,
+  SaveSongRequest,
+  SavedSong,
   Term,
   TermsListResponse,
   UpdateSettingsRequest,
@@ -1037,4 +1039,211 @@ export const useUpdateSettings = <TError = ErrorType<ErrorResponse>, TContext = 
   TContext
 > => {
   return useMutation(getUpdateSettingsMutationOptions(options));
+};
+
+/**
+ * @summary List saved songs
+ */
+export const getListSongsUrl = () => {
+  return `/api/songs`;
+};
+
+export const listSongs = async (options?: RequestInit): Promise<SavedSong[]> => {
+  return customFetch<SavedSong[]>(getListSongsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListSongsQueryKey = () => {
+  return [`/api/songs`] as const;
+};
+
+export const getListSongsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listSongs>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listSongs>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListSongsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listSongs>>> = ({ signal }) =>
+    listSongs({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listSongs>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListSongsQueryResult = NonNullable<Awaited<ReturnType<typeof listSongs>>>;
+export type ListSongsQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary List saved songs
+ */
+
+export function useListSongs<
+  TData = Awaited<ReturnType<typeof listSongs>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listSongs>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListSongsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Save a song to the workspace
+ */
+export const getSaveSongUrl = () => {
+  return `/api/songs`;
+};
+
+export const saveSong = async (
+  saveSongRequest: SaveSongRequest,
+  options?: RequestInit,
+): Promise<SavedSong> => {
+  return customFetch<SavedSong>(getSaveSongUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(saveSongRequest),
+  });
+};
+
+export const getSaveSongMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof saveSong>>,
+    TError,
+    { data: BodyType<SaveSongRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof saveSong>>,
+  TError,
+  { data: BodyType<SaveSongRequest> },
+  TContext
+> => {
+  const mutationKey = ["saveSong"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof saveSong>>,
+    { data: BodyType<SaveSongRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return saveSong(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SaveSongMutationResult = NonNullable<Awaited<ReturnType<typeof saveSong>>>;
+export type SaveSongMutationBody = BodyType<SaveSongRequest>;
+export type SaveSongMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Save a song to the workspace
+ */
+export const useSaveSong = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof saveSong>>,
+    TError,
+    { data: BodyType<SaveSongRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof saveSong>>,
+  TError,
+  { data: BodyType<SaveSongRequest> },
+  TContext
+> => {
+  return useMutation(getSaveSongMutationOptions(options));
+};
+
+/**
+ * @summary Delete a saved song
+ */
+export const getDeleteSongUrl = (id: number) => {
+  return `/api/songs/${id}`;
+};
+
+export const deleteSong = async (id: number, options?: RequestInit): Promise<void> => {
+  return customFetch<void>(getDeleteSongUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteSongMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteSong>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteSong>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteSong"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSong>>, { id: number }> = (
+    props,
+  ) => {
+    const { id } = props ?? {};
+
+    return deleteSong(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteSongMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSong>>>;
+
+export type DeleteSongMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Delete a saved song
+ */
+export const useDeleteSong = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteSong>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<Awaited<ReturnType<typeof deleteSong>>, TError, { id: number }, TContext> => {
+  return useMutation(getDeleteSongMutationOptions(options));
 };

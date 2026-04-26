@@ -11,6 +11,7 @@ import { ChatPage } from "@/pages/chat";
 import { KnowledgePage } from "@/pages/knowledge";
 import { TermsPage } from "@/pages/terms";
 import { SettingsPage } from "@/pages/settings";
+import { WorkspacePage } from "@/pages/workspace";
 import { LandingPage } from "@/pages/landing";
 import NotFound from "@/pages/not-found";
 import { UserPreferencesProvider } from "@/contexts/UserPreferencesContext";
@@ -177,6 +178,9 @@ function Router() {
         </Route>
         <Route path="/settings">
           <ProtectedRoute component={SettingsPage} onHelpOpen={openHelp} />
+        </Route>
+        <Route path="/workspace">
+          <ProtectedRoute component={WorkspacePage} onHelpOpen={openHelp} />
         </Route>
         <Route component={NotFound} />
       </Switch>
