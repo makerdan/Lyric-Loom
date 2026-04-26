@@ -48,6 +48,25 @@ type OutputToggles = {
 };
 
 const AUTO_SAVE_KEY = "lyric-loom-autosave";
+const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
+
+type StudioLoadPayload = {
+  songTitle: string;
+  keywordStyles: string;
+  styleDescription: string;
+  lyrics: string;
+  notes: string;
+};
+
+function peekStudioLoad(): StudioLoadPayload | null {
+  try {
+    const raw = sessionStorage.getItem(STUDIO_LOAD_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as StudioLoadPayload;
+  } catch {
+    return null;
+  }
+}
 
 function countSyllables(word: string): number {
   word = word.toLowerCase().replace(/[^a-z]/g, "");
@@ -298,6 +317,15 @@ export function ChatPage() {
   const [input, setInput] = useState("");
   const [interactions, setInteractions] = useState<Interaction[]>([]);
   const [outputs, setOutputs] = useState<OutputFields>(() => {
+    const loaded = peekStudioLoad();
+    if (loaded) {
+      return {
+        songTitle: loaded.songTitle,
+        keywordStyles: loaded.keywordStyles,
+        lyrics: loaded.lyrics,
+        styleDescription: loaded.styleDescription,
+      };
+    }
     if (prefs.autoSave) {
       try {
         const saved = localStorage.getItem(AUTO_SAVE_KEY);
@@ -311,6 +339,8 @@ export function ChatPage() {
     return { songTitle: "", keywordStyles: "", lyrics: "", styleDescription: "" };
   });
   const [notes, setNotes] = useState<string>(() => {
+    const loaded = peekStudioLoad();
+    if (loaded) return loaded.notes;
     if (prefs.autoSave) {
       try {
         const saved = localStorage.getItem(AUTO_SAVE_KEY);
@@ -337,6 +367,22 @@ export function ChatPage() {
   const prevInteractionsLengthRef = useRef(interactions.length);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const loaded = sessionStorage.getItem(STUDIO_LOAD_KEY);
+    sessionStorage.removeItem(STUDIO_LOAD_KEY);
+    if (loaded) {
+      try {
+        const payload = JSON.parse(loaded) as StudioLoadPayload;
+        const previewTitle = payload.songTitle.split("\n")[0] || "Song";
+        toast({
+          title: "Loaded from Workspace",
+          description: `"${previewTitle}" is ready to edit in Studio.`,
+        });
+      } catch {}
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     togglesRef.current = toggles;

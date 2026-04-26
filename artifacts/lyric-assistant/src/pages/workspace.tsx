@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "wouter";
 import {
   FolderOpen,
   Trash2,
@@ -10,10 +11,12 @@ import {
   Plus,
   X,
   Check,
+  Clapperboard,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+
 import {
   useListSongs,
   useDeleteSong,
@@ -34,6 +37,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+
+const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
 
 type SongFormFields = {
   songTitle: string;
@@ -156,6 +161,23 @@ function SongCard({ song }: { song: SavedSong }) {
   const queryClient = useQueryClient();
   const deleteMutation = useDeleteSong();
   const updateMutation = useUpdateSong();
+  const [, navigate] = useLocation();
+
+  const handleOpenInStudio = () => {
+    try {
+      sessionStorage.setItem(
+        STUDIO_LOAD_KEY,
+        JSON.stringify({
+          songTitle: song.songTitle,
+          keywordStyles: song.keywordStyles,
+          styleDescription: song.styleDescription,
+          lyrics: song.lyrics,
+          notes: song.notes,
+        }),
+      );
+    } catch {}
+    navigate("/studio");
+  };
 
   const handleDelete = () => {
     deleteMutation.mutate(
@@ -224,18 +246,30 @@ function SongCard({ song }: { song: SavedSong }) {
         </span>
 
         {!isEditing && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 text-muted-foreground hover:text-foreground shrink-0"
-            aria-label="Edit song"
-            onClick={() => {
-              setIsEditing(true);
-              setExpanded(true);
-            }}
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
+          <>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-muted-foreground hover:text-primary shrink-0"
+              aria-label="Open in Studio Session"
+              title="Open in Studio Session"
+              onClick={handleOpenInStudio}
+            >
+              <Clapperboard className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-muted-foreground hover:text-foreground shrink-0"
+              aria-label="Edit song"
+              onClick={() => {
+                setIsEditing(true);
+                setExpanded(true);
+              }}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </Button>
+          </>
         )}
 
         <AlertDialog>
