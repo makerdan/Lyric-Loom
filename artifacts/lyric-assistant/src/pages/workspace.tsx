@@ -91,7 +91,7 @@ function FormField({
 }) {
   return (
     <div className="space-y-1.5">
-      <label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
+      <label className="text-xs font-mono uppercase tracking-wider text-foreground">
         {label}
       </label>
       <Textarea
@@ -264,15 +264,15 @@ function SongCard({ song }: { song: SavedSong }) {
           aria-label={expanded ? "Collapse song" : "Expand song"}
         >
           {expanded || isEditing ? (
-            <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />
+            <ChevronDown className="w-4 h-4 text-foreground shrink-0" />
           ) : (
-            <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+            <ChevronRight className="w-4 h-4 text-foreground shrink-0" />
           )}
           <Music2 className="w-4 h-4 text-primary shrink-0" />
           <span className="font-medium text-sm truncate">{previewTitle}</span>
         </button>
 
-        <span className="text-xs text-muted-foreground shrink-0 hidden sm:block">
+        <span className="text-xs text-foreground shrink-0 hidden sm:block">
           {formattedDate}
         </span>
 
@@ -281,7 +281,7 @@ function SongCard({ song }: { song: SavedSong }) {
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-muted-foreground hover:text-primary shrink-0"
+              className="h-7 w-7 text-foreground hover:text-primary shrink-0"
               aria-label="Open in Studio Session"
               title="Open in Studio Session"
               onClick={handleOpenInStudio}
@@ -291,7 +291,7 @@ function SongCard({ song }: { song: SavedSong }) {
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-muted-foreground hover:text-foreground shrink-0"
+              className="h-7 w-7 text-foreground hover:text-foreground shrink-0"
               aria-label="Edit song"
               onClick={() => {
                 setIsEditing(true);
@@ -324,7 +324,7 @@ function SongCard({ song }: { song: SavedSong }) {
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-muted-foreground hover:text-destructive shrink-0"
+              className="h-7 w-7 text-foreground hover:text-destructive shrink-0"
               aria-label="Delete song"
               disabled={deleteMutation.isPending}
             >
@@ -395,7 +395,7 @@ function SongCard({ song }: { song: SavedSong }) {
 function ReadField({ label, value }: { label: string; value: string }) {
   return (
     <div className="space-y-1">
-      <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="text-xs font-mono uppercase tracking-wider text-foreground">{label}</p>
       <pre className="whitespace-pre-wrap font-mono text-xs text-foreground/90 bg-background/40 rounded p-2 border border-border/50">
         {value}
       </pre>
@@ -490,14 +490,14 @@ export function WorkspacePage() {
           </div>
         </div>
 
-        <p className="text-muted-foreground text-sm -mt-3">Your saved songs and lyric drafts.</p>
+        <p className="text-foreground text-sm -mt-3">Your saved songs and lyric drafts.</p>
 
         {showNewForm && <NewSongPanel onDone={() => setShowNewForm(false)} />}
 
         {hasSongs && (
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground pointer-events-none" />
               <Input
                 type="search"
                 placeholder="Search by title, lyrics, or style…"
@@ -520,7 +520,7 @@ export function WorkspacePage() {
         )}
 
         {isLoading ? (
-          <div className="flex items-center gap-2 text-muted-foreground">
+          <div className="flex items-center gap-2 text-foreground">
             <Loader2 className="w-4 h-4 animate-spin" />
             <span className="text-sm">Loading...</span>
           </div>
@@ -531,7 +531,7 @@ export function WorkspacePage() {
                 <Music2 className="w-8 h-8 text-primary" />
               </div>
               <h2 className="text-xl font-semibold">No saved songs yet</h2>
-              <p className="text-muted-foreground max-w-sm text-sm">
+              <p className="text-foreground max-w-sm text-sm">
                 Click &ldquo;New Song&rdquo; above to add one manually, or use the &ldquo;Save
                 Song&rdquo; button in Studio Session.
               </p>
@@ -539,8 +539,8 @@ export function WorkspacePage() {
           )
         ) : filteredAndSortedSongs.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center space-y-3">
-            <Search className="w-8 h-8 text-muted-foreground/40" />
-            <p className="text-muted-foreground text-sm">
+            <Search className="w-8 h-8 text-foreground/40" />
+            <p className="text-foreground text-sm">
               No songs match &ldquo;{searchQuery}&rdquo;
             </p>
             <button
