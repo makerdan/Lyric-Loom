@@ -987,7 +987,7 @@ export function ChatPage() {
                 onChange={(val) => setOutput("keywordStyles", val)}
                 onClear={() => clearOutput("keywordStyles")}
                 testId="keywords"
-                minHeight="min-h-[80px]"
+                minHeight="min-h-[104px]"
                 spellCheck={prefs.spellcheck}
                 showWordCount={prefs.showWordCount}
               />
@@ -1001,7 +1001,7 @@ export function ChatPage() {
                 onChange={(val) => setOutput("styleDescription", val)}
                 onClear={() => clearOutput("styleDescription")}
                 testId="description"
-                minHeight="min-h-[80px]"
+                minHeight="min-h-[128px]"
                 spellCheck={prefs.spellcheck}
                 showWordCount={prefs.showWordCount}
               />
