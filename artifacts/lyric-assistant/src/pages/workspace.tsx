@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { useLocation } from "wouter";
+import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import {
   FolderOpen,
   Trash2,
@@ -42,6 +43,22 @@ import {
 } from "@/components/ui/alert-dialog";
 
 const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
+const AUTO_SAVE_KEY = "lyric-loom-autosave";
+
+function hasUnsavedStudioContent(): boolean {
+  try {
+    const raw = localStorage.getItem(AUTO_SAVE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { outputs?: Record<string, string>; notes?: string };
+    const outputsHaveContent =
+      parsed.outputs &&
+      Object.values(parsed.outputs).some((v) => typeof v === "string" && v.trim().length > 0);
+    const notesHaveContent = typeof parsed.notes === "string" && parsed.notes.trim().length > 0;
+    return !!(outputsHaveContent || notesHaveContent);
+  } catch {
+    return false;
+  }
+}
 
 type SongFormFields = {
   songTitle: string;
@@ -160,13 +177,15 @@ function SongEditorForm({
 function SongCard({ song }: { song: SavedSong }) {
   const [expanded, setExpanded] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [showOverwriteDialog, setShowOverwriteDialog] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const deleteMutation = useDeleteSong();
   const updateMutation = useUpdateSong();
   const [, navigate] = useLocation();
+  const prefs = useUserPreferences();
 
-  const handleOpenInStudio = () => {
+  const doOpenInStudio = () => {
     try {
       sessionStorage.setItem(
         STUDIO_LOAD_KEY,
@@ -181,6 +200,14 @@ function SongCard({ song }: { song: SavedSong }) {
       );
     } catch {}
     navigate("/studio");
+  };
+
+  const handleOpenInStudio = () => {
+    if (prefs.autoSave && hasUnsavedStudioContent()) {
+      setShowOverwriteDialog(true);
+    } else {
+      doOpenInStudio();
+    }
   };
 
   const handleDelete = () => {
@@ -275,6 +302,22 @@ function SongCard({ song }: { song: SavedSong }) {
             </Button>
           </>
         )}
+
+        <AlertDialog open={showOverwriteDialog} onOpenChange={setShowOverwriteDialog}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Replace Studio Session content?</AlertDialogTitle>
+              <AlertDialogDescription>
+                You have unsaved Studio Session content. Opening &ldquo;{previewTitle}&rdquo; will
+                replace it. Continue?
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={doOpenInStudio}>Open anyway</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         <AlertDialog>
           <AlertDialogTrigger asChild>
