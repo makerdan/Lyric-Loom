@@ -496,6 +496,8 @@ export function ChatPage() {
   const [debugTerms, setDebugTerms] = useState<DebugTerm[]>([]);
   const [debugPanelOpen, setDebugPanelOpen] = useState(false);
   const [lastAutoSave, setLastAutoSave] = useState<Date | null>(null);
+  const [copiedFeedback, setCopiedFeedback] = useState(false);
+  const [savedFeedback, setSavedFeedback] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const lyricsRef = useRef<HTMLDivElement>(null);
@@ -641,6 +643,8 @@ export function ChatPage() {
     if (notes) parts.push(`Notes:\n${notes}`);
     navigator.clipboard.writeText(parts.join("\n\n"));
     toast({ title: "Copied to clipboard" });
+    setCopiedFeedback(true);
+    setTimeout(() => setCopiedFeedback(false), 2000);
   };
 
   const handleSaveSong = () => {
@@ -660,6 +664,8 @@ export function ChatPage() {
             toast({ title: "Song updated in Workspace" });
             queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
             localStorage.removeItem(AUTO_SAVE_KEY);
+            setSavedFeedback(true);
+            setTimeout(() => setSavedFeedback(false), 2000);
           },
           onError: (err) => {
             toast({
@@ -678,6 +684,8 @@ export function ChatPage() {
             toast({ title: "Song saved to My Songs" });
             queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
             localStorage.removeItem(AUTO_SAVE_KEY);
+            setSavedFeedback(true);
+            setTimeout(() => setSavedFeedback(false), 2000);
           },
           onError: (err) => {
             toast({
@@ -895,7 +903,14 @@ export function ChatPage() {
               {/* Action buttons */}
               <div className="flex justify-end gap-2 pt-2">
                 <Button variant="outline" className="gap-2" onClick={handleCopySong}>
-                  <Copy className="h-4 w-4" />
+                  <span className="relative flex items-center h-4 w-4">
+                    <Copy
+                      className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${copiedFeedback ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
+                    />
+                    <Check
+                      className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${copiedFeedback ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
+                    />
+                  </span>
                   Copy Song
                 </Button>
                 <Button
@@ -903,11 +918,20 @@ export function ChatPage() {
                   onClick={handleSaveSong}
                   disabled={saveSongMutation.isPending || updateSongMutation.isPending}
                 >
-                  {saveSongMutation.isPending || updateSongMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <BookmarkPlus className="h-4 w-4" />
-                  )}
+                  <span className="relative flex items-center h-4 w-4">
+                    {saveSongMutation.isPending || updateSongMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <>
+                        <BookmarkPlus
+                          className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${savedFeedback ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
+                        />
+                        <Check
+                          className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${savedFeedback ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
+                        />
+                      </>
+                    )}
+                  </span>
                   Save Song
                 </Button>
               </div>
