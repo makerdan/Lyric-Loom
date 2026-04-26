@@ -158,14 +158,14 @@
 :root.light-theme {
   --background: 0 0% 98%;
   --foreground: 240 10% 8%;
-  --border: 240 10% 85%;
+  --border: 0 0% 0%;
   --card: 0 0% 100%;
   --card-foreground: 240 10% 8%;
-  --card-border: 240 10% 85%;
+  --card-border: 0 0% 0%;
 
   --sidebar: 0 0% 96%;
   --sidebar-foreground: 240 10% 8%;
-  --sidebar-border: 240 10% 85%;
+  --sidebar-border: 0 0% 0%;
   --sidebar-primary: 250 100% 55%;
   --sidebar-primary-foreground: 0 0% 100%;
   --sidebar-accent: 240 10% 90%;
@@ -174,7 +174,7 @@
 
   --popover: 0 0% 100%;
   --popover-foreground: 240 10% 8%;
-  --popover-border: 240 10% 85%;
+  --popover-border: 0 0% 0%;
 
   --primary: 250 100% 55%;
   --primary-foreground: 0 0% 100%;
@@ -198,6 +198,14 @@
   --badge-outline: rgba(0, 0, 0, 0.05);
   --elevate-1: rgba(0, 0, 0, 0.02);
   --elevate-2: rgba(0, 0, 0, 0.05);
+}
+
+/* Override hardcoded white-opacity borders so they are visible on light backgrounds */
+:root.light-theme [class~="border-white/10"],
+:root.light-theme [class~="border-white/20"],
+:root.light-theme [class~="border-white/30"],
+:root.light-theme [class~="border-white/70"] {
+  border-color: black;
 }
 
 /* ============================================================
