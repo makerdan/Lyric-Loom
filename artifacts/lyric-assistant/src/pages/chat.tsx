@@ -222,12 +222,19 @@ function OutputBox({
   textareaRef?: React.RefObject<HTMLTextAreaElement>;
 }) {
   const [copied, setCopied] = useState(false);
+  const { toast } = useToast();
   const { words, syllables } = getWordSyllableCount(value);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(value);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+    if (maxChars !== undefined && value.length > maxChars) {
+      toast({
+        title: `Copied — Suno will truncate at ${maxChars.toLocaleString()} characters`,
+        variant: "destructive",
+      });
+    }
   };
 
   return (
