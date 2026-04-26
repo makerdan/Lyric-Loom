@@ -1148,7 +1148,7 @@ export function ChatPage() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[300px] bg-primary/5 rounded-full blur-[120px] pointer-events-none" />
 
         <header className="h-16 flex items-center px-8 border-b border-border/50 backdrop-blur-md sticky top-0 z-10 shrink-0 bg-background/80">
-          <h1 className="text-xl font-semibold flex items-center gap-2">
+          <h1 className="text-xl font-semibold font-mono flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-primary" />
             Studio Session
           </h1>
