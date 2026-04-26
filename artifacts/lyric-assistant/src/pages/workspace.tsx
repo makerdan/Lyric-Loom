@@ -91,9 +91,7 @@ function FormField({
 }) {
   return (
     <div className="space-y-1.5">
-      <label className="text-xs font-mono uppercase tracking-wider text-foreground">
-        {label}
-      </label>
+      <label className="text-xs font-mono uppercase tracking-wider text-foreground">{label}</label>
       <Textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -272,9 +270,7 @@ function SongCard({ song }: { song: SavedSong }) {
           <span className="font-medium text-sm truncate">{previewTitle}</span>
         </button>
 
-        <span className="text-xs text-foreground shrink-0 hidden sm:block">
-          {formattedDate}
-        </span>
+        <span className="text-xs text-foreground shrink-0 hidden sm:block">{formattedDate}</span>
 
         {!isEditing && (
           <>
@@ -540,9 +536,7 @@ export function WorkspacePage() {
         ) : filteredAndSortedSongs.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center space-y-3">
             <Search className="w-8 h-8 text-foreground/40" />
-            <p className="text-foreground text-sm">
-              No songs match &ldquo;{searchQuery}&rdquo;
-            </p>
+            <p className="text-foreground text-sm">No songs match &ldquo;{searchQuery}&rdquo;</p>
             <button
               className="text-xs text-primary underline underline-offset-2"
               onClick={() => setSearchQuery("")}

@@ -161,6 +161,7 @@ function OutputBox({
   showWordCount,
   hideLive,
   textareaClassName,
+  disabled,
 }: {
   label: string;
   value: string;
@@ -175,6 +176,7 @@ function OutputBox({
   showWordCount?: boolean;
   hideLive?: boolean;
   textareaClassName?: string;
+  disabled?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const { words, syllables } = getWordSyllableCount(value);
@@ -210,6 +212,7 @@ function OutputBox({
             onClick={onClear}
             aria-label="Clear"
             data-testid={`btn-clear-${testId}`}
+            disabled={disabled}
           >
             <X className="h-3.5 w-3.5" />
           </Button>
@@ -220,6 +223,7 @@ function OutputBox({
             onClick={handleCopy}
             aria-label="Copy"
             data-testid={`btn-copy-${testId}`}
+            disabled={disabled}
           >
             <span className="relative flex items-center h-3.5 w-3.5">
               <Copy
@@ -469,6 +473,7 @@ function TitleOptionsBox({
   onSelect,
   onEdit,
   onClear,
+  disabled,
 }: {
   titleOptions: string[];
   selectedIndex: number | null;
@@ -477,6 +482,7 @@ function TitleOptionsBox({
   onSelect: (index: number, title: string) => void;
   onEdit: (index: number, value: string) => void;
   onClear: () => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-card/50 p-4">
@@ -499,6 +505,7 @@ function TitleOptionsBox({
             onClick={onClear}
             aria-label="Clear"
             data-testid="btn-clear-title"
+            disabled={disabled}
           >
             <X className="h-3.5 w-3.5" />
           </Button>
@@ -632,6 +639,7 @@ export function ChatPage() {
   const [lastAutoSave, setLastAutoSave] = useState<Date | null>(null);
   const [copiedFeedback, setCopiedFeedback] = useState(false);
   const [savedFeedback, setSavedFeedback] = useState(false);
+  const [showNewChatConfirm, setShowNewChatConfirm] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const lyricsRef = useRef<HTMLDivElement>(null);
@@ -728,7 +736,7 @@ export function ChatPage() {
           const liveToggles = togglesRef.current;
           if (liveToggles.songTitle) {
             setTitleOptions(allTitlesArr);
-            setSelectedTitleIndex(null);
+            setSelectedTitleIndex(0);
           }
           setOutputs((prev) => ({
             songTitle: liveToggles.songTitle ? primaryTitle : prev.songTitle,
@@ -774,20 +782,55 @@ export function ChatPage() {
   };
 
   const handleCopySong = () => {
+    const allEmpty =
+      !outputs.songTitle &&
+      !outputs.keywordStyles &&
+      !outputs.styleDescription &&
+      !outputs.lyrics &&
+      !notes;
+    if (allEmpty) {
+      toast({ title: "Nothing to copy yet — generate a song first" });
+      return;
+    }
     const parts: string[] = [];
-    if (outputs.songTitle) parts.push(`Song Title:\n${outputs.songTitle}`);
-    if (outputs.keywordStyles) parts.push(`Keyword Styles (Suno):\n${outputs.keywordStyles}`);
-    if (outputs.styleDescription)
+    const labels: string[] = [];
+    if (outputs.songTitle) {
+      parts.push(`Song Title:\n${outputs.songTitle}`);
+      labels.push("Song Title");
+    }
+    if (outputs.keywordStyles) {
+      parts.push(`Keyword Styles (Suno):\n${outputs.keywordStyles}`);
+      labels.push("Keywords");
+    }
+    if (outputs.styleDescription) {
       parts.push(`Style Description (Prose):\n${outputs.styleDescription}`);
-    if (outputs.lyrics) parts.push(`Lyrics:\n${outputs.lyrics}`);
-    if (notes) parts.push(`Notes:\n${notes}`);
+      labels.push("Style");
+    }
+    if (outputs.lyrics) {
+      parts.push(`Lyrics:\n${outputs.lyrics}`);
+      labels.push("Lyrics");
+    }
+    if (notes) {
+      parts.push(`Notes:\n${notes}`);
+      labels.push("Notes");
+    }
     navigator.clipboard.writeText(parts.join("\n\n"));
-    toast({ title: "Copied to clipboard" });
+    toast({ title: `Copied: ${labels.join(" · ")}` });
     setCopiedFeedback(true);
     setTimeout(() => setCopiedFeedback(false), 2000);
   };
 
   const handleSaveSong = () => {
+    const allEmpty =
+      !outputs.songTitle &&
+      !outputs.keywordStyles &&
+      !outputs.styleDescription &&
+      !outputs.lyrics &&
+      !notes;
+    if (allEmpty) {
+      toast({ title: "Nothing to save yet — generate a song first" });
+      return;
+    }
     const songData = {
       songTitle: outputs.songTitle,
       lyrics: outputs.lyrics,
@@ -840,12 +883,22 @@ export function ChatPage() {
   };
 
   const handleNewChat = () => {
+    if (interactions.length > 0) {
+      setShowNewChatConfirm(true);
+      return;
+    }
+    doNewChat();
+  };
+
+  const doNewChat = () => {
+    if (sendMessageMutation.isPending) return;
     setInteractions([]);
     setDebugTerms([]);
     setDebugPanelOpen(false);
     setTitleOptions([]);
     setSelectedTitleIndex(null);
     hasScrolledRef.current = false;
+    setShowNewChatConfirm(false);
   };
 
   return (
@@ -880,15 +933,42 @@ export function ChatPage() {
               ))}
             </SelectContent>
           </Select>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleNewChat}
-            className="gap-1.5 text-xs h-8 !border-border"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New Chat
-          </Button>
+          {showNewChatConfirm ? (
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-muted-foreground">
+                Start a new chat? History will be cleared.
+              </span>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={doNewChat}
+                className="text-xs h-7 px-2"
+                disabled={sendMessageMutation.isPending}
+              >
+                Confirm
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowNewChatConfirm(false)}
+                className="text-xs h-7 px-2"
+                disabled={sendMessageMutation.isPending}
+              >
+                Cancel
+              </Button>
+            </div>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleNewChat}
+              className="gap-1.5 text-xs h-8 !border-border"
+              disabled={sendMessageMutation.isPending}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              New Chat
+            </Button>
+          )}
         </div>
       </header>
 
@@ -1000,6 +1080,7 @@ export function ChatPage() {
                 minHeight="min-h-[104px]"
                 spellCheck={prefs.spellcheck}
                 showWordCount={prefs.showWordCount}
+                disabled={sendMessageMutation.isPending}
               />
 
               {/* Style Description */}
@@ -1014,6 +1095,7 @@ export function ChatPage() {
                 minHeight="min-h-[128px]"
                 spellCheck={prefs.spellcheck}
                 showWordCount={prefs.showWordCount}
+                disabled={sendMessageMutation.isPending}
               />
 
               {/* Lyrics — 4× default height */}
@@ -1031,6 +1113,7 @@ export function ChatPage() {
                   spellCheck={prefs.spellcheck}
                   showWordCount={prefs.showWordCount}
                   textareaClassName="pb-[25vh]"
+                  disabled={sendMessageMutation.isPending}
                 />
               </div>
 
@@ -1060,6 +1143,7 @@ export function ChatPage() {
                   setSelectedTitleIndex(null);
                   clearOutput("songTitle");
                 }}
+                disabled={sendMessageMutation.isPending}
               />
 
               {/* Notes — manual, no live toggle */}
@@ -1074,11 +1158,17 @@ export function ChatPage() {
                 minHeight="min-h-[100px]"
                 spellCheck={prefs.spellcheck}
                 hideLive
+                disabled={sendMessageMutation.isPending}
               />
 
               {/* Action buttons */}
               <div className="flex justify-end gap-2 pt-2">
-                <Button variant="outline" className="gap-2" onClick={handleCopySong}>
+                <Button
+                  variant="outline"
+                  className="gap-2"
+                  onClick={handleCopySong}
+                  disabled={sendMessageMutation.isPending}
+                >
                   <span className="relative flex items-center h-4 w-4">
                     <Copy
                       className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${copiedFeedback ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}

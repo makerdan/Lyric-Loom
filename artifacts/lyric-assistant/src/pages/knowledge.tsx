@@ -275,7 +275,7 @@ export function KnowledgePage() {
                           <FileText className="w-4 h-4 text-primary shrink-0" />
                         )}
                         <span
-                          className={doc.isActive ? "" : "line-through opacity-60"}
+                          className={doc.isActive ? "" : "text-muted-foreground line-through opacity-60"}
                         >
                           {doc.title || "Untitled Document"}
                         </span>
@@ -300,9 +300,7 @@ export function KnowledgePage() {
                       {doc.filename}
                     </TableCell>
                     <TableCell className="text-sm text-foreground/70">
-                      {doc.createdAt
-                        ? format(new Date(doc.createdAt), "MMM d, yyyy")
-                        : "Unknown"}
+                      {doc.createdAt ? format(new Date(doc.createdAt), "MMM d, yyyy") : "Unknown"}
                     </TableCell>
                     <TableCell className="text-center">
                       <Switch
