@@ -20,6 +20,8 @@ import {
   ShieldOff,
   BadgeCheck,
   CircleDashed,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -46,7 +48,7 @@ const TIER_COLORS: Record<number, string> = {
   1: "bg-primary/10 text-primary border-primary/20",
   2: "bg-accent/50 text-accent-foreground border-accent/50",
   3: "bg-destructive/10 text-destructive border-destructive/20",
-  4: "bg-muted text-muted-foreground border-muted-foreground/20",
+  4: "bg-muted text-foreground/70 border-foreground/20",
 };
 
 const ELEMENT_TYPES = [
@@ -130,7 +132,7 @@ function VerifyButton({ term, isSignedIn }: { term: Term; isSignedIn: boolean })
             className={`h-7 w-7 shrink-0 transition-colors ${
               isUserVerified
                 ? "text-teal-400 hover:text-teal-300 hover:bg-teal-500/10"
-                : "text-muted-foreground/40 hover:text-teal-400 hover:bg-teal-500/10"
+                : "text-foreground/40 hover:text-teal-400 hover:bg-teal-500/10"
             }`}
             disabled={pending}
             onClick={(e) => {
@@ -170,7 +172,12 @@ export function TermsPage() {
   const [subElementFilter, setSubElementFilter] = useState<string>("all");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [verifiedFilter, setVerifiedFilter] = useState<string>("all");
+  const [expandedCards, setExpandedCards] = useState<Record<number, boolean>>({});
   const debouncedSearch = useDebounce(search, 300);
+
+  const toggleCard = (id: number) => {
+    setExpandedCards((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const queryClient = useQueryClient();
   const { data: settingsData } = useGetSettings();
@@ -246,7 +253,7 @@ export function TermsPage() {
       <div className="max-w-6xl mx-auto w-full space-y-6">
         <div className="flex flex-col gap-2">
           <h1 className="text-3xl font-bold tracking-tight">Music Terms Database</h1>
-          <p className="text-muted-foreground text-lg max-w-2xl">
+          <p className="text-foreground text-lg max-w-2xl">
             Browse 5,000+ musical keywords and styles the AI uses to construct precise Suno prompts.
           </p>
         </div>
@@ -254,7 +261,7 @@ export function TermsPage() {
         <div className="flex flex-col gap-3">
           {/* Row 1: search */}
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-foreground/50" />
             <Input
               type="search"
               placeholder="Search keywords, genres, or descriptions..."
@@ -268,7 +275,7 @@ export function TermsPage() {
           {/* Row 2: tier + element type */}
           <div className="flex gap-2 flex-wrap">
             <div className="flex items-center gap-1.5">
-              <Filter className="w-4 h-4 text-muted-foreground shrink-0" />
+              <Filter className="w-4 h-4 text-foreground/50 shrink-0" />
               <Select value={tierFilter} onValueChange={setTierFilter}>
                 <SelectTrigger
                   className="h-12 w-[160px] bg-card border border-white/20 rounded-xl"
@@ -308,7 +315,7 @@ export function TermsPage() {
           {/* Row 3: sub-element + source + verified */}
           <div className="flex gap-2 flex-wrap">
             <div className="flex items-center gap-1.5">
-              <Filter className="w-4 h-4 text-muted-foreground/40 shrink-0" />
+              <Filter className="w-4 h-4 text-foreground/40 shrink-0" />
               <Select value={subElementFilter} onValueChange={setSubElementFilter}>
                 <SelectTrigger
                   className="h-10 w-[190px] bg-card border border-white/20 rounded-xl text-sm"
@@ -361,14 +368,14 @@ export function TermsPage() {
         </div>
 
         {isSignedIn && !isAdmin && (
-          <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+          <p className="text-xs text-foreground flex items-center gap-1.5">
             <CircleDashed className="w-3.5 h-3.5 text-teal-500/60" />
             Click the circle icon on any unverified term to mark it as personally verified.
           </p>
         )}
 
         {hasFilters && (
-          <div className="flex items-center gap-2 flex-wrap text-sm text-muted-foreground">
+          <div className="flex items-center gap-2 flex-wrap text-sm text-foreground">
             <span>Filtering by:</span>
             {tierFilter !== "all" && (
               <Badge
@@ -417,7 +424,7 @@ export function TermsPage() {
             )}
             <button
               onClick={clearAll}
-              className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors ml-1"
+              className="text-xs text-foreground/60 hover:text-foreground underline underline-offset-2 transition-colors ml-1"
             >
               Clear all
             </button>
@@ -426,7 +433,7 @@ export function TermsPage() {
 
         <div className="space-y-4">
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
+            <div className="flex flex-col items-center justify-center py-20 text-foreground">
               <Loader2 className="w-8 h-8 animate-spin mb-4 text-primary" />
               Searching terms...
             </div>
@@ -437,9 +444,9 @@ export function TermsPage() {
             </div>
           ) : !termsData?.terms || termsData.terms.length === 0 ? (
             <div className="text-center py-20 border border-dashed border-border rounded-xl bg-card/30">
-              <BookOpen className="w-12 h-12 mx-auto text-muted-foreground opacity-50 mb-4" />
+              <BookOpen className="w-12 h-12 mx-auto text-foreground/50 mb-4" />
               <h3 className="text-lg font-medium">No terms found</h3>
-              <p className="text-muted-foreground mt-1">Try a different search or filter.</p>
+              <p className="text-foreground mt-1">Try a different search or filter.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -451,9 +458,16 @@ export function TermsPage() {
                 >
                   <CardHeader className="pb-2">
                     <div className="flex justify-between items-start gap-2">
-                      <CardTitle className="text-base font-bold text-primary group-hover:text-primary-foreground transition-colors leading-tight">
-                        {term.keyword}
-                      </CardTitle>
+                      <button
+                        className="text-left flex-1 min-w-0"
+                        onClick={() => toggleCard(term.id)}
+                        aria-expanded={!!expandedCards[term.id]}
+                        aria-label={expandedCards[term.id] ? "Collapse definition" : "Expand definition"}
+                      >
+                        <CardTitle className="text-base font-bold text-primary group-hover:text-primary-foreground transition-colors leading-tight">
+                          {term.keyword}
+                        </CardTitle>
+                      </button>
                       <div className="flex items-center gap-1.5 shrink-0">
                         {isAdmin ? (
                           <button
@@ -464,7 +478,7 @@ export function TermsPage() {
                             className={`w-6 h-6 flex items-center justify-center rounded transition-colors ${
                               term.verified === "Yes"
                                 ? "text-teal-400 hover:text-teal-300 hover:bg-teal-500/10"
-                                : "text-muted-foreground hover:text-teal-400 hover:bg-teal-500/10"
+                                : "text-foreground/40 hover:text-teal-400 hover:bg-teal-500/10"
                             }`}
                           >
                             {term.verified === "Yes" ? (
@@ -490,6 +504,18 @@ export function TermsPage() {
                             T{term.tier}
                           </Badge>
                         )}
+                        <button
+                          onClick={() => toggleCard(term.id)}
+                          aria-expanded={!!expandedCards[term.id]}
+                          aria-label={expandedCards[term.id] ? "Collapse definition" : "Expand definition"}
+                          className="h-5 w-5 flex items-center justify-center rounded text-foreground/40 hover:text-foreground hover:bg-muted/50 transition-colors shrink-0"
+                        >
+                          {expandedCards[term.id] ? (
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          ) : (
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          )}
+                        </button>
                       </div>
                     </div>
                     {(term.elementType || term.subElement) && (
@@ -505,7 +531,7 @@ export function TermsPage() {
                         {term.subElement && (
                           <Badge
                             variant="outline"
-                            className="text-[10px] text-muted-foreground border-border/50"
+                            className="text-[10px] text-foreground/70 border-border/50"
                           >
                             {term.subElement}
                           </Badge>
@@ -513,18 +539,20 @@ export function TermsPage() {
                       </div>
                     )}
                   </CardHeader>
-                  <CardContent>
-                    <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">
-                      {term.definition || "No definition provided."}
-                    </p>
-                  </CardContent>
+                  {expandedCards[term.id] && (
+                    <CardContent>
+                      <p className="text-sm text-foreground leading-relaxed">
+                        {term.definition || "No definition provided."}
+                      </p>
+                    </CardContent>
+                  )}
                 </Card>
               ))}
             </div>
           )}
 
           {termsData && termsData.terms.length > 0 && (
-            <div className="text-center text-sm text-muted-foreground pt-8 pb-4">
+            <div className="text-center text-sm text-foreground/70 pt-8 pb-4">
               Showing {termsData.terms.length} of {termsData.total.toLocaleString()} terms.
               {termsData.total > 50 && " Refine your search or filters to find specific terms."}
             </div>

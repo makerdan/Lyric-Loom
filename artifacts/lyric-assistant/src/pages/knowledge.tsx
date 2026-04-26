@@ -182,7 +182,7 @@ export function KnowledgePage() {
         <div className="max-w-5xl mx-auto w-full space-y-8">
           <div className="flex flex-col gap-2">
             <h1 className="text-3xl font-bold tracking-tight">Knowledge Base</h1>
-            <p className="text-muted-foreground text-lg">
+            <p className="text-foreground text-lg">
               Manage the reference documents that teach the AI how to generate better Suno outputs.
             </p>
           </div>
@@ -211,7 +211,7 @@ export function KnowledgePage() {
                   />
                 </div>
                 {importMutation.isPending && (
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground mb-2">
+                  <div className="flex items-center gap-2 text-sm text-foreground mb-2">
                     <Loader2 className="w-4 h-4 animate-spin" /> Uploading...
                   </div>
                 )}
@@ -223,7 +223,7 @@ export function KnowledgePage() {
             <h2 className="text-xl font-semibold">Documents</h2>
 
             {!isLoaded || (isSignedIn && isLoading) ? (
-              <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+              <div className="flex flex-col items-center justify-center py-12 text-foreground">
                 <Loader2 className="w-8 h-8 animate-spin mb-4 text-primary" />
                 Loading documents...
               </div>
@@ -234,7 +234,7 @@ export function KnowledgePage() {
                 </div>
                 <div>
                   <h3 className="text-lg font-medium">Sign in to access your Knowledge Base</h3>
-                  <p className="text-muted-foreground mt-1 text-sm">
+                  <p className="text-foreground mt-1 text-sm">
                     Your documents are private to your account. Please sign in to view or upload
                     them.
                   </p>
@@ -250,9 +250,9 @@ export function KnowledgePage() {
               </div>
             ) : !docs || docs.length === 0 ? (
               <div className="text-center py-16 border border-dashed border-border rounded-lg bg-card/30">
-                <FileText className="w-12 h-12 mx-auto text-muted-foreground opacity-50 mb-4" />
+                <FileText className="w-12 h-12 mx-auto text-foreground/50 mb-4" />
                 <h3 className="text-lg font-medium">No documents found</h3>
-                <p className="text-muted-foreground mt-1">
+                <p className="text-foreground mt-1">
                   Upload a document to give the AI more context.
                 </p>
               </div>
@@ -275,7 +275,7 @@ export function KnowledgePage() {
                           <FileText className="w-4 h-4 text-primary shrink-0" />
                         )}
                         <span
-                          className={doc.isActive ? "" : "text-muted-foreground line-through"}
+                          className={doc.isActive ? "" : "line-through opacity-60"}
                         >
                           {doc.title || "Untitled Document"}
                         </span>
@@ -320,7 +320,7 @@ export function KnowledgePage() {
                           size="sm"
                           onClick={() => handleDelete(doc.id)}
                           disabled={deleteMutation.isPending}
-                          className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          className="text-foreground/60 hover:text-destructive hover:bg-destructive/10"
                           data-testid={`btn-delete-doc-${doc.id}`}
                         >
                           <Trash2 className="w-4 h-4" />
