@@ -53,7 +53,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
       className="w-8 h-8 rounded-full border border-border shrink-0"
     />
   ) : (
-    <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-xs font-mono border border-primary/30 shrink-0 text-primary">
+    <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-[13px] font-bold font-mono border border-primary/30 shrink-0 text-primary">
       {initials}
     </div>
   );
@@ -74,7 +74,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
           <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 rounded-md border border-border bg-card shadow-lg z-50 overflow-hidden w-40">
             <Link
               href="/settings"
-              className="flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors"
+              className="flex items-center gap-2 px-3 py-2 text-[15px] font-bold text-foreground hover:bg-muted transition-colors"
               onClick={() => setOpen(false)}
               data-testid="nav-settings"
             >
@@ -83,7 +83,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
             </Link>
             <button
               onClick={() => signOut({ redirectUrl: "/" })}
-              className="flex items-center gap-2 px-3 py-2 text-sm text-destructive hover:bg-destructive/10 transition-colors w-full text-left"
+              className="flex items-center gap-2 px-3 py-2 text-[15px] font-bold text-destructive hover:bg-destructive/10 transition-colors w-full text-left"
               data-testid="btn-sign-out"
             >
               <LogOut className="w-4 h-4" />
@@ -104,8 +104,8 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
       >
         {avatar}
         <div className="flex flex-col flex-1 min-w-0">
-          <span className="text-sm font-medium leading-none truncate">{displayName}</span>
-          <span className="text-xs text-muted-foreground mt-1 truncate">
+          <span className="text-[15px] font-bold leading-none truncate">{displayName}</span>
+          <span className="text-[13px] font-bold text-muted-foreground mt-1 truncate">
             {user?.primaryEmailAddress?.emailAddress ?? ""}
           </span>
         </div>
@@ -121,7 +121,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
         <div className="absolute bottom-full left-0 right-0 mb-2 rounded-md border border-border bg-card shadow-lg z-50 overflow-hidden">
           <Link
             href="/settings"
-            className="flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors"
+            className="flex items-center gap-2 px-3 py-2 text-[15px] font-bold text-foreground hover:bg-muted transition-colors"
             onClick={() => setOpen(false)}
             data-testid="nav-settings"
           >
@@ -130,7 +130,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
           </Link>
           <button
             onClick={() => signOut({ redirectUrl: "/" })}
-            className="flex items-center gap-2 px-3 py-2 text-sm text-destructive hover:bg-destructive/10 transition-colors w-full text-left"
+            className="flex items-center gap-2 px-3 py-2 text-[15px] font-bold text-destructive hover:bg-destructive/10 transition-colors w-full text-left"
             data-testid="btn-sign-out"
           >
             <LogOut className="w-4 h-4" />
@@ -200,7 +200,7 @@ export function Layout({
               />
               <span
                 className={cn(
-                  "font-bold tracking-tight text-lg truncate transition-opacity",
+                  "font-bold tracking-tight text-[19px] truncate transition-opacity",
                   collapsed ? "opacity-0 duration-100" : "opacity-100 duration-150 delay-150",
                 )}
               >
@@ -224,7 +224,7 @@ export function Layout({
           <nav className="flex-1 py-6 px-2 space-y-1 overflow-y-auto">
             <div
               className={cn(
-                "text-xs font-mono text-foreground uppercase tracking-wider mb-4 px-2 transition-opacity",
+                "text-[13px] font-bold font-mono text-foreground uppercase tracking-wider mb-4 px-2 transition-opacity",
                 collapsed ? "opacity-0 duration-100" : "opacity-100 duration-150 delay-150",
               )}
             >
@@ -242,7 +242,7 @@ export function Layout({
                         "flex items-center rounded-md transition-colors",
                         collapsed
                           ? "justify-center w-10 h-10 mx-auto"
-                          : "gap-3 px-3 py-2 text-sm font-medium",
+                          : "gap-3 px-3 py-2 text-[15px] font-bold",
                         isActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted",
                       )}
                       data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
@@ -274,7 +274,7 @@ export function Layout({
                     "flex items-center rounded-md transition-colors text-foreground hover:bg-muted",
                     collapsed
                       ? "justify-center w-10 h-10 mx-auto mt-1"
-                      : "gap-3 px-3 py-2 w-full text-left mt-2 text-sm font-medium",
+                      : "gap-3 px-3 py-2 w-full text-left mt-2 text-[15px] font-bold",
                   )}
                   data-testid="nav-help"
                   aria-label={collapsed ? "Help" : undefined}
