@@ -239,6 +239,14 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
 
   const selectedModel = model ?? AI_MODEL;
   const isKimi = KIMI_MODELS.has(selectedModel);
+
+  if (isKimi && !process.env.MOONSHOT_API_KEY) {
+    res.status(500).json({
+      error: "Kimi models require a Moonshot API key that isn't configured. Please switch to a different model.",
+    });
+    return;
+  }
+
   const aiClient = isKimi ? createMoonshotClient() : openai;
 
   let raw: string;
