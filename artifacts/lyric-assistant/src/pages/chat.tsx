@@ -247,12 +247,16 @@ function DebugTermsPanel({
   keywordStyles,
   open,
   onToggle,
+  onAppendKeyword,
 }: {
   debugTerms: DebugTerm[];
   keywordStyles: string;
   open: boolean;
   onToggle: () => void;
+  onAppendKeyword: (keyword: string) => void;
 }) {
+  const [justAdded, setJustAdded] = useState<Set<number>>(new Set());
+
   const usedSet = new Set(
     keywordStyles
       .split(",")
@@ -260,6 +264,22 @@ function DebugTermsPanel({
       .filter(Boolean),
   );
   const usedCount = debugTerms.filter((t) => usedSet.has(t.keyword.toLowerCase())).length;
+
+  const handleAppend = (term: DebugTerm) => {
+    onAppendKeyword(term.keyword);
+    setJustAdded((prev) => {
+      const next = new Set(prev);
+      next.add(term.id);
+      return next;
+    });
+    setTimeout(() => {
+      setJustAdded((prev) => {
+        const next = new Set(prev);
+        next.delete(term.id);
+        return next;
+      });
+    }, 1200);
+  };
 
   return (
     <div className="mt-3 rounded-lg border border-border bg-background/30 overflow-hidden">
@@ -286,17 +306,43 @@ function DebugTermsPanel({
           <div className="flex flex-wrap gap-1.5">
             {debugTerms.map((term) => {
               const used = usedSet.has(term.keyword.toLowerCase());
+              const added = justAdded.has(term.id);
+              if (used) {
+                return (
+                  <div
+                    key={term.id}
+                    title={`ID:${term.id}${term.category ? ` · ${term.category}` : ""}${term.tier != null ? ` · T${term.tier}` : ""}`}
+                    className="flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono border bg-primary/10 border-primary/30 text-primary"
+                  >
+                    <Check className="w-2.5 h-2.5 shrink-0" />
+                    <span>{term.keyword}</span>
+                    {term.tier != null && (
+                      <span
+                        className={`px-1 rounded text-[9px] border ml-0.5 ${TIER_COLORS[term.tier] ?? "text-muted-foreground border-border"}`}
+                      >
+                        T{term.tier}
+                      </span>
+                    )}
+                  </div>
+                );
+              }
               return (
-                <div
+                <button
                   key={term.id}
-                  title={`ID:${term.id}${term.category ? ` · ${term.category}` : ""}${term.tier != null ? ` · T${term.tier}` : ""}`}
-                  className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono border transition-colors ${
-                    used
-                      ? "bg-primary/10 border-primary/30 text-primary"
-                      : "bg-background/40 border-border text-muted-foreground/50"
+                  type="button"
+                  onClick={() => handleAppend(term)}
+                  title={`Click to add to Keyword Styles${term.category ? ` · ${term.category}` : ""}${term.tier != null ? ` · T${term.tier}` : ""}`}
+                  className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono border transition-all cursor-pointer ${
+                    added
+                      ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-400 ring-1 ring-emerald-500/30"
+                      : "bg-background/40 border-border text-muted-foreground/50 hover:border-white/30 hover:text-muted-foreground hover:bg-white/5"
                   }`}
                 >
-                  {used && <Check className="w-2.5 h-2.5 shrink-0" />}
+                  {added ? (
+                    <Check className="w-2.5 h-2.5 shrink-0" />
+                  ) : (
+                    <Plus className="w-2.5 h-2.5 shrink-0 opacity-0 group-hover:opacity-100" />
+                  )}
                   <span>{term.keyword}</span>
                   {term.tier != null && (
                     <span
@@ -305,7 +351,7 @@ function DebugTermsPanel({
                       T{term.tier}
                     </span>
                   )}
-                </div>
+                </button>
               );
             })}
           </div>
@@ -797,6 +843,14 @@ export function ChatPage() {
                 keywordStyles={outputs.keywordStyles}
                 open={debugPanelOpen}
                 onToggle={() => setDebugPanelOpen((o) => !o)}
+                onAppendKeyword={(kw) =>
+                  setOutputs((prev) => ({
+                    ...prev,
+                    keywordStyles: prev.keywordStyles
+                      ? `${prev.keywordStyles}, ${kw}`
+                      : kw,
+                  }))
+                }
               />
             )}
           </div>
