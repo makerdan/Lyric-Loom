@@ -343,15 +343,15 @@ function DebugTermsPanel({
         className="w-full flex items-center gap-2 px-4 py-2.5 text-left hover:bg-white/5 transition-colors"
       >
         {open ? (
-          <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0" />
+          <ChevronDown className="w-3.5 h-3.5 text-foreground/60 shrink-0" />
         ) : (
-          <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0" />
+          <ChevronRight className="w-3.5 h-3.5 text-foreground/60 shrink-0" />
         )}
-        <Bug className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0" />
-        <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground/50">
+        <Bug className="w-3.5 h-3.5 text-foreground/60 shrink-0" />
+        <span className="text-[11px] font-mono uppercase tracking-wider text-foreground/60">
           Debug — Terms context
         </span>
-        <span className="ml-auto text-[11px] font-mono text-muted-foreground/40">
+        <span className="ml-auto text-[11px] font-mono text-foreground/50">
           {usedCount}/{debugTerms.length} matched
         </span>
       </button>
@@ -359,7 +359,7 @@ function DebugTermsPanel({
       {open && (
         <div className="border-t border-border px-4 py-3 space-y-3">
           {debugTerms.length === 0 ? (
-            <p className="text-[11px] font-mono text-muted-foreground/40 italic">
+            <p className="text-[11px] font-mono text-foreground/50 italic">
               Terms will appear here after the first generation.
             </p>
           ) : (
@@ -371,10 +371,10 @@ function DebugTermsPanel({
                   onClick={() => setFilter(f)}
                   className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider border transition-colors ${
                     filter === f
-                      ? "bg-white/10 border-white/20 text-foreground"
+                      ? "bg-foreground/10 border-foreground/20 text-foreground"
                       : filterCounts[f] === 0
-                        ? "border-transparent text-muted-foreground/20 cursor-default"
-                        : "border-transparent text-muted-foreground/40 hover:text-muted-foreground/70"
+                        ? "border-transparent text-foreground/20 cursor-default"
+                        : "border-transparent text-foreground/50 hover:text-foreground/80"
                   }`}
                 >
                   {f}{" "}
@@ -434,7 +434,7 @@ function DebugTermsPanel({
                     className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono border transition-all cursor-pointer ${
                       added
                         ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-400 ring-1 ring-emerald-500/30"
-                        : "bg-background/40 border-border text-muted-foreground/50 hover:border-white/30 hover:text-muted-foreground hover:bg-white/5"
+                        : "bg-background/40 border-border text-foreground/60 hover:border-foreground/30 hover:text-foreground hover:bg-foreground/5"
                     }`}
                   >
                     {added ? (
@@ -505,7 +505,7 @@ function TitleOptionsBox({
       </div>
 
       {titleOptions.length === 0 ? (
-        <p className="text-[12px] font-mono text-muted-foreground/40 italic py-2 px-1">
+        <p className="text-[12px] font-mono text-foreground/50 italic py-2 px-1">
           Titles will appear here after the first generation.
         </p>
       ) : (
@@ -524,7 +524,7 @@ function TitleOptionsBox({
                 className={`w-2 h-2 rounded-full shrink-0 transition-colors ${
                   selectedIndex === i
                     ? "bg-primary"
-                    : "bg-muted-foreground/20 group-hover:bg-muted-foreground/40"
+                    : "bg-foreground/20 group-hover:bg-foreground/40"
                 }`}
               />
               <input
@@ -537,7 +537,7 @@ function TitleOptionsBox({
                 onClick={(e) => e.stopPropagation()}
                 onFocus={() => onSelect(i, title)}
                 className={`flex-1 bg-transparent text-sm font-mono border-none outline-none focus:outline-none min-w-0 ${
-                  selectedIndex === i ? "text-foreground" : "text-muted-foreground"
+                  selectedIndex === i ? "text-foreground" : "text-foreground/70"
                 }`}
                 data-testid={`title-option-${i}`}
               />
