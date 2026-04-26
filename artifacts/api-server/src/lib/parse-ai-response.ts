@@ -3,7 +3,7 @@ import { z } from "zod";
 const ChatOutputSchema = z
   .object({
     songTitle: z.string().min(1, "songTitle must be non-empty"),
-    lyrics: z.string().min(1, "lyrics must be non-empty"),
+    lyrics: z.string().min(300, "lyrics must be at least 300 characters"),
     keywordStyles: z.string().min(1, "keywordStyles must be non-empty"),
     styleDescription: z.string().min(1, "styleDescription must be non-empty"),
     alternativeTitles: z.array(z.string()).optional().default([]),

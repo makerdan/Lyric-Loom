@@ -187,7 +187,7 @@ You MUST respond with a valid JSON object containing EXACTLY these five fields:
 
 Field rules:
 - "songTitle": the single best/primary song title (non-empty string)
-- "lyrics": complete song lyrics using the formatting rules above (non-empty string)
+- "lyrics": complete song lyrics using the formatting rules above; must be at least 300 characters counting all character types (letters, spaces, punctuation, newlines), unless the user explicitly requests shorter output
 - "keywordStyles": comma-separated style keywords verified from the knowledge base documents, max 1000 characters (non-empty string) — do NOT include the "Styles: " prefix
 - "styleDescription": descriptive paragraph of no more than 1000 characters describing the musical style, mood, instruments, and production qualities (non-empty string)
 - "alternativeTitles": array of exactly 10 possible song titles appropriate to the content (required whenever full lyrics are generated)
