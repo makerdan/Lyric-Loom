@@ -376,7 +376,7 @@ export function ChatPage() {
         const payload = JSON.parse(loaded) as StudioLoadPayload;
         const previewTitle = payload.songTitle.split("\n")[0] || "Song";
         toast({
-          title: "Loaded from Workspace",
+          title: "Loaded from My Songs",
           description: `"${previewTitle}" is ready to edit in Studio.`,
         });
       } catch {}
@@ -521,7 +521,7 @@ export function ChatPage() {
       },
       {
         onSuccess: () => {
-          toast({ title: "Song saved to Workspace" });
+          toast({ title: "Song saved to My Songs" });
           queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
         },
         onError: (err) => {

@@ -170,7 +170,7 @@ export function Layout({
 
   const navItems = [
     { href: "/studio", label: "Studio Session", icon: MessageSquare, exact: true },
-    { href: "/workspace", label: "Workspace", icon: FolderOpen },
+    { href: "/workspace", label: "My Songs", icon: FolderOpen },
     { href: "/knowledge", label: "Knowledge Base", icon: Library },
     { href: "/terms", label: "Music Terms Database", icon: BookOpen },
   ];
@@ -228,7 +228,7 @@ export function Layout({
                 collapsed ? "opacity-0 duration-100" : "opacity-100 duration-150 delay-150",
               )}
             >
-              Workspace
+              My Songs
             </div>
 
             {navItems.map((item) => {
