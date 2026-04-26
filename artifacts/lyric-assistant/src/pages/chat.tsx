@@ -27,7 +27,9 @@ import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -57,16 +59,23 @@ type OutputToggles = {
   styleDescription: boolean;
 };
 
-const OPENAI_MODELS = [
-  "o4-mini",
-  "o3-mini",
-  "o3",
-  "gpt-4o",
-  "gpt-4o-mini",
-  "gpt-4.1",
-  "gpt-4.1-mini",
-  "gpt-4.1-nano",
+const MODEL_GROUPS = [
+  {
+    label: "OpenAI — Reasoning",
+    models: ["o4-mini", "o3", "o3-mini"],
+  },
+  {
+    label: "OpenAI — GPT-4.1",
+    models: ["gpt-4.1", "gpt-4.1-mini", "gpt-4.1-nano"],
+  },
+  {
+    label: "OpenAI — GPT-4o",
+    models: ["gpt-4o", "gpt-4o-mini"],
+  },
 ] as const;
+
+type OpenAIModel = (typeof MODEL_GROUPS)[number]["models"][number];
+const OPENAI_MODELS = MODEL_GROUPS.flatMap((g) => g.models) as unknown as OpenAIModel[];
 
 const DEFAULT_MODEL = "o4-mini";
 
@@ -928,10 +937,17 @@ export function ChatPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {OPENAI_MODELS.map((m) => (
-                <SelectItem key={m} value={m} className="text-xs font-mono">
-                  {m}
-                </SelectItem>
+              {MODEL_GROUPS.map((group) => (
+                <SelectGroup key={group.label}>
+                  <SelectLabel className="text-[10px] font-mono uppercase tracking-wider text-foreground/50 px-2 py-1">
+                    {group.label}
+                  </SelectLabel>
+                  {group.models.map((m) => (
+                    <SelectItem key={m} value={m} className="text-xs font-mono">
+                      {m}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               ))}
             </SelectContent>
           </Select>
