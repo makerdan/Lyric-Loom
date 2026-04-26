@@ -733,7 +733,7 @@ export function ChatPage() {
             variant="outline"
             size="sm"
             onClick={handleNewChat}
-            className="gap-1.5 text-xs h-8"
+            className="gap-1.5 text-xs h-8 !border-border"
           >
             <Plus className="h-3.5 w-3.5" />
             New Chat
