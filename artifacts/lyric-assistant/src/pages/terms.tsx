@@ -129,7 +129,7 @@ function VerifyButton({ term, isSignedIn }: { term: Term; isSignedIn: boolean })
           <Button
             variant="ghost"
             size="icon"
-            className={`h-7 w-7 shrink-0 transition-colors ${
+            className={`h-6 w-6 shrink-0 transition-colors ${
               isUserVerified
                 ? "text-teal-400 hover:text-teal-300 hover:bg-teal-500/10"
                 : "text-foreground/40 hover:text-teal-400 hover:bg-teal-500/10"
@@ -453,31 +453,28 @@ export function TermsPage() {
               {termsData.terms.map((term) => (
                 <Card
                   key={term.id}
-                  className="border-border bg-card hover:border-primary/50 transition-colors shadow-sm group"
+                  className="border-border bg-card hover:border-primary/50 transition-colors shadow-sm group min-h-[72px]"
                   data-testid={`card-term-${term.id}`}
                 >
-                  <CardHeader className="pb-2">
-                    <div className="flex justify-between items-start gap-2">
-                      <button
-                        className="text-left flex-1 min-w-0"
-                        onClick={() => toggleCard(term.id)}
-                        aria-expanded={!!expandedCards[term.id]}
-                        aria-label={
-                          expandedCards[term.id] ? "Collapse definition" : "Expand definition"
-                        }
-                      >
-                        <CardTitle className="text-base font-bold text-primary group-hover:text-primary/80 transition-colors leading-tight">
-                          {term.keyword}
-                        </CardTitle>
-                      </button>
+                  <CardHeader className="p-3 pb-2">
+                    <div
+                      className="flex justify-between items-start gap-2 cursor-pointer"
+                      onClick={() => toggleCard(term.id)}
+                    >
+                      <CardTitle className="text-base font-bold text-primary group-hover:text-primary/80 transition-colors leading-snug flex-1 min-w-0">
+                        {term.keyword}
+                      </CardTitle>
                       <div className="flex items-center gap-1.5 shrink-0">
                         {isAdmin ? (
                           <button
-                            onClick={() => handleToggleVerified(term.id, term.verified)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleToggleVerified(term.id, term.verified);
+                            }}
                             title={
                               term.verified === "Yes" ? "Mark as Unverified" : "Mark as Verified"
                             }
-                            className={`w-6 h-6 flex items-center justify-center rounded transition-colors ${
+                            className={`h-6 w-6 flex items-center justify-center rounded transition-colors ${
                               term.verified === "Yes"
                                 ? "text-teal-400 hover:text-teal-300 hover:bg-teal-500/10"
                                 : "text-foreground/40 hover:text-teal-400 hover:bg-teal-500/10"
@@ -507,12 +504,15 @@ export function TermsPage() {
                           </Badge>
                         )}
                         <button
-                          onClick={() => toggleCard(term.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleCard(term.id);
+                          }}
                           aria-expanded={!!expandedCards[term.id]}
                           aria-label={
                             expandedCards[term.id] ? "Collapse definition" : "Expand definition"
                           }
-                          className="h-5 w-5 flex items-center justify-center rounded text-foreground/40 hover:text-foreground hover:bg-muted/50 transition-colors shrink-0"
+                          className="h-6 w-6 flex items-center justify-center rounded text-foreground/40 hover:text-foreground hover:bg-muted/50 transition-colors shrink-0"
                         >
                           {expandedCards[term.id] ? (
                             <ChevronUp className="w-3.5 h-3.5" />
@@ -544,7 +544,7 @@ export function TermsPage() {
                     )}
                   </CardHeader>
                   {expandedCards[term.id] && (
-                    <CardContent>
+                    <CardContent className="px-3 pt-0 pb-3">
                       <p className="text-sm text-foreground leading-relaxed">
                         {term.definition || "No definition provided."}
                       </p>
