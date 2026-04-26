@@ -177,62 +177,114 @@ function GuideContent({ activeSection }: { activeSection: string }) {
     return (
       <div className="space-y-5">
         <div>
-          <h3 className="text-base font-semibold text-foreground mb-2">Music Terms</h3>
+          <h3 className="text-base font-semibold text-foreground mb-2">Music Terms Database</h3>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Music Terms is a searchable library of musical keywords, genres, and styles. The AI uses
-            this vocabulary to build precise, well-crafted Suno style prompts.
+            A searchable library of 5,386 musical keywords, genres, and styles. The AI draws from
+            this vocabulary to build precise, Suno-ready style prompts. The database is read-only —
+            every term has been pre-curated and classified.
           </p>
         </div>
+
         <div>
-          <h4 className="text-sm font-semibold text-foreground mb-2">Searching the library</h4>
-          <ol className="space-y-2 text-sm text-muted-foreground list-decimal list-inside">
-            <li>
-              Go to <span className="text-foreground font-medium">Music Terms</span> in the sidebar
-            </li>
-            <li>Type a genre, mood, instrument, or keyword into the search box</li>
-            <li>Results update automatically as you type — no need to press Enter</li>
-          </ol>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Search</h4>
+          <p className="text-sm text-muted-foreground">
+            Type any genre, mood, instrument, or descriptive word into the search box at the top.
+            Results update live as you type — no need to press Enter. The search looks at both the
+            keyword and its definition.
+          </p>
         </div>
+
         <div>
-          <h4 className="text-sm font-semibold text-foreground mb-2">Understanding term cards</h4>
-          <ul className="space-y-2 text-sm text-muted-foreground">
+          <h4 className="text-sm font-semibold text-foreground mb-2">Filter row 1 — Tier &amp; Element Type</h4>
+          <ul className="space-y-3 text-sm text-muted-foreground">
             <li>
-              <span className="text-foreground font-medium">Keyword</span> — The style term itself
-              (shown in purple)
+              <span className="text-foreground font-medium">Tier</span> — Classifies how broadly a
+              term applies in Suno:
+              <ul className="mt-1.5 space-y-1 pl-4 list-disc">
+                <li><span className="text-blue-400 font-medium">T1 — Genre &amp; Style</span> — Top-level genre labels (e.g. &quot;lo-fi hip hop&quot;, &quot;synthwave&quot;)</li>
+                <li><span className="text-purple-400 font-medium">T2 — Mood &amp; Texture</span> — Emotional tone and sonic feel (e.g. &quot;melancholic&quot;, &quot;gritty&quot;)</li>
+                <li><span className="text-emerald-400 font-medium">T3 — Technical</span> — Production techniques, BPM ranges, instruments (e.g. &quot;reverb&quot;, &quot;808 bass&quot;)</li>
+                <li><span className="text-orange-400 font-medium">T4 — Other</span> — Miscellaneous or edge-case descriptors</li>
+              </ul>
             </li>
-            <li>
-              <span className="text-foreground font-medium">Category badge</span> — The grouping,
-              e.g. &quot;Genre&quot;, &quot;Mood&quot;, &quot;Instrument&quot;
-            </li>
-            <li>
-              <span className="text-foreground font-medium">Definition</span> — A brief explanation
-              of what the term means in a Suno context
+            <li className="pt-1">
+              <span className="text-foreground font-medium">Element Type</span> — The musical
+              category the term belongs to:
+              <ul className="mt-1.5 space-y-1 pl-4 list-disc">
+                <li><span className="text-foreground">Genre</span> — Musical genre labels</li>
+                <li><span className="text-foreground">Mood</span> — Emotional tone descriptors</li>
+                <li><span className="text-foreground">Style</span> — Production and sonic style</li>
+                <li><span className="text-foreground">Instrumentation</span> — Specific instruments or sounds</li>
+                <li><span className="text-foreground">Production</span> — Studio and mixing techniques</li>
+                <li><span className="text-foreground">Rhythm</span> — Beat patterns and tempo feel</li>
+                <li><span className="text-foreground">Vocal Elements</span> — Voice type, technique, or delivery</li>
+                <li><span className="text-foreground">Song Structure</span> — Arrangement and section-level descriptors</li>
+                <li><span className="text-foreground">Era</span> — Decade or time-period references</li>
+                <li><span className="text-foreground">Blended Music</span> — Cross-genre or fusion styles</li>
+                <li><span className="text-foreground">Lyrical Composition</span> — Lyric writing style and themes</li>
+              </ul>
             </li>
           </ul>
         </div>
+
         <div>
-          <h4 className="text-sm font-semibold text-foreground mb-2">Importing a terms database</h4>
-          <ol className="space-y-2 text-sm text-muted-foreground list-decimal list-inside">
+          <h4 className="text-sm font-semibold text-foreground mb-2">Filter row 2 — Sub-Element, Source &amp; Verified</h4>
+          <ul className="space-y-3 text-sm text-muted-foreground">
             <li>
-              Prepare an Excel file (<span className="font-mono text-xs">.xlsx</span>) with columns
-              for keyword, definition, and category
-            </li>
-            <li>Click the file input in the &quot;Import Database&quot; card (top right)</li>
-            <li>
-              Select your <span className="font-mono text-xs">.xlsx</span> file — it will be
-              processed and added to the library
+              <span className="text-foreground font-medium">Sub-Element</span> — A more granular
+              classification within the Element Type. For example, within &quot;Genre&quot; you
+              might narrow to &quot;Fusion&quot; (blended genres), &quot;Sound Design&quot;
+              (electronic-influenced), or &quot;Expression&quot; (performance-driven descriptors).
+              The top 20 most-used sub-elements are listed.
             </li>
             <li>
-              A confirmation message shows how many terms were imported and how many were skipped
-              (duplicates)
+              <span className="text-foreground font-medium">Source</span> — Where the term
+              originated:
+              <ul className="mt-1.5 space-y-1 pl-4 list-disc">
+                <li><span className="text-sky-400 font-medium">Suno Verified</span> — 1,146 terms confirmed to work well in Suno prompts, quality-controlled by the Suno community</li>
+                <li><span className="text-foreground">User Contribution</span> — 4,239 community-submitted terms; broader coverage but less strictly tested</li>
+              </ul>
             </li>
-          </ol>
+            <li>
+              <span className="text-foreground font-medium">Verified</span> — Whether the term has
+              been individually reviewed for accuracy:
+              <ul className="mt-1.5 space-y-1 pl-4 list-disc">
+                <li><span className="text-teal-400 font-medium">Verified</span> — 3,298 terms reviewed and confirmed accurate</li>
+                <li><span className="text-foreground">Unverified</span> — 2,088 terms not yet reviewed; still usable but may need testing</li>
+              </ul>
+            </li>
+          </ul>
         </div>
+
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Reading a term card</h4>
+          <ul className="space-y-2 text-sm text-muted-foreground">
+            <li>
+              <span className="text-foreground font-medium">Keyword</span> — The style term (shown
+              in purple) — copy this directly into Suno&apos;s style field
+            </li>
+            <li>
+              <span className="text-foreground font-medium">Tier badge</span> — T1–T4 color-coded
+              badge in the top-right corner
+            </li>
+            <li>
+              <span className="text-foreground font-medium">Element Type / Sub-Element badges</span>{" "}
+              — shown below the keyword
+            </li>
+            <li>
+              <span className="text-foreground font-medium">Definition</span> — What the term means
+              in a Suno context, plus usage guidance
+            </li>
+          </ul>
+        </div>
+
         <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
           <p className="text-xs text-primary font-medium mb-1">Tip</p>
           <p className="text-xs text-muted-foreground">
-            The more terms in the library, the better the AI can match your vibe descriptions to
-            precise Suno-compatible style tags.
+            Start with <span className="text-foreground">Source: Suno Verified</span> when you need
+            reliable keywords, then widen to User Contribution for more creative or niche options.
+            Combine a Tier 1 genre term with a Tier 2 mood term for the strongest Suno style
+            prompts.
           </p>
         </div>
       </div>
