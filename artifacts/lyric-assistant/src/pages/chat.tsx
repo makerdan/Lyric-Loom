@@ -370,26 +370,54 @@ function DebugTermsPanel({
                 return true;
               })
               .map((term) => {
-              const used = usedSet.has(term.keyword.toLowerCase());
-              const added = justAdded.has(term.id);
-              const removing = justRemoved.has(term.id);
-              if (used) {
+                const used = usedSet.has(term.keyword.toLowerCase());
+                const added = justAdded.has(term.id);
+                const removing = justRemoved.has(term.id);
+                if (used) {
+                  return (
+                    <button
+                      key={term.id}
+                      type="button"
+                      onClick={() => handleRemove(term)}
+                      title={`Click to remove from Keyword Styles${term.category ? ` · ${term.category}` : ""}${term.tier != null ? ` · T${term.tier}` : ""}`}
+                      className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono border cursor-pointer transition-all ${
+                        removing
+                          ? "bg-destructive/10 border-destructive/30 text-destructive/70 opacity-50"
+                          : "bg-primary/10 border-primary/30 text-primary hover:bg-destructive/10 hover:border-destructive/30 hover:text-destructive"
+                      }`}
+                    >
+                      {removing ? (
+                        <X className="w-2.5 h-2.5 shrink-0" />
+                      ) : (
+                        <Check className="w-2.5 h-2.5 shrink-0" />
+                      )}
+                      <span>{term.keyword}</span>
+                      {term.tier != null && (
+                        <span
+                          className={`px-1 rounded text-[9px] border ml-0.5 ${TIER_COLORS[term.tier] ?? "text-muted-foreground border-border"}`}
+                        >
+                          T{term.tier}
+                        </span>
+                      )}
+                    </button>
+                  );
+                }
                 return (
                   <button
                     key={term.id}
                     type="button"
-                    onClick={() => handleRemove(term)}
-                    title={`Click to remove from Keyword Styles${term.category ? ` · ${term.category}` : ""}${term.tier != null ? ` · T${term.tier}` : ""}`}
-                    className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono border cursor-pointer transition-all ${
-                      removing
-                        ? "bg-destructive/10 border-destructive/30 text-destructive/70 opacity-50"
-                        : "bg-primary/10 border-primary/30 text-primary hover:bg-destructive/10 hover:border-destructive/30 hover:text-destructive"
+                    onClick={() => handleAppend(term)}
+                    title={`Click to add to Keyword Styles${term.category ? ` · ${term.category}` : ""}${term.tier != null ? ` · T${term.tier}` : ""}`}
+                    className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono border transition-all cursor-pointer ${
+                      added
+                        ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-400 ring-1 ring-emerald-500/30"
+                        : "bg-background/40 border-border text-muted-foreground/50 hover:border-white/30 hover:text-muted-foreground hover:bg-white/5"
                     }`}
                   >
-                    {removing ? (
-                      <X className="w-2.5 h-2.5 shrink-0" />
-                    ) : (
+                    {added ? (
                       <Check className="w-2.5 h-2.5 shrink-0" />
+                    ) : (
+                      <Plus className="w-2.5 h-2.5 shrink-0 opacity-0 group-hover:opacity-100" />
                     )}
                     <span>{term.keyword}</span>
                     {term.tier != null && (
@@ -401,35 +429,7 @@ function DebugTermsPanel({
                     )}
                   </button>
                 );
-              }
-              return (
-                <button
-                  key={term.id}
-                  type="button"
-                  onClick={() => handleAppend(term)}
-                  title={`Click to add to Keyword Styles${term.category ? ` · ${term.category}` : ""}${term.tier != null ? ` · T${term.tier}` : ""}`}
-                  className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono border transition-all cursor-pointer ${
-                    added
-                      ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-400 ring-1 ring-emerald-500/30"
-                      : "bg-background/40 border-border text-muted-foreground/50 hover:border-white/30 hover:text-muted-foreground hover:bg-white/5"
-                  }`}
-                >
-                  {added ? (
-                    <Check className="w-2.5 h-2.5 shrink-0" />
-                  ) : (
-                    <Plus className="w-2.5 h-2.5 shrink-0 opacity-0 group-hover:opacity-100" />
-                  )}
-                  <span>{term.keyword}</span>
-                  {term.tier != null && (
-                    <span
-                      className={`px-1 rounded text-[9px] border ml-0.5 ${TIER_COLORS[term.tier] ?? "text-muted-foreground border-border"}`}
-                    >
-                      T{term.tier}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+              })}
           </div>
         </div>
       )}
@@ -915,27 +915,27 @@ export function ChatPage() {
 
             {/* Debug panel — terms injected into AI context */}
             <DebugTermsPanel
-                debugTerms={debugTerms}
-                keywordStyles={outputs.keywordStyles}
-                open={debugPanelOpen}
-                onToggle={() => setDebugPanelOpen((o) => !o)}
-                onAppendKeyword={(kw) =>
-                  setOutputs((prev) => ({
-                    ...prev,
-                    keywordStyles: prev.keywordStyles ? `${prev.keywordStyles}, ${kw}` : kw,
-                  }))
-                }
-                onRemoveKeyword={(kw) =>
-                  setOutputs((prev) => ({
-                    ...prev,
-                    keywordStyles: prev.keywordStyles
-                      .split(",")
-                      .map((k) => k.trim())
-                      .filter((k) => k.toLowerCase() !== kw.toLowerCase())
-                      .join(", "),
-                  }))
-                }
-              />
+              debugTerms={debugTerms}
+              keywordStyles={outputs.keywordStyles}
+              open={debugPanelOpen}
+              onToggle={() => setDebugPanelOpen((o) => !o)}
+              onAppendKeyword={(kw) =>
+                setOutputs((prev) => ({
+                  ...prev,
+                  keywordStyles: prev.keywordStyles ? `${prev.keywordStyles}, ${kw}` : kw,
+                }))
+              }
+              onRemoveKeyword={(kw) =>
+                setOutputs((prev) => ({
+                  ...prev,
+                  keywordStyles: prev.keywordStyles
+                    .split(",")
+                    .map((k) => k.trim())
+                    .filter((k) => k.toLowerCase() !== kw.toLowerCase())
+                    .join(", "),
+                }))
+              }
+            />
           </div>
         </div>
       </div>
