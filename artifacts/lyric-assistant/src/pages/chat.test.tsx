@@ -137,8 +137,6 @@ describe("ChatPage — New Chat confirmation", () => {
     expect(screen.queryByRole("button", { name: /confirm/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /cancel/i })).not.toBeInTheDocument();
 
-    expect(
-      screen.getByRole("heading", { name: /what are we writing today/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /what are we writing today/i })).toBeInTheDocument();
   });
 });

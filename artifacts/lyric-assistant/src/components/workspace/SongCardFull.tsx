@@ -130,14 +130,14 @@ function SongEditorForm({
         placeholder={"Title option 1\nTitle option 2\nTitle option 3…"}
       />
       <FormField
-        label="Keyword Styles (Suno)"
+        label="Style (Keywords)"
         value={fields.keywordStyles}
         onChange={set("keywordStyles")}
         minHeight="min-h-[60px]"
         placeholder="lo-fi, hip-hop, chill, melancholic…"
       />
       <FormField
-        label="Style Description (Prose)"
+        label="Style (Description)"
         value={fields.styleDescription}
         onChange={set("styleDescription")}
         minHeight="min-h-[80px]"
