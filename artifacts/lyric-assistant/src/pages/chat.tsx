@@ -1,7 +1,18 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useSendChatMessage } from "@workspace/api-client-react";
 import type { ChatMessage, ChatResponse, DebugTerm } from "@workspace/api-client-react";
-import { Send, Loader2, Copy, Check, Sparkles, Music, X, ChevronDown, ChevronRight, Bug } from "lucide-react";
+import {
+  Send,
+  Loader2,
+  Copy,
+  Check,
+  Sparkles,
+  Music,
+  X,
+  ChevronDown,
+  ChevronRight,
+  Bug,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -399,7 +410,7 @@ export function ChatPage() {
           </div>
 
           {/* Persistent output boxes */}
-          <div className="pt-2 pb-[50vh]">
+          <div className="pt-8 pb-[50vh]">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {/* Song Title */}
               <div className="flex flex-col gap-2">
