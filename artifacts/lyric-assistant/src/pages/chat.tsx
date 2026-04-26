@@ -188,13 +188,13 @@ function OutputBox({
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-card/50 p-4">
       <div className="flex items-center justify-between gap-2 min-w-0 border-b border-border pb-2">
-        <label className="text-xs font-mono uppercase tracking-wider text-foreground min-w-0 truncate">
+        <label className="text-xs font-mono uppercase tracking-wider text-foreground font-bold min-w-0 truncate">
           {label}
         </label>
         <div className="flex items-center gap-1.5 shrink-0">
           {!hideLive && (
             <>
-              <span className="text-xs text-muted-foreground">Change</span>
+              <span className="text-xs text-foreground">Change</span>
               <Switch
                 checked={autoUpdate}
                 onCheckedChange={onToggleAutoUpdate}
@@ -206,7 +206,7 @@ function OutputBox({
           <Button
             variant="ghost"
             size="icon"
-            className="h-6 w-6 text-muted-foreground hover:text-foreground"
+            className="h-6 w-6 text-foreground hover:text-foreground"
             onClick={onClear}
             aria-label="Clear"
             data-testid={`btn-clear-${testId}`}
@@ -216,7 +216,7 @@ function OutputBox({
           <Button
             variant="ghost"
             size="icon"
-            className="h-6 w-6 text-muted-foreground hover:text-foreground"
+            className="h-6 w-6 text-foreground hover:text-foreground"
             onClick={handleCopy}
             aria-label="Copy"
             data-testid={`btn-copy-${testId}`}
@@ -481,7 +481,7 @@ function TitleOptionsBox({
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-card/50 p-4">
       <div className="flex items-center justify-between gap-2 min-w-0 border-b border-border pb-2">
-        <label className="text-xs font-mono uppercase tracking-wider text-foreground min-w-0 truncate">
+        <label className="text-xs font-mono uppercase tracking-wider text-foreground font-bold min-w-0 truncate">
           Song Title Options
         </label>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -495,7 +495,7 @@ function TitleOptionsBox({
           <Button
             variant="ghost"
             size="icon"
-            className="h-6 w-6 text-muted-foreground hover:text-foreground"
+            className="h-6 w-6 text-foreground hover:text-foreground"
             onClick={onClear}
             aria-label="Clear"
             data-testid="btn-clear-title"
