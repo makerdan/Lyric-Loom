@@ -552,7 +552,7 @@ export function ChatPage() {
       <div ref={scrollRef} className="flex-1 overflow-y-auto">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 md:px-8">
           {/* Chat history */}
-          <div className="py-6 space-y-6">
+          <div className="py-6 space-y-6 rounded-xl border border-white/10 px-4 mt-4">
             {interactions.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-[30vh] text-center space-y-4 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in duration-500">
                 <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
@@ -604,7 +604,7 @@ export function ChatPage() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Describe the vibe, genre, or theme..."
-                className="min-h-[60px] max-h-[200px] w-full rounded-xl pr-14 py-4 bg-card border border-border shadow-sm focus-visible:ring-primary text-base"
+                className="min-h-[60px] max-h-[200px] w-full rounded-xl pr-14 py-4 bg-card border border-white/30 shadow-sm focus-visible:ring-primary text-base"
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();
