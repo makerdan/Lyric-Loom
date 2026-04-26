@@ -343,15 +343,15 @@ function DebugTermsPanel({
         className="w-full flex items-center gap-2 px-4 py-2.5 text-left hover:bg-white/5 transition-colors"
       >
         {open ? (
-          <ChevronDown className="w-3.5 h-3.5 text-foreground/60 shrink-0" />
+          <ChevronDown className="w-3.5 h-3.5 text-foreground shrink-0" />
         ) : (
-          <ChevronRight className="w-3.5 h-3.5 text-foreground/60 shrink-0" />
+          <ChevronRight className="w-3.5 h-3.5 text-foreground shrink-0" />
         )}
-        <Bug className="w-3.5 h-3.5 text-foreground/60 shrink-0" />
-        <span className="text-[11px] font-mono uppercase tracking-wider text-foreground/60">
+        <Bug className="w-3.5 h-3.5 text-foreground shrink-0" />
+        <span className="text-[11px] font-mono uppercase tracking-wider text-foreground">
           Debug — Terms context
         </span>
-        <span className="ml-auto text-[11px] font-mono text-foreground/50">
+        <span className="ml-auto text-[11px] font-mono text-foreground">
           {usedCount}/{debugTerms.length} matched
         </span>
       </button>
