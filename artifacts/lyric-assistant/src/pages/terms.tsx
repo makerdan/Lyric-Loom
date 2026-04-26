@@ -122,24 +122,24 @@ export function TermsPage() {
         </div>
 
         <div className="flex flex-col gap-3">
-          {/* Row 1: search + tier + element type */}
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-              <Input
-                type="search"
-                placeholder="Search keywords, genres, or descriptions..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-10 h-12 text-base bg-card border-border shadow-sm focus-visible:ring-primary rounded-xl"
-                data-testid="input-search-terms"
-              />
-            </div>
+          {/* Row 1: search */}
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+            <Input
+              type="search"
+              placeholder="Search keywords, genres, or descriptions..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-10 h-12 text-base bg-card border-border shadow-sm focus-visible:ring-primary rounded-xl"
+              data-testid="input-search-terms"
+            />
+          </div>
 
-            <div className="flex gap-2 flex-wrap">
-              <div className="flex items-center gap-1.5">
-                <Filter className="w-4 h-4 text-muted-foreground shrink-0" />
-                <Select value={tierFilter} onValueChange={setTierFilter}>
+          {/* Row 2: tier + element type */}
+          <div className="flex gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5">
+              <Filter className="w-4 h-4 text-muted-foreground shrink-0" />
+              <Select value={tierFilter} onValueChange={setTierFilter}>
                   <SelectTrigger
                     className="h-12 w-[160px] bg-card border-border rounded-xl"
                     data-testid="select-tier-filter"
@@ -174,9 +174,8 @@ export function TermsPage() {
                 </SelectContent>
               </Select>
             </div>
-          </div>
 
-          {/* Row 2: sub-element + source + verified */}
+          {/* Row 3: sub-element + source + verified */}
           <div className="flex gap-2 flex-wrap">
             <div className="flex items-center gap-1.5">
               <Filter className="w-4 h-4 text-muted-foreground/40 shrink-0" />
