@@ -488,7 +488,7 @@ function TitleOptionsBox({
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-card/50 p-4">
       <div className="flex items-center justify-between gap-2 min-w-0 border-b border-border pb-2">
         <label className="text-xs font-mono uppercase tracking-wider text-foreground font-bold min-w-0 truncate">
-          Song Title Options
+          Song Title Options:
         </label>
         <div className="flex items-center gap-1.5 shrink-0">
           <span className="text-xs text-muted-foreground">Change</span>
@@ -1072,7 +1072,7 @@ export function ChatPage() {
             <div className="flex flex-col gap-3">
               {/* Keyword Styles */}
               <OutputBox
-                label="Keyword Styles (Suno)"
+                label="Style (Keywords):"
                 value={outputs.keywordStyles}
                 autoUpdate={toggles.keywordStyles}
                 onToggleAutoUpdate={(val) => setToggle("keywordStyles", val)}
@@ -1087,7 +1087,7 @@ export function ChatPage() {
 
               {/* Style Description */}
               <OutputBox
-                label="Style Description (Prose)"
+                label="Style (Description):"
                 value={outputs.styleDescription}
                 autoUpdate={toggles.styleDescription}
                 onToggleAutoUpdate={(val) => setToggle("styleDescription", val)}
@@ -1103,7 +1103,7 @@ export function ChatPage() {
               {/* Lyrics — 4× default height */}
               <div ref={lyricsRef}>
                 <OutputBox
-                  label="Lyrics"
+                  label="Lyrics:"
                   value={outputs.lyrics}
                   autoUpdate={toggles.lyrics}
                   onToggleAutoUpdate={(val) => setToggle("lyrics", val)}
@@ -1150,7 +1150,7 @@ export function ChatPage() {
 
               {/* Notes — manual, no live toggle */}
               <OutputBox
-                label="Notes"
+                label="Notes:"
                 value={notes}
                 autoUpdate={false}
                 onToggleAutoUpdate={() => {}}
