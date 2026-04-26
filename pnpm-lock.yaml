@@ -205,6 +205,9 @@ importers:
       '@workspace/integrations-openai-ai-server':
         specifier: workspace:*
         version: link:../../lib/integrations-openai-ai-server
+      '@workspace/shared-config':
+        specifier: workspace:*
+        version: link:../../lib/shared-config
       cookie-parser:
         specifier: ^1.4.7
         version: 1.4.7
@@ -657,6 +660,9 @@ importers:
 
   lib/api-zod:
     dependencies:
+      '@workspace/shared-config':
+        specifier: workspace:*
+        version: link:../shared-config
       zod:
         specifier: 'catalog:'
         version: 3.25.76
@@ -710,6 +716,8 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 25.3.5
+
+  lib/shared-config: {}
 
   scripts:
     devDependencies:

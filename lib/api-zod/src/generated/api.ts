@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import * as zod from "zod";
+import { ALLOWED_MODELS } from "@workspace/shared-config";
 
 /**
  * Returns server health status
@@ -178,17 +179,8 @@ export const SendHelpMessageResponse = zod.object({
 /**
  * @summary Send a message and receive AI-generated song output
  */
-export const ALLOWED_CHAT_MODELS = [
-  "gpt-4o",
-  "gpt-4o-mini",
-  "gpt-4-turbo",
-  "o1",
-  "o1-mini",
-  "o3-mini",
-  "o4-mini",
-] as const;
-
-export type AllowedChatModel = (typeof ALLOWED_CHAT_MODELS)[number];
+export { ALLOWED_MODELS as ALLOWED_CHAT_MODELS } from "@workspace/shared-config";
+export type { AllowedModel as AllowedChatModel } from "@workspace/shared-config";
 
 export const SendChatMessageBody = zod.object({
   message: zod.string(),
@@ -198,7 +190,7 @@ export const SendChatMessageBody = zod.object({
       content: zod.string(),
     }),
   ),
-  model: zod.enum(ALLOWED_CHAT_MODELS).optional(),
+  model: zod.enum(ALLOWED_MODELS).optional(),
 });
 
 export const SendChatMessageResponse = zod.object({

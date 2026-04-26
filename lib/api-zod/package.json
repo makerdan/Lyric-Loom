@@ -7,6 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@workspace/shared-config": "workspace:*",
     "zod": "catalog:"
   }
 }
