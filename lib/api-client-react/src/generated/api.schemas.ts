@@ -181,53 +181,6 @@ export const UserSettingsColorAccent = {
   custom: "custom",
 } as const;
 
-export type UserSettingsDefaultTone =
-  (typeof UserSettingsDefaultTone)[keyof typeof UserSettingsDefaultTone];
-
-export const UserSettingsDefaultTone = {
-  poetic: "poetic",
-  playful: "playful",
-  serious: "serious",
-  neutral: "neutral",
-  aggressive: "aggressive",
-  melancholic: "melancholic",
-  uplifting: "uplifting",
-  romantic: "romantic",
-  sarcastic: "sarcastic",
-  inspirational: "inspirational",
-  raw: "raw",
-  cinematic: "cinematic",
-  nostalgic: "nostalgic",
-  spiritual: "spiritual",
-  dark: "dark",
-  energetic: "energetic",
-} as const;
-
-export type UserSettingsDefaultGenre =
-  (typeof UserSettingsDefaultGenre)[keyof typeof UserSettingsDefaultGenre];
-
-export const UserSettingsDefaultGenre = {
-  none: "none",
-  "hip-hop": "hip-hop",
-  pop: "pop",
-  "r&b": "r&b",
-  country: "country",
-  rock: "rock",
-  jazz: "jazz",
-  gospel: "gospel",
-  reggae: "reggae",
-  soul: "soul",
-  blues: "blues",
-  electronic: "electronic",
-  folk: "folk",
-  latin: "latin",
-  afrobeat: "afrobeat",
-  trap: "trap",
-  drill: "drill",
-  other: "other",
-  custom: "custom",
-} as const;
-
 export type UserSettingsResponseLength =
   (typeof UserSettingsResponseLength)[keyof typeof UserSettingsResponseLength];
 
@@ -252,8 +205,8 @@ export interface UserSettings {
   /** @nullable */
   customAccentHex: string | null;
   compactMode: boolean;
-  defaultTone: UserSettingsDefaultTone;
-  defaultGenre: UserSettingsDefaultGenre;
+  defaultTone: string[];
+  defaultGenre: string[];
   responseLength: UserSettingsResponseLength;
   language: string;
   autoSave: boolean;
@@ -436,53 +389,6 @@ export const UpdateSettingsRequestColorAccent = {
   custom: "custom",
 } as const;
 
-export type UpdateSettingsRequestDefaultTone =
-  (typeof UpdateSettingsRequestDefaultTone)[keyof typeof UpdateSettingsRequestDefaultTone];
-
-export const UpdateSettingsRequestDefaultTone = {
-  poetic: "poetic",
-  playful: "playful",
-  serious: "serious",
-  neutral: "neutral",
-  aggressive: "aggressive",
-  melancholic: "melancholic",
-  uplifting: "uplifting",
-  romantic: "romantic",
-  sarcastic: "sarcastic",
-  inspirational: "inspirational",
-  raw: "raw",
-  cinematic: "cinematic",
-  nostalgic: "nostalgic",
-  spiritual: "spiritual",
-  dark: "dark",
-  energetic: "energetic",
-} as const;
-
-export type UpdateSettingsRequestDefaultGenre =
-  (typeof UpdateSettingsRequestDefaultGenre)[keyof typeof UpdateSettingsRequestDefaultGenre];
-
-export const UpdateSettingsRequestDefaultGenre = {
-  none: "none",
-  "hip-hop": "hip-hop",
-  pop: "pop",
-  "r&b": "r&b",
-  country: "country",
-  rock: "rock",
-  jazz: "jazz",
-  gospel: "gospel",
-  reggae: "reggae",
-  soul: "soul",
-  blues: "blues",
-  electronic: "electronic",
-  folk: "folk",
-  latin: "latin",
-  afrobeat: "afrobeat",
-  trap: "trap",
-  drill: "drill",
-  other: "other",
-  custom: "custom",
-} as const;
-
 export type UpdateSettingsRequestResponseLength =
   (typeof UpdateSettingsRequestResponseLength)[keyof typeof UpdateSettingsRequestResponseLength];
 
@@ -504,8 +410,8 @@ export interface UpdateSettingsRequest {
   /** @nullable */
   customAccentHex?: string | null;
   compactMode?: boolean;
-  defaultTone?: UpdateSettingsRequestDefaultTone;
-  defaultGenre?: UpdateSettingsRequestDefaultGenre;
+  defaultTone?: string[];
+  defaultGenre?: string[];
   responseLength?: UpdateSettingsRequestResponseLength;
   language?: string;
   autoSave?: boolean;

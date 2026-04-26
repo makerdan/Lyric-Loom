@@ -1291,50 +1291,13 @@ components:
         compactMode:
           type: boolean
         defaultTone:
-          type: string
-          enum:
-            [
-              poetic,
-              playful,
-              serious,
-              neutral,
-              aggressive,
-              melancholic,
-              uplifting,
-              romantic,
-              sarcastic,
-              inspirational,
-              raw,
-              cinematic,
-              nostalgic,
-              spiritual,
-              dark,
-              energetic,
-            ]
+          type: array
+          items:
+            type: string
         defaultGenre:
-          type: string
-          enum:
-            [
-              none,
-              hip-hop,
-              pop,
-              r&b,
-              country,
-              rock,
-              jazz,
-              gospel,
-              reggae,
-              soul,
-              blues,
-              electronic,
-              folk,
-              latin,
-              afrobeat,
-              trap,
-              drill,
-              other,
-              custom,
-            ]
+          type: array
+          items:
+            type: string
         responseLength:
           type: string
           enum: [short, medium, detailed]
@@ -1593,50 +1556,13 @@ components:
         compactMode:
           type: boolean
         defaultTone:
-          type: string
-          enum:
-            [
-              poetic,
-              playful,
-              serious,
-              neutral,
-              aggressive,
-              melancholic,
-              uplifting,
-              romantic,
-              sarcastic,
-              inspirational,
-              raw,
-              cinematic,
-              nostalgic,
-              spiritual,
-              dark,
-              energetic,
-            ]
+          type: array
+          items:
+            type: string
         defaultGenre:
-          type: string
-          enum:
-            [
-              none,
-              hip-hop,
-              pop,
-              r&b,
-              country,
-              rock,
-              jazz,
-              gospel,
-              reggae,
-              soul,
-              blues,
-              electronic,
-              folk,
-              latin,
-              afrobeat,
-              trap,
-              drill,
-              other,
-              custom,
-            ]
+          type: array
+          items:
+            type: string
         responseLength:
           type: string
           enum: [short, medium, detailed]

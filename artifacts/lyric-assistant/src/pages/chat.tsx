@@ -817,8 +817,12 @@ export function ChatPage() {
           message: newInteraction.prompt,
           history,
           model: selectedModel,
-          tone: prefs.defaultTone ?? undefined,
-          genre: prefs.defaultGenre ?? undefined,
+          tone: Array.isArray(prefs.defaultTone)
+            ? prefs.defaultTone.filter((t) => t !== "none").join(",") || undefined
+            : (prefs.defaultTone ?? undefined),
+          genre: Array.isArray(prefs.defaultGenre)
+            ? prefs.defaultGenre.filter((g) => g !== "none").join(",") || undefined
+            : (prefs.defaultGenre ?? undefined),
           language: prefs.language ?? undefined,
         },
       },

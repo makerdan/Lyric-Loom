@@ -54,8 +54,8 @@ const UpdateSettingsBodySchema = z.object({
   customAccentHex: z.string().max(20).nullable().optional(),
   compactMode: z.boolean().optional(),
   // AI & Writing
-  defaultTone: z.string().max(100).optional(),
-  defaultGenre: z.string().max(100).optional(),
+  defaultTone: z.array(z.string().max(100)).min(1).optional(),
+  defaultGenre: z.array(z.string().max(100)).min(1).optional(),
   responseLength: z.enum(["short", "medium", "detailed"]).optional(),
   language: z.string().max(200).optional(),
   // Studio Session Behavior
@@ -88,9 +88,9 @@ function formatSettings(settings: NonNullable<typeof userSettings.$inferSelect>)
     colorAccent: settings.colorAccent,
     customAccentHex: settings.customAccentHex,
     compactMode: settings.compactMode,
-    // AI & Writing
-    defaultTone: settings.defaultTone,
-    defaultGenre: settings.defaultGenre,
+    // AI & Writing — stored as comma-separated text, exposed as arrays
+    defaultTone: settings.defaultTone.split(",").map((t) => t.trim()).filter(Boolean),
+    defaultGenre: settings.defaultGenre.split(",").map((g) => g.trim()).filter(Boolean),
     responseLength: settings.responseLength,
     language: settings.language,
     // Studio Session Behavior
@@ -131,8 +131,6 @@ router.patch("/settings", validateBody(UpdateSettingsBodySchema), async (req, re
     "colorAccent",
     "customAccentHex",
     "compactMode",
-    "defaultTone",
-    "defaultGenre",
     "responseLength",
     "language",
     "autoSave",
@@ -148,6 +146,14 @@ router.patch("/settings", validateBody(UpdateSettingsBodySchema), async (req, re
     if (body[field] !== undefined) {
       updateData[field] = body[field];
     }
+  }
+
+  // Serialize arrays to comma-separated text for storage
+  if (body.defaultTone !== undefined) {
+    updateData.defaultTone = body.defaultTone.join(",");
+  }
+  if (body.defaultGenre !== undefined) {
+    updateData.defaultGenre = body.defaultGenre.join(",");
   }
 
   let [settings] = await db.select().from(userSettings).where(eq(userSettings.userId, req.userId));

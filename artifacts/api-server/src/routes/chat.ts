@@ -113,6 +113,18 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
     playful: "playful and lighthearted",
     serious: "serious and heartfelt",
     neutral: "neutral and balanced",
+    aggressive: "aggressive and confrontational",
+    melancholic: "melancholic and introspective",
+    uplifting: "uplifting and hopeful",
+    romantic: "romantic and tender",
+    sarcastic: "sarcastic and ironic",
+    inspirational: "inspirational and motivating",
+    raw: "raw and unfiltered",
+    cinematic: "cinematic and dramatic",
+    nostalgic: "nostalgic and reflective",
+    spiritual: "spiritual and transcendent",
+    dark: "dark and brooding",
+    energetic: "energetic and high-energy",
   };
   const lengthLabel: Record<string, string> = {
     short: "concise — keep lyrics shorter (1-2 verses) and style description brief",
@@ -120,15 +132,27 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
     detailed: "detailed and thorough — include more verses, bridges, and a full style description",
   };
 
-  const tone = bodyTone ?? userPrefs?.defaultTone ?? "neutral";
-  const genre = bodyGenre ?? userPrefs?.defaultGenre ?? "hip-hop";
+  // defaultTone/defaultGenre are stored as comma-separated text in the DB.
+  // Handle both comma-string (raw DB) and already-split values.
+  const rawTones = userPrefs?.defaultTone ?? "neutral";
+  const defaultTones = rawTones.split(",").map((t: string) => t.trim()).filter(Boolean);
+  const rawGenres = userPrefs?.defaultGenre ?? "hip-hop";
+  const defaultGenres = rawGenres.split(",").map((g: string) => g.trim()).filter(Boolean);
+
+  // Session-level override (bodyTone/bodyGenre) is a single string; user prefs may be multiple.
+  const toneDisplay = bodyTone
+    ? (toneLabel[bodyTone] ?? bodyTone)
+    : defaultTones.map((t) => toneLabel[t] ?? t).join(", ");
+  const genreDisplay =
+    bodyGenre ?? (defaultGenres.filter((g) => g !== "none").join(", ") || "hip-hop");
+
   const length = userPrefs?.responseLength ?? "medium";
   const language = bodyLanguage ?? userPrefs?.language ?? "English";
 
   const userPrefsContext = `
 USER PREFERENCES (apply as defaults unless the user's request specifies otherwise):
-- Tone: ${toneLabel[tone] ?? tone}
-- Genre: ${genre}
+- Tone: ${toneDisplay}
+- Genre: ${genreDisplay}
 - Response length: ${lengthLabel[length] ?? length}
 - Language/Dialect: Write lyrics in ${language}
 `;
@@ -255,8 +279,8 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
 
     if (output.lyrics) {
       const songContext = [
-        genre ? `Genre: ${genre}` : null,
-        tone ? `Tone: ${toneLabel[tone] ?? tone}` : null,
+        genreDisplay ? `Genre: ${genreDisplay}` : null,
+        toneDisplay ? `Tone: ${toneDisplay}` : null,
         output.styleDescription ? `Style: ${output.styleDescription.slice(0, 300)}` : null,
       ]
         .filter(Boolean)

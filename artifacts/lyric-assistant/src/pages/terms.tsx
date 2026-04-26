@@ -185,7 +185,10 @@ export function TermsPage() {
   const queryClient = useQueryClient();
   const { data: settingsData } = useGetSettings();
   const isAdmin = settingsData?.isAdmin ?? false;
-  const defaultGenre = settingsData?.defaultGenre ?? null;
+  const rawGenres = settingsData?.defaultGenre;
+  const defaultGenre = Array.isArray(rawGenres)
+    ? (rawGenres.find((g) => g !== "none") ?? null)
+    : null;
   const patchVerified = usePatchTermVerified();
 
   const isGenreBoostActive = !!(

@@ -277,9 +277,10 @@ export function SettingsPage() {
   const [compactMode, setCompactMode] = useState(false);
 
   /* AI & Writing */
-  const [defaultTone, setDefaultTone] = useState("neutral");
-  const [genreSelect, setGenreSelect] = useState("hip-hop");
+  const [selectedTones, setSelectedTones] = useState<string[]>(["neutral"]);
+  const [selectedGenres, setSelectedGenres] = useState<string[]>(["hip-hop"]);
   const [customGenre, setCustomGenre] = useState("");
+  const [customGenreActive, setCustomGenreActive] = useState(false);
   const [langSelect, setLangSelect] = useState("English");
   const [customLang, setCustomLang] = useState("");
   const [responseLength, setResponseLength] = useState<UserSettingsResponseLength>("medium");
@@ -309,16 +310,38 @@ export function SettingsPage() {
     setColorAccent(settings.colorAccent);
     setCustomAccentHex(settings.customAccentHex ?? "#7c3aed");
     setCompactMode(settings.compactMode);
-    setDefaultTone(settings.defaultTone);
     setResponseLength(settings.responseLength as UserSettingsResponseLength);
 
-    // Genre
-    if (GENRE_PRESETS.includes(settings.defaultGenre)) {
-      setGenreSelect(settings.defaultGenre);
-      setCustomGenre("");
-    } else {
-      setGenreSelect("__custom__");
-      setCustomGenre(settings.defaultGenre);
+    // Tones — API returns string[]
+    {
+      const apiTones = Array.isArray(settings.defaultTone)
+        ? settings.defaultTone
+        : [settings.defaultTone as string];
+      const validTones = apiTones.filter((t) => TONE_OPTIONS.some((o) => o.value === t));
+      setSelectedTones(validTones.length > 0 ? validTones : ["neutral"]);
+    }
+
+    // Genres — API returns string[]
+    {
+      const apiGenres = Array.isArray(settings.defaultGenre)
+        ? settings.defaultGenre
+        : [settings.defaultGenre as string];
+      const presetGenres = apiGenres.filter((g) => g && GENRE_PRESETS.includes(g) && g !== "none");
+      const customGenres = apiGenres.filter((g) => g && !GENRE_PRESETS.includes(g));
+      if (presetGenres.length > 0) {
+        setSelectedGenres(presetGenres);
+      } else if (customGenres.length === 0) {
+        setSelectedGenres(["hip-hop"]);
+      } else {
+        setSelectedGenres([]);
+      }
+      if (customGenres.length > 0) {
+        setCustomGenreActive(true);
+        setCustomGenre(customGenres[0]);
+      } else {
+        setCustomGenreActive(false);
+        setCustomGenre("");
+      }
     }
 
     // Language
@@ -357,10 +380,11 @@ export function SettingsPage() {
     colorAccent: colorAccent as UpdateSettingsRequestColorAccent,
     customAccentHex: colorAccent === "custom" ? customAccentHex : null,
     compactMode,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    defaultTone: defaultTone as any,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    defaultGenre: (genreSelect === "__custom__" ? customGenre : genreSelect) as any,
+    defaultTone: selectedTones,
+    defaultGenre: [
+      ...selectedGenres,
+      ...(customGenreActive && customGenre.trim() ? [customGenre.trim()] : []),
+    ],
     responseLength,
     language: langSelect === "__custom__" ? customLang : langSelect,
     autoSave,
@@ -705,59 +729,104 @@ export function SettingsPage() {
               <Loader2 className="w-5 h-5 animate-spin text-primary" />
             ) : (
               <>
-                <SettingRow
-                  label="Default Tone"
-                  description="The lyrical voice the AI defaults to."
-                >
-                  <Select
-                    value={defaultTone}
-                    onValueChange={(v) => {
-                      setDefaultTone(v);
-                      markDirty();
-                    }}
-                  >
-                    <SelectTrigger className="w-40 bg-background">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {TONE_OPTIONS.map((t) => (
-                        <SelectItem key={t.value} value={t.value}>
+                {/* Default Tone — chip multi-select */}
+                <div className="space-y-2">
+                  <div>
+                    <Label>Default Tone</Label>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      The lyrical voice the AI defaults to. Select one or more.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {TONE_OPTIONS.map((t) => {
+                      const isSelected = selectedTones.includes(t.value);
+                      return (
+                        <button
+                          key={t.value}
+                          type="button"
+                          onClick={() => {
+                            if (isSelected) {
+                              if (selectedTones.length === 1) return;
+                              setSelectedTones((prev) =>
+                                prev.filter((v) => v !== t.value)
+                              );
+                            } else {
+                              setSelectedTones((prev) => [...prev, t.value]);
+                            }
+                            markDirty();
+                          }}
+                          className={cn(
+                            "px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
+                            isSelected
+                              ? "bg-primary text-primary-foreground border-primary"
+                              : "bg-background text-foreground/70 border-border hover:border-primary/50 hover:text-foreground"
+                          )}
+                        >
                           {t.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </SettingRow>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-                <div className="space-y-2 max-w-lg">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>Default Genre</Label>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Genre context for AI suggestions.
-                      </p>
-                    </div>
-                    <Select
-                      value={genreSelect}
-                      onValueChange={(v) => {
-                        setGenreSelect(v);
+                {/* Default Genre — chip multi-select */}
+                <div className="space-y-2">
+                  <div>
+                    <Label>Default Genre</Label>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Genre context for AI suggestions. Select one or more.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {GENRE_PRESETS.filter((g) => g !== "none").map((g) => {
+                      const isSelected = selectedGenres.includes(g);
+                      return (
+                        <button
+                          key={g}
+                          type="button"
+                          onClick={() => {
+                            if (isSelected) {
+                              if (selectedGenres.length === 1 && !customGenreActive) return;
+                              setSelectedGenres((prev) =>
+                                prev.filter((v) => v !== g)
+                              );
+                            } else {
+                              setSelectedGenres((prev) => [...prev, g]);
+                            }
+                            markDirty();
+                          }}
+                          className={cn(
+                            "px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
+                            isSelected
+                              ? "bg-primary text-primary-foreground border-primary"
+                              : "bg-background text-foreground/70 border-border hover:border-primary/50 hover:text-foreground"
+                          )}
+                        >
+                          {GENRE_LABELS[g] ?? g}
+                        </button>
+                      );
+                    })}
+                    {/* Custom genre pill */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomGenreActive((prev) => {
+                          if (prev && selectedGenres.length === 0) return prev;
+                          return !prev;
+                        });
                         markDirty();
                       }}
+                      className={cn(
+                        "px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
+                        customGenreActive
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-background text-foreground/70 border-border hover:border-primary/50 hover:text-foreground"
+                      )}
                     >
-                      <SelectTrigger className="w-40 bg-background">
-                        <SelectValue placeholder="Select…" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {GENRE_PRESETS.map((g) => (
-                          <SelectItem key={g} value={g}>
-                            {GENRE_LABELS[g] ?? g}
-                          </SelectItem>
-                        ))}
-                        <SelectItem value="__custom__">Custom…</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      Custom…
+                    </button>
                   </div>
-                  {genreSelect === "__custom__" && (
+                  {customGenreActive && (
                     <Input
                       value={customGenre}
                       onChange={(e) => {
