@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { Sparkles, Music, Library, BookOpen, ArrowRight } from "lucide-react";
+import { Sparkles, Music, Library, BookOpen, ArrowRight, FileText, Wand2, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function LandingPage() {
@@ -92,6 +92,62 @@ export function LandingPage() {
               </div>
             ))}
           </div>
+        </div>
+
+        {/* How it works */}
+        <div className="mt-24 max-w-3xl mx-auto w-full text-center space-y-12">
+          <div className="space-y-3">
+            <h2 className="text-3xl font-bold tracking-tight">How it works</h2>
+            <p className="text-muted-foreground">
+              From idea to Suno-ready song package in three steps.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
+            {[
+              {
+                icon: FileText,
+                step: "1",
+                title: "Describe",
+                description:
+                  "Tell the AI your vibe, genre, mood, or lyrical theme — as a sentence or a few keywords.",
+              },
+              {
+                icon: Wand2,
+                step: "2",
+                title: "Generate",
+                description:
+                  "Lyric Loom produces a full song package: title, lyrics, keyword styles, and a Suno style description.",
+              },
+              {
+                icon: Copy,
+                step: "3",
+                title: "Copy to Suno",
+                description:
+                  "Paste your style prompt and lyrics directly into Suno and create music immediately.",
+              },
+            ].map((s) => (
+              <div key={s.step} className="flex flex-col items-center gap-4 text-center">
+                <div className="relative">
+                  <div className="w-12 h-12 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center">
+                    <s.icon className="w-5 h-5 text-primary" />
+                  </div>
+                  <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">
+                    {s.step}
+                  </span>
+                </div>
+                <h3 className="font-semibold text-base">{s.title}</h3>
+                <p className="text-muted-foreground text-sm leading-relaxed">{s.description}</p>
+              </div>
+            ))}
+          </div>
+
+          <Button size="lg" className="px-8 text-base h-12 shadow-lg shadow-primary/25" asChild>
+            <Link href="/sign-up">
+              Start Creating Free
+              <ArrowRight className="w-4 h-4 ml-2" />
+            </Link>
+          </Button>
         </div>
       </main>
 

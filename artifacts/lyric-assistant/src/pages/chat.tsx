@@ -327,7 +327,7 @@ export function ChatPage() {
 
       {/* Single scrollable column */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto">
-        <div className="max-w-4xl mx-auto px-8">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 md:px-8">
           {/* Chat history */}
           <div className="py-6 space-y-6">
             {interactions.length === 0 ? (

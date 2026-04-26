@@ -17,7 +17,16 @@ import { cn } from "@/lib/utils";
 
 const SIDEBAR_COLLAPSED_KEY = "lyric-loom-sidebar-collapsed";
 
-function Tooltip({ label, children }: { label: string; children: React.ReactNode }) {
+function Tooltip({
+  label,
+  children,
+  disabled,
+}: {
+  label: string;
+  children: React.ReactNode;
+  disabled?: boolean;
+}) {
+  if (disabled) return <>{children}</>;
   return (
     <div className="relative group/tooltip">
       {children}
@@ -182,34 +191,33 @@ export function Layout({
     <div className="flex h-screen w-full bg-background text-foreground overflow-hidden">
       <aside
         className={cn(
-          "border-r border-border bg-card flex flex-col shrink-0 transition-all duration-200",
+          "border-r border-border bg-card flex flex-col shrink-0 transition-all duration-200 overflow-hidden",
           collapsed ? "w-14" : "w-64",
         )}
       >
         <div className="h-16 flex items-center border-b border-border shrink-0 px-2 gap-1">
-          {!collapsed && (
-            <Link
-              href="/studio"
-              className="flex items-center gap-2 text-primary hover:opacity-80 transition-opacity flex-1 min-w-0 pl-2"
+          <Link
+            href="/studio"
+            className={cn(
+              "flex items-center text-primary hover:opacity-80 transition-opacity flex-1 min-w-0",
+              collapsed ? "justify-center" : "pl-2 gap-2",
+            )}
+            aria-label={collapsed ? "Go to Studio" : undefined}
+          >
+            <img
+              src="/lyre-icon.png"
+              alt="Lyric Loom"
+              className="w-6 h-6 object-contain shrink-0"
+            />
+            <span
+              className={cn(
+                "font-bold tracking-tight text-lg truncate transition-opacity",
+                collapsed ? "opacity-0 duration-100" : "opacity-100 duration-150 delay-150",
+              )}
             >
-              <img
-                src="/lyre-icon.png"
-                alt="Lyric Loom"
-                className="w-6 h-6 object-contain shrink-0"
-              />
-              <span className="font-bold tracking-tight text-lg truncate">Lyric Loom</span>
-            </Link>
-          )}
-
-          {collapsed && (
-            <Link
-              href="/studio"
-              className="flex items-center justify-center text-primary hover:opacity-80 transition-opacity flex-1"
-              aria-label="Go to Studio"
-            >
-              <img src="/lyre-icon.png" alt="Lyric Loom" className="w-6 h-6 object-contain" />
-            </Link>
-          )}
+              Lyric Loom
+            </span>
+          </Link>
 
           <button
             onClick={toggleCollapsed}
@@ -225,71 +233,70 @@ export function Layout({
         </div>
 
         <nav className="flex-1 py-6 px-2 space-y-1 overflow-y-auto">
-          {!collapsed && (
-            <div className="text-xs font-mono text-muted-foreground uppercase tracking-wider mb-4 px-2">
-              Workspace
-            </div>
-          )}
+          <div
+            className={cn(
+              "text-xs font-mono text-muted-foreground uppercase tracking-wider mb-4 px-2 transition-opacity",
+              collapsed ? "opacity-0 duration-100" : "opacity-100 duration-150 delay-150",
+            )}
+          >
+            Workspace
+          </div>
+
           {navItems.map((item) => {
-            const isActive = item.exact ? location === item.href : location.startsWith(item.href);
-            if (collapsed) {
-              return (
-                <Tooltip key={item.href} label={item.label}>
-                  <Link
-                    href={item.href}
-                    className={cn(
-                      "flex items-center justify-center w-10 h-10 rounded-md transition-colors mx-auto",
-                      isActive
-                        ? "bg-primary/10 text-primary"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                    )}
-                    data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
-                    aria-label={item.label}
-                  >
-                    <item.icon className="w-4 h-4" />
-                  </Link>
-                </Tooltip>
-              );
-            }
+            const isActive = item.exact
+              ? location === item.href
+              : location.startsWith(item.href);
             return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "flex items-center gap-3 px-3 py-2 rounded-md transition-colors text-sm font-medium",
-                  isActive
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-                data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
-              >
-                <item.icon className="w-4 h-4" />
-                {item.label}
-              </Link>
+              <Tooltip key={item.href} label={item.label} disabled={!collapsed}>
+                <Link
+                  href={item.href}
+                  className={cn(
+                    "flex items-center rounded-md transition-colors",
+                    collapsed
+                      ? "justify-center w-10 h-10 mx-auto"
+                      : "gap-3 px-3 py-2 text-sm font-medium",
+                    isActive
+                      ? "bg-primary/10 text-primary"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                  data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
+                  aria-label={collapsed ? item.label : undefined}
+                >
+                  <item.icon className="w-4 h-4 shrink-0" />
+                  <span
+                    className={cn(
+                      "overflow-hidden whitespace-nowrap transition-opacity",
+                      collapsed ? "opacity-0 duration-100 w-0" : "opacity-100 duration-150 delay-150",
+                    )}
+                  >
+                    {item.label}
+                  </span>
+                </Link>
+              </Tooltip>
             );
           })}
 
-          {collapsed ? (
-            <Tooltip label="Help">
-              <button
-                onClick={onHelpOpen}
-                className="flex items-center justify-center w-10 h-10 rounded-md transition-colors text-muted-foreground hover:bg-muted hover:text-foreground mx-auto mt-1"
-                data-testid="nav-help"
-                aria-label="Help"
-              >
-                <HelpCircle className="w-4 h-4" />
-              </button>
-            </Tooltip>
-          ) : (
+          <Tooltip label="Help" disabled={!collapsed}>
             <button
               onClick={onHelpOpen}
-              className="flex items-center gap-3 px-3 py-2 rounded-md transition-colors text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground w-full text-left mt-2"
+              className={cn(
+                "flex items-center rounded-md transition-colors text-muted-foreground hover:bg-muted hover:text-foreground",
+                collapsed ? "justify-center w-10 h-10 mx-auto mt-1" : "gap-3 px-3 py-2 w-full text-left mt-2 text-sm font-medium",
+              )}
               data-testid="nav-help"
+              aria-label={collapsed ? "Help" : undefined}
             >
-              <HelpCircle className="w-4 h-4" />
-              Help
+              <HelpCircle className="w-4 h-4 shrink-0" />
+              <span
+                className={cn(
+                  "overflow-hidden whitespace-nowrap transition-opacity",
+                  collapsed ? "opacity-0 duration-100 w-0" : "opacity-100 duration-150 delay-150",
+                )}
+              >
+                Help
+              </span>
             </button>
-          )}
+          </Tooltip>
         </nav>
 
         <div className={cn("border-t border-border", collapsed ? "p-2" : "p-4")}>
