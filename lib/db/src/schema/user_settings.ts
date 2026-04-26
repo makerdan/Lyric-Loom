@@ -8,14 +8,18 @@ export const userSettings = pgTable(
     id: serial("id").primaryKey(),
     userId: text("user_id").notNull(),
     displayName: text("display_name"),
-    emailNotifications: boolean("email_notifications").notNull().default(true),
+    emailNotifications: boolean("email_notifications").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+
+    // Profile
+    profileImage: text("profile_image"),
 
     // Appearance
     fontSize: text("font_size").notNull().default("medium"),
     theme: text("theme").notNull().default("system"),
     colorAccent: text("color_accent").notNull().default("blue"),
+    customAccentHex: text("custom_accent_hex"),
     compactMode: boolean("compact_mode").notNull().default(false),
 
     // AI & Writing

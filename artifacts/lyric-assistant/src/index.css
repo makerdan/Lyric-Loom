@@ -353,3 +353,519 @@
 :root[data-dyslexia-font="true"] pre {
   font-family: "OpenDyslexic Mono", monospace !important;
 }
+
+/* ============================================================
+   NEW THEMES — applied via [data-theme="..."] attribute
+   Light-base themes also use .light-theme class for border overrides
+   ============================================================ */
+
+/* --- midnight --- */
+:root[data-theme="midnight"] {
+  --background: 220 40% 4%;
+  --foreground: 210 20% 94%;
+  --border: 220 30% 14%;
+  --card: 220 38% 7%;
+  --card-foreground: 210 20% 94%;
+  --card-border: 220 30% 14%;
+  --sidebar: 220 38% 6%;
+  --sidebar-foreground: 210 20% 94%;
+  --sidebar-border: 220 30% 14%;
+  --sidebar-primary: 210 100% 62%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 220 30% 14%;
+  --sidebar-accent-foreground: 210 20% 94%;
+  --sidebar-ring: 210 100% 62%;
+  --popover: 220 38% 7%;
+  --popover-foreground: 210 20% 94%;
+  --popover-border: 220 30% 14%;
+  --primary: 210 100% 62%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 220 30% 14%;
+  --secondary-foreground: 210 20% 94%;
+  --muted: 220 30% 14%;
+  --muted-foreground: 220 15% 60%;
+  --accent: 230 80% 65%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 98%;
+  --input: 220 30% 16%;
+  --ring: 210 100% 62%;
+  --button-outline: rgba(255,255,255,0.08);
+  --badge-outline: rgba(255,255,255,0.04);
+  --elevate-1: rgba(255,255,255,0.03);
+  --elevate-2: rgba(255,255,255,0.07);
+}
+
+/* --- sunset --- */
+:root[data-theme="sunset"] {
+  --background: 18 35% 5%;
+  --foreground: 30 20% 92%;
+  --border: 18 28% 14%;
+  --card: 18 32% 8%;
+  --card-foreground: 30 20% 92%;
+  --card-border: 18 28% 14%;
+  --sidebar: 18 32% 7%;
+  --sidebar-foreground: 30 20% 92%;
+  --sidebar-border: 18 28% 14%;
+  --sidebar-primary: 25 90% 60%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 18 28% 14%;
+  --sidebar-accent-foreground: 30 20% 92%;
+  --sidebar-ring: 25 90% 60%;
+  --popover: 18 32% 8%;
+  --popover-foreground: 30 20% 92%;
+  --popover-border: 18 28% 14%;
+  --primary: 25 90% 60%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 18 28% 14%;
+  --secondary-foreground: 30 20% 92%;
+  --muted: 18 28% 13%;
+  --muted-foreground: 25 15% 58%;
+  --accent: 300 70% 60%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 98%;
+  --input: 18 28% 16%;
+  --ring: 25 90% 60%;
+  --button-outline: rgba(255,200,100,0.1);
+  --badge-outline: rgba(255,200,100,0.05);
+  --elevate-1: rgba(255,200,100,0.03);
+  --elevate-2: rgba(255,200,100,0.07);
+}
+
+/* --- forest --- */
+:root[data-theme="forest"] {
+  --background: 140 28% 4%;
+  --foreground: 130 15% 92%;
+  --border: 140 22% 12%;
+  --card: 140 26% 7%;
+  --card-foreground: 130 15% 92%;
+  --card-border: 140 22% 12%;
+  --sidebar: 140 26% 6%;
+  --sidebar-foreground: 130 15% 92%;
+  --sidebar-border: 140 22% 12%;
+  --sidebar-primary: 142 65% 48%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 140 22% 12%;
+  --sidebar-accent-foreground: 130 15% 92%;
+  --sidebar-ring: 142 65% 48%;
+  --popover: 140 26% 7%;
+  --popover-foreground: 130 15% 92%;
+  --popover-border: 140 22% 12%;
+  --primary: 142 65% 48%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 140 22% 12%;
+  --secondary-foreground: 130 15% 92%;
+  --muted: 140 22% 11%;
+  --muted-foreground: 140 10% 55%;
+  --accent: 82 70% 50%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 98%;
+  --input: 140 22% 14%;
+  --ring: 142 65% 48%;
+  --button-outline: rgba(100,220,100,0.08);
+  --badge-outline: rgba(100,220,100,0.04);
+  --elevate-1: rgba(100,220,100,0.03);
+  --elevate-2: rgba(100,220,100,0.07);
+}
+
+/* --- ocean --- */
+:root[data-theme="ocean"] {
+  --background: 200 40% 4%;
+  --foreground: 195 15% 92%;
+  --border: 200 30% 12%;
+  --card: 200 38% 7%;
+  --card-foreground: 195 15% 92%;
+  --card-border: 200 30% 12%;
+  --sidebar: 200 38% 6%;
+  --sidebar-foreground: 195 15% 92%;
+  --sidebar-border: 200 30% 12%;
+  --sidebar-primary: 195 80% 52%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 200 30% 12%;
+  --sidebar-accent-foreground: 195 15% 92%;
+  --sidebar-ring: 195 80% 52%;
+  --popover: 200 38% 7%;
+  --popover-foreground: 195 15% 92%;
+  --popover-border: 200 30% 12%;
+  --primary: 195 80% 52%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 200 30% 12%;
+  --secondary-foreground: 195 15% 92%;
+  --muted: 200 30% 11%;
+  --muted-foreground: 200 10% 55%;
+  --accent: 220 80% 60%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 98%;
+  --input: 200 30% 14%;
+  --ring: 195 80% 52%;
+  --button-outline: rgba(50,180,220,0.1);
+  --badge-outline: rgba(50,180,220,0.05);
+  --elevate-1: rgba(50,180,220,0.03);
+  --elevate-2: rgba(50,180,220,0.07);
+}
+
+/* --- arctic (light-based) --- */
+:root[data-theme="arctic"] {
+  --background: 200 40% 96%;
+  --foreground: 210 30% 10%;
+  --border: 200 25% 80%;
+  --card: 200 35% 99%;
+  --card-foreground: 210 30% 10%;
+  --card-border: 200 25% 80%;
+  --sidebar: 200 35% 93%;
+  --sidebar-foreground: 210 30% 10%;
+  --sidebar-border: 200 25% 80%;
+  --sidebar-primary: 200 85% 42%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 200 25% 85%;
+  --sidebar-accent-foreground: 210 30% 10%;
+  --sidebar-ring: 200 85% 42%;
+  --popover: 200 35% 99%;
+  --popover-foreground: 210 30% 10%;
+  --popover-border: 200 25% 80%;
+  --primary: 200 85% 42%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 200 25% 88%;
+  --secondary-foreground: 210 30% 10%;
+  --muted: 200 25% 90%;
+  --muted-foreground: 210 15% 45%;
+  --accent: 220 80% 50%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 84% 55%;
+  --destructive-foreground: 0 0% 98%;
+  --input: 200 25% 85%;
+  --ring: 200 85% 42%;
+  --button-outline: rgba(0,0,0,0.08);
+  --badge-outline: rgba(0,0,0,0.04);
+  --elevate-1: rgba(0,0,0,0.02);
+  --elevate-2: rgba(0,0,0,0.05);
+}
+
+/* --- rose-gold --- */
+:root[data-theme="rose-gold"] {
+  --background: 340 20% 5%;
+  --foreground: 340 15% 93%;
+  --border: 340 15% 14%;
+  --card: 340 18% 8%;
+  --card-foreground: 340 15% 93%;
+  --card-border: 340 15% 14%;
+  --sidebar: 340 18% 7%;
+  --sidebar-foreground: 340 15% 93%;
+  --sidebar-border: 340 15% 14%;
+  --sidebar-primary: 340 75% 62%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 340 15% 14%;
+  --sidebar-accent-foreground: 340 15% 93%;
+  --sidebar-ring: 340 75% 62%;
+  --popover: 340 18% 8%;
+  --popover-foreground: 340 15% 93%;
+  --popover-border: 340 15% 14%;
+  --primary: 340 75% 62%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 340 15% 14%;
+  --secondary-foreground: 340 15% 93%;
+  --muted: 340 15% 13%;
+  --muted-foreground: 340 10% 55%;
+  --accent: 45 80% 60%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 98%;
+  --input: 340 15% 16%;
+  --ring: 340 75% 62%;
+  --button-outline: rgba(255,150,160,0.1);
+  --badge-outline: rgba(255,150,160,0.05);
+  --elevate-1: rgba(255,150,160,0.03);
+  --elevate-2: rgba(255,150,160,0.07);
+}
+
+/* --- neon --- */
+:root[data-theme="neon"] {
+  --background: 240 20% 3%;
+  --foreground: 0 0% 95%;
+  --border: 240 15% 12%;
+  --card: 240 18% 6%;
+  --card-foreground: 0 0% 95%;
+  --card-border: 240 15% 12%;
+  --sidebar: 240 18% 5%;
+  --sidebar-foreground: 0 0% 95%;
+  --sidebar-border: 240 15% 12%;
+  --sidebar-primary: 160 100% 52%;
+  --sidebar-primary-foreground: 0 0% 0%;
+  --sidebar-accent: 240 15% 12%;
+  --sidebar-accent-foreground: 0 0% 95%;
+  --sidebar-ring: 160 100% 52%;
+  --popover: 240 18% 6%;
+  --popover-foreground: 0 0% 95%;
+  --popover-border: 240 15% 12%;
+  --primary: 160 100% 52%;
+  --primary-foreground: 0 0% 0%;
+  --secondary: 240 15% 12%;
+  --secondary-foreground: 0 0% 95%;
+  --muted: 240 15% 11%;
+  --muted-foreground: 240 5% 60%;
+  --accent: 280 100% 65%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 100% 60%;
+  --destructive-foreground: 0 0% 98%;
+  --input: 240 15% 14%;
+  --ring: 160 100% 52%;
+  --button-outline: rgba(0,255,150,0.1);
+  --badge-outline: rgba(0,255,150,0.05);
+  --elevate-1: rgba(0,255,150,0.03);
+  --elevate-2: rgba(0,255,150,0.07);
+}
+
+/* --- solarized (dark) --- */
+:root[data-theme="solarized"] {
+  --background: 192 81% 10%;
+  --foreground: 44 87% 94%;
+  --border: 192 60% 18%;
+  --card: 192 75% 13%;
+  --card-foreground: 44 87% 94%;
+  --card-border: 192 60% 18%;
+  --sidebar: 192 75% 12%;
+  --sidebar-foreground: 44 87% 94%;
+  --sidebar-border: 192 60% 18%;
+  --sidebar-primary: 205 69% 49%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 192 60% 18%;
+  --sidebar-accent-foreground: 44 87% 94%;
+  --sidebar-ring: 205 69% 49%;
+  --popover: 192 75% 13%;
+  --popover-foreground: 44 87% 94%;
+  --popover-border: 192 60% 18%;
+  --primary: 205 69% 49%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 192 60% 18%;
+  --secondary-foreground: 44 87% 94%;
+  --muted: 192 60% 17%;
+  --muted-foreground: 180 25% 55%;
+  --accent: 68 100% 40%;
+  --accent-foreground: 0 0% 0%;
+  --destructive: 1 71% 52%;
+  --destructive-foreground: 0 0% 98%;
+  --input: 192 60% 20%;
+  --ring: 205 69% 49%;
+  --button-outline: rgba(40,200,200,0.1);
+  --badge-outline: rgba(40,200,200,0.05);
+  --elevate-1: rgba(40,200,200,0.03);
+  --elevate-2: rgba(40,200,200,0.07);
+}
+
+/* --- mocha --- */
+:root[data-theme="mocha"] {
+  --background: 22 20% 6%;
+  --foreground: 30 18% 90%;
+  --border: 22 16% 14%;
+  --card: 22 18% 9%;
+  --card-foreground: 30 18% 90%;
+  --card-border: 22 16% 14%;
+  --sidebar: 22 18% 8%;
+  --sidebar-foreground: 30 18% 90%;
+  --sidebar-border: 22 16% 14%;
+  --sidebar-primary: 30 70% 52%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 22 16% 14%;
+  --sidebar-accent-foreground: 30 18% 90%;
+  --sidebar-ring: 30 70% 52%;
+  --popover: 22 18% 9%;
+  --popover-foreground: 30 18% 90%;
+  --popover-border: 22 16% 14%;
+  --primary: 30 70% 52%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 22 16% 14%;
+  --secondary-foreground: 30 18% 90%;
+  --muted: 22 16% 13%;
+  --muted-foreground: 25 12% 55%;
+  --accent: 50 75% 52%;
+  --accent-foreground: 0 0% 0%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 98%;
+  --input: 22 16% 16%;
+  --ring: 30 70% 52%;
+  --button-outline: rgba(200,140,80,0.1);
+  --badge-outline: rgba(200,140,80,0.05);
+  --elevate-1: rgba(200,140,80,0.03);
+  --elevate-2: rgba(200,140,80,0.07);
+}
+
+/* --- ash --- */
+:root[data-theme="ash"] {
+  --background: 220 6% 8%;
+  --foreground: 220 6% 90%;
+  --border: 220 5% 16%;
+  --card: 220 6% 11%;
+  --card-foreground: 220 6% 90%;
+  --card-border: 220 5% 16%;
+  --sidebar: 220 6% 10%;
+  --sidebar-foreground: 220 6% 90%;
+  --sidebar-border: 220 5% 16%;
+  --sidebar-primary: 220 10% 60%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 220 5% 16%;
+  --sidebar-accent-foreground: 220 6% 90%;
+  --sidebar-ring: 220 10% 60%;
+  --popover: 220 6% 11%;
+  --popover-foreground: 220 6% 90%;
+  --popover-border: 220 5% 16%;
+  --primary: 220 10% 60%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 220 5% 16%;
+  --secondary-foreground: 220 6% 90%;
+  --muted: 220 5% 15%;
+  --muted-foreground: 220 5% 55%;
+  --accent: 220 15% 65%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 98%;
+  --input: 220 5% 18%;
+  --ring: 220 10% 60%;
+  --button-outline: rgba(180,180,200,0.08);
+  --badge-outline: rgba(180,180,200,0.04);
+  --elevate-1: rgba(180,180,200,0.02);
+  --elevate-2: rgba(180,180,200,0.05);
+}
+
+/* arctic uses light borders */
+:root[data-theme="arctic"] [class~="border-white/10"],
+:root[data-theme="arctic"] [class~="border-white/20"],
+:root[data-theme="arctic"] [class~="border-white/30"],
+:root[data-theme="arctic"] [class~="border-white/70"] {
+  border-color: hsl(200 25% 70%);
+}
+
+/* ============================================================
+   NEW COLOR ACCENT OVERRIDES
+   ============================================================ */
+:root[data-accent="red"] {
+  --primary: 0 90% 58%;
+  --ring: 0 90% 58%;
+  --sidebar-primary: 0 90% 58%;
+  --sidebar-ring: 0 90% 58%;
+}
+:root.light-theme[data-accent="red"] {
+  --primary: 0 90% 48%;
+  --ring: 0 90% 48%;
+  --sidebar-primary: 0 90% 48%;
+  --sidebar-ring: 0 90% 48%;
+}
+
+:root[data-accent="yellow"] {
+  --primary: 45 95% 55%;
+  --ring: 45 95% 55%;
+  --sidebar-primary: 45 95% 55%;
+  --sidebar-ring: 45 95% 55%;
+}
+:root.light-theme[data-accent="yellow"] {
+  --primary: 45 95% 42%;
+  --ring: 45 95% 42%;
+  --sidebar-primary: 45 95% 42%;
+  --sidebar-ring: 45 95% 42%;
+}
+
+:root[data-accent="teal"] {
+  --primary: 175 70% 50%;
+  --ring: 175 70% 50%;
+  --sidebar-primary: 175 70% 50%;
+  --sidebar-ring: 175 70% 50%;
+}
+:root.light-theme[data-accent="teal"] {
+  --primary: 175 70% 38%;
+  --ring: 175 70% 38%;
+  --sidebar-primary: 175 70% 38%;
+  --sidebar-ring: 175 70% 38%;
+}
+
+:root[data-accent="indigo"] {
+  --primary: 240 80% 65%;
+  --ring: 240 80% 65%;
+  --sidebar-primary: 240 80% 65%;
+  --sidebar-ring: 240 80% 65%;
+}
+:root.light-theme[data-accent="indigo"] {
+  --primary: 240 80% 50%;
+  --ring: 240 80% 50%;
+  --sidebar-primary: 240 80% 50%;
+  --sidebar-ring: 240 80% 50%;
+}
+
+:root[data-accent="pink"] {
+  --primary: 320 80% 65%;
+  --ring: 320 80% 65%;
+  --sidebar-primary: 320 80% 65%;
+  --sidebar-ring: 320 80% 65%;
+}
+:root.light-theme[data-accent="pink"] {
+  --primary: 320 80% 50%;
+  --ring: 320 80% 50%;
+  --sidebar-primary: 320 80% 50%;
+  --sidebar-ring: 320 80% 50%;
+}
+
+:root[data-accent="amber"] {
+  --primary: 38 95% 55%;
+  --ring: 38 95% 55%;
+  --sidebar-primary: 38 95% 55%;
+  --sidebar-ring: 38 95% 55%;
+}
+:root.light-theme[data-accent="amber"] {
+  --primary: 38 95% 42%;
+  --ring: 38 95% 42%;
+  --sidebar-primary: 38 95% 42%;
+  --sidebar-ring: 38 95% 42%;
+}
+
+:root[data-accent="cyan"] {
+  --primary: 188 90% 52%;
+  --ring: 188 90% 52%;
+  --sidebar-primary: 188 90% 52%;
+  --sidebar-ring: 188 90% 52%;
+}
+:root.light-theme[data-accent="cyan"] {
+  --primary: 188 90% 38%;
+  --ring: 188 90% 38%;
+  --sidebar-primary: 188 90% 38%;
+  --sidebar-ring: 188 90% 38%;
+}
+
+:root[data-accent="lime"] {
+  --primary: 82 75% 50%;
+  --ring: 82 75% 50%;
+  --sidebar-primary: 82 75% 50%;
+  --sidebar-ring: 82 75% 50%;
+}
+:root.light-theme[data-accent="lime"] {
+  --primary: 82 75% 38%;
+  --ring: 82 75% 38%;
+  --sidebar-primary: 82 75% 38%;
+  --sidebar-ring: 82 75% 38%;
+}
+
+:root[data-accent="violet"] {
+  --primary: 260 80% 65%;
+  --ring: 260 80% 65%;
+  --sidebar-primary: 260 80% 65%;
+  --sidebar-ring: 260 80% 65%;
+}
+:root.light-theme[data-accent="violet"] {
+  --primary: 260 80% 52%;
+  --ring: 260 80% 52%;
+  --sidebar-primary: 260 80% 52%;
+  --sidebar-ring: 260 80% 52%;
+}
+
+:root[data-accent="slate"] {
+  --primary: 215 30% 55%;
+  --ring: 215 30% 55%;
+  --sidebar-primary: 215 30% 55%;
+  --sidebar-ring: 215 30% 55%;
+}
+:root.light-theme[data-accent="slate"] {
+  --primary: 215 30% 42%;
+  --ring: 215 30% 42%;
+  --sidebar-primary: 215 30% 42%;
+  --sidebar-ring: 215 30% 42%;
+}

@@ -7,6 +7,7 @@ type UserPreferences = Pick<
   | "fontSize"
   | "theme"
   | "colorAccent"
+  | "customAccentHex"
   | "compactMode"
   | "defaultTone"
   | "defaultGenre"
@@ -19,12 +20,14 @@ type UserPreferences = Pick<
   | "reduceMotion"
   | "highContrast"
   | "dyslexiaFont"
+  | "profileImage"
 >;
 
 const defaults: UserPreferences = {
   fontSize: "medium",
   theme: "system",
   colorAccent: "blue",
+  customAccentHex: null,
   compactMode: false,
   defaultTone: "neutral",
   defaultGenre: "hip-hop",
@@ -37,6 +40,7 @@ const defaults: UserPreferences = {
   reduceMotion: false,
   highContrast: false,
   dyslexiaFont: false,
+  profileImage: null,
 };
 
 const UserPreferencesContext = createContext<UserPreferences>(defaults);
@@ -44,6 +48,36 @@ const UserPreferencesContext = createContext<UserPreferences>(defaults);
 export function useUserPreferences() {
   return useContext(UserPreferencesContext);
 }
+
+function hexToHsl(hex: string): string {
+  const clean = hex.replace("#", "");
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  let h = 0;
+  let s = 0;
+  const l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r:
+        h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+        break;
+      case g:
+        h = ((b - r) / d + 2) / 6;
+        break;
+      case b:
+        h = ((r - g) / d + 4) / 6;
+        break;
+    }
+  }
+  return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
+}
+
+const STANDARD_THEMES = new Set(["light", "dark", "system"]);
 
 function applyPreferences(prefs: UserPreferences) {
   const root = document.documentElement;
@@ -54,22 +88,40 @@ function applyPreferences(prefs: UserPreferences) {
   root.setAttribute("data-high-contrast", String(prefs.highContrast));
   root.setAttribute("data-dyslexia-font", String(prefs.dyslexiaFont));
 
-  const effectiveTheme =
+  const resolvedTheme =
     prefs.theme === "system"
       ? window.matchMedia("(prefers-color-scheme: dark)").matches
         ? "dark"
         : "light"
       : prefs.theme;
 
-  if (effectiveTheme === "light") {
-    root.classList.add("light-theme");
-    root.classList.remove("dark-theme");
+  if (STANDARD_THEMES.has(prefs.theme)) {
+    if (resolvedTheme === "light") {
+      root.classList.add("light-theme");
+      root.classList.remove("dark-theme");
+    } else {
+      root.classList.remove("light-theme");
+      root.classList.add("dark-theme");
+    }
   } else {
     root.classList.remove("light-theme");
-    root.classList.add("dark-theme");
+    root.classList.remove("dark-theme");
   }
 
   root.setAttribute("data-theme", prefs.theme);
+
+  if (prefs.colorAccent === "custom" && prefs.customAccentHex) {
+    const hsl = hexToHsl(prefs.customAccentHex);
+    root.style.setProperty("--primary", hsl);
+    root.style.setProperty("--ring", hsl);
+    root.style.setProperty("--sidebar-primary", hsl);
+    root.style.setProperty("--sidebar-ring", hsl);
+  } else {
+    root.style.removeProperty("--primary");
+    root.style.removeProperty("--ring");
+    root.style.removeProperty("--sidebar-primary");
+    root.style.removeProperty("--sidebar-ring");
+  }
 }
 
 export function UserPreferencesProvider({ children }: { children: React.ReactNode }) {
@@ -80,6 +132,7 @@ export function UserPreferencesProvider({ children }: { children: React.ReactNod
         fontSize: settings.fontSize,
         theme: settings.theme,
         colorAccent: settings.colorAccent,
+        customAccentHex: settings.customAccentHex,
         compactMode: settings.compactMode,
         defaultTone: settings.defaultTone,
         defaultGenre: settings.defaultGenre,
@@ -92,6 +145,7 @@ export function UserPreferencesProvider({ children }: { children: React.ReactNod
         reduceMotion: settings.reduceMotion,
         highContrast: settings.highContrast,
         dyslexiaFont: settings.dyslexiaFont,
+        profileImage: settings.profileImage,
       }
     : defaults;
 
@@ -102,6 +156,7 @@ export function UserPreferencesProvider({ children }: { children: React.ReactNod
     prefs.fontSize,
     prefs.theme,
     prefs.colorAccent,
+    prefs.customAccentHex,
     prefs.compactMode,
     prefs.reduceMotion,
     prefs.highContrast,

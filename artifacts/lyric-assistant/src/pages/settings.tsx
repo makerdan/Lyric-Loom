@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useUser, useClerk } from "@clerk/react";
 import {
   useGetSettings,
@@ -8,10 +8,10 @@ import {
 import type {
   UserSettingsFontSize,
   UserSettingsTheme,
-  UserSettingsColorAccent,
-  UserSettingsDefaultTone,
-  UserSettingsDefaultGenre,
   UserSettingsResponseLength,
+  UpdateSettingsRequest,
+  UpdateSettingsRequestColorAccent,
+  UpdateSettingsRequestTheme,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -25,6 +25,9 @@ import {
   BrainCircuit,
   Sliders,
   Accessibility,
+  Camera,
+  Trash2,
+  Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,6 +42,122 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
+
+/* ------------------------------------------------------------------ */
+/* Constants                                                            */
+/* ------------------------------------------------------------------ */
+
+const THEME_OPTIONS: { value: UserSettingsTheme; label: string; bg: string; dot: string }[] = [
+  { value: "system",    label: "System",     bg: "bg-gradient-to-br from-zinc-800 to-zinc-200", dot: "bg-zinc-500" },
+  { value: "dark",      label: "Dark",       bg: "bg-zinc-900",   dot: "bg-zinc-300" },
+  { value: "light",     label: "Light",      bg: "bg-zinc-100",   dot: "bg-zinc-700" },
+  { value: "midnight",  label: "Midnight",   bg: "bg-[#080d18]",  dot: "bg-[#3b82f6]" },
+  { value: "sunset",    label: "Sunset",     bg: "bg-[#150806]",  dot: "bg-[#f97316]" },
+  { value: "forest",    label: "Forest",     bg: "bg-[#04120a]",  dot: "bg-[#22c55e]" },
+  { value: "ocean",     label: "Ocean",      bg: "bg-[#041219]",  dot: "bg-[#06b6d4]" },
+  { value: "arctic",    label: "Arctic",     bg: "bg-[#dff0f7]",  dot: "bg-[#0ea5e9]" },
+  { value: "rose-gold", label: "Rose Gold",  bg: "bg-[#180810]",  dot: "bg-[#f43f5e]" },
+  { value: "neon",      label: "Neon",       bg: "bg-[#060615]",  dot: "bg-[#00ff96]" },
+  { value: "solarized", label: "Solarized",  bg: "bg-[#002b36]",  dot: "bg-[#268bd2]" },
+  { value: "mocha",     label: "Mocha",      bg: "bg-[#120b05]",  dot: "bg-[#d97706]" },
+  { value: "ash",       label: "Ash",        bg: "bg-[#0f1013]",  dot: "bg-[#94a3b8]" },
+];
+
+const ACCENT_OPTIONS: { value: string; label: string; hex: string | null }[] = [
+  { value: "blue",    label: "Blue",    hex: "#3b82f6" },
+  { value: "purple",  label: "Purple",  hex: "#a855f7" },
+  { value: "green",   label: "Green",   hex: "#22c55e" },
+  { value: "rose",    label: "Rose",    hex: "#f43f5e" },
+  { value: "orange",  label: "Orange",  hex: "#f97316" },
+  { value: "red",     label: "Red",     hex: "#ef4444" },
+  { value: "yellow",  label: "Yellow",  hex: "#eab308" },
+  { value: "teal",    label: "Teal",    hex: "#14b8a6" },
+  { value: "indigo",  label: "Indigo",  hex: "#6366f1" },
+  { value: "pink",    label: "Pink",    hex: "#ec4899" },
+  { value: "amber",   label: "Amber",   hex: "#f59e0b" },
+  { value: "cyan",    label: "Cyan",    hex: "#06b6d4" },
+  { value: "lime",    label: "Lime",    hex: "#84cc16" },
+  { value: "violet",  label: "Violet",  hex: "#8b5cf6" },
+  { value: "slate",   label: "Slate",   hex: "#64748b" },
+  { value: "custom",  label: "Custom",  hex: null },
+];
+
+const TONE_OPTIONS = [
+  { value: "neutral",      label: "Neutral" },
+  { value: "poetic",       label: "Poetic" },
+  { value: "playful",      label: "Playful" },
+  { value: "serious",      label: "Serious" },
+  { value: "uplifting",    label: "Uplifting" },
+  { value: "melancholic",  label: "Melancholic" },
+  { value: "aggressive",   label: "Aggressive" },
+  { value: "romantic",     label: "Romantic" },
+  { value: "sarcastic",    label: "Sarcastic" },
+  { value: "inspirational",label: "Inspirational" },
+  { value: "raw",          label: "Raw" },
+  { value: "cinematic",    label: "Cinematic" },
+  { value: "nostalgic",    label: "Nostalgic" },
+  { value: "spiritual",    label: "Spiritual" },
+  { value: "dark",         label: "Dark" },
+  { value: "energetic",    label: "Energetic" },
+];
+
+const GENRE_PRESETS = [
+  "none", "hip-hop", "pop", "r&b", "country", "rock", "jazz",
+  "gospel", "reggae", "soul", "blues", "electronic", "folk",
+  "latin", "afrobeat", "trap", "drill", "other",
+];
+
+const GENRE_LABELS: Record<string, string> = {
+  "none": "None", "hip-hop": "Hip-Hop", "pop": "Pop", "r&b": "R&B",
+  "country": "Country", "rock": "Rock", "jazz": "Jazz", "gospel": "Gospel",
+  "reggae": "Reggae", "soul": "Soul", "blues": "Blues", "electronic": "Electronic",
+  "folk": "Folk", "latin": "Latin", "afrobeat": "Afrobeat", "trap": "Trap",
+  "drill": "Drill", "other": "Other",
+};
+
+const LANGUAGE_PRESETS = [
+  "English", "Spanish", "French", "German", "Portuguese", "Italian",
+  "Japanese", "Korean", "Mandarin", "Hindi", "Arabic", "Dutch",
+  "Russian", "Swedish", "Polish", "Turkish", "Indonesian", "Vietnamese",
+  "Thai", "Swahili", "AAVE",
+];
+
+/* ------------------------------------------------------------------ */
+/* Helpers                                                              */
+/* ------------------------------------------------------------------ */
+
+function resizeImageToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const SIZE = 256;
+        const canvas = document.createElement("canvas");
+        canvas.width = SIZE;
+        canvas.height = SIZE;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return reject(new Error("canvas error"));
+        const scale = Math.max(SIZE / img.width, SIZE / img.height);
+        const w = img.width * scale;
+        const h = img.height * scale;
+        const x = (SIZE - w) / 2;
+        const y = (SIZE - h) / 2;
+        ctx.drawImage(img, x, y, w, h);
+        resolve(canvas.toDataURL("image/jpeg", 0.88));
+      };
+      img.src = ev.target!.result as string;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Sub-components                                                        */
+/* ------------------------------------------------------------------ */
 
 function SettingRow({
   label,
@@ -60,99 +179,151 @@ function SettingRow({
   );
 }
 
+function SaveBar({
+  dirty,
+  isPending,
+  onSave,
+}: {
+  dirty: boolean;
+  isPending: boolean;
+  onSave: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-3 pt-1">
+      <Button onClick={onSave} disabled={!dirty || isPending} className="gap-2">
+        {isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+        Save Changes
+      </Button>
+      {dirty && <span className="text-xs text-amber-500">Unsaved changes</span>}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Main Page                                                            */
+/* ------------------------------------------------------------------ */
+
 export function SettingsPage() {
   const { user, isLoaded } = useUser();
   const { signOut, openUserProfile } = useClerk();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: settings, isLoading } = useGetSettings();
   const updateMutation = useUpdateSettings();
 
+  /* Profile */
   const [displayName, setDisplayName] = useState("");
-  const [emailNotifications, setEmailNotifications] = useState(true);
+  const [emailNotifications, setEmailNotifications] = useState(false);
+  const [profileImage, setProfileImage] = useState<string | null>(null);
 
-  // Appearance
+  /* Appearance */
   const [fontSize, setFontSize] = useState<UserSettingsFontSize>("medium");
   const [theme, setTheme] = useState<UserSettingsTheme>("system");
-  const [colorAccent, setColorAccent] = useState<UserSettingsColorAccent>("blue");
+  const [colorAccent, setColorAccent] = useState("blue");
+  const [customAccentHex, setCustomAccentHex] = useState("#7c3aed");
   const [compactMode, setCompactMode] = useState(false);
 
-  // AI & Writing
-  const [defaultTone, setDefaultTone] = useState<UserSettingsDefaultTone>("neutral");
-  const [defaultGenre, setDefaultGenre] = useState<UserSettingsDefaultGenre>("hip-hop");
+  /* AI & Writing */
+  const [defaultTone, setDefaultTone] = useState("neutral");
+  const [genreSelect, setGenreSelect] = useState("hip-hop");
+  const [customGenre, setCustomGenre] = useState("");
+  const [langSelect, setLangSelect] = useState("English");
+  const [customLang, setCustomLang] = useState("");
   const [responseLength, setResponseLength] = useState<UserSettingsResponseLength>("medium");
-  const [language, setLanguage] = useState("English");
 
-  // Studio Session Behavior
+  /* Studio Session Behavior */
   const [autoSave, setAutoSave] = useState(false);
   const [showWordCount, setShowWordCount] = useState(false);
   const [lineNumbers, setLineNumbers] = useState(false);
   const [spellcheck, setSpellcheck] = useState(true);
 
-  // Accessibility
+  /* Accessibility */
   const [reduceMotion, setReduceMotion] = useState(false);
   const [highContrast, setHighContrast] = useState(false);
   const [dyslexiaFont, setDyslexiaFont] = useState(false);
 
   const [dirty, setDirty] = useState(false);
+  const markDirty = () => setDirty(true);
 
+  /* Sync from server */
   useEffect(() => {
-    if (settings) {
-      setDisplayName(settings.displayName ?? "");
-      setEmailNotifications(settings.emailNotifications);
-      setFontSize(settings.fontSize);
-      setTheme(settings.theme);
-      setColorAccent(settings.colorAccent);
-      setCompactMode(settings.compactMode);
-      setDefaultTone(settings.defaultTone);
-      setDefaultGenre(settings.defaultGenre);
-      setResponseLength(settings.responseLength);
-      setLanguage(settings.language);
-      setAutoSave(settings.autoSave);
-      setShowWordCount(settings.showWordCount);
-      setLineNumbers(settings.lineNumbers);
-      setSpellcheck(settings.spellcheck);
-      setReduceMotion(settings.reduceMotion);
-      setHighContrast(settings.highContrast);
-      setDyslexiaFont(settings.dyslexiaFont);
+    if (!settings) return;
+    setDisplayName(settings.displayName ?? "");
+    setEmailNotifications(settings.emailNotifications);
+    setProfileImage(settings.profileImage ?? null);
+    setFontSize(settings.fontSize as UserSettingsFontSize);
+    setTheme(settings.theme as UserSettingsTheme);
+    setColorAccent(settings.colorAccent);
+    setCustomAccentHex(settings.customAccentHex ?? "#7c3aed");
+    setCompactMode(settings.compactMode);
+    setDefaultTone(settings.defaultTone);
+    setResponseLength(settings.responseLength as UserSettingsResponseLength);
+
+    // Genre
+    if (GENRE_PRESETS.includes(settings.defaultGenre)) {
+      setGenreSelect(settings.defaultGenre);
+      setCustomGenre("");
+    } else {
+      setGenreSelect("__custom__");
+      setCustomGenre(settings.defaultGenre);
     }
+
+    // Language
+    if (LANGUAGE_PRESETS.includes(settings.language)) {
+      setLangSelect(settings.language);
+      setCustomLang("");
+    } else {
+      setLangSelect("__custom__");
+      setCustomLang(settings.language);
+    }
+
+    setAutoSave(settings.autoSave);
+    setShowWordCount(settings.showWordCount);
+    setLineNumbers(settings.lineNumbers);
+    setSpellcheck(settings.spellcheck);
+    setReduceMotion(settings.reduceMotion);
+    setHighContrast(settings.highContrast);
+    setDyslexiaFont(settings.dyslexiaFont);
   }, [settings]);
 
+  /* beforeunload guard */
   useEffect(() => {
     if (!dirty) return;
-    const handler = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-    };
+    const handler = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty]);
 
-  const markDirty = () => setDirty(true);
+  /* Build save payload */
+  const buildPayload = (): UpdateSettingsRequest => ({
+    displayName: displayName || null,
+    emailNotifications,
+    profileImage: profileImage ?? null,
+    fontSize,
+    theme: theme as UpdateSettingsRequestTheme,
+    colorAccent: colorAccent as UpdateSettingsRequestColorAccent,
+    customAccentHex: colorAccent === "custom" ? customAccentHex : null,
+    compactMode,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    defaultTone: defaultTone as any,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    defaultGenre: (genreSelect === "__custom__" ? customGenre : genreSelect) as any,
+    responseLength,
+    language: langSelect === "__custom__" ? customLang : langSelect,
+    autoSave,
+    showWordCount,
+    lineNumbers,
+    spellcheck,
+    reduceMotion,
+    highContrast,
+    dyslexiaFont,
+  });
 
-  const handleSave = async () => {
+  const handleSave = () => {
     updateMutation.mutate(
-      {
-        data: {
-          displayName: displayName || null,
-          emailNotifications,
-          fontSize,
-          theme,
-          colorAccent,
-          compactMode,
-          defaultTone,
-          defaultGenre,
-          responseLength,
-          language,
-          autoSave,
-          showWordCount,
-          lineNumbers,
-          spellcheck,
-          reduceMotion,
-          highContrast,
-          dyslexiaFont,
-        },
-      },
+      { data: buildPayload() },
       {
         onSuccess: () => {
           toast({ title: "Settings saved" });
@@ -160,20 +331,33 @@ export function SettingsPage() {
           queryClient.invalidateQueries({ queryKey: getGetSettingsQueryKey() });
         },
         onError: (err) => {
-          toast({
-            title: "Failed to save settings",
-            description: err.message,
-            variant: "destructive",
-          });
+          toast({ title: "Failed to save settings", description: err.message, variant: "destructive" });
         },
       },
     );
   };
 
-  const handleSignOut = () => {
-    signOut({ redirectUrl: "/" });
+  const handleSignOut = () => signOut({ redirectUrl: "/" });
+
+  /* Avatar upload */
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await resizeImageToBase64(file);
+      setProfileImage(dataUrl);
+      markDirty();
+    } catch {
+      toast({ title: "Failed to process image", variant: "destructive" });
+    }
+    e.target.value = "";
   };
 
+  const avatarSrc = profileImage || user?.imageUrl || null;
+
+  /* ---------------------------------------------------------------- */
+  /* Render                                                             */
+  /* ---------------------------------------------------------------- */
   return (
     <div className="flex flex-col h-full overflow-y-auto p-8 bg-background">
       <div className="max-w-2xl mx-auto w-full space-y-8">
@@ -182,35 +366,103 @@ export function SettingsPage() {
           <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
         </div>
 
-        {/* Profile Card */}
+        {/* ---- Profile Card ---- */}
         <Card className="border-border bg-card/50">
           <CardHeader>
             <div className="flex items-center gap-2">
               <User className="w-4 h-4 text-primary" />
               <CardTitle>Profile</CardTitle>
             </div>
-            <CardDescription>Your account information from Clerk.</CardDescription>
+            <CardDescription>Your identity in Lyric Loom.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {!isLoaded ? (
+          <CardContent className="space-y-5">
+            {!isLoaded || isLoading ? (
               <Loader2 className="w-5 h-5 animate-spin text-primary" />
             ) : (
               <>
-                <div className="flex items-center gap-4">
-                  {user?.imageUrl && (
-                    <img
-                      src={user.imageUrl}
-                      alt={user.fullName ?? "Avatar"}
-                      className="w-14 h-14 rounded-full border-2 border-border"
+                {/* Avatar */}
+                <div className="flex items-end gap-4">
+                  <div className="relative group">
+                    {avatarSrc ? (
+                      <img
+                        src={avatarSrc}
+                        alt="Avatar"
+                        className="w-20 h-20 rounded-full border-2 border-border object-cover"
+                      />
+                    ) : (
+                      <div className="w-20 h-20 rounded-full border-2 border-border bg-muted flex items-center justify-center text-2xl font-semibold text-muted-foreground">
+                        {(displayName || user?.fullName || "?")[0]?.toUpperCase()}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="absolute inset-0 rounded-full bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+                    >
+                      <Camera className="w-6 h-6 text-white" />
+                    </button>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-2 text-xs"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      Upload Photo
+                    </Button>
+                    {profileImage && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="gap-2 text-xs text-muted-foreground hover:text-destructive"
+                        onClick={() => { setProfileImage(null); markDirty(); }}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Remove
+                      </Button>
+                    )}
+                    <p className="text-xs text-muted-foreground">JPG, PNG or GIF · resized to 256×256</p>
+                  </div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleFileChange}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 max-w-sm">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="display-name">Display Name</Label>
+                    <Input
+                      id="display-name"
+                      value={displayName}
+                      onChange={(e) => { setDisplayName(e.target.value); markDirty(); }}
+                      placeholder="How should we call you?"
+                      className="bg-background"
                     />
-                  )}
-                  <div>
-                    <p className="font-semibold text-base">{user?.fullName || "—"}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {user?.primaryEmailAddress?.emailAddress ?? "No email"}
-                    </p>
+                    <p className="text-xs text-muted-foreground">Shown in the sidebar. Separate from your Clerk name.</p>
                   </div>
                 </div>
+
+                <div className="flex items-center justify-between max-w-sm">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <Bell className="w-4 h-4 text-muted-foreground" />
+                      <Label htmlFor="email-notifications">Email Notifications</Label>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Receive updates and tips via email.</p>
+                  </div>
+                  <Switch
+                    id="email-notifications"
+                    checked={emailNotifications}
+                    onCheckedChange={(v) => { setEmailNotifications(v); markDirty(); }}
+                  />
+                </div>
+
                 <Button
                   variant="outline"
                   size="sm"
@@ -218,60 +470,8 @@ export function SettingsPage() {
                   onClick={() => openUserProfile()}
                 >
                   <ExternalLink className="w-4 h-4" />
-                  Manage Account
+                  Manage Clerk Account
                 </Button>
-              </>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Preferences Card */}
-        <Card className="border-border bg-card/50">
-          <CardHeader>
-            <CardTitle>Preferences</CardTitle>
-            <CardDescription>Customize how Lyric Loom works for you.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {isLoading ? (
-              <Loader2 className="w-5 h-5 animate-spin text-primary" />
-            ) : (
-              <>
-                <div className="space-y-2">
-                  <Label htmlFor="display-name">Display Name</Label>
-                  <Input
-                    id="display-name"
-                    value={displayName}
-                    onChange={(e) => {
-                      setDisplayName(e.target.value);
-                      markDirty();
-                    }}
-                    placeholder="How should we call you?"
-                    className="bg-background max-w-sm"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Shown in the sidebar. Separate from your Clerk profile name.
-                  </p>
-                </div>
-
-                <div className="flex items-center justify-between max-w-sm">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <Bell className="w-4 h-4 text-muted-foreground" />
-                      <Label htmlFor="email-notifications">Email Notifications</Label>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Receive updates and tips via email.
-                    </p>
-                  </div>
-                  <Switch
-                    id="email-notifications"
-                    checked={emailNotifications}
-                    onCheckedChange={(val) => {
-                      setEmailNotifications(val);
-                      markDirty();
-                    }}
-                  />
-                </div>
 
                 <SaveBar dirty={dirty} isPending={updateMutation.isPending} onSave={handleSave} />
               </>
@@ -279,27 +479,99 @@ export function SettingsPage() {
           </CardContent>
         </Card>
 
-        {/* Appearance Card */}
+        {/* ---- Appearance Card ---- */}
         <Card className="border-border bg-card/50">
           <CardHeader>
             <div className="flex items-center gap-2">
               <Paintbrush className="w-4 h-4 text-primary" />
               <CardTitle>Appearance</CardTitle>
             </div>
-            <CardDescription>Control how the app looks and feels.</CardDescription>
+            <CardDescription>Customize how Lyric Loom looks.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-5">
+          <CardContent className="space-y-6">
             {isLoading ? (
               <Loader2 className="w-5 h-5 animate-spin text-primary" />
             ) : (
               <>
+                {/* Theme grid */}
+                <div className="space-y-2">
+                  <Label>Theme</Label>
+                  <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
+                    {THEME_OPTIONS.map((t) => (
+                      <button
+                        key={t.value}
+                        type="button"
+                        onClick={() => { setTheme(t.value); markDirty(); }}
+                        className={cn(
+                          "flex flex-col items-center gap-1.5 rounded-lg p-2 border-2 transition-all text-xs font-medium",
+                          theme === t.value
+                            ? "border-primary bg-primary/10"
+                            : "border-border bg-background hover:border-border/80 hover:bg-muted/50",
+                        )}
+                      >
+                        <div className={cn("w-8 h-6 rounded-md relative flex items-center justify-center border border-white/10", t.bg)}>
+                          <div className={cn("w-2.5 h-2.5 rounded-full", t.dot)} />
+                        </div>
+                        <span className="leading-tight text-center">{t.label}</span>
+                        {theme === t.value && (
+                          <Check className="w-3 h-3 text-primary absolute top-1 right-1" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Color Accent swatches */}
+                <div className="space-y-2">
+                  <Label>Color Accent</Label>
+                  <div className="grid grid-cols-8 gap-2">
+                    {ACCENT_OPTIONS.map((a) => (
+                      <button
+                        key={a.value}
+                        type="button"
+                        title={a.label}
+                        onClick={() => { setColorAccent(a.value); markDirty(); }}
+                        className={cn(
+                          "w-8 h-8 rounded-full border-2 transition-all flex items-center justify-center",
+                          colorAccent === a.value
+                            ? "border-foreground scale-110 shadow-md"
+                            : "border-transparent hover:border-border hover:scale-105",
+                        )}
+                        style={a.hex ? { backgroundColor: a.hex } : undefined}
+                      >
+                        {!a.hex && (
+                          <div className="w-full h-full rounded-full bg-gradient-to-br from-red-400 via-green-400 to-blue-400 flex items-center justify-center">
+                            {colorAccent === "custom" && (
+                              <Check className="w-3.5 h-3.5 text-white drop-shadow" />
+                            )}
+                          </div>
+                        )}
+                        {a.hex && colorAccent === a.value && (
+                          <Check className="w-3.5 h-3.5 text-white drop-shadow" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  {colorAccent === "custom" && (
+                    <div className="flex items-center gap-3 mt-2">
+                      <input
+                        type="color"
+                        value={customAccentHex}
+                        onChange={(e) => { setCustomAccentHex(e.target.value); markDirty(); }}
+                        className="w-10 h-10 rounded cursor-pointer border-0 bg-transparent p-0"
+                      />
+                      <div>
+                        <p className="text-xs font-medium">Custom hex color</p>
+                        <p className="text-xs text-muted-foreground">{customAccentHex}</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 <SettingRow label="Font Size" description="Base text size across the app.">
                   <Select
                     value={fontSize}
-                    onValueChange={(v) => {
-                      setFontSize(v as UserSettingsFontSize);
-                      markDirty();
-                    }}
+                    onValueChange={(v) => { setFontSize(v as UserSettingsFontSize); markDirty(); }}
                   >
                     <SelectTrigger className="w-36 bg-background">
                       <SelectValue />
@@ -313,59 +585,10 @@ export function SettingsPage() {
                   </Select>
                 </SettingRow>
 
-                <SettingRow label="Theme" description="Light, dark, or match your system.">
-                  <Select
-                    value={theme}
-                    onValueChange={(v) => {
-                      setTheme(v as UserSettingsTheme);
-                      markDirty();
-                    }}
-                  >
-                    <SelectTrigger className="w-36 bg-background">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="light">Light</SelectItem>
-                      <SelectItem value="dark">Dark</SelectItem>
-                      <SelectItem value="system">System</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </SettingRow>
-
-                <SettingRow
-                  label="Color Accent"
-                  description="Primary accent color used throughout."
-                >
-                  <Select
-                    value={colorAccent}
-                    onValueChange={(v) => {
-                      setColorAccent(v as UserSettingsColorAccent);
-                      markDirty();
-                    }}
-                  >
-                    <SelectTrigger className="w-36 bg-background">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="blue">Blue</SelectItem>
-                      <SelectItem value="purple">Purple</SelectItem>
-                      <SelectItem value="green">Green</SelectItem>
-                      <SelectItem value="rose">Rose</SelectItem>
-                      <SelectItem value="orange">Orange</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </SettingRow>
-
-                <SettingRow
-                  label="Compact Mode"
-                  description="Tighter spacing to fit more on screen."
-                >
+                <SettingRow label="Compact Mode" description="Tighter spacing to fit more on screen.">
                   <Switch
                     checked={compactMode}
-                    onCheckedChange={(v) => {
-                      setCompactMode(v);
-                      markDirty();
-                    }}
+                    onCheckedChange={(v) => { setCompactMode(v); markDirty(); }}
                   />
                 </SettingRow>
 
@@ -375,7 +598,7 @@ export function SettingsPage() {
           </CardContent>
         </Card>
 
-        {/* AI & Writing Card */}
+        {/* ---- AI & Writing Card ---- */}
         <Card className="border-border bg-card/50">
           <CardHeader>
             <div className="flex items-center gap-2">
@@ -389,64 +612,56 @@ export function SettingsPage() {
               <Loader2 className="w-5 h-5 animate-spin text-primary" />
             ) : (
               <>
-                <SettingRow
-                  label="Default Tone"
-                  description="The lyrical voice the AI defaults to."
-                >
-                  <Select
-                    value={defaultTone}
-                    onValueChange={(v) => {
-                      setDefaultTone(v as UserSettingsDefaultTone);
-                      markDirty();
-                    }}
-                  >
-                    <SelectTrigger className="w-36 bg-background">
+                <SettingRow label="Default Tone" description="The lyrical voice the AI defaults to.">
+                  <Select value={defaultTone} onValueChange={(v) => { setDefaultTone(v); markDirty(); }}>
+                    <SelectTrigger className="w-40 bg-background">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="poetic">Poetic</SelectItem>
-                      <SelectItem value="playful">Playful</SelectItem>
-                      <SelectItem value="serious">Serious</SelectItem>
-                      <SelectItem value="neutral">Neutral</SelectItem>
+                      {TONE_OPTIONS.map((t) => (
+                        <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </SettingRow>
 
-                <SettingRow label="Default Genre" description="Genre context for AI suggestions.">
-                  <Select
-                    value={defaultGenre}
-                    onValueChange={(v) => {
-                      setDefaultGenre(v as UserSettingsDefaultGenre);
-                      markDirty();
-                    }}
-                  >
-                    <SelectTrigger className="w-36 bg-background">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="hip-hop">Hip-hop</SelectItem>
-                      <SelectItem value="pop">Pop</SelectItem>
-                      <SelectItem value="r&b">R&amp;B</SelectItem>
-                      <SelectItem value="country">Country</SelectItem>
-                      <SelectItem value="rock">Rock</SelectItem>
-                      <SelectItem value="jazz">Jazz</SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </SettingRow>
+                <div className="space-y-2 max-w-lg">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>Default Genre</Label>
+                      <p className="text-xs text-muted-foreground mt-0.5">Genre context for AI suggestions.</p>
+                    </div>
+                    <Select
+                      value={genreSelect}
+                      onValueChange={(v) => { setGenreSelect(v); markDirty(); }}
+                    >
+                      <SelectTrigger className="w-40 bg-background">
+                        <SelectValue placeholder="Select…" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {GENRE_PRESETS.map((g) => (
+                          <SelectItem key={g} value={g}>{GENRE_LABELS[g] ?? g}</SelectItem>
+                        ))}
+                        <SelectItem value="__custom__">Custom…</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {genreSelect === "__custom__" && (
+                    <Input
+                      value={customGenre}
+                      onChange={(e) => { setCustomGenre(e.target.value); markDirty(); }}
+                      placeholder="e.g. Bossa Nova, Afropop, Neo-Soul…"
+                      className="bg-background max-w-sm"
+                    />
+                  )}
+                </div>
 
-                <SettingRow
-                  label="Response Length"
-                  description="How much content the AI generates."
-                >
+                <SettingRow label="Response Length" description="How much content the AI generates.">
                   <Select
                     value={responseLength}
-                    onValueChange={(v) => {
-                      setResponseLength(v as UserSettingsResponseLength);
-                      markDirty();
-                    }}
+                    onValueChange={(v) => { setResponseLength(v as UserSettingsResponseLength); markDirty(); }}
                   >
-                    <SelectTrigger className="w-36 bg-background">
+                    <SelectTrigger className="w-40 bg-background">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -458,20 +673,34 @@ export function SettingsPage() {
                 </SettingRow>
 
                 <div className="space-y-2 max-w-lg">
-                  <Label htmlFor="language">Language / Dialect</Label>
-                  <Input
-                    id="language"
-                    value={language}
-                    onChange={(e) => {
-                      setLanguage(e.target.value);
-                      markDirty();
-                    }}
-                    placeholder="e.g. English, Spanish, AAVE…"
-                    className="bg-background max-w-sm"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    The language or dialect the AI should write in.
-                  </p>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>Language / Dialect</Label>
+                      <p className="text-xs text-muted-foreground mt-0.5">The language the AI writes in.</p>
+                    </div>
+                    <Select
+                      value={langSelect}
+                      onValueChange={(v) => { setLangSelect(v); markDirty(); }}
+                    >
+                      <SelectTrigger className="w-40 bg-background">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {LANGUAGE_PRESETS.map((lang) => (
+                          <SelectItem key={lang} value={lang}>{lang}</SelectItem>
+                        ))}
+                        <SelectItem value="__custom__">Custom…</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {langSelect === "__custom__" && (
+                    <Input
+                      value={customLang}
+                      onChange={(e) => { setCustomLang(e.target.value); markDirty(); }}
+                      placeholder="e.g. Scots Gaelic, Spanglish, Patois…"
+                      className="bg-background max-w-sm"
+                    />
+                  )}
                 </div>
 
                 <SaveBar dirty={dirty} isPending={updateMutation.isPending} onSave={handleSave} />
@@ -480,7 +709,7 @@ export function SettingsPage() {
           </CardContent>
         </Card>
 
-        {/* Studio Session Behavior Card */}
+        {/* ---- Studio Session Behavior Card ---- */}
         <Card className="border-border bg-card/50">
           <CardHeader>
             <div className="flex items-center gap-2">
@@ -494,74 +723,32 @@ export function SettingsPage() {
               <Loader2 className="w-5 h-5 animate-spin text-primary" />
             ) : (
               <>
-                <SettingRow
-                  label="Auto-save Sessions"
-                  description="Automatically save your work every 30 seconds."
-                >
-                  <Switch
-                    checked={autoSave}
-                    onCheckedChange={(v) => {
-                      setAutoSave(v);
-                      markDirty();
-                    }}
-                  />
+                <SettingRow label="Auto-save Sessions" description="Automatically save your work every 30 seconds.">
+                  <Switch checked={autoSave} onCheckedChange={(v) => { setAutoSave(v); markDirty(); }} />
                 </SettingRow>
-
-                <SettingRow
-                  label="Show Word Count"
-                  description="Display live word and syllable count below the editor."
-                >
-                  <Switch
-                    checked={showWordCount}
-                    onCheckedChange={(v) => {
-                      setShowWordCount(v);
-                      markDirty();
-                    }}
-                  />
+                <SettingRow label="Show Word Count" description="Display live word and syllable count below the editor.">
+                  <Switch checked={showWordCount} onCheckedChange={(v) => { setShowWordCount(v); markDirty(); }} />
                 </SettingRow>
-
-                <SettingRow
-                  label="Line Numbering"
-                  description="Show line numbers in the lyrics editor."
-                >
-                  <Switch
-                    checked={lineNumbers}
-                    onCheckedChange={(v) => {
-                      setLineNumbers(v);
-                      markDirty();
-                    }}
-                  />
+                <SettingRow label="Line Numbering" description="Show line numbers in the lyrics editor.">
+                  <Switch checked={lineNumbers} onCheckedChange={(v) => { setLineNumbers(v); markDirty(); }} />
                 </SettingRow>
-
-                <SettingRow
-                  label="Spellcheck"
-                  description="Enable browser spellcheck on the lyrics editor."
-                >
-                  <Switch
-                    checked={spellcheck}
-                    onCheckedChange={(v) => {
-                      setSpellcheck(v);
-                      markDirty();
-                    }}
-                  />
+                <SettingRow label="Spellcheck" description="Enable browser spellcheck on the lyrics editor.">
+                  <Switch checked={spellcheck} onCheckedChange={(v) => { setSpellcheck(v); markDirty(); }} />
                 </SettingRow>
-
                 <SaveBar dirty={dirty} isPending={updateMutation.isPending} onSave={handleSave} />
               </>
             )}
           </CardContent>
         </Card>
 
-        {/* Accessibility Card */}
+        {/* ---- Accessibility Card ---- */}
         <Card className="border-border bg-card/50">
           <CardHeader>
             <div className="flex items-center gap-2">
               <Accessibility className="w-4 h-4 text-primary" />
               <CardTitle>Accessibility</CardTitle>
             </div>
-            <CardDescription>
-              Options to improve readability and reduce visual strain.
-            </CardDescription>
+            <CardDescription>Options to improve readability and reduce visual strain.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             {isLoading ? (
@@ -569,48 +756,21 @@ export function SettingsPage() {
             ) : (
               <>
                 <SettingRow label="Reduce Motion" description="Disable animations and transitions.">
-                  <Switch
-                    checked={reduceMotion}
-                    onCheckedChange={(v) => {
-                      setReduceMotion(v);
-                      markDirty();
-                    }}
-                  />
+                  <Switch checked={reduceMotion} onCheckedChange={(v) => { setReduceMotion(v); markDirty(); }} />
                 </SettingRow>
-
-                <SettingRow
-                  label="High Contrast"
-                  description="Increase color contrast for better legibility."
-                >
-                  <Switch
-                    checked={highContrast}
-                    onCheckedChange={(v) => {
-                      setHighContrast(v);
-                      markDirty();
-                    }}
-                  />
+                <SettingRow label="High Contrast" description="Increase color contrast for better legibility.">
+                  <Switch checked={highContrast} onCheckedChange={(v) => { setHighContrast(v); markDirty(); }} />
                 </SettingRow>
-
-                <SettingRow
-                  label="Dyslexia-Friendly Font"
-                  description="Switch the app font to OpenDyslexic."
-                >
-                  <Switch
-                    checked={dyslexiaFont}
-                    onCheckedChange={(v) => {
-                      setDyslexiaFont(v);
-                      markDirty();
-                    }}
-                  />
+                <SettingRow label="Dyslexia-Friendly Font" description="Switch the app font to OpenDyslexic.">
+                  <Switch checked={dyslexiaFont} onCheckedChange={(v) => { setDyslexiaFont(v); markDirty(); }} />
                 </SettingRow>
-
                 <SaveBar dirty={dirty} isPending={updateMutation.isPending} onSave={handleSave} />
               </>
             )}
           </CardContent>
         </Card>
 
-        {/* Account Card */}
+        {/* ---- Account Card ---- */}
         <Card className="border-border bg-card/50">
           <CardHeader>
             <CardTitle>Account</CardTitle>
@@ -628,26 +788,6 @@ export function SettingsPage() {
           </CardContent>
         </Card>
       </div>
-    </div>
-  );
-}
-
-function SaveBar({
-  dirty,
-  isPending,
-  onSave,
-}: {
-  dirty: boolean;
-  isPending: boolean;
-  onSave: () => void;
-}) {
-  return (
-    <div className="flex items-center gap-3 pt-1">
-      <Button onClick={onSave} disabled={!dirty || isPending} className="gap-2">
-        {isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-        Save Changes
-      </Button>
-      {dirty && <span className="text-xs text-amber-500">Unsaved changes</span>}
     </div>
   );
 }

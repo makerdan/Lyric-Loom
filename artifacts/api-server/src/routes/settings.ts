@@ -7,19 +7,47 @@ import { requireAuth } from "../middleware/requireAuth";
 import { isAdminUser } from "../middleware/requireAdmin";
 import { validateBody } from "../middleware/validate";
 
+const THEMES = [
+  "light", "dark", "system",
+  "midnight", "sunset", "forest", "ocean", "arctic",
+  "rose-gold", "neon", "solarized", "mocha", "ash",
+] as const;
+
+const ACCENTS = [
+  "blue", "purple", "green", "rose", "orange",
+  "red", "yellow", "teal", "indigo", "pink",
+  "amber", "cyan", "lime", "violet", "slate", "custom",
+] as const;
+
+const TONES = [
+  "poetic", "playful", "serious", "neutral",
+  "aggressive", "melancholic", "uplifting", "romantic",
+  "sarcastic", "inspirational", "raw", "cinematic",
+  "nostalgic", "spiritual", "dark", "energetic",
+] as const;
+
+const GENRES = [
+  "none", "hip-hop", "pop", "r&b", "country", "rock", "jazz",
+  "gospel", "reggae", "soul", "blues", "electronic", "folk",
+  "latin", "afrobeat", "trap", "drill", "other", "custom",
+] as const;
+
 const UpdateSettingsBodySchema = z.object({
   displayName: z.string().nullable().optional(),
   emailNotifications: z.boolean().optional(),
+  // Profile
+  profileImage: z.string().nullable().optional(),
   // Appearance
   fontSize: z.enum(["small", "medium", "large", "x-large"]).optional(),
-  theme: z.enum(["light", "dark", "system"]).optional(),
-  colorAccent: z.enum(["blue", "purple", "green", "rose", "orange"]).optional(),
+  theme: z.enum(THEMES).optional(),
+  colorAccent: z.enum(ACCENTS).optional(),
+  customAccentHex: z.string().max(20).nullable().optional(),
   compactMode: z.boolean().optional(),
   // AI & Writing
-  defaultTone: z.enum(["poetic", "playful", "serious", "neutral"]).optional(),
-  defaultGenre: z.enum(["hip-hop", "pop", "r&b", "country", "rock", "jazz", "other"]).optional(),
+  defaultTone: z.string().max(100).optional(),
+  defaultGenre: z.string().max(100).optional(),
   responseLength: z.enum(["short", "medium", "detailed"]).optional(),
-  language: z.string().max(100).optional(),
+  language: z.string().max(200).optional(),
   // Studio Session Behavior
   autoSave: z.boolean().optional(),
   showWordCount: z.boolean().optional(),
@@ -42,10 +70,13 @@ function formatSettings(settings: NonNullable<typeof userSettings.$inferSelect>)
     emailNotifications: settings.emailNotifications,
     isAdmin: isAdminUser(settings.userId),
     updatedAt: settings.updatedAt.toISOString(),
+    // Profile
+    profileImage: settings.profileImage,
     // Appearance
     fontSize: settings.fontSize,
     theme: settings.theme,
     colorAccent: settings.colorAccent,
+    customAccentHex: settings.customAccentHex,
     compactMode: settings.compactMode,
     // AI & Writing
     defaultTone: settings.defaultTone,
@@ -84,9 +115,11 @@ router.patch("/settings", validateBody(UpdateSettingsBodySchema), async (req, re
   const fields = [
     "displayName",
     "emailNotifications",
+    "profileImage",
     "fontSize",
     "theme",
     "colorAccent",
+    "customAccentHex",
     "compactMode",
     "defaultTone",
     "defaultGenre",

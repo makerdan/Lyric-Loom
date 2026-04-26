@@ -147,6 +147,16 @@ export const UserSettingsTheme = {
   light: "light",
   dark: "dark",
   system: "system",
+  midnight: "midnight",
+  sunset: "sunset",
+  forest: "forest",
+  ocean: "ocean",
+  arctic: "arctic",
+  "rose-gold": "rose-gold",
+  neon: "neon",
+  solarized: "solarized",
+  mocha: "mocha",
+  ash: "ash",
 } as const;
 
 export type UserSettingsColorAccent =
@@ -158,6 +168,17 @@ export const UserSettingsColorAccent = {
   green: "green",
   rose: "rose",
   orange: "orange",
+  red: "red",
+  yellow: "yellow",
+  teal: "teal",
+  indigo: "indigo",
+  pink: "pink",
+  amber: "amber",
+  cyan: "cyan",
+  lime: "lime",
+  violet: "violet",
+  slate: "slate",
+  custom: "custom",
 } as const;
 
 export type UserSettingsDefaultTone =
@@ -168,19 +189,43 @@ export const UserSettingsDefaultTone = {
   playful: "playful",
   serious: "serious",
   neutral: "neutral",
+  aggressive: "aggressive",
+  melancholic: "melancholic",
+  uplifting: "uplifting",
+  romantic: "romantic",
+  sarcastic: "sarcastic",
+  inspirational: "inspirational",
+  raw: "raw",
+  cinematic: "cinematic",
+  nostalgic: "nostalgic",
+  spiritual: "spiritual",
+  dark: "dark",
+  energetic: "energetic",
 } as const;
 
 export type UserSettingsDefaultGenre =
   (typeof UserSettingsDefaultGenre)[keyof typeof UserSettingsDefaultGenre];
 
 export const UserSettingsDefaultGenre = {
+  none: "none",
   "hip-hop": "hip-hop",
   pop: "pop",
   "r&b": "r&b",
   country: "country",
   rock: "rock",
   jazz: "jazz",
+  gospel: "gospel",
+  reggae: "reggae",
+  soul: "soul",
+  blues: "blues",
+  electronic: "electronic",
+  folk: "folk",
+  latin: "latin",
+  afrobeat: "afrobeat",
+  trap: "trap",
+  drill: "drill",
   other: "other",
+  custom: "custom",
 } as const;
 
 export type UserSettingsResponseLength =
@@ -199,9 +244,13 @@ export interface UserSettings {
   emailNotifications: boolean;
   isAdmin: boolean;
   updatedAt: string;
+  /** @nullable */
+  profileImage: string | null;
   fontSize: UserSettingsFontSize;
   theme: UserSettingsTheme;
   colorAccent: UserSettingsColorAccent;
+  /** @nullable */
+  customAccentHex: string | null;
   compactMode: boolean;
   defaultTone: UserSettingsDefaultTone;
   defaultGenre: UserSettingsDefaultGenre;
@@ -353,6 +402,16 @@ export const UpdateSettingsRequestTheme = {
   light: "light",
   dark: "dark",
   system: "system",
+  midnight: "midnight",
+  sunset: "sunset",
+  forest: "forest",
+  ocean: "ocean",
+  arctic: "arctic",
+  "rose-gold": "rose-gold",
+  neon: "neon",
+  solarized: "solarized",
+  mocha: "mocha",
+  ash: "ash",
 } as const;
 
 export type UpdateSettingsRequestColorAccent =
@@ -364,6 +423,17 @@ export const UpdateSettingsRequestColorAccent = {
   green: "green",
   rose: "rose",
   orange: "orange",
+  red: "red",
+  yellow: "yellow",
+  teal: "teal",
+  indigo: "indigo",
+  pink: "pink",
+  amber: "amber",
+  cyan: "cyan",
+  lime: "lime",
+  violet: "violet",
+  slate: "slate",
+  custom: "custom",
 } as const;
 
 export type UpdateSettingsRequestDefaultTone =
@@ -374,19 +444,43 @@ export const UpdateSettingsRequestDefaultTone = {
   playful: "playful",
   serious: "serious",
   neutral: "neutral",
+  aggressive: "aggressive",
+  melancholic: "melancholic",
+  uplifting: "uplifting",
+  romantic: "romantic",
+  sarcastic: "sarcastic",
+  inspirational: "inspirational",
+  raw: "raw",
+  cinematic: "cinematic",
+  nostalgic: "nostalgic",
+  spiritual: "spiritual",
+  dark: "dark",
+  energetic: "energetic",
 } as const;
 
 export type UpdateSettingsRequestDefaultGenre =
   (typeof UpdateSettingsRequestDefaultGenre)[keyof typeof UpdateSettingsRequestDefaultGenre];
 
 export const UpdateSettingsRequestDefaultGenre = {
+  none: "none",
   "hip-hop": "hip-hop",
   pop: "pop",
   "r&b": "r&b",
   country: "country",
   rock: "rock",
   jazz: "jazz",
+  gospel: "gospel",
+  reggae: "reggae",
+  soul: "soul",
+  blues: "blues",
+  electronic: "electronic",
+  folk: "folk",
+  latin: "latin",
+  afrobeat: "afrobeat",
+  trap: "trap",
+  drill: "drill",
   other: "other",
+  custom: "custom",
 } as const;
 
 export type UpdateSettingsRequestResponseLength =
@@ -402,9 +496,13 @@ export interface UpdateSettingsRequest {
   /** @nullable */
   displayName?: string | null;
   emailNotifications?: boolean;
+  /** @nullable */
+  profileImage?: string | null;
   fontSize?: UpdateSettingsRequestFontSize;
   theme?: UpdateSettingsRequestTheme;
   colorAccent?: UpdateSettingsRequestColorAccent;
+  /** @nullable */
+  customAccentHex?: string | null;
   compactMode?: boolean;
   defaultTone?: UpdateSettingsRequestDefaultTone;
   defaultGenre?: UpdateSettingsRequestDefaultGenre;

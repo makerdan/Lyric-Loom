@@ -1236,23 +1236,27 @@ components:
         updatedAt:
           type: string
           format: date-time
+        profileImage:
+          type: ["string", "null"]
         fontSize:
           type: string
           enum: [small, medium, large, x-large]
         theme:
           type: string
-          enum: [light, dark, system]
+          enum: [light, dark, system, midnight, sunset, forest, ocean, arctic, rose-gold, neon, solarized, mocha, ash]
         colorAccent:
           type: string
-          enum: [blue, purple, green, rose, orange]
+          enum: [blue, purple, green, rose, orange, red, yellow, teal, indigo, pink, amber, cyan, lime, violet, slate, custom]
+        customAccentHex:
+          type: ["string", "null"]
         compactMode:
           type: boolean
         defaultTone:
           type: string
-          enum: [poetic, playful, serious, neutral]
+          enum: [poetic, playful, serious, neutral, aggressive, melancholic, uplifting, romantic, sarcastic, inspirational, raw, cinematic, nostalgic, spiritual, dark, energetic]
         defaultGenre:
           type: string
-          enum: [hip-hop, pop, r&b, country, rock, jazz, other]
+          enum: [none, hip-hop, pop, r&b, country, rock, jazz, gospel, reggae, soul, blues, electronic, folk, latin, afrobeat, trap, drill, other, custom]
         responseLength:
           type: string
           enum: [short, medium, detailed]
@@ -1278,9 +1282,11 @@ components:
         - emailNotifications
         - isAdmin
         - updatedAt
+        - profileImage
         - fontSize
         - theme
         - colorAccent
+        - customAccentHex
         - compactMode
         - defaultTone
         - defaultGenre
@@ -1460,23 +1466,27 @@ components:
           type: ["string", "null"]
         emailNotifications:
           type: boolean
+        profileImage:
+          type: ["string", "null"]
         fontSize:
           type: string
           enum: [small, medium, large, x-large]
         theme:
           type: string
-          enum: [light, dark, system]
+          enum: [light, dark, system, midnight, sunset, forest, ocean, arctic, rose-gold, neon, solarized, mocha, ash]
         colorAccent:
           type: string
-          enum: [blue, purple, green, rose, orange]
+          enum: [blue, purple, green, rose, orange, red, yellow, teal, indigo, pink, amber, cyan, lime, violet, slate, custom]
+        customAccentHex:
+          type: ["string", "null"]
         compactMode:
           type: boolean
         defaultTone:
           type: string
-          enum: [poetic, playful, serious, neutral]
+          enum: [poetic, playful, serious, neutral, aggressive, melancholic, uplifting, romantic, sarcastic, inspirational, raw, cinematic, nostalgic, spiritual, dark, energetic]
         defaultGenre:
           type: string
-          enum: [hip-hop, pop, r&b, country, rock, jazz, other]
+          enum: [none, hip-hop, pop, r&b, country, rock, jazz, gospel, reggae, soul, blues, electronic, folk, latin, afrobeat, trap, drill, other, custom]
         responseLength:
           type: string
           enum: [short, medium, detailed]
