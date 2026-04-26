@@ -751,9 +751,7 @@ export function SettingsPage() {
                           onClick={() => {
                             if (isSelected) {
                               if (selectedTones.length === 1) return;
-                              setSelectedTones((prev) =>
-                                prev.filter((v) => v !== t.value)
-                              );
+                              setSelectedTones((prev) => prev.filter((v) => v !== t.value));
                             } else {
                               setSelectedTones((prev) => [...prev, t.value]);
                             }
@@ -763,7 +761,7 @@ export function SettingsPage() {
                             "px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
                             isSelected
                               ? "bg-primary text-primary-foreground border-primary"
-                              : "bg-background text-foreground/70 border-border hover:border-primary/50 hover:text-foreground"
+                              : "bg-background text-foreground/70 border-border hover:border-primary/50 hover:text-foreground",
                           )}
                         >
                           {t.label}
@@ -791,9 +789,7 @@ export function SettingsPage() {
                           onClick={() => {
                             if (isSelected) {
                               if (selectedGenres.length === 1 && !customGenreActive) return;
-                              setSelectedGenres((prev) =>
-                                prev.filter((v) => v !== g)
-                              );
+                              setSelectedGenres((prev) => prev.filter((v) => v !== g));
                             } else {
                               setSelectedGenres((prev) => [...prev, g]);
                             }
@@ -803,7 +799,7 @@ export function SettingsPage() {
                             "px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
                             isSelected
                               ? "bg-primary text-primary-foreground border-primary"
-                              : "bg-background text-foreground/70 border-border hover:border-primary/50 hover:text-foreground"
+                              : "bg-background text-foreground/70 border-border hover:border-primary/50 hover:text-foreground",
                           )}
                         >
                           {GENRE_LABELS[g] ?? g}
@@ -824,7 +820,7 @@ export function SettingsPage() {
                         "px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
                         customGenreActive
                           ? "bg-primary text-primary-foreground border-primary"
-                          : "bg-background text-foreground/70 border-border hover:border-primary/50 hover:text-foreground"
+                          : "bg-background text-foreground/70 border-border hover:border-primary/50 hover:text-foreground",
                       )}
                     >
                       Custom…

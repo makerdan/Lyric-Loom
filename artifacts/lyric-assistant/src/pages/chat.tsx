@@ -572,6 +572,7 @@ function TitleOptionsBox({
 }) {
   const inputRefsMap = useRef<Map<number, HTMLInputElement | null>>(new Map());
   const lastFocusedIndex = useRef<number | null>(null);
+  const [copiedTitleIndex, setCopiedTitleIndex] = useState<number | null>(null);
 
   const handlePickerInsert = (char: string) => {
     const idx = lastFocusedIndex.current;
@@ -581,6 +582,13 @@ function TitleOptionsBox({
         onEdit(idx, val),
       );
     }
+  };
+
+  const handleCopyTitle = (e: React.MouseEvent, index: number, title: string) => {
+    e.stopPropagation();
+    navigator.clipboard.writeText(title);
+    setCopiedTitleIndex(index);
+    setTimeout(() => setCopiedTitleIndex(null), 2000);
   };
 
   return (
@@ -657,6 +665,26 @@ function TitleOptionsBox({
                 }`}
                 data-testid={`title-option-${i}`}
               />
+              {selectedIndex === i && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6 shrink-0 text-foreground hover:text-foreground"
+                  onClick={(e) => handleCopyTitle(e, i, title)}
+                  aria-label="Copy title"
+                  data-testid={`btn-copy-title-${i}`}
+                  disabled={disabled}
+                >
+                  <span className="relative flex items-center h-3.5 w-3.5">
+                    <Copy
+                      className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 ${copiedTitleIndex === i ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
+                    />
+                    <Check
+                      className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 text-primary ${copiedTitleIndex === i ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
+                    />
+                  </span>
+                </Button>
+              )}
             </div>
           ))}
         </div>

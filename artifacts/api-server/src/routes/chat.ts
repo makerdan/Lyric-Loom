@@ -135,9 +135,15 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
   // defaultTone/defaultGenre are stored as comma-separated text in the DB.
   // Handle both comma-string (raw DB) and already-split values.
   const rawTones = userPrefs?.defaultTone ?? "neutral";
-  const defaultTones = rawTones.split(",").map((t: string) => t.trim()).filter(Boolean);
+  const defaultTones = rawTones
+    .split(",")
+    .map((t: string) => t.trim())
+    .filter(Boolean);
   const rawGenres = userPrefs?.defaultGenre ?? "hip-hop";
-  const defaultGenres = rawGenres.split(",").map((g: string) => g.trim()).filter(Boolean);
+  const defaultGenres = rawGenres
+    .split(",")
+    .map((g: string) => g.trim())
+    .filter(Boolean);
 
   // Session-level override (bodyTone/bodyGenre) is a single string; user prefs may be multiple.
   const toneDisplay = bodyTone

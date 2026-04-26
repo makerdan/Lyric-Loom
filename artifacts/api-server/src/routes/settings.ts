@@ -92,8 +92,14 @@ function formatSettings(settings: NonNullable<typeof userSettings.$inferSelect>)
     customAccentHex: settings.customAccentHex,
     compactMode: settings.compactMode,
     // AI & Writing — stored as comma-separated text, exposed as arrays
-    defaultTone: settings.defaultTone.split(",").map((t) => t.trim()).filter(Boolean),
-    defaultGenre: settings.defaultGenre.split(",").map((g) => g.trim()).filter(Boolean),
+    defaultTone: settings.defaultTone
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean),
+    defaultGenre: settings.defaultGenre
+      .split(",")
+      .map((g) => g.trim())
+      .filter(Boolean),
     responseLength: settings.responseLength,
     language: settings.language,
     emojiInLyrics: settings.emojiInLyrics,
