@@ -947,7 +947,7 @@ export function ChatPage() {
             <SelectContent>
               {MODEL_GROUPS.map((group) => (
                 <SelectGroup key={group.label}>
-                  <SelectLabel className="text-[10px] font-mono uppercase tracking-wider text-foreground/50 px-2 py-1">
+                  <SelectLabel className="text-[10px] font-mono uppercase tracking-wider text-black underline px-2 py-1">
                     {group.label}
                   </SelectLabel>
                   {group.models.map((m) => (
