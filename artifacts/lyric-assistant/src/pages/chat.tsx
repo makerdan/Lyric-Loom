@@ -404,6 +404,7 @@ function DebugTermsPanel({
   onToggle,
   onAppendKeyword,
   onRemoveKeyword,
+  hasGenerated,
 }: {
   debugTerms: DebugTerm[];
   keywordStyles: string;
@@ -411,6 +412,7 @@ function DebugTermsPanel({
   onToggle: () => void;
   onAppendKeyword: (keyword: string) => void;
   onRemoveKeyword: (keyword: string) => void;
+  hasGenerated: boolean;
 }) {
   const [justAdded, setJustAdded] = useState<Set<number>>(new Set());
   const [justRemoved, setJustRemoved] = useState<Set<number>>(new Set());
@@ -498,7 +500,9 @@ function DebugTermsPanel({
         <div className="border-t border-border px-4 py-3 space-y-3">
           {debugTerms.length === 0 ? (
             <p className="text-[11px] font-mono text-foreground/50 italic">
-              Terms will appear here after the first generation.
+              {hasGenerated
+                ? "No Knowledge Base terms matched this prompt."
+                : "Terms from your Knowledge Base will appear here after generation."}
             </p>
           ) : (
             <div className="flex items-center gap-1">
@@ -1563,6 +1567,7 @@ export function ChatPage() {
                 debugTerms={debugTerms}
                 keywordStyles={outputs.keywordStyles}
                 open={debugPanelOpen}
+                hasGenerated={interactions.some((i) => i.status === "complete")}
                 onToggle={() => setDebugPanelOpen((o) => !o)}
                 onAppendKeyword={(kw) =>
                   setOutputs((prev) => ({
