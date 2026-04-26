@@ -157,7 +157,9 @@ LYRIC FORMATTING RULES:
 - Use standard parentheses () exclusively for background vocals — no other use permitted
 - You may incorporate musical stylistic elements: drawls, capitalization of first character for emphasis (never all-caps words), ellipses, em-dashes, exclamation points, and hummed words as notes
 - Do NOT include sound effects in the song structure, lyrical instructions, or brackets — Suno does not recognize them
-- Basic song structure: three verses — two before the Bridge, and the third verse after the same Bridge
+- Default song structure (adapt as needed for the genre and user request):
+  [Intro] → [Verse 1] → [Chorus] → [Verse 2] → [Chorus] → [Bridge] → [Verse 3] → [Chorus] → [Outro]
+  Include an Intro and Outro whenever a full song is requested; omit them only for short/snippet requests
 
 RESPONSE FORMAT:
 You MUST respond with a valid JSON object containing EXACTLY these five fields:
