@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { GetTermsQueryParams } from "@workspace/api-zod";
 import { sql } from "drizzle-orm";
+import { getAuth } from "@clerk/express";
 import { validateQuery, validateBody } from "../middleware/validate";
 import { requireAdmin } from "../middleware/requireAdmin";
 import { z } from "zod";
@@ -33,6 +34,9 @@ router.get("/terms", validateQuery(GetTermsQueryParams), async (req, res) => {
     offset?: number;
   };
 
+  const auth = getAuth(req);
+  const currentUserId = auth?.userId ?? null;
+
   const hasSearch = q && q.trim();
   const hasTier = tier !== undefined && tier !== null;
   const hasElementType = elementType && elementType.trim();
@@ -43,33 +47,48 @@ router.get("/terms", validateQuery(GetTermsQueryParams), async (req, res) => {
   const buildWhere = (searchFragment: ReturnType<typeof sql> | null) => {
     const parts: ReturnType<typeof sql>[] = [];
     if (searchFragment) parts.push(searchFragment);
-    if (hasTier) parts.push(sql`tier = ${tier}`);
-    if (hasElementType) parts.push(sql`element_type = ${elementType.trim()}`);
-    if (hasSubElement) parts.push(sql`sub_element = ${subElement.trim()}`);
-    if (hasSource) parts.push(sql`source = ${source.trim()}`);
-    if (hasVerified) parts.push(sql`verified = ${verified.trim()}`);
+    if (hasTier) parts.push(sql`t.tier = ${tier}`);
+    if (hasElementType) parts.push(sql`t.element_type = ${elementType.trim()}`);
+    if (hasSubElement) parts.push(sql`t.sub_element = ${subElement.trim()}`);
+    if (hasSource) parts.push(sql`t.source = ${source.trim()}`);
+    if (hasVerified) {
+      if (verified.trim() === "Yes") {
+        parts.push(sql`(t.verified = 'Yes' OR uvt.user_id IS NOT NULL)`);
+      } else {
+        parts.push(sql`t.verified = ${verified.trim()} AND uvt.user_id IS NULL`);
+      }
+    }
     if (parts.length === 0) return sql`1=1`;
     return parts.reduce((acc, part) => sql`${acc} AND ${part}`);
   };
 
+  const userIdParam = currentUserId ?? "~~no-user~~";
+
   if (hasSearch) {
-    const searchWhere = sql`to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,'')) @@ websearch_to_tsquery('english', ${q.trim()})`;
+    const searchWhere = sql`to_tsvector('english', coalesce(t.keyword,'') || ' ' || coalesce(t.definition,'')) @@ websearch_to_tsquery('english', ${q.trim()})`;
     const where = buildWhere(searchWhere);
 
     const [termsList, countResult] = await Promise.all([
       db.execute(sql`
-        SELECT id, keyword, definition, category, tier, element_type as "elementType",
-               sub_element as "subElement", verified, source, created_at as "createdAt"
-        FROM terms
+        SELECT t.id, t.keyword, t.definition, t.category, t.tier,
+               t.element_type as "elementType",
+               t.sub_element as "subElement", t.verified, t.source, t.created_at as "createdAt",
+               CASE WHEN t.verified = 'Yes' THEN true ELSE false END as "globallyVerified",
+               CASE WHEN uvt.user_id IS NOT NULL THEN true ELSE false END as "userVerified"
+        FROM terms t
+        LEFT JOIN user_verified_terms uvt ON uvt.term_id = t.id AND uvt.user_id = ${userIdParam}
         WHERE ${where}
         ORDER BY ts_rank(
-          to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,'')),
+          to_tsvector('english', coalesce(t.keyword,'') || ' ' || coalesce(t.definition,'')),
           websearch_to_tsquery('english', ${q.trim()})
         ) DESC
         LIMIT ${limit} OFFSET ${offset}
       `),
       db.execute(sql`
-        SELECT count(*)::int AS count FROM terms WHERE ${where}
+        SELECT count(*)::int AS count
+        FROM terms t
+        LEFT JOIN user_verified_terms uvt ON uvt.term_id = t.id AND uvt.user_id = ${userIdParam}
+        WHERE ${where}
       `),
     ]);
 
@@ -80,14 +99,23 @@ router.get("/terms", validateQuery(GetTermsQueryParams), async (req, res) => {
 
     const [termsList, countResult] = await Promise.all([
       db.execute(sql`
-        SELECT id, keyword, definition, category, tier, element_type as "elementType",
-               sub_element as "subElement", verified, source, created_at as "createdAt"
-        FROM terms
+        SELECT t.id, t.keyword, t.definition, t.category, t.tier,
+               t.element_type as "elementType",
+               t.sub_element as "subElement", t.verified, t.source, t.created_at as "createdAt",
+               CASE WHEN t.verified = 'Yes' THEN true ELSE false END as "globallyVerified",
+               CASE WHEN uvt.user_id IS NOT NULL THEN true ELSE false END as "userVerified"
+        FROM terms t
+        LEFT JOIN user_verified_terms uvt ON uvt.term_id = t.id AND uvt.user_id = ${userIdParam}
         WHERE ${where}
-        ORDER BY keyword
+        ORDER BY t.keyword
         LIMIT ${limit} OFFSET ${offset}
       `),
-      db.execute(sql`SELECT count(*)::int AS count FROM terms WHERE ${where}`),
+      db.execute(sql`
+        SELECT count(*)::int AS count
+        FROM terms t
+        LEFT JOIN user_verified_terms uvt ON uvt.term_id = t.id AND uvt.user_id = ${userIdParam}
+        WHERE ${where}
+      `),
     ]);
 
     const total = (countResult.rows[0] as { count: number })?.count ?? 0;
@@ -112,7 +140,9 @@ router.patch(
       UPDATE terms SET verified = ${verified} WHERE id = ${id}
       RETURNING id, keyword, definition, category, tier,
                 element_type as "elementType", sub_element as "subElement",
-                verified, source, created_at as "createdAt"
+                verified, source, created_at as "createdAt",
+                CASE WHEN ${verified} = 'Yes' THEN true ELSE false END as "globallyVerified",
+                false as "userVerified"
     `);
 
     if (result.rows.length === 0) {
@@ -135,6 +165,8 @@ type TermRow = {
   verified: string | null;
   source: string | null;
   createdAt: string;
+  globallyVerified: boolean;
+  userVerified: boolean;
 };
 
 function mapRows(rows: unknown[]) {
@@ -151,6 +183,8 @@ function mapRows(rows: unknown[]) {
       verified: row.verified,
       source: row.source,
       createdAt: row.createdAt,
+      globallyVerified: row.globallyVerified ?? false,
+      userVerified: row.userVerified ?? false,
     };
   });
 }

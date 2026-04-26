@@ -39,3 +39,21 @@ export const insertTermSchema = createInsertSchema(terms).omit({
 
 export type Term = typeof terms.$inferSelect;
 export type InsertTerm = z.infer<typeof insertTermSchema>;
+
+export const userVerifiedTerms = pgTable(
+  "user_verified_terms",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    termId: integer("term_id")
+      .notNull()
+      .references(() => terms.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("user_verified_terms_user_term_unique").on(table.userId, table.termId),
+    index("user_verified_terms_user_id_idx").on(table.userId),
+  ],
+);
+
+export type UserVerifiedTerm = typeof userVerifiedTerms.$inferSelect;

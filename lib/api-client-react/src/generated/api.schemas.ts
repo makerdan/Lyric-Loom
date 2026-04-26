@@ -30,6 +30,15 @@ export interface Term {
   /** @nullable */
   source: string | null;
   createdAt: string;
+  /** Whether this term has been verified in the global dataset */
+  globallyVerified: boolean;
+  /** Whether the current authenticated user has personally verified this term */
+  userVerified: boolean;
+}
+
+export interface UserVerifyTermResponse {
+  termId: number;
+  userVerified: boolean;
 }
 
 export type PatchTermVerifiedRequestVerified =

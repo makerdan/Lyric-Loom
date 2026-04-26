@@ -4,13 +4,27 @@ import {
   getGetTermsQueryKey,
   useGetSettings,
   usePatchTermVerified,
+  useVerifyTerm,
+  useUnverifyTerm,
 } from "@workspace/api-client-react";
-import type { TermsListResponse } from "@workspace/api-client-react";
+import type { Term, TermsListResponse } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Search, BookOpen, Loader2, AlertCircle, Filter, ShieldCheck, ShieldOff } from "lucide-react";
+import { useUser } from "@clerk/react";
+import {
+  Search,
+  BookOpen,
+  Loader2,
+  AlertCircle,
+  Filter,
+  ShieldCheck,
+  ShieldOff,
+  BadgeCheck,
+  CircleDashed,
+} from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -18,6 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useDebounce } from "@/hooks/use-debounce";
 
 const TIER_LABELS: Record<number, string> = {
@@ -76,7 +91,79 @@ const SOURCES = ["Suno Verified", "User Contribution"];
 
 const ALL_TIERS = [1, 2, 3, 4];
 
+function VerifyButton({ term, isSignedIn }: { term: Term; isSignedIn: boolean }) {
+  const queryClient = useQueryClient();
+  const [pending, setPending] = useState(false);
+
+  const { mutate: verify } = useVerifyTerm({
+    mutation: {
+      onMutate: () => setPending(true),
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: ["/api/terms"] });
+      },
+      onSettled: () => setPending(false),
+    },
+  });
+
+  const { mutate: unverify } = useUnverifyTerm({
+    mutation: {
+      onMutate: () => setPending(true),
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: ["/api/terms"] });
+      },
+      onSettled: () => setPending(false),
+    },
+  });
+
+  if (!isSignedIn) return null;
+  if (term.globallyVerified) return null;
+
+  const isUserVerified = term.userVerified;
+
+  return (
+    <TooltipProvider delayDuration={300}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className={`h-7 w-7 shrink-0 transition-colors ${
+              isUserVerified
+                ? "text-teal-400 hover:text-teal-300 hover:bg-teal-500/10"
+                : "text-muted-foreground/40 hover:text-teal-400 hover:bg-teal-500/10"
+            }`}
+            disabled={pending}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (isUserVerified) {
+                unverify({ termId: term.id });
+              } else {
+                verify({ termId: term.id });
+              }
+            }}
+            data-testid={`btn-verify-term-${term.id}`}
+          >
+            {pending ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : isUserVerified ? (
+              <BadgeCheck className="w-4 h-4" />
+            ) : (
+              <CircleDashed className="w-4 h-4" />
+            )}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="text-xs">
+          {isUserVerified ? "Remove your verification" : "Mark as verified"}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
 export function TermsPage() {
+  const { user, isLoaded } = useUser();
+  const isSignedIn = isLoaded && !!user;
+
   const [search, setSearch] = useState("");
   const [tierFilter, setTierFilter] = useState<string>("all");
   const [elementTypeFilter, setElementTypeFilter] = useState<string>("all");
@@ -117,9 +204,7 @@ export function TermsPage() {
       if (!prev) return prev;
       return {
         ...prev,
-        terms: prev.terms.map((t) =>
-          t.id === termId ? { ...t, verified: newVerified } : t,
-        ),
+        terms: prev.terms.map((t) => (t.id === termId ? { ...t, verified: newVerified } : t)),
       };
     });
 
@@ -185,40 +270,40 @@ export function TermsPage() {
             <div className="flex items-center gap-1.5">
               <Filter className="w-4 h-4 text-muted-foreground shrink-0" />
               <Select value={tierFilter} onValueChange={setTierFilter}>
-                  <SelectTrigger
-                    className="h-12 w-[160px] bg-card border border-white/20 rounded-xl"
-                    data-testid="select-tier-filter"
-                  >
-                    <SelectValue placeholder="All Tiers" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Tiers</SelectItem>
-                    {ALL_TIERS.map((t) => (
-                      <SelectItem key={t} value={String(t)}>
-                        Tier {t} — {TIER_LABELS[t]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <Select value={elementTypeFilter} onValueChange={setElementTypeFilter}>
                 <SelectTrigger
-                  className="h-12 w-[180px] bg-card border border-white/20 rounded-xl"
-                  data-testid="select-element-type-filter"
+                  className="h-12 w-[160px] bg-card border border-white/20 rounded-xl"
+                  data-testid="select-tier-filter"
                 >
-                  <SelectValue placeholder="All Types" />
+                  <SelectValue placeholder="All Tiers" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Types</SelectItem>
-                  {ELEMENT_TYPES.map((et) => (
-                    <SelectItem key={et} value={et}>
-                      {et}
+                  <SelectItem value="all">All Tiers</SelectItem>
+                  {ALL_TIERS.map((t) => (
+                    <SelectItem key={t} value={String(t)}>
+                      Tier {t} — {TIER_LABELS[t]}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
+
+            <Select value={elementTypeFilter} onValueChange={setElementTypeFilter}>
+              <SelectTrigger
+                className="h-12 w-[180px] bg-card border border-white/20 rounded-xl"
+                data-testid="select-element-type-filter"
+              >
+                <SelectValue placeholder="All Types" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Types</SelectItem>
+                {ELEMENT_TYPES.map((et) => (
+                  <SelectItem key={et} value={et}>
+                    {et}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
           {/* Row 3: sub-element + source + verified */}
           <div className="flex gap-2 flex-wrap">
@@ -274,6 +359,13 @@ export function TermsPage() {
             </Select>
           </div>
         </div>
+
+        {isSignedIn && !isAdmin && (
+          <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+            <CircleDashed className="w-3.5 h-3.5 text-teal-500/60" />
+            Click the circle icon on any unverified term to mark it as personally verified.
+          </p>
+        )}
 
         {hasFilters && (
           <div className="flex items-center gap-2 flex-wrap text-sm text-muted-foreground">
@@ -363,10 +455,12 @@ export function TermsPage() {
                         {term.keyword}
                       </CardTitle>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        {isAdmin && (
+                        {isAdmin ? (
                           <button
                             onClick={() => handleToggleVerified(term.id, term.verified)}
-                            title={term.verified === "Yes" ? "Mark as Unverified" : "Mark as Verified"}
+                            title={
+                              term.verified === "Yes" ? "Mark as Unverified" : "Mark as Verified"
+                            }
                             className={`w-6 h-6 flex items-center justify-center rounded transition-colors ${
                               term.verified === "Yes"
                                 ? "text-teal-400 hover:text-teal-300 hover:bg-teal-500/10"
@@ -379,7 +473,15 @@ export function TermsPage() {
                               <ShieldOff className="w-4 h-4" />
                             )}
                           </button>
+                        ) : (
+                          term.globallyVerified && (
+                            <BadgeCheck
+                              className="w-4 h-4 text-teal-400 shrink-0"
+                              aria-label="Globally verified"
+                            />
+                          )
                         )}
+                        <VerifyButton term={term} isSignedIn={isSignedIn} />
                         {term.tier != null && (
                           <Badge
                             variant="outline"

@@ -145,6 +145,66 @@ paths:
               schema:
                 $ref: "#/components/schemas/TermsListResponse"
 
+  /user-terms/{termId}/verify:
+    post:
+      operationId: verifyTerm
+      tags: [terms]
+      summary: Mark a term as personally verified by the current user
+      parameters:
+        - name: termId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Term verified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserVerifyTermResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Term not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: unverifyTerm
+      tags: [terms]
+      summary: Remove a personal verification from a term
+      parameters:
+        - name: termId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Verification removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserVerifyTermResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Term not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /knowledge/import:
     post:
       operationId: importKnowledgeDoc
@@ -391,6 +451,12 @@ components:
         createdAt:
           type: string
           format: date-time
+        globallyVerified:
+          type: boolean
+          description: Whether this term has been verified in the global dataset
+        userVerified:
+          type: boolean
+          description: Whether the current authenticated user has personally verified this term
       required:
         - id
         - keyword
@@ -402,6 +468,19 @@ components:
         - verified
         - source
         - createdAt
+        - globallyVerified
+        - userVerified
+
+    UserVerifyTermResponse:
+      type: object
+      properties:
+        termId:
+          type: integer
+        userVerified:
+          type: boolean
+      required:
+        - termId
+        - userVerified
 
     PatchTermVerifiedRequest:
       type: object

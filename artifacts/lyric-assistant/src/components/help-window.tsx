@@ -195,40 +195,84 @@ function GuideContent({ activeSection }: { activeSection: string }) {
         </div>
 
         <div>
-          <h4 className="text-sm font-semibold text-foreground mb-2">Filter row 1 — Tier &amp; Element Type</h4>
+          <h4 className="text-sm font-semibold text-foreground mb-2">
+            Filter row 1 — Tier &amp; Element Type
+          </h4>
           <ul className="space-y-3 text-sm text-muted-foreground">
             <li>
               <span className="text-foreground font-medium">Tier</span> — Classifies how broadly a
               term applies in Suno:
               <ul className="mt-1.5 space-y-1 pl-4 list-disc">
-                <li><span className="text-blue-400 font-medium">T1 — Genre &amp; Style</span> — Top-level genre labels (e.g. &quot;lo-fi hip hop&quot;, &quot;synthwave&quot;)</li>
-                <li><span className="text-purple-400 font-medium">T2 — Mood &amp; Texture</span> — Emotional tone and sonic feel (e.g. &quot;melancholic&quot;, &quot;gritty&quot;)</li>
-                <li><span className="text-emerald-400 font-medium">T3 — Technical</span> — Production techniques, BPM ranges, instruments (e.g. &quot;reverb&quot;, &quot;808 bass&quot;)</li>
-                <li><span className="text-orange-400 font-medium">T4 — Other</span> — Miscellaneous or edge-case descriptors</li>
+                <li>
+                  <span className="text-blue-400 font-medium">T1 — Genre &amp; Style</span> —
+                  Top-level genre labels (e.g. &quot;lo-fi hip hop&quot;, &quot;synthwave&quot;)
+                </li>
+                <li>
+                  <span className="text-purple-400 font-medium">T2 — Mood &amp; Texture</span> —
+                  Emotional tone and sonic feel (e.g. &quot;melancholic&quot;, &quot;gritty&quot;)
+                </li>
+                <li>
+                  <span className="text-emerald-400 font-medium">T3 — Technical</span> — Production
+                  techniques, BPM ranges, instruments (e.g. &quot;reverb&quot;, &quot;808
+                  bass&quot;)
+                </li>
+                <li>
+                  <span className="text-orange-400 font-medium">T4 — Other</span> — Miscellaneous or
+                  edge-case descriptors
+                </li>
               </ul>
             </li>
             <li className="pt-1">
               <span className="text-foreground font-medium">Element Type</span> — The musical
               category the term belongs to:
               <ul className="mt-1.5 space-y-1 pl-4 list-disc">
-                <li><span className="text-foreground">Genre</span> — Musical genre labels</li>
-                <li><span className="text-foreground">Mood</span> — Emotional tone descriptors</li>
-                <li><span className="text-foreground">Style</span> — Production and sonic style</li>
-                <li><span className="text-foreground">Instrumentation</span> — Specific instruments or sounds</li>
-                <li><span className="text-foreground">Production</span> — Studio and mixing techniques</li>
-                <li><span className="text-foreground">Rhythm</span> — Beat patterns and tempo feel</li>
-                <li><span className="text-foreground">Vocal Elements</span> — Voice type, technique, or delivery</li>
-                <li><span className="text-foreground">Song Structure</span> — Arrangement and section-level descriptors</li>
-                <li><span className="text-foreground">Era</span> — Decade or time-period references</li>
-                <li><span className="text-foreground">Blended Music</span> — Cross-genre or fusion styles</li>
-                <li><span className="text-foreground">Lyrical Composition</span> — Lyric writing style and themes</li>
+                <li>
+                  <span className="text-foreground">Genre</span> — Musical genre labels
+                </li>
+                <li>
+                  <span className="text-foreground">Mood</span> — Emotional tone descriptors
+                </li>
+                <li>
+                  <span className="text-foreground">Style</span> — Production and sonic style
+                </li>
+                <li>
+                  <span className="text-foreground">Instrumentation</span> — Specific instruments or
+                  sounds
+                </li>
+                <li>
+                  <span className="text-foreground">Production</span> — Studio and mixing techniques
+                </li>
+                <li>
+                  <span className="text-foreground">Rhythm</span> — Beat patterns and tempo feel
+                </li>
+                <li>
+                  <span className="text-foreground">Vocal Elements</span> — Voice type, technique,
+                  or delivery
+                </li>
+                <li>
+                  <span className="text-foreground">Song Structure</span> — Arrangement and
+                  section-level descriptors
+                </li>
+                <li>
+                  <span className="text-foreground">Era</span> — Decade or time-period references
+                </li>
+                <li>
+                  <span className="text-foreground">Blended Music</span> — Cross-genre or fusion
+                  styles
+                </li>
+                <li>
+                  <span className="text-foreground">Lyrical Composition</span> — Lyric writing style
+                  and themes
+                </li>
               </ul>
             </li>
           </ul>
         </div>
 
         <div>
-          <h4 className="text-sm font-semibold text-foreground mb-2">Filter row 2 — Sub-Element, Source &amp; Verified</h4>
+          <h4 className="text-sm font-semibold text-foreground mb-2">
+            Filter row 2 — Sub-Element, Source &amp; Verified
+          </h4>
           <ul className="space-y-3 text-sm text-muted-foreground">
             <li>
               <span className="text-foreground font-medium">Sub-Element</span> — A more granular
@@ -241,16 +285,28 @@ function GuideContent({ activeSection }: { activeSection: string }) {
               <span className="text-foreground font-medium">Source</span> — Where the term
               originated:
               <ul className="mt-1.5 space-y-1 pl-4 list-disc">
-                <li><span className="text-sky-400 font-medium">Suno Verified</span> — 1,146 terms confirmed to work well in Suno prompts, quality-controlled by the Suno community</li>
-                <li><span className="text-foreground">User Contribution</span> — 4,239 community-submitted terms; broader coverage but less strictly tested</li>
+                <li>
+                  <span className="text-sky-400 font-medium">Suno Verified</span> — 1,146 terms
+                  confirmed to work well in Suno prompts, quality-controlled by the Suno community
+                </li>
+                <li>
+                  <span className="text-foreground">User Contribution</span> — 4,239
+                  community-submitted terms; broader coverage but less strictly tested
+                </li>
               </ul>
             </li>
             <li>
               <span className="text-foreground font-medium">Verified</span> — Whether the term has
               been individually reviewed for accuracy:
               <ul className="mt-1.5 space-y-1 pl-4 list-disc">
-                <li><span className="text-teal-400 font-medium">Verified</span> — 3,298 terms reviewed and confirmed accurate</li>
-                <li><span className="text-foreground">Unverified</span> — 2,088 terms not yet reviewed; still usable but may need testing</li>
+                <li>
+                  <span className="text-teal-400 font-medium">Verified</span> — 3,298 terms reviewed
+                  and confirmed accurate
+                </li>
+                <li>
+                  <span className="text-foreground">Unverified</span> — 2,088 terms not yet
+                  reviewed; still usable but may need testing
+                </li>
               </ul>
             </li>
           </ul>

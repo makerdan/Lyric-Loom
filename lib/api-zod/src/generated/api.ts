@@ -75,11 +75,41 @@ export const GetTermsResponse = zod.object({
       verified: zod.string().nullable(),
       source: zod.string().nullable(),
       createdAt: zod.coerce.date(),
+      globallyVerified: zod
+        .boolean()
+        .describe("Whether this term has been verified in the global dataset"),
+      userVerified: zod
+        .boolean()
+        .describe("Whether the current authenticated user has personally verified this term"),
     }),
   ),
   total: zod.number(),
   offset: zod.number(),
   limit: zod.number(),
+});
+
+/**
+ * @summary Mark a term as personally verified by the current user
+ */
+export const VerifyTermParams = zod.object({
+  termId: zod.coerce.number(),
+});
+
+export const VerifyTermResponse = zod.object({
+  termId: zod.number(),
+  userVerified: zod.boolean(),
+});
+
+/**
+ * @summary Remove a personal verification from a term
+ */
+export const UnverifyTermParams = zod.object({
+  termId: zod.coerce.number(),
+});
+
+export const UnverifyTermResponse = zod.object({
+  termId: zod.number(),
+  userVerified: zod.boolean(),
 });
 
 /**

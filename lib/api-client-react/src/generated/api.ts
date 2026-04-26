@@ -32,6 +32,7 @@ import type {
   TermsListResponse,
   UpdateSettingsRequest,
   UserSettings,
+  UserVerifyTermResponse,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -267,6 +268,159 @@ export function useGetTerms<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Mark a term as personally verified by the current user
+ */
+export const getVerifyTermUrl = (termId: number) => {
+  return `/api/user-terms/${termId}/verify`;
+};
+
+export const verifyTerm = async (
+  termId: number,
+  options?: RequestInit,
+): Promise<UserVerifyTermResponse> => {
+  return customFetch<UserVerifyTermResponse>(getVerifyTermUrl(termId), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getVerifyTermMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof verifyTerm>>,
+    TError,
+    { termId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof verifyTerm>>,
+  TError,
+  { termId: number },
+  TContext
+> => {
+  const mutationKey = ["verifyTerm"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof verifyTerm>>, { termId: number }> = (
+    props,
+  ) => {
+    const { termId } = props ?? {};
+
+    return verifyTerm(termId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VerifyTermMutationResult = NonNullable<Awaited<ReturnType<typeof verifyTerm>>>;
+
+export type VerifyTermMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Mark a term as personally verified by the current user
+ */
+export const useVerifyTerm = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof verifyTerm>>,
+    TError,
+    { termId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof verifyTerm>>,
+  TError,
+  { termId: number },
+  TContext
+> => {
+  return useMutation(getVerifyTermMutationOptions(options));
+};
+
+/**
+ * @summary Remove a personal verification from a term
+ */
+export const getUnverifyTermUrl = (termId: number) => {
+  return `/api/user-terms/${termId}/verify`;
+};
+
+export const unverifyTerm = async (
+  termId: number,
+  options?: RequestInit,
+): Promise<UserVerifyTermResponse> => {
+  return customFetch<UserVerifyTermResponse>(getUnverifyTermUrl(termId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getUnverifyTermMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof unverifyTerm>>,
+    TError,
+    { termId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof unverifyTerm>>,
+  TError,
+  { termId: number },
+  TContext
+> => {
+  const mutationKey = ["unverifyTerm"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof unverifyTerm>>,
+    { termId: number }
+  > = (props) => {
+    const { termId } = props ?? {};
+
+    return unverifyTerm(termId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UnverifyTermMutationResult = NonNullable<Awaited<ReturnType<typeof unverifyTerm>>>;
+
+export type UnverifyTermMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Remove a personal verification from a term
+ */
+export const useUnverifyTerm = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof unverifyTerm>>,
+    TError,
+    { termId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof unverifyTerm>>,
+  TError,
+  { termId: number },
+  TContext
+> => {
+  return useMutation(getUnverifyTermMutationOptions(options));
+};
 
 /**
  * @summary Upload a Suno knowledge document

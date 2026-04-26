@@ -7588,4 +7588,19 @@ export async function applyCustomMigrations(): Promise<void> {
       });
     }
   }
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS user_verified_terms (
+      id serial PRIMARY KEY,
+      user_id text NOT NULL,
+      term_id integer NOT NULL REFERENCES terms(id) ON DELETE CASCADE,
+      created_at timestamp with time zone DEFAULT now() NOT NULL,
+      CONSTRAINT user_verified_terms_user_term_unique UNIQUE (user_id, term_id)
+    )
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS user_verified_terms_user_id_idx
+    ON user_verified_terms (user_id)
+  `);
 }

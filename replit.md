@@ -54,13 +54,15 @@ The `/__clerk` path proxies Clerk requests through the API server via `clerkProx
 1. **Landing Page** (`/`) — Public page with Sign In/Sign Up CTAs for unauthenticated visitors
 2. **Studio Session** (`/studio`) — Users describe songs, AI generates complete Suno packages split into 4 editable/copyable output boxes: Song Title, Lyrics, Keyword Styles, Style Description
 3. **Knowledge Base** (`/knowledge`) — Upload and manage Suno knowledge documents (plain text/markdown) used as AI context (per-user)
-4. **Music Terms** (`/terms`) — Browse and full-text search 5,386 pre-seeded music keyword/style terms with Tier and Element Type filters. Read-only — no import or edit capability.
+4. **Music Terms** (`/terms`) — Browse and full-text search 5,386 pre-seeded music keyword/style terms with Tier and Element Type filters. Signed-in users can personally "verify" any unverified term using a toggle icon; verifications are per-user and private. Globally verified terms show a teal BadgeCheck icon.
 5. **Settings** (`/settings`) — User preferences: display name, email notifications, sign-out
 
 ## API Endpoints
 
 - `GET /api/healthz` — Health check (public)
-- `GET /api/terms?q=&tier=&elementType=&limit=&offset=` — Search/filter/list terms
+- `GET /api/terms?q=&tier=&elementType=&limit=&offset=` — Search/filter/list terms (annotates with `globallyVerified` and `userVerified` when authenticated; "Verified" filter includes user-verified terms)
+- `POST /api/user-terms/:termId/verify` — Mark a term as personally verified (auth required)
+- `DELETE /api/user-terms/:termId/verify` — Remove personal verification from a term (auth required)
 - `POST /api/knowledge/import` — Upload knowledge document (multipart, auth required)
 - `GET /api/knowledge` — List knowledge documents (auth required, scoped to user + system docs)
 - `DELETE /api/knowledge/:id` — Delete a knowledge document (auth required)
@@ -76,6 +78,7 @@ The `/__clerk` path proxies Clerk requests through the API server via `clerkProx
 - `conversations` — Chat conversations (id, **user_id** not null, title, created_at)
 - `messages` — Chat messages (id, **user_id** not null, conversation_id, role, content, created_at)
 - `user_settings` — Per-user preferences (id, **user_id** unique, display_name, email_notifications, created_at, updated_at)
+- `user_verified_terms` — Per-user term verifications (id, **user_id** not null, **term_id** FK → terms.id, created_at). Unique constraint on (user_id, term_id).
 
 ## Environment Variables
 
