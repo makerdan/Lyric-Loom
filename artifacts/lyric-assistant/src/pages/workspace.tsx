@@ -289,6 +289,7 @@ function SongCard({ song }: { song: SavedSong }) {
               size="icon"
               className="h-7 w-7 text-foreground hover:text-foreground shrink-0"
               aria-label="Edit song"
+              title="Edit song"
               onClick={() => {
                 setIsEditing(true);
                 setExpanded(true);
@@ -322,6 +323,7 @@ function SongCard({ song }: { song: SavedSong }) {
               size="icon"
               className="h-7 w-7 text-foreground hover:text-destructive shrink-0"
               aria-label="Delete song"
+              title="Delete song"
               disabled={deleteMutation.isPending}
             >
               {deleteMutation.isPending ? (
