@@ -59,10 +59,7 @@ function formatFolder(folder: typeof folders.$inferSelect) {
 }
 
 router.get("/folders", async (req, res) => {
-  const rows = await db
-    .select()
-    .from(folders)
-    .where(eq(folders.userId, req.userId));
+  const rows = await db.select().from(folders).where(eq(folders.userId, req.userId));
   res.json(rows.map(formatFolder));
 });
 
@@ -132,9 +129,7 @@ router.delete("/folders/:id", validateParams(IdParamsSchema), async (req, res) =
     .set({ isDeleted: true, deletedAt: now, originalFolderId: id })
     .where(and(eq(savedSongs.folderId, id), eq(savedSongs.userId, req.userId)));
 
-  await db
-    .delete(folders)
-    .where(and(eq(folders.id, id), eq(folders.userId, req.userId)));
+  await db.delete(folders).where(and(eq(folders.id, id), eq(folders.userId, req.userId)));
 
   res.status(204).send();
 });
@@ -183,8 +178,7 @@ router.get("/folders/:id/songs", validateParams(IdParamsSchema), async (req, res
       else if (sf.dateRange === "week") {
         start = new Date(now);
         start.setDate(start.getDate() - 7);
-      } else if (sf.dateRange === "month")
-        start = new Date(now.getFullYear(), now.getMonth(), 1);
+      } else if (sf.dateRange === "month") start = new Date(now.getFullYear(), now.getMonth(), 1);
       else start = new Date(now.getFullYear(), 0, 1);
       filtered = filtered.filter((s) => s.createdAt >= start);
     }
@@ -250,10 +244,7 @@ router.get("/folders/:id/export", validateParams(IdParamsSchema), async (req, re
 
   const allFolderMap = new Map<number, typeof folders.$inferSelect>();
   for (const fid of allFolderIds) {
-    const rows = await db
-      .select()
-      .from(folders)
-      .where(eq(folders.id, fid));
+    const rows = await db.select().from(folders).where(eq(folders.id, fid));
     if (rows[0]) allFolderMap.set(fid, rows[0]);
   }
 
@@ -317,10 +308,8 @@ function formatSong(song: typeof savedSongs.$inferSelect) {
 
 function songToMarkdown(song: typeof savedSongs.$inferSelect): string {
   const parts: string[] = [`# ${song.songTitle.split("\n")[0] || "Untitled"}`, ""];
-  if (song.keywordStyles)
-    parts.push("## Keyword Styles", "", "```", song.keywordStyles, "```", "");
-  if (song.styleDescription)
-    parts.push("## Style Description", "", song.styleDescription, "");
+  if (song.keywordStyles) parts.push("## Keyword Styles", "", "```", song.keywordStyles, "```", "");
+  if (song.styleDescription) parts.push("## Style Description", "", song.styleDescription, "");
   if (song.lyrics) parts.push("## Lyrics", "", song.lyrics, "");
   if (song.notes) parts.push("## Notes", "", song.notes, "");
   return parts.join("\n");

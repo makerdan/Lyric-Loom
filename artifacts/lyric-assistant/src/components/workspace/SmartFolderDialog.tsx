@@ -11,8 +11,16 @@ import {
 import { Loader2, Filter } from "lucide-react";
 
 const PALETTE = [
-  "#6366f1", "#8b5cf6", "#ec4899", "#ef4444", "#f97316",
-  "#eab308", "#22c55e", "#14b8a6", "#0ea5e9", "#64748b",
+  "#6366f1",
+  "#8b5cf6",
+  "#ec4899",
+  "#ef4444",
+  "#f97316",
+  "#eab308",
+  "#22c55e",
+  "#14b8a6",
+  "#0ea5e9",
+  "#64748b",
 ];
 
 export interface SmartFolderValues {
@@ -79,7 +87,9 @@ export function SmartFolderDialog({
           />
 
           <div>
-            <p className="text-xs font-mono uppercase tracking-wider text-foreground/70 mb-2">Color</p>
+            <p className="text-xs font-mono uppercase tracking-wider text-foreground/70 mb-2">
+              Color
+            </p>
             <div className="flex flex-wrap gap-2">
               {PALETTE.map((c) => (
                 <button
@@ -93,7 +103,9 @@ export function SmartFolderDialog({
           </div>
 
           <div>
-            <p className="text-xs font-mono uppercase tracking-wider text-foreground/70 mb-1">Keyword filter</p>
+            <p className="text-xs font-mono uppercase tracking-wider text-foreground/70 mb-1">
+              Keyword filter
+            </p>
             <Input
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
@@ -103,24 +115,38 @@ export function SmartFolderDialog({
           </div>
 
           <div>
-            <p className="text-xs font-mono uppercase tracking-wider text-foreground/70 mb-2">Date range</p>
+            <p className="text-xs font-mono uppercase tracking-wider text-foreground/70 mb-2">
+              Date range
+            </p>
             <div className="flex flex-wrap gap-1.5">
               {(["all", "today", "week", "month", "year"] as const).map((r) => (
                 <button
                   key={r}
                   onClick={() => setDateRange(r)}
                   className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
-                    dateRange === r ? "bg-primary/10 border-primary/30 text-primary" : "border-border text-foreground/60"
+                    dateRange === r
+                      ? "bg-primary/10 border-primary/30 text-primary"
+                      : "border-border text-foreground/60"
                   }`}
                 >
-                  {r === "all" ? "All time" : r === "today" ? "Today" : r === "week" ? "This week" : r === "month" ? "This month" : "This year"}
+                  {r === "all"
+                    ? "All time"
+                    : r === "today"
+                      ? "Today"
+                      : r === "week"
+                        ? "This week"
+                        : r === "month"
+                          ? "This month"
+                          : "This year"}
                 </button>
               ))}
             </div>
           </div>
 
           <div>
-            <p className="text-xs font-mono uppercase tracking-wider text-foreground/70 mb-2">Has content</p>
+            <p className="text-xs font-mono uppercase tracking-wider text-foreground/70 mb-2">
+              Has content
+            </p>
             <div className="flex flex-wrap gap-1.5">
               {[
                 { id: "hasLyrics", label: "Lyrics", val: hasLyrics, set: setHasLyrics },
@@ -132,7 +158,9 @@ export function SmartFolderDialog({
                   key={id}
                   onClick={() => set(!val)}
                   className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
-                    val ? "bg-primary/10 border-primary/30 text-primary" : "border-border text-foreground/60"
+                    val
+                      ? "bg-primary/10 border-primary/30 text-primary"
+                      : "border-border text-foreground/60"
                   }`}
                 >
                   {label}
@@ -142,7 +170,12 @@ export function SmartFolderDialog({
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={isSaving}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            disabled={isSaving}
+          >
             Cancel
           </Button>
           <Button size="sm" onClick={handleSave} disabled={isSaving || !name.trim()}>

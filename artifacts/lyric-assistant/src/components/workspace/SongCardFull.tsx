@@ -331,7 +331,13 @@ export function SongCardFull({
 
   const contextMenuItems: ContextMenuEntry[] = [
     { label: "Open in Studio", onClick: handleOpenInStudio },
-    { label: "Edit", onClick: () => { setIsEditing(true); setExpanded(true); } },
+    {
+      label: "Edit",
+      onClick: () => {
+        setIsEditing(true);
+        setExpanded(true);
+      },
+    },
     { label: song.isStarred ? "Remove from Favorites" : "Add to Favorites", onClick: handleStar },
     { label: "Duplicate", onClick: handleDuplicate },
     { label: "Move to Folder…", onClick: () => onMoveRequest(song) },
@@ -359,7 +365,14 @@ export function SongCardFull({
           <input
             type="checkbox"
             checked={isSelected}
-            onChange={(e) => onToggleSelect(song, e.nativeEvent instanceof MouseEvent ? (e.nativeEvent as MouseEvent).shiftKey : false)}
+            onChange={(e) =>
+              onToggleSelect(
+                song,
+                e.nativeEvent instanceof MouseEvent
+                  ? (e.nativeEvent as MouseEvent).shiftKey
+                  : false,
+              )
+            }
             className="w-4 h-4 rounded border-border accent-primary cursor-pointer shrink-0"
             onClick={(e) => e.stopPropagation()}
             aria-label={`Select ${previewTitle}`}
@@ -369,7 +382,10 @@ export function SongCardFull({
         <button
           onClick={() => {
             if (isEditing) return;
-            if (selectMode) { onToggleSelect(song); return; }
+            if (selectMode) {
+              onToggleSelect(song);
+              return;
+            }
             setExpanded((v) => !v);
           }}
           className="flex items-center gap-2 flex-1 min-w-0 text-left"
@@ -392,7 +408,9 @@ export function SongCardFull({
               variant="ghost"
               size="icon"
               className={`h-7 w-7 shrink-0 transition-colors ${
-                song.isStarred ? "text-yellow-500 hover:text-yellow-400" : "text-foreground/40 hover:text-yellow-500"
+                song.isStarred
+                  ? "text-yellow-500 hover:text-yellow-400"
+                  : "text-foreground/40 hover:text-yellow-500"
               }`}
               aria-label={song.isStarred ? "Remove from favorites" : "Add to favorites"}
               title={song.isStarred ? "Remove from favorites" : "Add to favorites"}

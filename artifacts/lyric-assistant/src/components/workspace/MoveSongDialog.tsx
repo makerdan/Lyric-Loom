@@ -102,7 +102,12 @@ export function MoveSongDialog({
           ))}
         </div>
         <DialogFooter>
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={isSaving}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            disabled={isSaving}
+          >
             Cancel
           </Button>
           <Button size="sm" onClick={() => onMove(selected)} disabled={isSaving}>

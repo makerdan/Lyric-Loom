@@ -72,10 +72,18 @@ const MODEL_GROUPS = [
     label: "OpenAI — GPT-4o",
     models: ["gpt-4o", "gpt-4o-mini"],
   },
+  {
+    label: "Moonshot",
+    models: ["kimi-k2"],
+  },
 ] as const;
 
 type OpenAIModel = (typeof MODEL_GROUPS)[number]["models"][number];
 const OPENAI_MODELS = MODEL_GROUPS.flatMap((g) => g.models) as unknown as OpenAIModel[];
+
+const MODEL_LABELS: Partial<Record<OpenAIModel, string>> = {
+  "kimi-k2": "Kimi-K2.5",
+};
 
 const DEFAULT_MODEL = "o4-mini";
 
@@ -944,7 +952,7 @@ export function ChatPage() {
                   </SelectLabel>
                   {group.models.map((m) => (
                     <SelectItem key={m} value={m} className="text-xs font-mono">
-                      {m}
+                      {MODEL_LABELS[m as OpenAIModel] ?? m}
                     </SelectItem>
                   ))}
                 </SelectGroup>

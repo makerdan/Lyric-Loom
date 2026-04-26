@@ -84,7 +84,9 @@ export function ContextMenu({
                 : "text-foreground hover:bg-accent"
             }`}
           >
-            {entry.icon && <span className="w-4 h-4 flex items-center justify-center">{entry.icon}</span>}
+            {entry.icon && (
+              <span className="w-4 h-4 flex items-center justify-center">{entry.icon}</span>
+            )}
             {entry.label}
           </button>
         );

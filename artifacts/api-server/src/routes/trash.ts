@@ -33,7 +33,13 @@ router.post("/trash/:type/:id/restore", validateParams(TypeIdParamsSchema), asyn
     const existing = await db
       .select()
       .from(savedSongs)
-      .where(and(eq(savedSongs.id, id), eq(savedSongs.userId, req.userId), eq(savedSongs.isDeleted, true)))
+      .where(
+        and(
+          eq(savedSongs.id, id),
+          eq(savedSongs.userId, req.userId),
+          eq(savedSongs.isDeleted, true),
+        ),
+      )
       .limit(1);
     if (existing.length === 0) {
       res.status(404).json({ error: "Song not found in trash" });
@@ -42,7 +48,12 @@ router.post("/trash/:type/:id/restore", validateParams(TypeIdParamsSchema), asyn
     const song = existing[0]!;
     const result = await db
       .update(savedSongs)
-      .set({ isDeleted: false, deletedAt: null, folderId: song.originalFolderId, originalFolderId: null })
+      .set({
+        isDeleted: false,
+        deletedAt: null,
+        folderId: song.originalFolderId,
+        originalFolderId: null,
+      })
       .where(and(eq(savedSongs.id, id), eq(savedSongs.userId, req.userId)))
       .returning();
     res.json(formatSong(result[0]!));

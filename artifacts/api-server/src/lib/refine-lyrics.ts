@@ -1,4 +1,4 @@
-import { openai } from "@workspace/integrations-openai-ai-server";
+import { openai, type OpenAI } from "@workspace/integrations-openai-ai-server";
 import { AI_MODEL } from "./config";
 
 export const CLICHE_LIST: string[] = [
@@ -96,7 +96,15 @@ export const CLICHE_LIST: string[] = [
 
 const CLICHE_LIST_TEXT = CLICHE_LIST.join("\n- ");
 
-export async function refineLyrics(lyrics: string, songContext: string): Promise<string> {
+export async function refineLyrics(
+  lyrics: string,
+  songContext: string,
+  client?: OpenAI,
+  modelOverride?: string,
+): Promise<string> {
+  const aiClient = client ?? openai;
+  const model = modelOverride ?? AI_MODEL;
+
   const systemPrompt = `You are a professional lyric editor. Your only job is to remove clichéd words and phrases from song lyrics and replace them with fresh, original alternatives that feel like they were written by a skilled human songwriter.
 
 SONG CONTEXT:
@@ -117,10 +125,10 @@ RULES:
 5. Only rewrite text that is actual sung lyric content.
 6. Return ONLY the final lyrics — no commentary, no explanations, no headers. Plain text only.`;
 
-  const completion = await openai.chat.completions.create({
-    model: AI_MODEL,
+  const completion = await aiClient.chat.completions.create({
+    model,
     messages: [
-      { role: "developer", content: systemPrompt },
+      { role: "system", content: systemPrompt },
       {
         role: "user",
         content: `Here are the lyrics to refine:\n\n${lyrics}`,

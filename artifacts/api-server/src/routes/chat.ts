@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { knowledgeDocs, terms, userSettings } from "@workspace/db";
-import { openai } from "@workspace/integrations-openai-ai-server";
+import { openai, createMoonshotClient } from "@workspace/integrations-openai-ai-server";
+import { KIMI_MODELS } from "@workspace/shared-config";
 import { SendChatMessageBody } from "@workspace/api-zod";
 import { sql, eq, or, and } from "drizzle-orm";
 import { validateBody } from "../middleware/validate";
@@ -181,40 +182,48 @@ Field rules:
 
 Always return valid JSON. Include ALL five fields. Do not include any text outside the JSON.`;
 
+  const selectedModel = model ?? AI_MODEL;
+  const isKimi = KIMI_MODELS.has(selectedModel);
+  const aiClient = isKimi ? createMoonshotClient() : openai;
+
   let raw: string;
   try {
-    const completion = await openai.chat.completions.create({
-      model: model ?? AI_MODEL,
-      response_format: {
-        type: "json_schema",
-        json_schema: {
-          name: "song_response",
-          strict: true,
-          schema: {
-            type: "object",
-            properties: {
-              songTitle: { type: "string" },
-              lyrics: { type: "string" },
-              keywordStyles: { type: "string" },
-              styleDescription: { type: "string" },
-              alternativeTitles: {
-                type: "array",
-                items: { type: "string" },
+    const completion = await aiClient.chat.completions.create({
+      model: selectedModel,
+      ...(isKimi
+        ? { response_format: { type: "json_object" } }
+        : {
+            response_format: {
+              type: "json_schema",
+              json_schema: {
+                name: "song_response",
+                strict: true,
+                schema: {
+                  type: "object",
+                  properties: {
+                    songTitle: { type: "string" },
+                    lyrics: { type: "string" },
+                    keywordStyles: { type: "string" },
+                    styleDescription: { type: "string" },
+                    alternativeTitles: {
+                      type: "array",
+                      items: { type: "string" },
+                    },
+                  },
+                  required: [
+                    "songTitle",
+                    "lyrics",
+                    "keywordStyles",
+                    "styleDescription",
+                    "alternativeTitles",
+                  ],
+                  additionalProperties: false,
+                },
               },
             },
-            required: [
-              "songTitle",
-              "lyrics",
-              "keywordStyles",
-              "styleDescription",
-              "alternativeTitles",
-            ],
-            additionalProperties: false,
-          },
-        },
-      },
+          }),
       messages: [
-        { role: "developer", content: systemPrompt },
+        { role: isKimi ? "system" : "developer", content: systemPrompt },
         ...history.map((m) => ({
           role: m.role,
           content: m.content,
@@ -244,7 +253,7 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
         .join("\n");
 
       try {
-        output.lyrics = await refineLyrics(output.lyrics, songContext);
+        output.lyrics = await refineLyrics(output.lyrics, songContext, aiClient, selectedModel);
       } catch (refineErr) {
         logger.warn({ err: refineErr }, "refineLyrics failed — using original lyrics");
       }

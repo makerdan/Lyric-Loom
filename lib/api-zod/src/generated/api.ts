@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import * as zod from "zod";
+import { ALLOWED_MODELS } from "@workspace/shared-config";
+
+export const ALLOWED_CHAT_MODELS = ALLOWED_MODELS;
 
 /**
  * Returns server health status
@@ -187,10 +190,10 @@ export const SendChatMessageBody = zod.object({
     }),
   ),
   model: zod
-    .string()
+    .enum(ALLOWED_MODELS)
     .optional()
     .describe(
-      "Optional OpenAI model ID to use for this request. Falls back to the server default when omitted.",
+      "Optional model ID to use for this request. Falls back to the server default when omitted.",
     ),
 });
 

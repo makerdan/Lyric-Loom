@@ -23,7 +23,22 @@ const PALETTE = [
   "#64748b",
 ];
 
-const ICON_OPTIONS = ["📁", "🎵", "🎸", "🥁", "🎹", "🎤", "🎧", "🎼", "⭐", "💡", "🔥", "✨", "🌙", "🌊"];
+const ICON_OPTIONS = [
+  "📁",
+  "🎵",
+  "🎸",
+  "🥁",
+  "🎹",
+  "🎤",
+  "🎧",
+  "🎼",
+  "⭐",
+  "💡",
+  "🔥",
+  "✨",
+  "🌙",
+  "🌊",
+];
 
 export type FolderDialogMode = "create" | "edit";
 
@@ -85,7 +100,9 @@ export function FolderDialog({
           </div>
 
           <div>
-            <p className="text-xs font-mono uppercase tracking-wider text-foreground/70 mb-2">Color</p>
+            <p className="text-xs font-mono uppercase tracking-wider text-foreground/70 mb-2">
+              Color
+            </p>
             <div className="flex flex-wrap gap-2">
               {PALETTE.map((c) => (
                 <button
@@ -102,7 +119,9 @@ export function FolderDialog({
           </div>
 
           <div>
-            <p className="text-xs font-mono uppercase tracking-wider text-foreground/70 mb-2">Icon</p>
+            <p className="text-xs font-mono uppercase tracking-wider text-foreground/70 mb-2">
+              Icon
+            </p>
             <div className="flex flex-wrap gap-1.5 mb-2">
               {ICON_OPTIONS.map((ic) => (
                 <button
@@ -130,7 +149,9 @@ export function FolderDialog({
           </div>
 
           <div>
-            <p className="text-xs font-mono uppercase tracking-wider text-foreground/70 mb-2">Default Sort</p>
+            <p className="text-xs font-mono uppercase tracking-wider text-foreground/70 mb-2">
+              Default Sort
+            </p>
             <div className="flex gap-2 flex-wrap">
               {(
                 [
@@ -157,7 +178,12 @@ export function FolderDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={isSaving}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            disabled={isSaving}
+          >
             Cancel
           </Button>
           <Button size="sm" onClick={handleSave} disabled={isSaving || !name.trim()}>
