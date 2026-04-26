@@ -57,6 +57,7 @@ export function LandingPage() {
         </div>
 
         <div className="mt-24 max-w-4xl mx-auto w-full">
+          <h2 className="text-2xl font-bold tracking-tight text-center mb-10">Features</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {[
               {

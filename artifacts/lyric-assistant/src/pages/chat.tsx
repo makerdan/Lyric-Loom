@@ -85,7 +85,7 @@ function OutputBox({
             size="icon"
             className="h-6 w-6 text-muted-foreground hover:text-foreground"
             onClick={onClear}
-            title="Clear"
+            aria-label="Clear"
             data-testid={`btn-clear-${testId}`}
           >
             <X className="h-3.5 w-3.5" />
@@ -95,7 +95,7 @@ function OutputBox({
             size="icon"
             className="h-6 w-6 text-muted-foreground hover:text-foreground"
             onClick={handleCopy}
-            title="Copy"
+            aria-label="Copy"
             data-testid={`btn-copy-${testId}`}
           >
             {copied ? (
@@ -331,7 +331,7 @@ export function ChatPage() {
           {/* Chat history */}
           <div className="py-6 space-y-6">
             {interactions.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-[30vh] text-center space-y-4 animate-in fade-in zoom-in duration-500">
+              <div className="flex flex-col items-center justify-center h-[30vh] text-center space-y-4 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in duration-500">
                 <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
                   <Music className="w-8 h-8 text-primary" />
                 </div>
@@ -345,7 +345,7 @@ export function ChatPage() {
               interactions.map((interaction) => (
                 <div
                   key={interaction.id}
-                  className="space-y-3 animate-in slide-in-from-bottom-4 fade-in duration-300"
+                  className="space-y-3 motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:fade-in duration-300"
                 >
                   <div className="flex justify-end">
                     <div className="bg-primary text-primary-foreground px-5 py-3 rounded-2xl rounded-tr-sm max-w-[80%] text-sm leading-relaxed shadow-lg shadow-primary/20">
@@ -395,6 +395,7 @@ export function ChatPage() {
                 size="icon"
                 disabled={!input.trim() || sendMessageMutation.isPending}
                 className="absolute right-2 top-2 h-10 w-10 rounded-lg shadow-md"
+                aria-label="Send message"
                 data-testid="button-send"
               >
                 {sendMessageMutation.isPending ? (
@@ -430,7 +431,7 @@ export function ChatPage() {
                       <button
                         key={i}
                         onClick={() => setOutput("songTitle", title)}
-                        className="px-2.5 py-1 rounded-md text-xs border border-white/20 bg-background/50 hover:bg-primary/10 hover:border-primary/40 hover:text-primary transition-colors text-left"
+                        className="px-2.5 py-1 rounded-md text-xs border border-white/20 bg-background/50 hover:bg-primary/10 hover:border-primary/40 hover:text-primary transition-colors text-left focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
                       >
                         {title}
                       </button>
