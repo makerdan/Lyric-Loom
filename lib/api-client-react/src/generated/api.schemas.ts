@@ -25,7 +25,23 @@ export interface Term {
   elementType: string | null;
   /** @nullable */
   subElement: string | null;
+  /** @nullable */
+  verified: string | null;
+  /** @nullable */
+  source: string | null;
   createdAt: string;
+}
+
+export type PatchTermVerifiedRequestVerified =
+  (typeof PatchTermVerifiedRequestVerified)[keyof typeof PatchTermVerifiedRequestVerified];
+
+export const PatchTermVerifiedRequestVerified = {
+  Yes: "Yes",
+  No: "No",
+} as const;
+
+export interface PatchTermVerifiedRequest {
+  verified: PatchTermVerifiedRequestVerified;
 }
 
 export interface TermsListResponse {
@@ -100,6 +116,7 @@ export interface UserSettings {
   /** @nullable */
   displayName: string | null;
   emailNotifications: boolean;
+  isAdmin: boolean;
   updatedAt: string;
 }
 

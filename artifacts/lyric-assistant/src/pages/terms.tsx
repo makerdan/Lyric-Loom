@@ -1,6 +1,13 @@
 import React, { useState } from "react";
-import { useGetTerms, getGetTermsQueryKey } from "@workspace/api-client-react";
-import { Search, BookOpen, Loader2, AlertCircle, Filter } from "lucide-react";
+import {
+  useGetTerms,
+  getGetTermsQueryKey,
+  useGetSettings,
+  usePatchTermVerified,
+} from "@workspace/api-client-react";
+import type { TermsListResponse } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Search, BookOpen, Loader2, AlertCircle, Filter, ShieldCheck, ShieldOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -78,6 +85,11 @@ export function TermsPage() {
   const [verifiedFilter, setVerifiedFilter] = useState<string>("all");
   const debouncedSearch = useDebounce(search, 300);
 
+  const queryClient = useQueryClient();
+  const { data: settingsData } = useGetSettings();
+  const isAdmin = settingsData?.isAdmin ?? false;
+  const patchVerified = usePatchTermVerified();
+
   const queryParams = {
     q: debouncedSearch || undefined,
     tier: tierFilter !== "all" ? Number(tierFilter) : undefined,
@@ -88,13 +100,46 @@ export function TermsPage() {
     limit: 50,
   };
 
+  const queryKey = getGetTermsQueryKey(queryParams);
+
   const {
     data: termsData,
     isLoading,
     isError,
   } = useGetTerms(queryParams, {
-    query: { enabled: true, queryKey: getGetTermsQueryKey(queryParams) },
+    query: { enabled: true, queryKey },
   });
+
+  const handleToggleVerified = (termId: number, currentVerified: string | null) => {
+    const newVerified = currentVerified === "Yes" ? "No" : "Yes";
+
+    queryClient.setQueryData<TermsListResponse>(queryKey, (prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        terms: prev.terms.map((t) =>
+          t.id === termId ? { ...t, verified: newVerified } : t,
+        ),
+      };
+    });
+
+    patchVerified.mutate(
+      { id: termId, data: { verified: newVerified as "Yes" | "No" } },
+      {
+        onError: () => {
+          queryClient.setQueryData<TermsListResponse>(queryKey, (prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              terms: prev.terms.map((t) =>
+                t.id === termId ? { ...t, verified: currentVerified } : t,
+              ),
+            };
+          });
+        },
+      },
+    );
+  };
 
   const hasFilters =
     tierFilter !== "all" ||
@@ -317,14 +362,33 @@ export function TermsPage() {
                       <CardTitle className="text-base font-bold text-primary group-hover:text-primary-foreground transition-colors leading-tight">
                         {term.keyword}
                       </CardTitle>
-                      {term.tier != null && (
-                        <Badge
-                          variant="outline"
-                          className={`shrink-0 font-mono text-[10px] uppercase tracking-wider ${TIER_COLORS[term.tier] ?? ""}`}
-                        >
-                          T{term.tier}
-                        </Badge>
-                      )}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {isAdmin && (
+                          <button
+                            onClick={() => handleToggleVerified(term.id, term.verified)}
+                            title={term.verified === "Yes" ? "Mark as Unverified" : "Mark as Verified"}
+                            className={`w-6 h-6 flex items-center justify-center rounded transition-colors ${
+                              term.verified === "Yes"
+                                ? "text-teal-400 hover:text-teal-300 hover:bg-teal-500/10"
+                                : "text-muted-foreground hover:text-teal-400 hover:bg-teal-500/10"
+                            }`}
+                          >
+                            {term.verified === "Yes" ? (
+                              <ShieldCheck className="w-4 h-4" />
+                            ) : (
+                              <ShieldOff className="w-4 h-4" />
+                            )}
+                          </button>
+                        )}
+                        {term.tier != null && (
+                          <Badge
+                            variant="outline"
+                            className={`font-mono text-[10px] uppercase tracking-wider ${TIER_COLORS[term.tier] ?? ""}`}
+                          >
+                            T{term.tier}
+                          </Badge>
+                        )}
+                      </div>
                     </div>
                     {(term.elementType || term.subElement) && (
                       <div className="flex flex-wrap gap-1 pt-1">

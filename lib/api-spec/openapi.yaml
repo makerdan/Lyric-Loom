@@ -34,6 +34,55 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
 
+  /terms/{id}/verified:
+    patch:
+      operationId: patchTermVerified
+      tags: [terms]
+      summary: Set verified status of a term (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchTermVerifiedRequest"
+      responses:
+        "200":
+          description: Updated term
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Term"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /terms:
     get:
       operationId: getTerms
@@ -335,6 +384,10 @@ components:
           type: ["string", "null"]
         subElement:
           type: ["string", "null"]
+        verified:
+          type: ["string", "null"]
+        source:
+          type: ["string", "null"]
         createdAt:
           type: string
           format: date-time
@@ -346,7 +399,18 @@ components:
         - tier
         - elementType
         - subElement
+        - verified
+        - source
         - createdAt
+
+    PatchTermVerifiedRequest:
+      type: object
+      properties:
+        verified:
+          type: string
+          enum: ["Yes", "No"]
+      required:
+        - verified
 
     TermsListResponse:
       type: object
@@ -490,6 +554,8 @@ components:
           type: ["string", "null"]
         emailNotifications:
           type: boolean
+        isAdmin:
+          type: boolean
         updatedAt:
           type: string
           format: date-time
@@ -497,6 +563,7 @@ components:
         - userId
         - displayName
         - emailNotifications
+        - isAdmin
         - updatedAt
 
     UpdateSettingsRequest:

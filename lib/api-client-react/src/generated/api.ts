@@ -27,6 +27,8 @@ import type {
   ImportKnowledgeDocBody,
   KnowledgeDoc,
   KnowledgeDocToggleResponse,
+  PatchTermVerifiedRequest,
+  Term,
   TermsListResponse,
   UpdateSettingsRequest,
   UserSettings,
@@ -101,6 +103,91 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Set verified status of a term (admin only)
+ */
+export const getPatchTermVerifiedUrl = (id: number) => {
+  return `/api/terms/${id}/verified`;
+};
+
+export const patchTermVerified = async (
+  id: number,
+  patchTermVerifiedRequest: PatchTermVerifiedRequest,
+  options?: RequestInit,
+): Promise<Term> => {
+  return customFetch<Term>(getPatchTermVerifiedUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(patchTermVerifiedRequest),
+  });
+};
+
+export const getPatchTermVerifiedMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof patchTermVerified>>,
+    TError,
+    { id: number; data: BodyType<PatchTermVerifiedRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof patchTermVerified>>,
+  TError,
+  { id: number; data: BodyType<PatchTermVerifiedRequest> },
+  TContext
+> => {
+  const mutationKey = ["patchTermVerified"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof patchTermVerified>>,
+    { id: number; data: BodyType<PatchTermVerifiedRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return patchTermVerified(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PatchTermVerifiedMutationResult = NonNullable<
+  Awaited<ReturnType<typeof patchTermVerified>>
+>;
+export type PatchTermVerifiedMutationBody = BodyType<PatchTermVerifiedRequest>;
+export type PatchTermVerifiedMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Set verified status of a term (admin only)
+ */
+export const usePatchTermVerified = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof patchTermVerified>>,
+    TError,
+    { id: number; data: BodyType<PatchTermVerifiedRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof patchTermVerified>>,
+  TError,
+  { id: number; data: BodyType<PatchTermVerifiedRequest> },
+  TContext
+> => {
+  return useMutation(getPatchTermVerifiedMutationOptions(options));
+};
 
 /**
  * @summary List and search music terms

@@ -4,6 +4,7 @@ import { db } from "@workspace/db";
 import { userSettings } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requireAuth } from "../middleware/requireAuth";
+import { isAdminUser } from "../middleware/requireAdmin";
 import { validateBody } from "../middleware/validate";
 
 const UpdateSettingsBodySchema = z.object({
@@ -26,6 +27,7 @@ router.get("/settings", async (req, res) => {
     userId: settings!.userId,
     displayName: settings!.displayName,
     emailNotifications: settings!.emailNotifications,
+    isAdmin: isAdminUser(settings!.userId),
     updatedAt: settings!.updatedAt.toISOString(),
   });
 });
@@ -67,6 +69,7 @@ router.patch("/settings", validateBody(UpdateSettingsBodySchema), async (req, re
     userId: settings!.userId,
     displayName: settings!.displayName,
     emailNotifications: settings!.emailNotifications,
+    isAdmin: isAdminUser(settings!.userId),
     updatedAt: settings!.updatedAt.toISOString(),
   });
 });

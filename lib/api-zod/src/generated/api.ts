@@ -16,6 +16,30 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
+ * @summary Set verified status of a term (admin only)
+ */
+export const PatchTermVerifiedParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const PatchTermVerifiedBody = zod.object({
+  verified: zod.enum(["Yes", "No"]),
+});
+
+export const PatchTermVerifiedResponse = zod.object({
+  id: zod.number(),
+  keyword: zod.string(),
+  definition: zod.string(),
+  category: zod.string().nullable(),
+  tier: zod.number().nullable(),
+  elementType: zod.string().nullable(),
+  subElement: zod.string().nullable(),
+  verified: zod.string().nullable(),
+  source: zod.string().nullable(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
  * @summary List and search music terms
  */
 export const getTermsQueryLimitDefault = 50;
@@ -48,6 +72,8 @@ export const GetTermsResponse = zod.object({
       tier: zod.number().nullable(),
       elementType: zod.string().nullable(),
       subElement: zod.string().nullable(),
+      verified: zod.string().nullable(),
+      source: zod.string().nullable(),
       createdAt: zod.coerce.date(),
     }),
   ),
@@ -141,6 +167,7 @@ export const GetSettingsResponse = zod.object({
   userId: zod.string(),
   displayName: zod.string().nullable(),
   emailNotifications: zod.boolean(),
+  isAdmin: zod.boolean(),
   updatedAt: zod.coerce.date(),
 });
 
@@ -156,5 +183,6 @@ export const UpdateSettingsResponse = zod.object({
   userId: zod.string(),
   displayName: zod.string().nullable(),
   emailNotifications: zod.boolean(),
+  isAdmin: zod.boolean(),
   updatedAt: zod.coerce.date(),
 });
