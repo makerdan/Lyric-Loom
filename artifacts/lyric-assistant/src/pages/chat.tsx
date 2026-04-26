@@ -537,6 +537,7 @@ export function ChatPage() {
           onSuccess: () => {
             toast({ title: "Song updated in Workspace" });
             queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
+            localStorage.removeItem(AUTO_SAVE_KEY);
           },
           onError: (err) => {
             toast({
@@ -554,6 +555,7 @@ export function ChatPage() {
           onSuccess: () => {
             toast({ title: "Song saved to My Songs" });
             queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
+            localStorage.removeItem(AUTO_SAVE_KEY);
           },
           onError: (err) => {
             toast({
