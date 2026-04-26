@@ -547,7 +547,7 @@ export function WorkspacePage() {
   const hasSongs = songs && songs.length > 0;
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto p-8 bg-background">
+    <div className="flex flex-col h-full overflow-y-auto p-8 pb-[50vh] bg-background">
       <div className="max-w-3xl mx-auto w-full space-y-6">
         <div className="flex items-center gap-3">
           <FolderOpen className="w-6 h-6 text-primary" />
