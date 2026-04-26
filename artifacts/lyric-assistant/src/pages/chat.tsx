@@ -203,6 +203,7 @@ function OutputBox({
   disabled,
   maxChars,
   textareaRef,
+  onOverLimitCopy,
 }: {
   label: string;
   value: string;
@@ -220,6 +221,7 @@ function OutputBox({
   disabled?: boolean;
   maxChars?: number;
   textareaRef?: React.RefObject<HTMLTextAreaElement>;
+  onOverLimitCopy?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const { toast } = useToast();
@@ -230,10 +232,14 @@ function OutputBox({
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
     if (maxChars !== undefined && value.length > maxChars) {
-      toast({
-        title: `Copied — Suno will truncate at ${maxChars.toLocaleString()} characters`,
-        variant: "destructive",
-      });
+      if (onOverLimitCopy) {
+        onOverLimitCopy();
+      } else {
+        toast({
+          title: `Copied — Suno will truncate at ${maxChars.toLocaleString()} characters`,
+          variant: "destructive",
+        });
+      }
     }
   };
 
@@ -323,7 +329,7 @@ function OutputBox({
         <div
           className={`text-xs font-mono mt-1 text-right ${value.length > maxChars ? "text-red-500" : "text-muted-foreground/50"}`}
         >
-          {value.length} / {maxChars}
+          {value.length.toLocaleString()} / {maxChars.toLocaleString()} chars
         </div>
       )}
     </div>
@@ -735,6 +741,7 @@ export function ChatPage() {
   const keywordsTextareaRef = useRef<HTMLTextAreaElement>(null);
   const styleDescTextareaRef = useRef<HTMLTextAreaElement>(null);
   const lyricsTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const warnedSongsRef = useRef<Set<string>>(new Set());
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -882,6 +889,21 @@ export function ChatPage() {
     setOutputs((prev) => ({ ...prev, [field]: "" }));
   };
 
+  const LYRICS_CHAR_LIMIT = 5000;
+
+  const showLyricsLimitWarning = useCallback(() => {
+    const key = loadedSongId != null ? `song-${loadedSongId}` : "unsaved";
+    if (!warnedSongsRef.current.has(key)) {
+      warnedSongsRef.current.add(key);
+      toast({
+        title: "Heads up — Suno caps lyrics at 5,000 characters",
+        description:
+          "Your lyrics exceed the limit. They may be truncated or rejected when pasted into Suno.",
+        variant: "destructive",
+      });
+    }
+  }, [loadedSongId, toast]);
+
   const handleCopySong = () => {
     const allEmpty =
       !outputs.songTitle &&
@@ -919,6 +941,9 @@ export function ChatPage() {
     toast({ title: `Copied: ${labels.join(" · ")}` });
     setCopiedFeedback(true);
     setTimeout(() => setCopiedFeedback(false), 2000);
+    if (outputs.lyrics.length > LYRICS_CHAR_LIMIT) {
+      showLyricsLimitWarning();
+    }
   };
 
   const handleSaveSong = () => {
@@ -1227,6 +1252,8 @@ export function ChatPage() {
                   textareaClassName="pb-[25vh]"
                   disabled={sendMessageMutation.isPending}
                   textareaRef={lyricsTextareaRef}
+                  maxChars={LYRICS_CHAR_LIMIT}
+                  onOverLimitCopy={showLyricsLimitWarning}
                 />
               </div>
 
