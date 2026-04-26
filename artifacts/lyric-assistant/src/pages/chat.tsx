@@ -992,8 +992,9 @@ export function ChatPage() {
               ? response.styleDescription
               : prev.styleDescription,
           }));
-          setDebugTerms(response.debugTerms ?? []);
-          setDebugPanelOpen(false);
+          const incoming = response.debugTerms ?? [];
+          setDebugTerms(incoming);
+          setDebugPanelOpen(incoming.length > 0);
           if (!hasScrolledRef.current) {
             hasScrolledRef.current = true;
             setTimeout(() => {
