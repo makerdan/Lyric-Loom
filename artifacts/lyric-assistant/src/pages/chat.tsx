@@ -20,7 +20,9 @@ import {
   Save,
   BookmarkPlus,
   Plus,
+  SmilePlus,
 } from "lucide-react";
+import { EmojiSymbolPicker } from "@/components/EmojiSymbolPicker";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -123,18 +125,38 @@ function getWordSyllableCount(text: string): { words: number; syllables: number 
   return { words: words.length, syllables };
 }
 
+function insertAtCursor(
+  ref: React.RefObject<HTMLTextAreaElement | HTMLInputElement>,
+  char: string,
+  onChange: (val: string) => void,
+) {
+  const el = ref.current;
+  if (!el) return;
+  const start = el.selectionStart ?? el.value.length;
+  const end = el.selectionEnd ?? el.value.length;
+  const newVal = el.value.slice(0, start) + char + el.value.slice(end);
+  onChange(newVal);
+  requestAnimationFrame(() => {
+    el.selectionStart = start + char.length;
+    el.selectionEnd = start + char.length;
+    el.focus();
+  });
+}
+
 function LineNumberedTextarea({
   value,
   onChange,
   className,
   spellCheck,
   testId,
+  textareaRef,
 }: {
   value: string;
   onChange: (val: string) => void;
   className?: string;
   spellCheck?: boolean;
   testId?: string;
+  textareaRef?: React.RefObject<HTMLTextAreaElement>;
 }) {
   const lines = value.split("\n");
   const lineCount = Math.max(lines.length, 1);
@@ -153,6 +175,7 @@ function LineNumberedTextarea({
         ))}
       </div>
       <Textarea
+        ref={textareaRef}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className={`font-mono text-sm resize-y bg-transparent border border-white/30 rounded-md px-2 py-1 focus-visible:ring-1 focus-visible:ring-white/50 leading-6 flex-1 ${className ?? ""}`}
@@ -179,6 +202,7 @@ function OutputBox({
   textareaClassName,
   disabled,
   maxChars,
+  textareaRef,
 }: {
   label: string;
   value: string;
@@ -195,6 +219,7 @@ function OutputBox({
   textareaClassName?: string;
   disabled?: boolean;
   maxChars?: number;
+  textareaRef?: React.RefObject<HTMLTextAreaElement>;
 }) {
   const [copied, setCopied] = useState(false);
   const { words, syllables } = getWordSyllableCount(value);
@@ -222,6 +247,12 @@ function OutputBox({
                 data-testid={`toggle-${testId}`}
               />
             </>
+          )}
+          {textareaRef && (
+            <EmojiSymbolPicker
+              onInsert={(char) => insertAtCursor(textareaRef, char, onChange)}
+              disabled={disabled}
+            />
           )}
           <Button
             variant="ghost"
@@ -262,9 +293,11 @@ function OutputBox({
           className={`${minHeight ?? "min-h-[80px]"} ${textareaClassName ?? ""}`}
           spellCheck={spellCheck}
           testId={`input-${testId}`}
+          textareaRef={textareaRef}
         />
       ) : (
         <Textarea
+          ref={textareaRef}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className={`font-mono text-sm resize-y bg-transparent border border-white/30 rounded-md px-2 py-1 focus-visible:ring-1 focus-visible:ring-white/50 ${minHeight ?? "min-h-[80px]"} ${textareaClassName ?? ""}`}
@@ -509,6 +542,21 @@ function TitleOptionsBox({
   onClear: () => void;
   disabled?: boolean;
 }) {
+  const inputRefsMap = useRef<Map<number, HTMLInputElement | null>>(new Map());
+  const lastFocusedIndex = useRef<number | null>(null);
+
+  const handlePickerInsert = (char: string) => {
+    const idx = lastFocusedIndex.current;
+    const el = idx !== null ? (inputRefsMap.current.get(idx) ?? null) : null;
+    if (el !== null && idx !== null) {
+      insertAtCursor(
+        { current: el } as React.RefObject<HTMLInputElement>,
+        char,
+        (val) => onEdit(idx, val),
+      );
+    }
+  };
+
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-card/50 p-4">
       <div className="flex items-center justify-between gap-2 min-w-0 border-b border-border pb-2">
@@ -523,6 +571,9 @@ function TitleOptionsBox({
             aria-label="Auto-update Song Title Options"
             data-testid="toggle-title"
           />
+          {titleOptions.length > 0 && (
+            <EmojiSymbolPicker onInsert={handlePickerInsert} disabled={disabled} />
+          )}
           <Button
             variant="ghost"
             size="icon"
@@ -561,6 +612,7 @@ function TitleOptionsBox({
                 }`}
               />
               <input
+                ref={(el) => { inputRefsMap.current.set(i, el); }}
                 type="text"
                 value={title}
                 onChange={(e) => {
@@ -568,7 +620,10 @@ function TitleOptionsBox({
                   onEdit(i, e.target.value);
                 }}
                 onClick={(e) => e.stopPropagation()}
-                onFocus={() => onSelect(i, title)}
+                onFocus={() => {
+                  lastFocusedIndex.current = i;
+                  onSelect(i, title);
+                }}
                 className={`flex-1 bg-transparent text-sm font-mono border-none outline-none focus:outline-none min-w-0 ${
                   selectedIndex === i ? "text-foreground" : "text-foreground/70"
                 }`}
@@ -670,6 +725,9 @@ export function ChatPage() {
   const lyricsRef = useRef<HTMLDivElement>(null);
   const togglesRef = useRef<OutputToggles>(toggles);
   const hasScrolledRef = useRef(false);
+  const keywordsTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const styleDescTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const lyricsTextareaRef = useRef<HTMLTextAreaElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -1125,6 +1183,7 @@ export function ChatPage() {
                 showWordCount={prefs.showWordCount}
                 disabled={sendMessageMutation.isPending}
                 maxChars={1000}
+                textareaRef={keywordsTextareaRef}
               />
 
               {/* Style Description */}
@@ -1141,6 +1200,7 @@ export function ChatPage() {
                 showWordCount={prefs.showWordCount}
                 disabled={sendMessageMutation.isPending}
                 maxChars={1000}
+                textareaRef={styleDescTextareaRef}
               />
 
               {/* Lyrics — 4× default height */}
@@ -1159,6 +1219,7 @@ export function ChatPage() {
                   showWordCount={prefs.showWordCount}
                   textareaClassName="pb-[25vh]"
                   disabled={sendMessageMutation.isPending}
+                  textareaRef={lyricsTextareaRef}
                 />
               </div>
 
