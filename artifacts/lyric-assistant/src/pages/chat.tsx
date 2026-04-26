@@ -109,7 +109,7 @@ function OutputBox({
       <Textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`font-mono text-sm resize-y bg-transparent border-none focus-visible:ring-0 p-0 ${minHeight ?? "min-h-[80px]"}`}
+        className={`font-mono text-sm resize-y bg-transparent border border-white/30 rounded-md px-2 py-1 focus-visible:ring-1 focus-visible:ring-white/50 ${minHeight ?? "min-h-[80px]"}`}
         data-testid={`input-${testId}`}
       />
     </div>
