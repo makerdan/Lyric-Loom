@@ -18,6 +18,7 @@ vi.mock("@workspace/api-client-react", () => ({
   }),
   useSaveSong: () => ({ isPending: false, mutate: mockSaveMutate }),
   useUpdateSong: () => ({ isPending: false, mutate: vi.fn() }),
+  useUpdateSettings: () => ({ isPending: false, mutate: vi.fn() }),
   getListSongsQueryKey: () => ["songs"],
 }));
 
