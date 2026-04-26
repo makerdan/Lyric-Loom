@@ -8,6 +8,8 @@ import { validateBody } from "../middleware/validate";
 import { parseAiResponse, AiParseError } from "../lib/parse-ai-response";
 import { requireAuth } from "../middleware/requireAuth";
 import { AI_MODEL } from "../lib/config";
+import { refineLyrics } from "../lib/refine-lyrics";
+import { logger } from "../lib/logger";
 
 const router = Router();
 
@@ -226,6 +228,25 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
 
   try {
     const output = parseAiResponse(raw);
+
+    if (output.lyrics) {
+      const songContext = [
+        userPrefs?.defaultGenre ? `Genre: ${userPrefs.defaultGenre}` : null,
+        userPrefs?.defaultTone
+          ? `Tone: ${toneLabel[userPrefs.defaultTone] ?? userPrefs.defaultTone}`
+          : null,
+        output.styleDescription ? `Style: ${output.styleDescription.slice(0, 300)}` : null,
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      try {
+        output.lyrics = await refineLyrics(output.lyrics, songContext);
+      } catch (refineErr) {
+        logger.warn({ err: refineErr }, "refineLyrics failed — using original lyrics");
+      }
+    }
+
     res.json({
       ...output,
       debugTerms: relevantTerms.map((t) => ({

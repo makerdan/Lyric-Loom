@@ -846,9 +846,7 @@ export function ChatPage() {
                 onAppendKeyword={(kw) =>
                   setOutputs((prev) => ({
                     ...prev,
-                    keywordStyles: prev.keywordStyles
-                      ? `${prev.keywordStyles}, ${kw}`
-                      : kw,
+                    keywordStyles: prev.keywordStyles ? `${prev.keywordStyles}, ${kw}` : kw,
                   }))
                 }
               />
