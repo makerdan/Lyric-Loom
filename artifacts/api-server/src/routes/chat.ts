@@ -149,6 +149,8 @@ Implement a rigorous stepwise keyword selection algorithm:
 
 Continuously update a character count: add keyword length plus ", " for non-final keywords, but only keyword length for the final keyword. The total keywordStyles value must not exceed 1000 characters. If adding a keyword with ", " would exceed the limit but the keyword alone would fit, place it as the final keyword.
 
+Copy every keyword verbatim from the database entry, preserving hyphens and all punctuation exactly as written (e.g., "hip-hop" must never become "hip hop", "afro-rock" must never become "afro rock"). Do not normalise, reformat, or alter the spelling of any keyword.
+
 LYRIC FORMATTING RULES:
 - Format all verses, intros, outros, bridges, and other lyrical components in plain text
 - Label each stanza at its top with the stanza type enclosed in brackets: [Verse 1], [Chorus], [Bridge], etc.
