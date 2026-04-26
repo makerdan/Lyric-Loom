@@ -25,6 +25,15 @@ export const GetTermsQueryParams = zod.object({
   q: zod.coerce.string().optional().describe("Full-text search query"),
   tier: zod.coerce.number().optional().describe("Filter by tier (1–4)"),
   elementType: zod.coerce.string().optional().describe("Filter by element type"),
+  subElement: zod.coerce.string().optional().describe("Filter by sub-element"),
+  source: zod.coerce
+    .string()
+    .optional()
+    .describe('Filter by source (e.g. \"Suno Verified\", \"User Contribution\")'),
+  verified: zod.coerce
+    .string()
+    .optional()
+    .describe('Filter by verified status (\"Yes\" or \"No\")'),
   limit: zod.coerce.number().default(getTermsQueryLimitDefault),
   offset: zod.coerce.number().default(getTermsQueryOffsetDefault),
 });

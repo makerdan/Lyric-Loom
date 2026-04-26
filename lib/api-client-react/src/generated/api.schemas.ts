@@ -122,6 +122,18 @@ export type GetTermsParams = {
    * Filter by element type
    */
   elementType?: string;
+  /**
+   * Filter by sub-element
+   */
+  subElement?: string;
+  /**
+   * Filter by source (e.g. "Suno Verified", "User Contribution")
+   */
+  source?: string;
+  /**
+   * Filter by verified status ("Yes" or "No")
+   */
+  verified?: string;
   limit?: number;
   offset?: number;
 };

@@ -42,18 +42,49 @@ const ELEMENT_TYPES = [
   "Vocal Elements",
 ];
 
+const SUB_ELEMENTS = [
+  "Sound Design",
+  "Expression",
+  "Fusion",
+  "Descriptor",
+  "Texture",
+  "Theme",
+  "Instrument",
+  "Hybrid",
+  "Section",
+  "Vocal Style",
+  "Beat",
+  "Style",
+  "Sound Effect",
+  "Performance",
+  "Vocal Technique",
+  "Technique",
+  "Composition",
+  "Melody",
+  "Tempo",
+  "Effect",
+];
+
+const SOURCES = ["Suno Verified", "User Contribution"];
+
 const ALL_TIERS = [1, 2, 3, 4];
 
 export function TermsPage() {
   const [search, setSearch] = useState("");
   const [tierFilter, setTierFilter] = useState<string>("all");
   const [elementTypeFilter, setElementTypeFilter] = useState<string>("all");
+  const [subElementFilter, setSubElementFilter] = useState<string>("all");
+  const [sourceFilter, setSourceFilter] = useState<string>("all");
+  const [verifiedFilter, setVerifiedFilter] = useState<string>("all");
   const debouncedSearch = useDebounce(search, 300);
 
   const queryParams = {
     q: debouncedSearch || undefined,
     tier: tierFilter !== "all" ? Number(tierFilter) : undefined,
     elementType: elementTypeFilter !== "all" ? elementTypeFilter : undefined,
+    subElement: subElementFilter !== "all" ? subElementFilter : undefined,
+    source: sourceFilter !== "all" ? sourceFilter : undefined,
+    verified: verifiedFilter !== "all" ? verifiedFilter : undefined,
     limit: 50,
   };
 
@@ -65,11 +96,24 @@ export function TermsPage() {
     query: { enabled: true, queryKey: getGetTermsQueryKey(queryParams) },
   });
 
-  const hasFilters = tierFilter !== "all" || elementTypeFilter !== "all";
+  const hasFilters =
+    tierFilter !== "all" ||
+    elementTypeFilter !== "all" ||
+    subElementFilter !== "all" ||
+    sourceFilter !== "all" ||
+    verifiedFilter !== "all";
+
+  const clearAll = () => {
+    setTierFilter("all");
+    setElementTypeFilter("all");
+    setSubElementFilter("all");
+    setSourceFilter("all");
+    setVerifiedFilter("all");
+  };
 
   return (
     <div className="flex flex-col h-full overflow-y-auto p-8 pb-[50vh] bg-background">
-      <div className="max-w-6xl mx-auto w-full space-y-8">
+      <div className="max-w-6xl mx-auto w-full space-y-6">
         <div className="flex flex-col gap-2">
           <h1 className="text-3xl font-bold tracking-tight">Music Terms Database</h1>
           <p className="text-muted-foreground text-lg max-w-2xl">
@@ -77,54 +121,111 @@ export function TermsPage() {
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Search keywords, genres, or descriptions..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 h-12 text-base bg-card border-border shadow-sm focus-visible:ring-primary rounded-xl"
-              data-testid="input-search-terms"
-            />
-          </div>
+        <div className="flex flex-col gap-3">
+          {/* Row 1: search + tier + element type */}
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+              <Input
+                type="search"
+                placeholder="Search keywords, genres, or descriptions..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-10 h-12 text-base bg-card border-border shadow-sm focus-visible:ring-primary rounded-xl"
+                data-testid="input-search-terms"
+              />
+            </div>
 
-          <div className="flex gap-2">
-            <div className="flex items-center gap-1.5">
-              <Filter className="w-4 h-4 text-muted-foreground shrink-0" />
-              <Select value={tierFilter} onValueChange={setTierFilter}>
+            <div className="flex gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5">
+                <Filter className="w-4 h-4 text-muted-foreground shrink-0" />
+                <Select value={tierFilter} onValueChange={setTierFilter}>
+                  <SelectTrigger
+                    className="h-12 w-[160px] bg-card border-border rounded-xl"
+                    data-testid="select-tier-filter"
+                  >
+                    <SelectValue placeholder="All Tiers" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Tiers</SelectItem>
+                    {ALL_TIERS.map((t) => (
+                      <SelectItem key={t} value={String(t)}>
+                        Tier {t} — {TIER_LABELS[t]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <Select value={elementTypeFilter} onValueChange={setElementTypeFilter}>
                 <SelectTrigger
-                  className="h-12 w-[160px] bg-card border-border rounded-xl"
-                  data-testid="select-tier-filter"
+                  className="h-12 w-[180px] bg-card border-border rounded-xl"
+                  data-testid="select-element-type-filter"
                 >
-                  <SelectValue placeholder="All Tiers" />
+                  <SelectValue placeholder="All Types" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Tiers</SelectItem>
-                  {ALL_TIERS.map((t) => (
-                    <SelectItem key={t} value={String(t)}>
-                      Tier {t} — {TIER_LABELS[t]}
+                  <SelectItem value="all">All Types</SelectItem>
+                  {ELEMENT_TYPES.map((et) => (
+                    <SelectItem key={et} value={et}>
+                      {et}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {/* Row 2: sub-element + source + verified */}
+          <div className="flex gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5">
+              <Filter className="w-4 h-4 text-muted-foreground/40 shrink-0" />
+              <Select value={subElementFilter} onValueChange={setSubElementFilter}>
+                <SelectTrigger
+                  className="h-10 w-[190px] bg-card border-border rounded-xl text-sm"
+                  data-testid="select-sub-element-filter"
+                >
+                  <SelectValue placeholder="All Sub-Elements" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Sub-Elements</SelectItem>
+                  {SUB_ELEMENTS.map((se) => (
+                    <SelectItem key={se} value={se}>
+                      {se}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
 
-            <Select value={elementTypeFilter} onValueChange={setElementTypeFilter}>
+            <Select value={sourceFilter} onValueChange={setSourceFilter}>
               <SelectTrigger
-                className="h-12 w-[180px] bg-card border-border rounded-xl"
-                data-testid="select-element-type-filter"
+                className="h-10 w-[190px] bg-card border-border rounded-xl text-sm"
+                data-testid="select-source-filter"
               >
-                <SelectValue placeholder="All Types" />
+                <SelectValue placeholder="All Sources" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Types</SelectItem>
-                {ELEMENT_TYPES.map((et) => (
-                  <SelectItem key={et} value={et}>
-                    {et}
+                <SelectItem value="all">All Sources</SelectItem>
+                {SOURCES.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {s}
                   </SelectItem>
                 ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={verifiedFilter} onValueChange={setVerifiedFilter}>
+              <SelectTrigger
+                className="h-10 w-[160px] bg-card border-border rounded-xl text-sm"
+                data-testid="select-verified-filter"
+              >
+                <SelectValue placeholder="Any Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Any Status</SelectItem>
+                <SelectItem value="Yes">Verified</SelectItem>
+                <SelectItem value="No">Unverified</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -151,6 +252,39 @@ export function TermsPage() {
                 {elementTypeFilter} ×
               </Badge>
             )}
+            {subElementFilter !== "all" && (
+              <Badge
+                variant="outline"
+                className="cursor-pointer"
+                onClick={() => setSubElementFilter("all")}
+              >
+                {subElementFilter} ×
+              </Badge>
+            )}
+            {sourceFilter !== "all" && (
+              <Badge
+                variant="outline"
+                className="bg-sky-500/10 text-sky-400 border-sky-500/20 cursor-pointer"
+                onClick={() => setSourceFilter("all")}
+              >
+                {sourceFilter} ×
+              </Badge>
+            )}
+            {verifiedFilter !== "all" && (
+              <Badge
+                variant="outline"
+                className="bg-teal-500/10 text-teal-400 border-teal-500/20 cursor-pointer"
+                onClick={() => setVerifiedFilter("all")}
+              >
+                {verifiedFilter === "Yes" ? "Verified" : "Unverified"} ×
+              </Badge>
+            )}
+            <button
+              onClick={clearAll}
+              className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors ml-1"
+            >
+              Clear all
+            </button>
           </div>
         )}
 

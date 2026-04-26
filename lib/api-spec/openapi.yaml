@@ -58,6 +58,24 @@ paths:
           schema:
             type: string
           description: Filter by element type
+        - name: subElement
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter by sub-element
+        - name: source
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter by source (e.g. "Suno Verified", "User Contribution")
+        - name: verified
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter by verified status ("Yes" or "No")
         - name: limit
           in: query
           required: false

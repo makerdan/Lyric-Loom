@@ -11,12 +11,18 @@ router.get("/terms", validateQuery(GetTermsQueryParams), async (req, res) => {
     q,
     tier,
     elementType,
+    subElement,
+    source,
+    verified,
     limit = 50,
     offset = 0,
   } = req.query as {
     q?: string;
     tier?: number;
     elementType?: string;
+    subElement?: string;
+    source?: string;
+    verified?: string;
     limit?: number;
     offset?: number;
   };
@@ -24,12 +30,18 @@ router.get("/terms", validateQuery(GetTermsQueryParams), async (req, res) => {
   const hasSearch = q && q.trim();
   const hasTier = tier !== undefined && tier !== null;
   const hasElementType = elementType && elementType.trim();
+  const hasSubElement = subElement && subElement.trim();
+  const hasSource = source && source.trim();
+  const hasVerified = verified && verified.trim();
 
   const buildWhere = (searchFragment: ReturnType<typeof sql> | null) => {
     const parts: ReturnType<typeof sql>[] = [];
     if (searchFragment) parts.push(searchFragment);
     if (hasTier) parts.push(sql`tier = ${tier}`);
     if (hasElementType) parts.push(sql`element_type = ${elementType.trim()}`);
+    if (hasSubElement) parts.push(sql`sub_element = ${subElement.trim()}`);
+    if (hasSource) parts.push(sql`source = ${source.trim()}`);
+    if (hasVerified) parts.push(sql`verified = ${verified.trim()}`);
     if (parts.length === 0) return sql`1=1`;
     return parts.reduce((acc, part) => sql`${acc} AND ${part}`);
   };
