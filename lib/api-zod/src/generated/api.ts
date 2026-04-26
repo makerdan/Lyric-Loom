@@ -37,6 +37,12 @@ export const PatchTermVerifiedResponse = zod.object({
   verified: zod.string().nullable(),
   source: zod.string().nullable(),
   createdAt: zod.coerce.date(),
+  globallyVerified: zod
+    .boolean()
+    .describe("Whether this term has been verified in the global dataset"),
+  userVerified: zod
+    .boolean()
+    .describe("Whether the current authenticated user has personally verified this term"),
 });
 
 /**
