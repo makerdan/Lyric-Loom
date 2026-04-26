@@ -707,6 +707,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ChatMessage"
+        model:
+          type: string
+          description: Optional OpenAI model ID to use for this request. Falls back to the server default when omitted.
       required:
         - message
         - history

@@ -186,6 +186,7 @@ export const SendChatMessageBody = zod.object({
       content: zod.string(),
     }),
   ),
+  model: zod.string().optional(),
 });
 
 export const SendChatMessageResponse = zod.object({

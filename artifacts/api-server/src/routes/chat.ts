@@ -16,9 +16,10 @@ const router = Router();
 router.use(requireAuth);
 
 router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
-  const { message, history } = req.body as {
+  const { message, history, model } = req.body as {
     message: string;
     history: Array<{ role: "user" | "assistant"; content: string }>;
+    model?: string;
   };
 
   const searchQuery = message.trim().slice(0, 500);
@@ -183,7 +184,7 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
   let raw: string;
   try {
     const completion = await openai.chat.completions.create({
-      model: AI_MODEL,
+      model: model ?? AI_MODEL,
       response_format: {
         type: "json_schema",
         json_schema: {

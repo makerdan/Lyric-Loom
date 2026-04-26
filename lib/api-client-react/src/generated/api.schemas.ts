@@ -110,6 +110,7 @@ export interface ChatMessage {
 export interface ChatRequest {
   message: string;
   history: ChatMessage[];
+  model?: string;
 }
 
 export interface DebugTerm {

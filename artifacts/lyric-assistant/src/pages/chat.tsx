@@ -24,6 +24,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { useQueryClient } from "@tanstack/react-query";
@@ -48,6 +55,19 @@ type OutputToggles = {
   lyrics: boolean;
   styleDescription: boolean;
 };
+
+const OPENAI_MODELS = [
+  "o4-mini",
+  "o3-mini",
+  "o3",
+  "gpt-4o",
+  "gpt-4o-mini",
+  "gpt-4.1",
+  "gpt-4.1-mini",
+  "gpt-4.1-nano",
+] as const;
+
+const DEFAULT_MODEL = "o4-mini";
 
 const AUTO_SAVE_KEY = "lyric-loom-autosave";
 const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
@@ -502,7 +522,9 @@ function TitleOptionsBox({
             >
               <div
                 className={`w-2 h-2 rounded-full shrink-0 transition-colors ${
-                  selectedIndex === i ? "bg-primary" : "bg-muted-foreground/20 group-hover:bg-muted-foreground/40"
+                  selectedIndex === i
+                    ? "bg-primary"
+                    : "bg-muted-foreground/20 group-hover:bg-muted-foreground/40"
                 }`}
               />
               <input
@@ -530,6 +552,7 @@ function TitleOptionsBox({
 export function ChatPage() {
   const prefs = useUserPreferences();
   const [input, setInput] = useState("");
+  const [selectedModel, setSelectedModel] = useState<string>(DEFAULT_MODEL);
   const [interactions, setInteractions] = useState<Interaction[]>([]);
   const [outputs, setOutputs] = useState<OutputFields>(() => {
     const loaded = peekStudioLoad();
@@ -548,7 +571,8 @@ export function ChatPage() {
         if (saved) {
           const parsed = JSON.parse(saved) as { outputs?: OutputFields };
           const raw = parsed.outputs ?? (parsed as OutputFields);
-          const firstTitle = (raw.songTitle ?? "").split("\n").filter(Boolean)[0] ?? raw.songTitle ?? "";
+          const firstTitle =
+            (raw.songTitle ?? "").split("\n").filter(Boolean)[0] ?? raw.songTitle ?? "";
           return { ...raw, songTitle: firstTitle };
         }
       } catch {}
@@ -679,7 +703,7 @@ export function ChatPage() {
       });
 
     sendMessageMutation.mutate(
-      { data: { message: newInteraction.prompt, history } },
+      { data: { message: newInteraction.prompt, history, model: selectedModel } },
       {
         onSuccess: (response: ChatResponse) => {
           const allTitlesArr = [response.songTitle, ...(response.alternativeTitles ?? [])].filter(
@@ -842,6 +866,18 @@ export function ChatPage() {
               )}
             </div>
           )}
+          <Select value={selectedModel} onValueChange={setSelectedModel}>
+            <SelectTrigger className="h-8 text-xs w-[110px] !border-border font-mono">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {OPENAI_MODELS.map((m) => (
+                <SelectItem key={m} value={m} className="text-xs font-mono">
+                  {m}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Button
             variant="outline"
             size="sm"
