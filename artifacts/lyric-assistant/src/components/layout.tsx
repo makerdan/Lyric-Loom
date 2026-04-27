@@ -16,8 +16,13 @@ import {
   Sun,
   Moon,
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useUser, useClerk } from "@clerk/react";
-import { useGetSettings, useUpdateSettings } from "@workspace/api-client-react";
+import {
+  useGetSettings,
+  useUpdateSettings,
+  getGetSettingsQueryKey,
+} from "@workspace/api-client-react";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -152,7 +157,14 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
 
 function ThemeToggle({ collapsed }: { collapsed: boolean }) {
   const { theme } = useUserPreferences();
-  const { mutate: updateSettings } = useUpdateSettings();
+  const queryClient = useQueryClient();
+  const { mutate: updateSettings } = useUpdateSettings({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getGetSettingsQueryKey() });
+      },
+    },
+  });
 
   const resolvedTheme =
     theme === "system"
