@@ -108,6 +108,34 @@ function GuideContent({ activeSection }: { activeSection: string }) {
           </ul>
         </div>
         <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">The Change toggle</h4>
+          <p className="text-sm text-muted-foreground mb-2">
+            Each output field has a small{" "}
+            <span className="text-foreground font-medium">Change</span> toggle switch in its
+            toolbar. This controls whether that field is rewritten when you send your next chat
+            message.
+          </p>
+          <ul className="space-y-2 text-sm text-muted-foreground">
+            <li>
+              <span className="text-foreground font-medium">Toggle on</span> — the AI will update
+              that field with the new response. Use this for any field you want refined or
+              regenerated.
+            </li>
+            <li>
+              <span className="text-foreground font-medium">Toggle off</span> — the AI skips that
+              field and leaves its current text untouched. Use this to lock in content you are happy
+              with while iterating on the rest.
+            </li>
+          </ul>
+          <p className="text-sm text-muted-foreground mt-2">
+            For example: turn off{" "}
+            <span className="text-foreground font-medium">Style Keywords</span> and{" "}
+            <span className="text-foreground font-medium">Style Description</span>, then ask the AI
+            to rewrite only the lyrics — the style fields stay exactly as they are while just the
+            lyrics are replaced.
+          </p>
+        </div>
+        <div>
           <h4 className="text-sm font-semibold text-foreground mb-2">Cliché filter</h4>
           <p className="text-sm text-muted-foreground">
             After lyrics are generated, the cliché filter automatically scans for overused phrases
