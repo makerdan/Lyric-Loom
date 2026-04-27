@@ -1,6 +1,5 @@
 import { Link } from "wouter";
 import {
-  Sparkles,
   Music,
   Library,
   BookOpen,
@@ -34,11 +33,6 @@ export function LandingPage() {
 
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 py-20 text-center">
         <div className="max-w-3xl mx-auto space-y-8">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 text-primary text-sm font-medium">
-            <Sparkles className="w-4 h-4" />
-            AI-Powered Music Creation
-          </div>
-
           <div className="flex justify-center">
             <img
               src="/lyre-icon.png"
