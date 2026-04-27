@@ -39,6 +39,15 @@ export function LandingPage() {
             AI-Powered Music Creation
           </div>
 
+          <div className="flex justify-center">
+            <img
+              src="/lyre-icon.png"
+              alt="Lyric Loom"
+              className="w-80 h-80 object-contain select-none"
+              style={{ filter: "drop-shadow(0 0 80px rgba(139, 92, 246, 0.55))" }}
+            />
+          </div>
+
           <h1 className="text-5xl md:text-7xl font-bold tracking-tight leading-tight">
             Write songs that{" "}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent">
@@ -65,16 +74,7 @@ export function LandingPage() {
           </div>
         </div>
 
-        <div className="mt-16 flex justify-center">
-          <img
-            src="/lyre-icon.png"
-            alt="Lyric Loom"
-            className="w-64 h-64 object-contain select-none"
-            style={{ filter: "drop-shadow(0 0 60px rgba(139, 92, 246, 0.5))" }}
-          />
-        </div>
-
-        <div className="mt-16 max-w-4xl mx-auto w-full">
+        <div className="mt-24 max-w-4xl mx-auto w-full">
           <h2 className="text-2xl font-bold tracking-tight text-center mb-10">Features</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {[
