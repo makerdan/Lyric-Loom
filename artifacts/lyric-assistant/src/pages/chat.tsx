@@ -397,6 +397,24 @@ const TIER_COLORS: Record<number, string> = {
   4: "bg-orange-500/10 text-orange-400 border-orange-500/20",
 };
 
+const ELEMENT_TYPE_COLORS: Record<string, string> = {
+  mood: "bg-pink-500/10 text-pink-400 border-pink-500/20",
+  production: "bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
+  "vocal elements": "bg-violet-500/10 text-violet-400 border-violet-500/20",
+  genre: "bg-amber-500/10 text-amber-400 border-amber-500/20",
+  instrument: "bg-teal-500/10 text-teal-400 border-teal-500/20",
+  tempo: "bg-rose-500/10 text-rose-400 border-rose-500/20",
+  structure: "bg-indigo-500/10 text-indigo-400 border-indigo-500/20",
+};
+
+function elementTypeColor(elementType: string | null): string {
+  if (!elementType) return "bg-muted/30 text-muted-foreground border-border";
+  return (
+    ELEMENT_TYPE_COLORS[elementType.toLowerCase()] ??
+    "bg-muted/30 text-muted-foreground border-border"
+  );
+}
+
 function DebugTermsPanel({
   debugTerms,
   keywordStyles,
@@ -417,9 +435,13 @@ function DebugTermsPanel({
   const [justAdded, setJustAdded] = useState<Set<number>>(new Set());
   const [justRemoved, setJustRemoved] = useState<Set<number>>(new Set());
   const [filter, setFilter] = useState<"all" | "matched" | "unmatched">("all");
+  const [groupByType, setGroupByType] = useState(false);
 
   useEffect(() => {
-    if (!open) setFilter("all");
+    if (!open) {
+      setFilter("all");
+      setGroupByType(false);
+    }
   }, [open]);
 
   const usedSet = new Set(
@@ -505,7 +527,7 @@ function DebugTermsPanel({
                 : "Terms from your Knowledge Base will appear here after generation."}
             </p>
           ) : (
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 flex-wrap">
               {(["all", "matched", "unmatched"] as const).map((f) => (
                 <button
                   key={f}
@@ -525,66 +547,58 @@ function DebugTermsPanel({
                   </span>
                 </button>
               ))}
+              <div className="ml-auto">
+                <button
+                  type="button"
+                  onClick={() => setGroupByType((v) => !v)}
+                  className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider border transition-colors ${
+                    groupByType
+                      ? "bg-foreground/10 border-foreground/20 text-foreground"
+                      : "border-transparent text-foreground/50 hover:text-foreground/80"
+                  }`}
+                >
+                  Group
+                </button>
+              </div>
             </div>
           )}
-          <div className="flex flex-wrap gap-1.5">
-            {debugTerms
-              .filter((term) => {
-                if (filter === "matched") return usedSet.has(term.keyword.toLowerCase());
-                if (filter === "unmatched") return !usedSet.has(term.keyword.toLowerCase());
-                return true;
-              })
-              .map((term) => {
-                const used = usedSet.has(term.keyword.toLowerCase());
-                const added = justAdded.has(term.id);
-                const removing = justRemoved.has(term.id);
-                if (used) {
-                  return (
-                    <button
-                      key={term.id}
-                      type="button"
-                      onClick={() => handleRemove(term)}
-                      title={`Click to remove from Keyword Styles${term.category ? ` · ${term.category}` : ""}${term.tier != null ? ` · T${term.tier}` : ""}`}
-                      className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono border cursor-pointer transition-all ${
-                        removing
-                          ? "bg-destructive/10 border-destructive/30 text-destructive/70 opacity-50"
-                          : "bg-primary/10 border-primary/30 text-primary hover:bg-destructive/10 hover:border-destructive/30 hover:text-destructive"
-                      }`}
-                    >
-                      {removing ? (
-                        <X className="w-2.5 h-2.5 shrink-0" />
-                      ) : (
-                        <Check className="w-2.5 h-2.5 shrink-0" />
-                      )}
-                      <span>{term.keyword}</span>
-                      {term.tier != null && (
-                        <span
-                          className={`px-1 rounded text-[9px] border ml-0.5 ${TIER_COLORS[term.tier] ?? "text-muted-foreground border-border"}`}
-                        >
-                          T{term.tier}
-                        </span>
-                      )}
-                    </button>
-                  );
-                }
+          {(() => {
+            const visible = debugTerms.filter((term) => {
+              if (filter === "matched") return usedSet.has(term.keyword.toLowerCase());
+              if (filter === "unmatched") return !usedSet.has(term.keyword.toLowerCase());
+              return true;
+            });
+
+            const renderChip = (term: DebugTerm) => {
+              const used = usedSet.has(term.keyword.toLowerCase());
+              const added = justAdded.has(term.id);
+              const removing = justRemoved.has(term.id);
+              if (used) {
                 return (
                   <button
                     key={term.id}
                     type="button"
-                    onClick={() => handleAppend(term)}
-                    title={`Click to add to Keyword Styles${term.category ? ` · ${term.category}` : ""}${term.tier != null ? ` · T${term.tier}` : ""}`}
-                    className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono border transition-all cursor-pointer ${
-                      added
-                        ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-400 ring-1 ring-emerald-500/30"
-                        : "bg-background/40 border-border text-foreground/60 hover:border-foreground/30 hover:text-foreground hover:bg-foreground/5"
+                    onClick={() => handleRemove(term)}
+                    title={`Click to remove from Keyword Styles${term.category ? ` · ${term.category}` : ""}${term.elementType ? ` · ${term.elementType}` : ""}${term.tier != null ? ` · T${term.tier}` : ""}`}
+                    className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono border cursor-pointer transition-all ${
+                      removing
+                        ? "bg-destructive/10 border-destructive/30 text-destructive/70 opacity-50"
+                        : "bg-primary/10 border-primary/30 text-primary hover:bg-destructive/10 hover:border-destructive/30 hover:text-destructive"
                     }`}
                   >
-                    {added ? (
-                      <Check className="w-2.5 h-2.5 shrink-0" />
+                    {removing ? (
+                      <X className="w-2.5 h-2.5 shrink-0" />
                     ) : (
-                      <Plus className="w-2.5 h-2.5 shrink-0 opacity-0 group-hover:opacity-100" />
+                      <Check className="w-2.5 h-2.5 shrink-0" />
                     )}
                     <span>{term.keyword}</span>
+                    {term.elementType && !groupByType && (
+                      <span
+                        className={`px-1 rounded text-[9px] border ml-0.5 ${elementTypeColor(term.elementType)}`}
+                      >
+                        {term.elementType}
+                      </span>
+                    )}
                     {term.tier != null && (
                       <span
                         className={`px-1 rounded text-[9px] border ml-0.5 ${TIER_COLORS[term.tier] ?? "text-muted-foreground border-border"}`}
@@ -594,8 +608,74 @@ function DebugTermsPanel({
                     )}
                   </button>
                 );
-              })}
-          </div>
+              }
+              return (
+                <button
+                  key={term.id}
+                  type="button"
+                  onClick={() => handleAppend(term)}
+                  title={`Click to add to Keyword Styles${term.category ? ` · ${term.category}` : ""}${term.elementType ? ` · ${term.elementType}` : ""}${term.tier != null ? ` · T${term.tier}` : ""}`}
+                  className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono border transition-all cursor-pointer ${
+                    added
+                      ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-400 ring-1 ring-emerald-500/30"
+                      : "bg-background/40 border-border text-foreground/60 hover:border-foreground/30 hover:text-foreground hover:bg-foreground/5"
+                  }`}
+                >
+                  {added ? (
+                    <Check className="w-2.5 h-2.5 shrink-0" />
+                  ) : (
+                    <Plus className="w-2.5 h-2.5 shrink-0 opacity-0 group-hover:opacity-100" />
+                  )}
+                  <span>{term.keyword}</span>
+                  {term.elementType && !groupByType && (
+                    <span
+                      className={`px-1 rounded text-[9px] border ml-0.5 ${elementTypeColor(term.elementType)}`}
+                    >
+                      {term.elementType}
+                    </span>
+                  )}
+                  {term.tier != null && (
+                    <span
+                      className={`px-1 rounded text-[9px] border ml-0.5 ${TIER_COLORS[term.tier] ?? "text-muted-foreground border-border"}`}
+                    >
+                      T{term.tier}
+                    </span>
+                  )}
+                </button>
+              );
+            };
+
+            if (!groupByType) {
+              return <div className="flex flex-wrap gap-1.5">{visible.map(renderChip)}</div>;
+            }
+
+            const groups = new Map<string, DebugTerm[]>();
+            for (const term of visible) {
+              const key = term.elementType ?? "Other";
+              if (!groups.has(key)) groups.set(key, []);
+              groups.get(key)!.push(term);
+            }
+
+            return (
+              <div className="space-y-3">
+                {[...groups.entries()].map(([groupName, terms]) => (
+                  <div key={groupName}>
+                    <div className="flex items-center gap-1.5 mb-1.5">
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-mono uppercase tracking-wider border ${elementTypeColor(groupName === "Other" ? null : groupName)}`}
+                      >
+                        {groupName}
+                      </span>
+                      <span className="text-[9px] font-mono text-foreground/30">
+                        {terms.length}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">{terms.map(renderChip)}</div>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
         </div>
       )}
     </div>
