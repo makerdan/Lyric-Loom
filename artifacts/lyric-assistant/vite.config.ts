@@ -68,23 +68,28 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (!id.includes("node_modules")) return undefined;
+          // Extract the true package name by taking the segment after the
+          // *last* node_modules/ in the path.  This is pnpm-safe: pnpm's
+          // virtual store embeds paths like
+          //   .pnpm/@clerk+react@5.x/node_modules/@clerk/react/...
+          // so a simple id.includes("/@clerk/") check would also match
+          // react-dom installed *inside* @clerk's virtual subtree, creating a
+          // circular chunk edge.  Using the last segment avoids that.
+          const afterLast = id.split("/node_modules/").at(-1) ?? "";
+          const parts = afterLast.split("/");
+          const pkg = parts[0]?.startsWith("@")
+            ? `${parts[0]}/${parts[1] ?? ""}`
+            : (parts[0] ?? "");
+
           // React runtime only — keeps this chunk under 300 kB
-          if (id.includes("/react-dom/") || id.includes("/react/") || id.includes("/scheduler/")) {
+          if (pkg === "react" || pkg === "react-dom" || pkg === "scheduler") {
             return "vendor-react";
           }
-          // Clerk auth library
-          if (id.includes("/@clerk/")) {
-            return "vendor-clerk";
-          }
-          if (id.includes("/@tanstack/")) {
-            return "vendor-tanstack";
-          }
-          if (id.includes("/@radix-ui/")) {
-            return "vendor-radix";
-          }
-          if (id.includes("/lucide-react/")) {
-            return "vendor-lucide";
-          }
+          // Clerk auth library in its own chunk
+          if (pkg.startsWith("@clerk/")) return "vendor-clerk";
+          if (pkg.startsWith("@tanstack/")) return "vendor-tanstack";
+          if (pkg.startsWith("@radix-ui/")) return "vendor-radix";
+          if (pkg === "lucide-react") return "vendor-lucide";
           // Everything else: let Rollup co-locate with its importers
           return undefined;
         },
