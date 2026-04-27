@@ -280,7 +280,7 @@ export function SettingsPage() {
   /* AI & Writing */
   const [genreWeighting, setGenreWeighting] = useState(false);
   const [selectedTones, setSelectedTones] = useState<string[]>(["neutral"]);
-  const [selectedGenres, setSelectedGenres] = useState<string[]>(["hip-hop"]);
+  const [selectedGenres, setSelectedGenres] = useState<string[]>(["none"]);
   const [customGenre, setCustomGenre] = useState("");
   const [customGenreActive, setCustomGenreActive] = useState(false);
   const [langSelect, setLangSelect] = useState("English");
@@ -334,7 +334,7 @@ export function SettingsPage() {
       if (presetGenres.length > 0) {
         setSelectedGenres(presetGenres);
       } else if (customGenres.length === 0) {
-        setSelectedGenres(["hip-hop"]);
+        setSelectedGenres(["none"]);
       } else {
         setSelectedGenres([]);
       }

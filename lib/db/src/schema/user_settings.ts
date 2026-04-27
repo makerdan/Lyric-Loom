@@ -24,7 +24,7 @@ export const userSettings = pgTable(
 
     // AI & Writing
     defaultTone: text("default_tone").notNull().default("neutral"),
-    defaultGenre: text("default_genre").notNull().default("hip-hop"),
+    defaultGenre: text("default_genre").notNull().default("none"),
     defaultModel: text("default_model"),
     responseLength: text("response_length").notNull().default("medium"),
     language: text("language").notNull().default("English"),

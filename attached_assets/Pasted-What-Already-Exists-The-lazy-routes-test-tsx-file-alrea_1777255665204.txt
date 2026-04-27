@@ -1,0 +1,34 @@
+What Already Exists
+The lazy-routes.test.tsx file already has smoke tests for all 9 pages plus NotFound, with a proper Suspense fallback timing test. So Task #183 is not starting from scratch — the question is what it adds beyond what's already there.
+
+Security & Correctness Concerns
+1. Import pattern mismatch — the critical one
+The existing tests still use the old pattern:
+
+import("@/pages/chat").then((m) => ({ default: m.ChatPage }))
+
+But after Task #181, App.tsx now uses:
+
+React.lazy(() => import("@/pages/chat"))
+
+The tests are no longer exercising the same import path the app uses. If a default export was wired to the wrong component by mistake, the tests would never catch it — they explicitly pull the named export. Task #183 should update the tests to match the actual runtime behaviour.
+
+2. Default export identity — not verified
+None of the smoke tests confirm that the default export is the named component. You could add export default () => null to a page file and all smoke tests would still pass as long as the named export still renders a heading. A simple identity check — import("@/pages/chat").then(m => { expect(m.default).toBe(m.ChatPage); }) — closes this gap.
+
+3. Auth state only tested unsigned-in
+Every mock sets isSignedIn: false. Pages that conditionally render content or redirect based on auth state are only exercised in the unauthenticated branch. If a page accidentally leaks data in the authenticated path (e.g., shows a user email in the DOM), no test would catch that.
+
+4. Storage not isolated in lazy-routes tests
+chat.test.tsx correctly clears sessionStorage and localStorage in beforeEach. lazy-routes.test.tsx does not. If a page writes to storage on mount (auto-save, session state), it can bleed into subsequent tests and produce false passes or failures.
+
+5. No error boundary path tested
+All smoke tests assume the happy path (component mounts cleanly). There's no test verifying what the user actually sees when a page throws — whether that's a useful error boundary or a blank screen. This is a UX safety concern more than a security one, but it's an important gap.
+
+6. Suspense never-resolves path not covered at module level
+The fallback timing test covers the mechanism, but if a real module import fails (network split in production, bad chunk), the user sees the fallback forever. No test simulates a rejected lazy import.
+
+Edge Cases to Flag
+Mock completeness for new pages — If LyricLensPage or CoverArtPage use API hooks not yet listed in the lazy-routes mock, they'll silently fail with undefined is not a function. Worth auditing what hooks those pages actually call.
+act() coverage — Some page mounts trigger state updates asynchronously (timers, focus effects). Missing act() wrappers produce suppressed warnings that mask real issues.
+useDebounce mock` pass-through — The debounce mock returns the value immediately, which is correct for testing, but could cause tests to pass that would fail under real debounce timing (e.g., a search that only fires after 300ms).

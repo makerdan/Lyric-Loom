@@ -203,7 +203,7 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
     .split(",")
     .map((t: string) => t.trim())
     .filter(Boolean);
-  const rawGenres = userPrefs?.defaultGenre ?? "hip-hop";
+  const rawGenres = userPrefs?.defaultGenre ?? "none";
   const defaultGenres = rawGenres
     .split(",")
     .map((g: string) => g.trim())
