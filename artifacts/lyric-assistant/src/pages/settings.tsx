@@ -30,7 +30,9 @@ import {
   Trash2,
   Check,
   Music2,
+  X,
 } from "lucide-react";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -261,6 +263,15 @@ export function SettingsPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [, navigate] = useLocation();
+
+  function handleClose() {
+    if (window.history.length <= 1) {
+      navigate("/studio");
+    } else {
+      window.history.back();
+    }
+  }
 
   const { data: settings, isLoading } = useGetSettings();
   const updateMutation = useUpdateSettings();
@@ -450,6 +461,15 @@ export function SettingsPage() {
         <div className="flex items-center gap-3">
           <Settings className="w-6 h-6 text-primary" />
           <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="ml-auto"
+            aria-label="Close Settings"
+            onClick={handleClose}
+          >
+            <X className="w-5 h-5" />
+          </Button>
         </div>
 
         {/* ---- Profile Card ---- */}
