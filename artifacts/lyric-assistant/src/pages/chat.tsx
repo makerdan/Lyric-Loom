@@ -1376,6 +1376,40 @@ export function ChatPage() {
               </div>
             </div>
 
+            {/* Second Clear All shortcut — below chat input */}
+            <div className="flex justify-start pt-2 pb-1">
+              <AlertDialog>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className="gap-2 !border-border/90"
+                        disabled={sendMessageMutation.isPending}
+                      >
+                        <X className="h-4 w-4" />
+                        Clear All
+                      </Button>
+                    </AlertDialogTrigger>
+                  </TooltipTrigger>
+                  <TooltipContent side="top">Clear all output fields</TooltipContent>
+                </Tooltip>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Clear all output?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      This will clear Keyword Styles, Style Description, Lyrics, Song Title, and
+                      Notes. This cannot be undone.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleClearAll}>Clear All</AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
+
             {/* Persistent output boxes — single column */}
             <div className="pt-8 pb-[50vh]">
               <div className="flex flex-col gap-3">
