@@ -179,7 +179,7 @@ function ThemeToggle({ collapsed }: { collapsed: boolean }) {
     updateSettings({ data: { theme: isDark ? "light" : "dark" } });
   };
 
-  const label = isDark ? "Switch to Light Theme" : "Switch to Dark Theme";
+  const label = isDark ? "Switch to Light Mode" : "Switch to Dark Mode";
   const Icon = isDark ? Sun : Moon;
 
   return (
@@ -203,7 +203,7 @@ function ThemeToggle({ collapsed }: { collapsed: boolean }) {
               collapsed ? "opacity-0 duration-100 w-0" : "opacity-100 duration-150 delay-150",
             )}
           >
-            {isDark ? "Light Theme" : "Dark Theme"}
+            {isDark ? "Light Mode" : "Dark Mode"}
           </span>
         </button>
       </TooltipTrigger>

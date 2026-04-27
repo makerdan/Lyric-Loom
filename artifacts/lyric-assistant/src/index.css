@@ -62,14 +62,14 @@
   /* Deep studio vibe - default to dark */
   --background: 240 10% 4%;
   --foreground: 0 0% 98%;
-  --border: 240 10% 12%;
+  --border: 0 0% 80%;
   --card: 240 10% 6%;
   --card-foreground: 0 0% 98%;
-  --card-border: 240 10% 12%;
+  --card-border: 0 0% 80%;
 
   --sidebar: 240 10% 6%;
   --sidebar-foreground: 0 0% 98%;
-  --sidebar-border: 240 10% 12%;
+  --sidebar-border: 0 0% 80%;
   --sidebar-primary: 250 100% 65%;
   --sidebar-primary-foreground: 0 0% 100%;
   --sidebar-accent: 240 10% 12%;
@@ -78,7 +78,7 @@
 
   --popover: 240 10% 6%;
   --popover-foreground: 0 0% 98%;
-  --popover-border: 240 10% 12%;
+  --popover-border: 0 0% 80%;
 
   --primary: 250 100% 65%;
   --primary-foreground: 0 0% 100%;
