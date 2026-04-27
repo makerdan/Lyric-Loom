@@ -65,7 +65,16 @@ export function LandingPage() {
           </div>
         </div>
 
-        <div className="mt-24 max-w-4xl mx-auto w-full">
+        <div className="mt-16 flex justify-center">
+          <img
+            src="/lyre-icon.png"
+            alt="Lyric Loom"
+            className="w-64 h-64 object-contain select-none"
+            style={{ filter: "drop-shadow(0 0 60px rgba(139, 92, 246, 0.5))" }}
+          />
+        </div>
+
+        <div className="mt-16 max-w-4xl mx-auto w-full">
           <h2 className="text-2xl font-bold tracking-tight text-center mb-10">Features</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {[
