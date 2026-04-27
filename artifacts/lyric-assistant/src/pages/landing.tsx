@@ -51,7 +51,7 @@ export function LandingPage() {
           </h1>
 
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            Lyric Loom generates complete, ready-to-use song packages — lyrics, style tags, and
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent font-semibold">Lyric Loom</span>{" "}generates complete, ready-to-use song packages — lyrics, style tags, and
             descriptions — tuned specifically for the Suno AI music platform.
           </p>
 
