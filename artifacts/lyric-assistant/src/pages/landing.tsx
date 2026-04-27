@@ -33,7 +33,7 @@ export function LandingPage() {
 
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 py-20 text-center">
         <div className="max-w-3xl mx-auto space-y-8">
-          <div className="flex justify-center">
+          <div className="flex justify-center mb-[-5rem]">
             <img
               src="/lyre-icon.png"
               alt="Lyric Loom"
@@ -42,7 +42,7 @@ export function LandingPage() {
             />
           </div>
 
-          <h1 className="text-5xl md:text-7xl font-bold tracking-tight leading-tight">
+          <h1 className="relative z-10 text-5xl md:text-7xl font-bold tracking-tight leading-tight">
             Write songs that{" "}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent">
               sound perfect
