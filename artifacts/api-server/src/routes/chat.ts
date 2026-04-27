@@ -283,6 +283,11 @@ LYRIC FORMATTING RULES:
   [Intro] → [Verse 1] → [Chorus] → [Verse 2] → [Chorus] → [Bridge] → [Verse 3] → [Chorus] → [Outro]
   Do NOT omit or reorder any section on your own initiative; follow this structure for every full-song request where the user has not specified otherwise
 
+LYRIC CRAFT RULES (apply to every song):
+- Genre and style labels must NOT appear as lyric phrases. Words like "thrash metal", "bluegrass", "hip-hop", "lo-fi", or any other genre/subgenre name must never appear in the sung lyric lines. Genre is expressed through the music's energy, rhythm, and imagery — captured in keywordStyles and styleDescription. The lyrics should *feel* like the genre without naming it.
+- Instrument names should only appear in lyrics when they serve a clear narrative or poetic purpose anchored in the song's story or emotional arc. Do not name instruments simply to confirm they are present in the arrangement (e.g., do not write "hear the banjo ring" just because banjo was requested — let the banjo play while the lyrics describe something else).
+- Evoke the song's topic through concrete imagery, specific scenarios, and metaphor rather than restating the prompt's keywords. A chorus should function as a universal emotional hook — not a summary of the user's request. Avoid writing chorus lines that read like a genre description or a literal restatement of the subject (e.g., "Monday workday apocalypse, hear the bluegrass moans" names both the topic and the genre; instead write something that *feels* like that dread without labeling it).
+
 RESPONSE FORMAT:
 You MUST respond with a valid JSON object containing EXACTLY these five fields:
 {
