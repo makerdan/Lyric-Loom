@@ -19,7 +19,7 @@ export function LandingPage() {
       <header className="relative z-10 flex items-center justify-between px-8 py-5 border-b border-border/50">
         <div className="flex items-center gap-2 text-primary">
           <img src="/lyre-icon.png" alt="Lyric Loom" className="w-10 h-10 object-contain" />
-          <span className="font-bold tracking-tight text-[2.5rem]">Lyric Loom</span>
+          <span className="font-bold tracking-tight text-[2.5rem] text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent">Lyric Loom</span>
         </div>
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" asChild>
