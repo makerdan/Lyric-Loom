@@ -63,33 +63,18 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    chunkSizeWarningLimit: 300,
     rollupOptions: {
       output: {
         manualChunks(id) {
           if (!id.includes("node_modules")) return undefined;
-          // React core + Clerk + all React-dependent libs — grouped to prevent
-          // circular chunk references (Rollup requires all react-importing modules
-          // to be in the same output chunk as react itself)
-          if (
-            id.includes("/react-dom/") ||
-            id.includes("/react/") ||
-            id.includes("/scheduler/") ||
-            id.includes("/@clerk/") ||
-            id.includes("/react-hook-form/") ||
-            id.includes("/@hookform/") ||
-            id.includes("/react-resizable-panels/") ||
-            id.includes("/react-day-picker/") ||
-            id.includes("/react-icons/") ||
-            id.includes("/wouter/") ||
-            id.includes("/framer-motion/") ||
-            id.includes("/next-themes/") ||
-            id.includes("/sonner/") ||
-            id.includes("/cmdk/") ||
-            id.includes("/vaul/") ||
-            id.includes("/embla-carousel") ||
-            id.includes("/input-otp/")
-          ) {
+          // React runtime only — keeps this chunk under 300 kB
+          if (id.includes("/react-dom/") || id.includes("/react/") || id.includes("/scheduler/")) {
             return "vendor-react";
+          }
+          // Clerk auth library
+          if (id.includes("/@clerk/")) {
+            return "vendor-clerk";
           }
           if (id.includes("/@tanstack/")) {
             return "vendor-tanstack";
@@ -100,9 +85,7 @@ export default defineConfig({
           if (id.includes("/lucide-react/")) {
             return "vendor-lucide";
           }
-          // Return undefined for everything else — let Rollup place remaining
-          // node_modules alongside the code that imports them, avoiding any
-          // forced circular grouping between chunks.
+          // Everything else: let Rollup co-locate with its importers
           return undefined;
         },
       },
