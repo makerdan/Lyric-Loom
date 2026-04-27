@@ -1,13 +1,5 @@
 import { Link } from "wouter";
-import {
-  Music,
-  Library,
-  BookOpen,
-  ArrowRight,
-  FileText,
-  Wand2,
-  Copy,
-} from "lucide-react";
+import { Music, Library, BookOpen, ArrowRight, FileText, Wand2, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function LandingPage() {
@@ -19,7 +11,9 @@ export function LandingPage() {
       <header className="relative z-10 flex items-center justify-between px-8 py-5 border-b border-border/50">
         <div className="flex items-center gap-2 text-primary">
           <img src="/lyre-icon.png" alt="Lyric Loom" className="w-10 h-10 object-contain" />
-          <span className="font-bold tracking-tight text-[2.5rem] text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent">Lyric Loom</span>
+          <span className="font-bold tracking-tight text-[2.5rem] text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent">
+            Lyric Loom
+          </span>
         </div>
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" className="text-[1.125rem] h-auto px-4 py-2" asChild>
@@ -51,8 +45,11 @@ export function LandingPage() {
           </h1>
 
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent font-semibold">Lyric Loom</span>{" "}generates complete, ready-to-use song packages — lyrics, style tags, and
-            descriptions — tuned specifically for the Suno AI music platform.
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent font-semibold">
+              Lyric Loom
+            </span>{" "}
+            generates complete, ready-to-use song packages — lyrics, style tags, and descriptions —
+            tuned specifically for the Suno AI music platform.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">

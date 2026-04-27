@@ -164,7 +164,7 @@ function ThemeToggle({ collapsed }: { collapsed: boolean }) {
   const isDark = resolvedTheme === "dark";
 
   const toggle = () => {
-    updateSettings({ theme: isDark ? "light" : "dark" });
+    updateSettings({ data: { theme: isDark ? "light" : "dark" } });
   };
 
   const label = isDark ? "Switch to Light Theme" : "Switch to Dark Theme";
@@ -188,9 +188,7 @@ function ThemeToggle({ collapsed }: { collapsed: boolean }) {
           <span
             className={cn(
               "overflow-hidden whitespace-nowrap transition-opacity",
-              collapsed
-                ? "opacity-0 duration-100 w-0"
-                : "opacity-100 duration-150 delay-150",
+              collapsed ? "opacity-0 duration-100 w-0" : "opacity-100 duration-150 delay-150",
             )}
           >
             {isDark ? "Light Theme" : "Dark Theme"}

@@ -1406,7 +1406,11 @@ export function ChatPage() {
               {interactions.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-[30vh] text-center space-y-4 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in duration-500">
                   <div className="w-36 h-36 rounded-2xl overflow-hidden">
-                    <img src="/studio-hero.png" alt="Studio" className="w-full h-full object-cover" />
+                    <img
+                      src="/studio-hero.png"
+                      alt="Studio"
+                      className="w-full h-full object-cover"
+                    />
                   </div>
                   <h2 className="text-2xl font-bold tracking-tight">What are we writing today?</h2>
                   <p className="text-muted-foreground max-w-md">
