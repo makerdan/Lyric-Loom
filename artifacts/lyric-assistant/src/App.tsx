@@ -10,24 +10,14 @@ import { Layout } from "@/components/layout";
 import { HelpWindow, defaultHelpGeometry, type HelpGeometry } from "@/components/help-window";
 import { UserPreferencesProvider } from "@/contexts/UserPreferencesContext";
 
-const ChatPage = lazy(() => import("@/pages/chat").then((m) => ({ default: m.ChatPage })));
-const KnowledgePage = lazy(() =>
-  import("@/pages/knowledge").then((m) => ({ default: m.KnowledgePage })),
-);
-const TermsPage = lazy(() => import("@/pages/terms").then((m) => ({ default: m.TermsPage })));
-const SettingsPage = lazy(() =>
-  import("@/pages/settings").then((m) => ({ default: m.SettingsPage })),
-);
-const WorkspacePage = lazy(() =>
-  import("@/pages/workspace").then((m) => ({ default: m.WorkspacePage })),
-);
-const LyricLensPage = lazy(() =>
-  import("@/pages/lyric-lens").then((m) => ({ default: m.LyricLensPage })),
-);
-const CoverArtPage = lazy(() =>
-  import("@/pages/cover-art").then((m) => ({ default: m.CoverArtPage })),
-);
-const LandingPage = lazy(() => import("@/pages/landing").then((m) => ({ default: m.LandingPage })));
+const ChatPage = lazy(() => import("@/pages/chat"));
+const KnowledgePage = lazy(() => import("@/pages/knowledge"));
+const TermsPage = lazy(() => import("@/pages/terms"));
+const SettingsPage = lazy(() => import("@/pages/settings"));
+const WorkspacePage = lazy(() => import("@/pages/workspace"));
+const LyricLensPage = lazy(() => import("@/pages/lyric-lens"));
+const CoverArtPage = lazy(() => import("@/pages/cover-art"));
+const LandingPage = lazy(() => import("@/pages/landing"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 function PageLoader() {

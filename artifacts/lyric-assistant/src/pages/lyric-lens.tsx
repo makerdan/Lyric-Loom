@@ -13,3 +13,5 @@ export function LyricLensPage() {
     </div>
   );
 }
+
+export default LyricLensPage;

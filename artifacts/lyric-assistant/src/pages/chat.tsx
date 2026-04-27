@@ -1754,3 +1754,5 @@ export function ChatPage() {
     </TooltipProvider>
   );
 }
+
+export default ChatPage;

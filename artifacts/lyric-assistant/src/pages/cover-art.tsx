@@ -13,3 +13,5 @@ export function CoverArtPage() {
     </div>
   );
 }
+
+export default CoverArtPage;
