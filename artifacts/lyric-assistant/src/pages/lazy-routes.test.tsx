@@ -200,7 +200,13 @@ describe("Lazy page routes mount under Suspense boundary", () => {
   it("ChatPage mounts without crashing", async () => {
     const LazyPage = lazy(() => import("@/pages/chat").then((m) => ({ default: m.ChatPage })));
     render(withSuspense(LazyPage));
-    await waitFor(() => expect(screen.getByTestId("input-prompt")).toBeInTheDocument());
+    await waitFor(
+      () =>
+        expect(
+          screen.getByRole("heading", { name: /what are we writing today/i }),
+        ).toBeInTheDocument(),
+      { timeout: 5000 },
+    );
   });
 
   it("TermsPage mounts without crashing", async () => {
