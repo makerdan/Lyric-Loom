@@ -760,7 +760,21 @@ export function ChatPage() {
   const [selectedModel, setSelectedModel] = useState<ChatRequestModel>(
     DEFAULT_MODEL as ChatRequestModel,
   );
-  const [interactions, setInteractions] = useState<Interaction[]>([]);
+  const [interactions, setInteractions] = useState<Interaction[]>(() => {
+    if (peekStudioLoad()) return [];
+    if (prefs.autoSave) {
+      try {
+        const saved = localStorage.getItem(AUTO_SAVE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved) as { interactions?: Interaction[] };
+          return (parsed.interactions ?? []).map((ix) =>
+            ix.status === "loading" ? { ...ix, status: "error" as const } : ix,
+          );
+        }
+      } catch {}
+    }
+    return [];
+  });
   // Tracks whether any auto-save localStorage parse failed during state initialisation.
   // Checked in the mount useEffect to fire a toast after hooks are fully set up.
   const autoSaveErrorRef = useRef(false);
@@ -842,8 +856,32 @@ export function ChatPage() {
       return null;
     }
   });
-  const [debugTerms, setDebugTerms] = useState<DebugTerm[]>([]);
-  const [debugPanelOpen, setDebugPanelOpen] = useState(false);
+  const [debugTerms, setDebugTerms] = useState<DebugTerm[]>(() => {
+    if (peekStudioLoad()) return [];
+    if (prefs.autoSave) {
+      try {
+        const saved = localStorage.getItem(AUTO_SAVE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved) as { debugTerms?: DebugTerm[] };
+          return parsed.debugTerms ?? [];
+        }
+      } catch {}
+    }
+    return [];
+  });
+  const [debugPanelOpen, setDebugPanelOpen] = useState(() => {
+    if (peekStudioLoad()) return false;
+    if (prefs.autoSave) {
+      try {
+        const saved = localStorage.getItem(AUTO_SAVE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved) as { debugPanelOpen?: boolean };
+          return parsed.debugPanelOpen ?? false;
+        }
+      } catch {}
+    }
+    return false;
+  });
   const [lastAutoSave, setLastAutoSave] = useState<Date | null>(null);
   const [copiedFeedback, setCopiedFeedback] = useState(false);
   const [savedFeedback, setSavedFeedback] = useState(false);
@@ -905,10 +943,13 @@ export function ChatPage() {
 
   const doAutoSave = useCallback(() => {
     try {
-      localStorage.setItem(AUTO_SAVE_KEY, JSON.stringify({ outputs, notes }));
+      localStorage.setItem(
+        AUTO_SAVE_KEY,
+        JSON.stringify({ outputs, notes, interactions, debugTerms, debugPanelOpen }),
+      );
       setLastAutoSave(new Date());
     } catch {}
-  }, [outputs, notes]);
+  }, [outputs, notes, interactions, debugTerms, debugPanelOpen]);
 
   const doAutoSaveRef = useRef(doAutoSave);
   useEffect(() => {
