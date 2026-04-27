@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Switch, Route, Redirect, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ClerkProvider, SignIn, SignUp, Show, useClerk, useAuth } from "@clerk/react";
@@ -8,16 +8,35 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/layout";
 import { HelpWindow, defaultHelpGeometry, type HelpGeometry } from "@/components/help-window";
-import { ChatPage } from "@/pages/chat";
-import { KnowledgePage } from "@/pages/knowledge";
-import { TermsPage } from "@/pages/terms";
-import { SettingsPage } from "@/pages/settings";
-import { WorkspacePage } from "@/pages/workspace";
-import { LyricLensPage } from "@/pages/lyric-lens";
-import { CoverArtPage } from "@/pages/cover-art";
-import { LandingPage } from "@/pages/landing";
-import NotFound from "@/pages/not-found";
 import { UserPreferencesProvider } from "@/contexts/UserPreferencesContext";
+
+const ChatPage = lazy(() => import("@/pages/chat").then((m) => ({ default: m.ChatPage })));
+const KnowledgePage = lazy(() =>
+  import("@/pages/knowledge").then((m) => ({ default: m.KnowledgePage })),
+);
+const TermsPage = lazy(() => import("@/pages/terms").then((m) => ({ default: m.TermsPage })));
+const SettingsPage = lazy(() =>
+  import("@/pages/settings").then((m) => ({ default: m.SettingsPage })),
+);
+const WorkspacePage = lazy(() =>
+  import("@/pages/workspace").then((m) => ({ default: m.WorkspacePage })),
+);
+const LyricLensPage = lazy(() =>
+  import("@/pages/lyric-lens").then((m) => ({ default: m.LyricLensPage })),
+);
+const CoverArtPage = lazy(() =>
+  import("@/pages/cover-art").then((m) => ({ default: m.CoverArtPage })),
+);
+const LandingPage = lazy(() => import("@/pages/landing").then((m) => ({ default: m.LandingPage })));
+const NotFound = lazy(() => import("@/pages/not-found"));
+
+function PageLoader() {
+  return (
+    <div className="flex min-h-[100dvh] items-center justify-center bg-background">
+      <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+    </div>
+  );
+}
 
 const queryClient = new QueryClient();
 
@@ -185,7 +204,7 @@ function Router() {
   const openHelp = () => setHelpOpen(true);
 
   return (
-    <>
+    <Suspense fallback={<PageLoader />}>
       <Switch>
         <Route path="/" component={HomeRedirect} />
         <Route path="/sign-in/*?" component={SignInPage} />
@@ -220,7 +239,7 @@ function Router() {
           onGeometryChange={setHelpGeometry}
         />
       )}
-    </>
+    </Suspense>
   );
 }
 
