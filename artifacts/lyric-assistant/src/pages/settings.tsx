@@ -329,7 +329,7 @@ export function SettingsPage() {
       const apiGenres = Array.isArray(settings.defaultGenre)
         ? settings.defaultGenre
         : [settings.defaultGenre as string];
-      const presetGenres = apiGenres.filter((g) => g && GENRE_PRESETS.includes(g) && g !== "none");
+      const presetGenres = apiGenres.filter((g) => g && GENRE_PRESETS.includes(g));
       const customGenres = apiGenres.filter((g) => g && !GENRE_PRESETS.includes(g));
       if (presetGenres.length > 0) {
         setSelectedGenres(presetGenres);
@@ -783,18 +783,26 @@ export function SettingsPage() {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {GENRE_PRESETS.filter((g) => g !== "none").map((g) => {
+                    {GENRE_PRESETS.map((g) => {
                       const isSelected = selectedGenres.includes(g);
                       return (
                         <button
                           key={g}
                           type="button"
                           onClick={() => {
-                            if (isSelected) {
+                            if (g === "none") {
+                              // "None" is mutually exclusive — clear everything else
+                              if (!isSelected) {
+                                setSelectedGenres(["none"]);
+                                setCustomGenreActive(false);
+                              }
+                              // Cannot deselect "none" if it's the only selection
+                            } else if (isSelected) {
                               if (selectedGenres.length === 1 && !customGenreActive) return;
                               setSelectedGenres((prev) => prev.filter((v) => v !== g));
                             } else {
-                              setSelectedGenres((prev) => [...prev, g]);
+                              // Selecting any real genre removes "none"
+                              setSelectedGenres((prev) => [...prev.filter((v) => v !== "none"), g]);
                             }
                             markDirty();
                           }}
@@ -817,6 +825,8 @@ export function SettingsPage() {
                           if (prev && selectedGenres.length === 0) return prev;
                           return !prev;
                         });
+                        // Activating custom genre is mutually exclusive with "none"
+                        setSelectedGenres((prev) => prev.filter((v) => v !== "none"));
                         markDirty();
                       }}
                       className={cn(
