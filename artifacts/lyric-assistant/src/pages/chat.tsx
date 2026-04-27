@@ -18,7 +18,6 @@ import {
   Copy,
   Check,
   Sparkles,
-  Music,
   X,
   ChevronDown,
   ChevronRight,
@@ -1406,8 +1405,8 @@ export function ChatPage() {
             <div className="py-6 space-y-6 rounded-xl border-2 border-white/10 px-4 mt-4">
               {interactions.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-[30vh] text-center space-y-4 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in duration-500">
-                  <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
-                    <Music className="w-8 h-8 text-primary" />
+                  <div className="w-24 h-24 rounded-2xl overflow-hidden">
+                    <img src="/studio-hero.png" alt="Studio" className="w-full h-full object-cover" />
                   </div>
                   <h2 className="text-2xl font-bold tracking-tight">What are we writing today?</h2>
                   <p className="text-muted-foreground max-w-md">
