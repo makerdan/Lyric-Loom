@@ -13,9 +13,11 @@ import {
   PanelLeftOpen,
   Microscope,
   ImageIcon,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { useUser, useClerk } from "@clerk/react";
-import { useGetSettings } from "@workspace/api-client-react";
+import { useGetSettings, useUpdateSettings } from "@workspace/api-client-react";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -145,6 +147,58 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
         </div>
       )}
     </div>
+  );
+}
+
+function ThemeToggle({ collapsed }: { collapsed: boolean }) {
+  const { theme } = useUserPreferences();
+  const { mutate: updateSettings } = useUpdateSettings();
+
+  const resolvedTheme =
+    theme === "system"
+      ? window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light"
+      : theme;
+
+  const isDark = resolvedTheme === "dark";
+
+  const toggle = () => {
+    updateSettings({ theme: isDark ? "light" : "dark" });
+  };
+
+  const label = isDark ? "Switch to Light Theme" : "Switch to Dark Theme";
+  const Icon = isDark ? Sun : Moon;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          onClick={toggle}
+          className={cn(
+            "flex items-center rounded-md transition-colors text-foreground hover:bg-muted",
+            collapsed
+              ? "justify-center w-10 h-10 mx-auto mt-1"
+              : "gap-3 px-3 py-2 w-full text-left mt-1 text-[15px] font-bold",
+          )}
+          aria-label={label}
+          data-testid="btn-theme-toggle"
+        >
+          <Icon className="w-4 h-4 shrink-0" />
+          <span
+            className={cn(
+              "overflow-hidden whitespace-nowrap transition-opacity",
+              collapsed
+                ? "opacity-0 duration-100 w-0"
+                : "opacity-100 duration-150 delay-150",
+            )}
+          >
+            {isDark ? "Light Theme" : "Dark Theme"}
+          </span>
+        </button>
+      </TooltipTrigger>
+      {collapsed && <TooltipContent side="right">{label}</TooltipContent>}
+    </Tooltip>
   );
 }
 
@@ -302,6 +356,8 @@ export function Layout({
               </TooltipTrigger>
               {collapsed && <TooltipContent side="right">Help</TooltipContent>}
             </Tooltip>
+
+            <ThemeToggle collapsed={collapsed} />
           </nav>
 
           <div className={cn("border-t border-border", collapsed ? "p-2" : "p-4")}>
