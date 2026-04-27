@@ -910,11 +910,16 @@ export function ChatPage() {
     } catch {}
   }, [outputs, notes]);
 
+  const doAutoSaveRef = useRef(doAutoSave);
+  useEffect(() => {
+    doAutoSaveRef.current = doAutoSave;
+  }, [doAutoSave]);
+
   useEffect(() => {
     if (!prefs.autoSave) return;
-    const timer = setTimeout(doAutoSave, 30000);
-    return () => clearTimeout(timer);
-  }, [prefs.autoSave, doAutoSave]);
+    const id = setInterval(() => doAutoSaveRef.current(), 30000);
+    return () => clearInterval(id);
+  }, [prefs.autoSave]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
