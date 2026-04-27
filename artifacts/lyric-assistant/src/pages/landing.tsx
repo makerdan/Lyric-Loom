@@ -37,7 +37,7 @@ export function LandingPage() {
             <img
               src="/lyre-icon.png"
               alt="Lyric Loom"
-              className="w-80 h-80 object-contain select-none"
+              className="w-[40rem] h-[40rem] object-contain select-none"
               style={{ filter: "drop-shadow(0 0 80px rgba(139, 92, 246, 0.55))" }}
             />
           </div>
