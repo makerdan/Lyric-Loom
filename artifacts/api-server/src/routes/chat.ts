@@ -81,19 +81,20 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
                   ) AS rn
                 FROM terms
               )
+              -- Slot caps sum to exactly 100; NULL element_type routes to 'Other' via COALESCE
               SELECT id, keyword, definition, category, tier, element_type
               FROM ranked
               WHERE (COALESCE(element_type,'Other') = 'Mood'               AND rn <= 20)
                  OR (COALESCE(element_type,'Other') = 'Production'          AND rn <= 18)
-                 OR (COALESCE(element_type,'Other') = 'Blended Music'       AND rn <= 14)
-                 OR (COALESCE(element_type,'Other') = 'Style'               AND rn <= 12)
-                 OR (COALESCE(element_type,'Other') = 'Vocal Elements'      AND rn <= 12)
+                 OR (COALESCE(element_type,'Other') = 'Blended Music'       AND rn <= 13)
+                 OR (COALESCE(element_type,'Other') = 'Style'               AND rn <= 11)
+                 OR (COALESCE(element_type,'Other') = 'Vocal Elements'      AND rn <= 11)
                  OR (COALESCE(element_type,'Other') = 'Instrumentation'     AND rn <= 8)
                  OR (COALESCE(element_type,'Other') = 'Rhythm'              AND rn <= 7)
                  OR (COALESCE(element_type,'Other') = 'Genre'               AND rn <= 5)
-                 OR (COALESCE(element_type,'Other') = 'Lyrical Composition' AND rn <= 4)
-                 OR (COALESCE(element_type,'Other') = 'Song Structure'      AND rn <= 3)
-                 OR (COALESCE(element_type,'Other') = 'Era'                 AND rn <= 2)
+                 OR (COALESCE(element_type,'Other') = 'Lyrical Composition' AND rn <= 3)
+                 OR (COALESCE(element_type,'Other') = 'Song Structure'      AND rn <= 2)
+                 OR (COALESCE(element_type,'Other') = 'Era'                 AND rn <= 1)
                  OR (COALESCE(element_type,'Other') = 'Other'               AND rn <= 1)
               ORDER BY element_type, rn
             `
@@ -107,19 +108,20 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
                   ) AS rn
                 FROM terms
               )
+              -- Slot caps sum to exactly 100; NULL element_type routes to 'Other' via COALESCE
               SELECT id, keyword, definition, category, tier, element_type
               FROM ranked
               WHERE (COALESCE(element_type,'Other') = 'Mood'               AND rn <= 20)
                  OR (COALESCE(element_type,'Other') = 'Production'          AND rn <= 18)
-                 OR (COALESCE(element_type,'Other') = 'Blended Music'       AND rn <= 14)
-                 OR (COALESCE(element_type,'Other') = 'Style'               AND rn <= 12)
-                 OR (COALESCE(element_type,'Other') = 'Vocal Elements'      AND rn <= 12)
+                 OR (COALESCE(element_type,'Other') = 'Blended Music'       AND rn <= 13)
+                 OR (COALESCE(element_type,'Other') = 'Style'               AND rn <= 11)
+                 OR (COALESCE(element_type,'Other') = 'Vocal Elements'      AND rn <= 11)
                  OR (COALESCE(element_type,'Other') = 'Instrumentation'     AND rn <= 8)
                  OR (COALESCE(element_type,'Other') = 'Rhythm'              AND rn <= 7)
                  OR (COALESCE(element_type,'Other') = 'Genre'               AND rn <= 5)
-                 OR (COALESCE(element_type,'Other') = 'Lyrical Composition' AND rn <= 4)
-                 OR (COALESCE(element_type,'Other') = 'Song Structure'      AND rn <= 3)
-                 OR (COALESCE(element_type,'Other') = 'Era'                 AND rn <= 2)
+                 OR (COALESCE(element_type,'Other') = 'Lyrical Composition' AND rn <= 3)
+                 OR (COALESCE(element_type,'Other') = 'Song Structure'      AND rn <= 2)
+                 OR (COALESCE(element_type,'Other') = 'Era'                 AND rn <= 1)
                  OR (COALESCE(element_type,'Other') = 'Other'               AND rn <= 1)
               ORDER BY element_type, rn
             `,
