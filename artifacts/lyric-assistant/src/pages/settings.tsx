@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useUser, useClerk } from "@clerk/react";
 import {
   useGetSettings,
@@ -265,13 +265,13 @@ export function SettingsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [, navigate] = useLocation();
 
-  function handleClose() {
+  const handleClose = useCallback(() => {
     if (window.history.length <= 1) {
       navigate("/studio");
     } else {
       window.history.back();
     }
-  }
+  }, [navigate]);
 
   const { data: settings, isLoading } = useGetSettings();
   const updateMutation = useUpdateSettings();
@@ -385,6 +385,18 @@ export function SettingsPage() {
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty]);
+
+  /* Escape key to close */
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const active = document.activeElement;
+      if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return;
+      handleClose();
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [handleClose]);
 
   /* Build save payload */
   const buildPayload = (): UpdateSettingsRequest => ({
