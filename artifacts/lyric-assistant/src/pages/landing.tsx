@@ -33,7 +33,7 @@ export function LandingPage() {
 
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 py-20 text-center">
         <div className="max-w-3xl mx-auto space-y-8">
-          <div className="flex justify-center mb-[-5rem] -mt-12">
+          <div className="flex justify-center mb-[-5rem] -mt-24">
             <img
               src="/lyre-icon.png"
               alt="Lyric Loom"
