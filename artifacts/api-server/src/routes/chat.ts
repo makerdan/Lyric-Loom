@@ -69,7 +69,7 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
                 SELECT
                   id, keyword, definition, category, tier, element_type,
                   ROW_NUMBER() OVER (
-                    PARTITION BY element_type
+                    PARTITION BY COALESCE(element_type, 'Other')
                     ORDER BY
                       (to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,''))
                        @@ to_tsquery('english', ${orQuery}))::int DESC,
@@ -83,46 +83,45 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
               )
               SELECT id, keyword, definition, category, tier, element_type
               FROM ranked
-              WHERE (element_type = 'Mood'               AND rn <= 20)
-                 OR (element_type = 'Production'          AND rn <= 18)
-                 OR (element_type = 'Blended Music'       AND rn <= 14)
-                 OR (element_type = 'Style'               AND rn <= 12)
-                 OR (element_type = 'Vocal Elements'      AND rn <= 12)
-                 OR (element_type = 'Instrumentation'     AND rn <= 8)
-                 OR (element_type = 'Rhythm'              AND rn <= 7)
-                 OR (element_type = 'Genre'               AND rn <= 5)
-                 OR (element_type = 'Lyrical Composition' AND rn <= 4)
-                 OR (element_type = 'Song Structure'      AND rn <= 3)
-                 OR (element_type = 'Era'                 AND rn <= 2)
-                 OR (element_type = 'Other'               AND rn <= 1)
-                 OR (element_type IS NULL                 AND rn <= 1)
+              WHERE (COALESCE(element_type,'Other') = 'Mood'               AND rn <= 20)
+                 OR (COALESCE(element_type,'Other') = 'Production'          AND rn <= 18)
+                 OR (COALESCE(element_type,'Other') = 'Blended Music'       AND rn <= 13)
+                 OR (COALESCE(element_type,'Other') = 'Style'               AND rn <= 11)
+                 OR (COALESCE(element_type,'Other') = 'Vocal Elements'      AND rn <= 11)
+                 OR (COALESCE(element_type,'Other') = 'Instrumentation'     AND rn <= 8)
+                 OR (COALESCE(element_type,'Other') = 'Rhythm'              AND rn <= 7)
+                 OR (COALESCE(element_type,'Other') = 'Genre'               AND rn <= 5)
+                 OR (COALESCE(element_type,'Other') = 'Lyrical Composition' AND rn <= 3)
+                 OR (COALESCE(element_type,'Other') = 'Song Structure'      AND rn <= 2)
+                 OR (COALESCE(element_type,'Other') = 'Era'                 AND rn <= 1)
+                 OR (COALESCE(element_type,'Other') = 'Other'               AND rn <= 1)
               ORDER BY element_type, rn
-              LIMIT 100
             `
           : sql`
               WITH ranked AS (
                 SELECT
                   id, keyword, definition, category, tier, element_type,
-                  ROW_NUMBER() OVER (PARTITION BY element_type ORDER BY id ASC) AS rn
+                  ROW_NUMBER() OVER (
+                    PARTITION BY COALESCE(element_type, 'Other')
+                    ORDER BY id ASC
+                  ) AS rn
                 FROM terms
               )
               SELECT id, keyword, definition, category, tier, element_type
               FROM ranked
-              WHERE (element_type = 'Mood'               AND rn <= 20)
-                 OR (element_type = 'Production'          AND rn <= 18)
-                 OR (element_type = 'Blended Music'       AND rn <= 14)
-                 OR (element_type = 'Style'               AND rn <= 12)
-                 OR (element_type = 'Vocal Elements'      AND rn <= 12)
-                 OR (element_type = 'Instrumentation'     AND rn <= 8)
-                 OR (element_type = 'Rhythm'              AND rn <= 7)
-                 OR (element_type = 'Genre'               AND rn <= 5)
-                 OR (element_type = 'Lyrical Composition' AND rn <= 4)
-                 OR (element_type = 'Song Structure'      AND rn <= 3)
-                 OR (element_type = 'Era'                 AND rn <= 2)
-                 OR (element_type = 'Other'               AND rn <= 1)
-                 OR (element_type IS NULL                 AND rn <= 1)
+              WHERE (COALESCE(element_type,'Other') = 'Mood'               AND rn <= 20)
+                 OR (COALESCE(element_type,'Other') = 'Production'          AND rn <= 18)
+                 OR (COALESCE(element_type,'Other') = 'Blended Music'       AND rn <= 13)
+                 OR (COALESCE(element_type,'Other') = 'Style'               AND rn <= 11)
+                 OR (COALESCE(element_type,'Other') = 'Vocal Elements'      AND rn <= 11)
+                 OR (COALESCE(element_type,'Other') = 'Instrumentation'     AND rn <= 8)
+                 OR (COALESCE(element_type,'Other') = 'Rhythm'              AND rn <= 7)
+                 OR (COALESCE(element_type,'Other') = 'Genre'               AND rn <= 5)
+                 OR (COALESCE(element_type,'Other') = 'Lyrical Composition' AND rn <= 3)
+                 OR (COALESCE(element_type,'Other') = 'Song Structure'      AND rn <= 2)
+                 OR (COALESCE(element_type,'Other') = 'Era'                 AND rn <= 1)
+                 OR (COALESCE(element_type,'Other') = 'Other'               AND rn <= 1)
               ORDER BY element_type, rn
-              LIMIT 100
             `,
       )
       .then((r) =>
@@ -295,7 +294,7 @@ You MUST respond with a valid JSON object containing EXACTLY these five fields:
 Field rules:
 - "songTitle": the single best/primary song title (non-empty string)
 - "lyrics": complete song lyrics using the formatting rules above; must be at least 300 characters counting all character types (letters, spaces, punctuation, newlines), unless the user explicitly requests shorter output
-- "keywordStyles": comma-separated style keywords verified from the knowledge base documents, max 1000 characters counting every character (letters, digits, spaces, punctuation, symbols, emojis) (non-empty string) — do NOT include the "Styles: " prefix
+- "keywordStyles": comma-separated style keywords drawn from the knowledge base documents and/or the Relevant Music Terms list above, max 1000 characters counting every character (letters, digits, spaces, punctuation, symbols, emojis) (non-empty string) — do NOT include the "Styles: " prefix
 - "styleDescription": descriptive paragraph of no more than 1000 characters counting every character (letters, digits, spaces, punctuation, symbols, emojis) describing the musical style, mood, instruments, and production qualities (non-empty string)
 - "alternativeTitles": array of exactly 10 possible song titles appropriate to the content (required whenever full lyrics are generated)
 
