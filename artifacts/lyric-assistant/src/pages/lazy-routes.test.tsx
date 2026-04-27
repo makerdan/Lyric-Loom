@@ -306,7 +306,7 @@ describe("Lazy page routes mount under Suspense boundary (unauthenticated)", () 
     await act(async () => {
       render(withSuspense(LazyPage));
     });
-    await waitFor(() => expect(screen.getByText(/AI-Powered Music Creation/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Write songs that/i)).toBeInTheDocument());
   });
 
   it("ChatPage mounts without crashing", async () => {

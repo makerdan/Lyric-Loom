@@ -1,0 +1,168 @@
+**LyricLens AI** is a full-featured, AI-powered songwriting studio built for lyricists, songwriters, poets, and anyone who believes that the right word in the right place can change the world. More than an editor, LyricLens is a creative microscope, a rhyme laboratory, and a songwriting mentor -- all in one immersive, browser-based workspace.
+* * *
+
+### 🎤 AI-Powered Song Generation
+
+Start from a spark and let AI light the fire. Describe your theme, choose a genre and structure, and invoke **AIMusic_Instructor_3** via the Poe platform to generate a complete first draft -- with labeled sections, style keywords, up to 10 title suggestions to choose from, and an initial song analysis. Supports nine genre presets including Synthwave, Folk/Indie, Dark Pop, R&B/Neo-Soul, Hip-Hop, Rock, Lo-fi/Dream Pop, Jazz, and Country/Americana, with four structural templates from Standard (V-C-V-C-B-C) to Freeform. Seed your generation with optional keywords and constraints for precise creative control.
+* * *
+
+### ✍️ Section-Based Lyric Editor
+
+Organize your lyrics the way songs are built -- by sections. Each section is **color-coded by type** (Verse, Pre-Chorus, Chorus, Bridge, Intro, Outro), **collapsible**, **drag-to-reorder**, and editable in place. Add, duplicate, or delete sections with a click. Every line is inline-editable with a beautiful serif lyric font, and each line displays real-time **syllable counts** and **rhyme scheme tags** (color-matched letters like A, B, C) so you can see your patterns at a glance. Select any line to activate the powerful Lens panel beside it.
+* * *
+
+### 🔍 The Deconstructor -- Five-Dimensional Line Analysis
+
+Click any line and watch it unfold. The Deconstructor breaks every lyric down across five dimensions:
+
+1. **Literal Meaning** -- What the line says on the surface.
+2. **Metaphor & Subtext** -- The figurative machinery beneath: simile, personification, oxymoron, synesthesia, and more.
+3. **Literary Devices** -- Auto-detected techniques including alliteration, assonance, antithesis, enjambment, metonymy, and 10+ others.
+4. **Emotional Contribution** -- Mood classification, intensity rating (1--10), and narrative role (anchor, pivot, builder, or release).
+5. **Cohesion & Connection** -- How that single line supports the chorus payoff and ripples through the song's entire thematic architecture.
+
+Includes a comprehensive **pre-written analysis database** for sample songs, and generates intelligent analysis for user-created lyrics using contextual heuristics and AI.
+* * *
+
+### 🗺️ Connection Map & Cohesion Engine
+
+See the invisible architecture of your song. The **Connection Map** draws a visual tree diagram showing how any selected line connects to every other line in the song through five relationship types:
+- **Rhyme** -- Phonetic matches across sections
+- **Echo** -- Repeated imagery or phrasing
+- **Motif** -- Shared thematic clusters (e.g., "digital decay," "rain/water")
+- **Theme** -- Deeper conceptual resonance
+- **Structure** -- Narrative role parallels and section position
+
+A **Cohesion Meter** (0--100) scores connection density, rhyme participation, motif presence, and cross-section reach. **Orphan node detection** flags lines with zero connections -- your highest-priority rewrite targets. Smart **cohesion suggestions** recommend rhyme callbacks, motif echoes, cross-section bridges, and language sharpening to unify your song.
+* * *
+
+### 🔧 RhymeSmith Toolkit -- Your Rhyme Laboratory
+
+Double-click any word to activate the most sophisticated rhyme tool in any lyric editor. RhymeSmith surfaces six categories of suggestions:
+
+- **Perfect Rhymes** -- Exact phonetic end-sound matches
+- **Slant/Near Rhymes** -- Sophisticated, less predictable options using a phonetically-adjacent group mapping system
+- **Multisyllabic Rhymes** -- Complex multi-syllable matches (e.g., "creation" / "salvation" / "sensation")
+- **Internal Rhymes** -- Mid-line rhyming candidates drawn from the words already in your line
+- **Rhyming Synonyms** -- Words that rhyme with your target AND carry similar meaning
+- **Plain Synonyms** -- Non-rhyming alternatives for broadening vocabulary
+
+Every suggestion is scored on a **three-dimensional suitability scale** -- syllable match, thematic fit, and emotional tone -- displayed as colored fitness dots. Hover any word to preview it in a generated **sample line** that adapts to your song's genre and style keywords. One-click **Replace** swaps the word in place; **Insert** adds a full sample line below. All replacements integrate with undo history.
+* * *
+
+### 🔥 Variant Forge -- Branching and Merging for Lyrics
+
+Stuck on a verse? The Variant Forge generates **six flavor variants** of any section, each applying a distinct creative transformation:
+- **More Metaphorical** -- Adds poetic layers, simile insertions, abstract rewording
+- **Catchier Hook** -- Shortens lines, adds repetition and punch
+- **Darker** -- Substitutes toward shadow and despair vocabulary
+- **More Vulnerable** -- Softens assertions, adds emotional uncertainty
+- **Anthemic** -- Intensifies language and elevates scope
+- **More Concise** -- Strips filler words for leaner writing
+
+Open the full-screen **Forge View** to compare original and variants side by side. Each variant card displays **metrics** -- Syllable Consistency, Rhyme Strength, and Thematic Alignment scores. **Line-level diff highlighting** marks every changed word. Cherry-pick your favorite lines across flavors and merge them back into your draft with one click. Save any variant as a separate **branch** for exploring divergent creative directions.
+* * *
+
+### 🧬 Evolve Song -- High-Level Creative Intelligence
+
+Go beyond line edits. The Evolve feature analyzes your entire song and delivers 5--7 strategic, high-level suggestions for improvement -- bridge additions, motif weaving opportunities, rhyme density improvements, emotional escalation arcs, abstract imagery enrichment, and bookend effects. Connect to AI via the Poe platform for even deeper evolution analysis that incorporates your full Connection Map and orphan line data.
+* * *
+
+### 🎵 Flow Analysis & Singability Optimization
+
+Write lyrics that feel as good to sing as they read. The **Flow Analyzer** computes per-section syllable statistics, detects outlier lines (those deviating from the section's rhythm by more than 1.3 standard deviations), and offers specific trim/expand suggestions. The **Singability Engine** runs eight checks including consonant cluster detection, line length warnings, rhythm variance analysis, and rhyme density auditing -- distilling everything into a **Singability Index (0--100)**.
+* * *
+
+### 📊 Song Overview & Analytics Dashboard
+
+Switch to the Dashboard view for a bird's-eye perspective on your song:
+
+- **Narrative Arc** -- Sections displayed with role descriptions (Setup, Development, Emotional Peak, Perspective Shift, Resolution)
+- **Recurring Motifs** -- Top 8 motifs with frequency counts and section distribution
+- **Rhyme Scheme Map** -- Visual representation of rhyme patterns per section
+- **Song-Wide Cohesion Score** -- Averaged across all lines
+- **Global Stats** -- Line count, word count, section count
+* * *
+
+### 🎧 Read-Aloud Playback
+
+Hear your lyrics spoken aloud with built-in **Speech Synthesis** playback. Section labels are announced before each section for structural awareness. Adjustable rate and pitch deliver slightly slower, clearer articulation. Play/Pause toggle, line highlighting during playback, and automatic stop on completion.
+* * *
+
+### 🌿 Version Control & Branching
+
+Never lose an idea. LyricLens includes a **git-inspired branching system** for lyrics:
+- **Automatic Snapshots** -- Major edits auto-create restore points
+- **Branch Timeline** -- Visual sidebar showing your most recent 8 snapshots with time-ago labels
+- **Branch Creation** -- Name and fork new creative directions from any state
+- **One-Click Restore** -- Return to any snapshot instantly
+- **Branch Switching** -- Toggle between branches with auto-save protection
+- **Protected Main Branch** -- Your main branch can never be accidentally deleted
+* * *
+
+### 📚 Song Library
+
+Manage multiple songs in a persistent sidebar library. Each song card displays title, section count, and style keywords. Create blank songs from a scaffold or generate new ones with AI. Switch between songs instantly -- each maintains its own independent state, branches, and analysis data.
+* * *
+
+### 💡 Suggest Section & Style Discovery
+
+Missing a bridge? Need an outro? The **Suggest Section** engine detects which section type your song is missing and generates contextual content -- either from AI or intelligent templates. The **Style Discovery** panel recommends related subgenres and instruments from a database of 19 genres with 4--5 related styles and 5--7 instruments each, matched to your current style keywords. Click any suggestion to add it to your song's identity.
+* * *
+
+### ⌨️ Command Palette & Keyboard Shortcuts
+
+Power users, rejoice. Press **Ctrl+K** to summon the Command Palette -- a fuzzy-searchable launcher with 24 commands covering every feature: Deconstruct, RhymeSmith, Alternatives, Cohesion, Generate, Play, Copy, Download, Import, Add Section, Toggle Sidebar/Lens, Undo/Redo, Open Forge, New Branch, Flow Analysis, Singability, Suggest Section, Evolve, Suggest Styles, and more. Navigate with arrow keys, execute with Enter. 16 keyboard shortcuts for rapid workflow.
+* * *
+
+### 📤 Export & Import
+
+Take your work anywhere:
+
+- **Copy Lyrics** -- Plain text to clipboard
+- **Copy Formatted** -- With section headers preserved
+- **Download .txt** -- Text file with title and formatted lyrics
+- **Download JSON** -- Full project backup including all songs, analysis data, branches, snapshots, and timestamps
+- **Import JSON** -- Restore from any backup file
+* * *
+
+### 🎨 Immersive Design & Experience
+
+LyricLens is built to feel like a creative space, not a spreadsheet:
+
+- **Glassmorphism UI** -- Semi-transparent panels with backdrop blur
+- **Ambient Background Canvas** -- 7 animated gradient orbs floating in slow motion at 60fps
+- **Responsive Design** -- Adapts from ultra-wide desktop to narrow mobile screens with collapsible sidebar and lens panels
+- **Dark & Light Mode** -- Automatic detection of system preference
+- **Typography System** -- Four carefully chosen font families: Orbitron (display), Syne (headings), Crimson Pro (lyrics), and Plus Jakarta Sans (UI)
+- **Staggered Animations** -- Cards, sections, and panels animate in with orchestrated delays
+- **Toast Notifications** -- Color-coded success, error, and info feedback with auto-dismiss
+- **Custom Scrollbars** -- Styled to match the indigo accent palette
+* * *
+
+### 📖 Comprehensive Help Center
+
+A full-featured documentation hub accessible via **Ctrl+H**:
+
+- **Welcome Overview** -- Feature highlights and quick-start orientation
+- **5 Interactive Walkthroughs** -- 27 guided steps across "First Song," "Deconstructor," "RhymeSmith," "Variant Forge," and "Connection Maps," each with progress tracking and "Try It Now" buttons
+- **Core Feature Documentation** -- Detailed write-ups on all 7 major systems
+- **Poe Integration Guide** -- API setup, seed crafting, and troubleshooting
+- **Pro Tips & Craft Wisdom** -- Motif strategies, singability principles, emotional pacing, writer's block recovery (4 strategies), and genre-specific guides for Synthwave, Folk, Hip-Hop, and Pop
+- **Searchable Keyboard Shortcuts** -- All 16 shortcuts organized and filterable
+- **AI Help Assistant** -- A built-in chatbot (LensGuide) with 25+ knowledge base entries covering features, techniques, and troubleshooting
+* * *
+
+### 📈 Real-Time Stats Bar
+
+Always visible at the bottom of the screen, the stats bar tracks:
+
+- Total lines · Total words · Avg syllables/line · Rhyme density % · Singability index (0--100) · Estimated song duration
+* * *
+
+### 🧠 Built on the Poe AI Platform
+
+LyricLens integrates with Poe's AI ecosystem through the `api.poe.com/v1` endpoint, connecting to **AIMusic_Instructor_3** for generation, analysis, evolution, and section suggestions. Includes graceful **demo mode** with two pre-analyzed sample songs ("Echoes in the Circuitry" and "Wildflower Bones") for exploring every feature without an API key. Full functionality unlocks with a free Poe API key.
+* * *
+
+**LyricLens AI** -- Because great lyrics are built one brave choice at a time.
