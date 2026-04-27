@@ -1,7 +1,16 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, act } from "@testing-library/react";
 import React, { lazy, Suspense } from "react";
 import { Router } from "wouter";
+
+/* ------------------------------------------------------------------ */
+/* Hoisted mutable state (used across mock factories)                   */
+/* ------------------------------------------------------------------ */
+
+const authState = vi.hoisted(() => ({
+  isSignedIn: false,
+  user: null as null | { id: string; fullName: string },
+}));
 
 /* ------------------------------------------------------------------ */
 /* Module mocks (hoisted by vitest)                                     */
@@ -98,13 +107,13 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 
 vi.mock("@clerk/react", () => ({
-  useUser: () => ({ user: null, isLoaded: true }),
+  useUser: () => ({ user: authState.user, isLoaded: true }),
   useClerk: () => ({
     signOut: vi.fn(),
     openUserProfile: vi.fn(),
     addListener: vi.fn(() => vi.fn()),
   }),
-  useAuth: () => ({ getToken: vi.fn(() => null), isSignedIn: false }),
+  useAuth: () => ({ getToken: vi.fn(() => null), isSignedIn: authState.isSignedIn }),
 }));
 
 vi.mock("@/components/ui/button", () => ({
@@ -117,10 +126,11 @@ vi.mock("@/components/ui/button", () => ({
 }));
 
 /* ------------------------------------------------------------------ */
-/* Shared helper                                                         */
+/* Shared helpers                                                        */
 /* ------------------------------------------------------------------ */
 
 const FALLBACK_TESTID = "page-loading-fallback";
+const ERROR_BOUNDARY_TESTID = "error-boundary-fallback";
 
 function withSuspense(Component: React.ComponentType) {
   return (
@@ -131,6 +141,79 @@ function withSuspense(Component: React.ComponentType) {
     </Router>
   );
 }
+
+class TestErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) {
+      return React.createElement("div", { "data-testid": ERROR_BOUNDARY_TESTID }, "Error caught");
+    }
+    return this.props.children;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Storage isolation                                                     */
+/* ------------------------------------------------------------------ */
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  authState.isSignedIn = false;
+  authState.user = null;
+});
+
+/* ------------------------------------------------------------------ */
+/* Named-export identity checks                                          */
+/* ------------------------------------------------------------------ */
+
+describe("Page module default exports match named exports", () => {
+  it("chat default export is ChatPage", async () => {
+    const m = await import("@/pages/chat");
+    expect(m.default).toBe(m.ChatPage);
+  });
+
+  it("knowledge default export is KnowledgePage", async () => {
+    const m = await import("@/pages/knowledge");
+    expect(m.default).toBe(m.KnowledgePage);
+  });
+
+  it("terms default export is TermsPage", async () => {
+    const m = await import("@/pages/terms");
+    expect(m.default).toBe(m.TermsPage);
+  });
+
+  it("settings default export is SettingsPage", async () => {
+    const m = await import("@/pages/settings");
+    expect(m.default).toBe(m.SettingsPage);
+  });
+
+  it("workspace default export is WorkspacePage", async () => {
+    const m = await import("@/pages/workspace");
+    expect(m.default).toBe(m.WorkspacePage);
+  });
+
+  it("lyric-lens default export is LyricLensPage", async () => {
+    const m = await import("@/pages/lyric-lens");
+    expect(m.default).toBe(m.LyricLensPage);
+  });
+
+  it("cover-art default export is CoverArtPage", async () => {
+    const m = await import("@/pages/cover-art");
+    expect(m.default).toBe(m.CoverArtPage);
+  });
+
+  it("landing default export is LandingPage", async () => {
+    const m = await import("@/pages/landing");
+    expect(m.default).toBe(m.LandingPage);
+  });
+});
 
 /* ------------------------------------------------------------------ */
 /* Suspense fallback pattern test                                        */
@@ -163,43 +246,74 @@ describe("Suspense fallback pattern", () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* Mount tests — one per lazy route                                      */
+/* Rejected lazy import — error boundary test                           */
 /* ------------------------------------------------------------------ */
 
-describe("Lazy page routes mount under Suspense boundary", () => {
+describe("Rejected lazy import", () => {
+  it("is caught by an error boundary instead of producing a blank screen", async () => {
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const FailingComponent = lazy(() => Promise.reject(new Error("chunk load failed")));
+
+    await act(async () => {
+      render(
+        <TestErrorBoundary>
+          <Suspense fallback={<div data-testid={FALLBACK_TESTID} />}>
+            <FailingComponent />
+          </Suspense>
+        </TestErrorBoundary>,
+      );
+    });
+
+    await waitFor(() => expect(screen.getByTestId(ERROR_BOUNDARY_TESTID)).toBeInTheDocument());
+    expect(screen.queryByTestId(FALLBACK_TESTID)).not.toBeInTheDocument();
+
+    consoleErrorSpy.mockRestore();
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Mount tests — unauthenticated (default) — one per lazy route         */
+/* ------------------------------------------------------------------ */
+
+describe("Lazy page routes mount under Suspense boundary (unauthenticated)", () => {
   it("LyricLensPage mounts without crashing", async () => {
-    const LazyPage = lazy(() =>
-      import("@/pages/lyric-lens").then((m) => ({ default: m.LyricLensPage })),
-    );
-    render(withSuspense(LazyPage));
+    const LazyPage = lazy(() => import("@/pages/lyric-lens"));
+    await act(async () => {
+      render(withSuspense(LazyPage));
+    });
     await waitFor(() => expect(screen.getByText("Lyric Lens")).toBeInTheDocument());
   });
 
   it("CoverArtPage mounts without crashing", async () => {
-    const LazyPage = lazy(() =>
-      import("@/pages/cover-art").then((m) => ({ default: m.CoverArtPage })),
-    );
-    render(withSuspense(LazyPage));
+    const LazyPage = lazy(() => import("@/pages/cover-art"));
+    await act(async () => {
+      render(withSuspense(LazyPage));
+    });
     await waitFor(() => expect(screen.getByText("Cover Art")).toBeInTheDocument());
   });
 
   it("NotFound mounts without crashing", async () => {
     const LazyPage = lazy(() => import("@/pages/not-found"));
-    render(withSuspense(LazyPage));
+    await act(async () => {
+      render(withSuspense(LazyPage));
+    });
     await waitFor(() => expect(screen.getByText(/404/i)).toBeInTheDocument());
   });
 
   it("LandingPage mounts without crashing", async () => {
-    const LazyPage = lazy(() =>
-      import("@/pages/landing").then((m) => ({ default: m.LandingPage })),
-    );
-    render(withSuspense(LazyPage));
+    const LazyPage = lazy(() => import("@/pages/landing"));
+    await act(async () => {
+      render(withSuspense(LazyPage));
+    });
     await waitFor(() => expect(screen.getByText(/AI-Powered Music Creation/i)).toBeInTheDocument());
   });
 
   it("ChatPage mounts without crashing", async () => {
-    const LazyPage = lazy(() => import("@/pages/chat").then((m) => ({ default: m.ChatPage })));
-    render(withSuspense(LazyPage));
+    const LazyPage = lazy(() => import("@/pages/chat"));
+    await act(async () => {
+      render(withSuspense(LazyPage));
+    });
     await waitFor(
       () =>
         expect(
@@ -210,38 +324,75 @@ describe("Lazy page routes mount under Suspense boundary", () => {
   });
 
   it("TermsPage mounts without crashing", async () => {
-    const LazyPage = lazy(() => import("@/pages/terms").then((m) => ({ default: m.TermsPage })));
-    render(withSuspense(LazyPage));
+    const LazyPage = lazy(() => import("@/pages/terms"));
+    await act(async () => {
+      render(withSuspense(LazyPage));
+    });
     await waitFor(() => expect(screen.getByText("Music Terms Database")).toBeInTheDocument());
   });
 
   it("SettingsPage mounts without crashing", async () => {
-    const LazyPage = lazy(() =>
-      import("@/pages/settings").then((m) => ({ default: m.SettingsPage })),
-    );
-    render(withSuspense(LazyPage));
+    const LazyPage = lazy(() => import("@/pages/settings"));
+    await act(async () => {
+      render(withSuspense(LazyPage));
+    });
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument(),
     );
   });
 
   it("KnowledgePage mounts without crashing", async () => {
-    const LazyPage = lazy(() =>
-      import("@/pages/knowledge").then((m) => ({ default: m.KnowledgePage })),
-    );
-    render(withSuspense(LazyPage));
+    const LazyPage = lazy(() => import("@/pages/knowledge"));
+    await act(async () => {
+      render(withSuspense(LazyPage));
+    });
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "Knowledge Base" })).toBeInTheDocument(),
     );
   });
 
   it("WorkspacePage mounts without crashing", async () => {
-    const LazyPage = lazy(() =>
-      import("@/pages/workspace").then((m) => ({ default: m.WorkspacePage })),
-    );
-    render(withSuspense(LazyPage));
+    const LazyPage = lazy(() => import("@/pages/workspace"));
+    await act(async () => {
+      render(withSuspense(LazyPage));
+    });
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "My Songs" })).toBeInTheDocument(),
+    );
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Mount tests — authenticated branch                                    */
+/* ------------------------------------------------------------------ */
+
+describe("Lazy page routes mount under Suspense boundary (authenticated)", () => {
+  beforeEach(() => {
+    authState.isSignedIn = true;
+    authState.user = { id: "user_test_001", fullName: "Test User" };
+  });
+
+  it("ChatPage mounts cleanly when signed in", async () => {
+    const LazyPage = lazy(() => import("@/pages/chat"));
+    await act(async () => {
+      render(withSuspense(LazyPage));
+    });
+    await waitFor(
+      () =>
+        expect(
+          screen.getByRole("heading", { name: /what are we writing today/i }),
+        ).toBeInTheDocument(),
+      { timeout: 5000 },
+    );
+  });
+
+  it("SettingsPage mounts cleanly when signed in", async () => {
+    const LazyPage = lazy(() => import("@/pages/settings"));
+    await act(async () => {
+      render(withSuspense(LazyPage));
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument(),
     );
   });
 });
