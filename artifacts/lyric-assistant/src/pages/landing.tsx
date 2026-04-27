@@ -22,10 +22,10 @@ export function LandingPage() {
           <span className="font-bold tracking-tight text-[2.5rem] text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent">Lyric Loom</span>
         </div>
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" asChild>
+          <Button variant="ghost" size="sm" className="text-[1.75rem] h-auto px-4 py-2" asChild>
             <Link href="/sign-in">Sign In</Link>
           </Button>
-          <Button size="sm" asChild>
+          <Button size="sm" className="text-[1.75rem] h-auto px-4 py-2" asChild>
             <Link href="/sign-up">Get Started</Link>
           </Button>
         </div>
