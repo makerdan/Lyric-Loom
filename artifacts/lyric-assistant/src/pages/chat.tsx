@@ -1225,7 +1225,6 @@ export function ChatPage() {
     setAttachmentError(null);
 
     const capturedAttachments = attachments;
-    setAttachments([]);
 
     const history: ChatMessage[] = interactions
       .filter((ix) => ix.status === "complete" && ix.responseSnapshot)
@@ -1256,10 +1255,6 @@ export function ChatPage() {
       ),
     );
 
-    capturedAttachments.forEach((a) => {
-      if (a.previewUrl) URL.revokeObjectURL(a.previewUrl);
-    });
-
     sendMessageMutation.mutate(
       {
         data: {
@@ -1278,6 +1273,13 @@ export function ChatPage() {
       },
       {
         onSuccess: (response: ChatResponse) => {
+          setAttachments((prev) => {
+            const captured = new Set(capturedAttachments.map((a) => a.id));
+            prev.forEach((a) => {
+              if (captured.has(a.id) && a.previewUrl) URL.revokeObjectURL(a.previewUrl);
+            });
+            return prev.filter((a) => !captured.has(a.id));
+          });
           const allTitlesArr = [response.songTitle, ...(response.alternativeTitles ?? [])].filter(
             Boolean,
           );
