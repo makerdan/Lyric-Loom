@@ -91,6 +91,15 @@ const VISION_MODELS_FRONTEND = new Set(["gpt-4o", "gpt-4o-mini", "gpt-4-turbo", 
 
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
+const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "text/plain",
+  "text/markdown",
+]);
+
 const MODEL_GROUPS = [
   {
     label: "OpenAI — Reasoning",
@@ -1175,6 +1184,12 @@ export function ChatPage() {
     const valid: AttachmentFile[] = [];
 
     for (const file of files) {
+      if (!ALLOWED_ATTACHMENT_MIME_TYPES.has(file.type)) {
+        errors.push(
+          `"${file.name}" is not supported. Attach images (JPG, PNG, WEBP, GIF) or text files (TXT, MD).`,
+        );
+        continue;
+      }
       if (file.size > MAX_ATTACHMENT_BYTES) {
         errors.push(`"${file.name}" exceeds the 5 MB limit.`);
         continue;
@@ -1239,21 +1254,34 @@ export function ChatPage() {
         ];
       });
 
-    const encodedAttachments: ChatAttachment[] = await Promise.all(
-      capturedAttachments.map(
-        (a) =>
-          new Promise<ChatAttachment>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => {
-              const dataUrl = reader.result as string;
-              const base64 = dataUrl.split(",")[1] ?? "";
-              resolve({ name: a.file.name, mimeType: a.file.type, dataBase64: base64 });
-            };
-            reader.onerror = reject;
-            reader.readAsDataURL(a.file);
-          }),
-      ),
-    );
+    let encodedAttachments: ChatAttachment[];
+    try {
+      encodedAttachments = await Promise.all(
+        capturedAttachments.map(
+          (a) =>
+            new Promise<ChatAttachment>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => {
+                const dataUrl = reader.result as string;
+                const base64 = dataUrl.split(",")[1] ?? "";
+                resolve({ name: a.file.name, mimeType: a.file.type, dataBase64: base64 });
+              };
+              reader.onerror = reject;
+              reader.readAsDataURL(a.file);
+            }),
+        ),
+      );
+    } catch {
+      setInteractions((prev) =>
+        prev.map((ix) => (ix.id === newInteraction.id ? { ...ix, status: "error" } : ix)),
+      );
+      toast({
+        title: "Failed to read attachment",
+        description: "One or more files could not be read. Please try again.",
+        variant: "destructive",
+      });
+      return;
+    }
 
     sendMessageMutation.mutate(
       {
