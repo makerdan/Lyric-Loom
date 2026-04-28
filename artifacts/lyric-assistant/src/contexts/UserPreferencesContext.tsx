@@ -19,6 +19,7 @@ type UserPreferences = Pick<
   | "showWordCount"
   | "lineNumbers"
   | "spellcheck"
+  | "showExcludeStyles"
   | "reduceMotion"
   | "highContrast"
   | "dyslexiaFont"
@@ -41,6 +42,7 @@ const defaults: UserPreferences = {
   showWordCount: false,
   lineNumbers: false,
   spellcheck: true,
+  showExcludeStyles: false,
   reduceMotion: false,
   highContrast: false,
   dyslexiaFont: false,
@@ -148,6 +150,7 @@ export function UserPreferencesProvider({ children }: { children: React.ReactNod
         showWordCount: settings.showWordCount,
         lineNumbers: settings.lineNumbers,
         spellcheck: settings.spellcheck,
+        showExcludeStyles: settings.showExcludeStyles,
         reduceMotion: settings.reduceMotion,
         highContrast: settings.highContrast,
         dyslexiaFont: settings.dyslexiaFont,

@@ -77,6 +77,7 @@ type SongFormFields = {
   styleDescription: string;
   lyrics: string;
   notes: string;
+  excludeStyles: string;
 };
 
 function FormField({
@@ -234,6 +235,7 @@ export function SongCardFull({
           styleDescription: song.styleDescription,
           lyrics: song.lyrics,
           notes: song.notes,
+          excludeStyles: song.excludeStyles ?? "",
         }),
       );
     } catch {}
@@ -541,6 +543,7 @@ export function SongCardFull({
                 styleDescription: song.styleDescription,
                 lyrics: song.lyrics,
                 notes: song.notes,
+                excludeStyles: song.excludeStyles ?? "",
               }}
               onSave={handleUpdate}
               onCancel={() => setIsEditing(false)}

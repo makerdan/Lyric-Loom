@@ -77,6 +77,7 @@ type SongFormFields = {
   styleDescription: string;
   lyrics: string;
   notes: string;
+  excludeStyles: string;
 };
 
 const EMPTY_FORM: SongFormFields = {
@@ -85,6 +86,7 @@ const EMPTY_FORM: SongFormFields = {
   styleDescription: "",
   lyrics: "",
   notes: "",
+  excludeStyles: "",
 };
 
 /* ------------------------------------------------------------------ */

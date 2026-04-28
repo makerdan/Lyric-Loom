@@ -15,6 +15,7 @@ const SaveSongBodySchema = z.object({
   keywordStyles: z.string(),
   styleDescription: z.string(),
   notes: z.string(),
+  excludeStyles: z.string().optional(),
   folderId: z.number().int().positive().nullable().optional(),
 });
 
@@ -30,6 +31,7 @@ export function formatSong(song: typeof savedSongs.$inferSelect) {
     keywordStyles: song.keywordStyles,
     styleDescription: song.styleDescription,
     notes: song.notes,
+    excludeStyles: song.excludeStyles,
     createdAt: song.createdAt.toISOString(),
     folderId: song.folderId,
     isStarred: song.isStarred,
@@ -109,6 +111,7 @@ router.post("/songs", validateBody(SaveSongBodySchema), async (req, res) => {
       keywordStyles: req.body.keywordStyles,
       styleDescription: req.body.styleDescription,
       notes: req.body.notes,
+      excludeStyles: req.body.excludeStyles ?? "",
       folderId: req.body.folderId ?? null,
     })
     .returning();
@@ -121,15 +124,26 @@ router.patch(
   validateBody(SaveSongBodySchema),
   async (req, res) => {
     const id = (req.params as unknown as { id: number }).id;
+    const updateSet: {
+      songTitle: string;
+      lyrics: string;
+      keywordStyles: string;
+      styleDescription: string;
+      notes: string;
+      excludeStyles?: string;
+    } = {
+      songTitle: req.body.songTitle,
+      lyrics: req.body.lyrics,
+      keywordStyles: req.body.keywordStyles,
+      styleDescription: req.body.styleDescription,
+      notes: req.body.notes,
+    };
+    if (req.body.excludeStyles !== undefined) {
+      updateSet.excludeStyles = req.body.excludeStyles;
+    }
     const result = await db
       .update(savedSongs)
-      .set({
-        songTitle: req.body.songTitle,
-        lyrics: req.body.lyrics,
-        keywordStyles: req.body.keywordStyles,
-        styleDescription: req.body.styleDescription,
-        notes: req.body.notes,
-      })
+      .set(updateSet)
       .where(and(eq(savedSongs.id, id), eq(savedSongs.userId, req.userId)))
       .returning();
     if (result.length === 0) {
@@ -180,6 +194,7 @@ router.post("/songs/:id/duplicate", validateParams(IdParamsSchema), async (req, 
       keywordStyles: orig.keywordStyles,
       styleDescription: orig.styleDescription,
       notes: orig.notes,
+      excludeStyles: orig.excludeStyles,
       folderId: orig.folderId,
     })
     .returning();

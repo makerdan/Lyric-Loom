@@ -10,6 +10,7 @@ export const savedSongs = pgTable("saved_songs", {
   keywordStyles: text("keyword_styles").notNull().default(""),
   styleDescription: text("style_description").notNull().default(""),
   notes: text("notes").notNull().default(""),
+  excludeStyles: text("exclude_styles").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   folderId: integer("folder_id"),
   isStarred: boolean("is_starred").notNull().default(false),

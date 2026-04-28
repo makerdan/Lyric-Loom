@@ -7,6 +7,7 @@ const validOutput = {
     "[Verse 1]\nWalking through the neon rain\nElectric lights reflect on wet cobblestones\nA city breathing smoke and synth\nEcho chambers carved from chrome and bone\n\n[Pre-Chorus]\nThe signal fades but never dies\nPulsing underneath the midnight skies\n\n[Chorus]\nNeon rain, wash it all away\nCircuit hearts that learned to pray\nNeon rain, flood the empty street\nWhere the lost and lonely meet\n\n[Verse 2]\nShadows flicker on the overpass\nA ghost in static, moving through the glass",
   keywordStyles: "synthwave, dark, electronic, reverb",
   styleDescription: "A dark synthwave track with pulsing synths and reverb.",
+  excludeStyles: "acoustic, folk, country, upbeat pop",
   alternativeTitles: [
     "Rain in Neon",
     "Electric Storm",
@@ -28,12 +29,13 @@ describe("parseAiResponse", () => {
       expect(result).toEqual(validOutput);
     });
 
-    it("returns all five required fields", () => {
+    it("returns all required fields", () => {
       const result = parseAiResponse(JSON.stringify(validOutput));
       expect(result.songTitle).toBeDefined();
       expect(result.lyrics).toBeDefined();
       expect(result.keywordStyles).toBeDefined();
       expect(result.styleDescription).toBeDefined();
+      expect(result.excludeStyles).toBeDefined();
       expect(result.alternativeTitles).toBeDefined();
     });
 
@@ -130,7 +132,26 @@ describe("parseAiResponse", () => {
     });
   });
 
-  describe("extra keys (strict schema — exactly 5 fields required)", () => {
+  describe("excludeStyles field handling", () => {
+    it("throws AiParseError when excludeStyles is missing", () => {
+      const { excludeStyles: _e, ...rest } = validOutput;
+      expect(() => parseAiResponse(JSON.stringify(rest))).toThrow(AiParseError);
+    });
+
+    it("accepts an empty string for excludeStyles", () => {
+      const result = parseAiResponse(JSON.stringify({ ...validOutput, excludeStyles: "" }));
+      expect(result.excludeStyles).toBe("");
+    });
+
+    it("preserves a non-empty excludeStyles value", () => {
+      const result = parseAiResponse(
+        JSON.stringify({ ...validOutput, excludeStyles: "acoustic, folk, country" }),
+      );
+      expect(result.excludeStyles).toBe("acoustic, folk, country");
+    });
+  });
+
+  describe("extra keys (strict schema — exactly 6 fields required)", () => {
     it("throws AiParseError when response contains extra unknown keys", () => {
       const withExtra = { ...validOutput, extraField: "ignored" };
       expect(() => parseAiResponse(JSON.stringify(withExtra))).toThrow(AiParseError);

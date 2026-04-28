@@ -68,6 +68,7 @@ const UpdateSettingsBodySchema = z.object({
   showWordCount: z.boolean().optional(),
   lineNumbers: z.boolean().optional(),
   spellcheck: z.boolean().optional(),
+  showExcludeStyles: z.boolean().optional(),
   // Accessibility
   reduceMotion: z.boolean().optional(),
   highContrast: z.boolean().optional(),
@@ -112,6 +113,7 @@ function formatSettings(settings: NonNullable<typeof userSettings.$inferSelect>)
     showWordCount: settings.showWordCount,
     lineNumbers: settings.lineNumbers,
     spellcheck: settings.spellcheck,
+    showExcludeStyles: settings.showExcludeStyles,
     // Accessibility
     reduceMotion: settings.reduceMotion,
     highContrast: settings.highContrast,
@@ -154,6 +156,7 @@ router.patch("/settings", validateBody(UpdateSettingsBodySchema), async (req, re
     "showWordCount",
     "lineNumbers",
     "spellcheck",
+    "showExcludeStyles",
     "reduceMotion",
     "highContrast",
     "dyslexiaFont",

@@ -88,6 +88,7 @@ type OutputFields = {
   keywordStyles: string;
   lyrics: string;
   styleDescription: string;
+  excludeStyles: string;
 };
 
 type OutputToggles = {
@@ -95,6 +96,7 @@ type OutputToggles = {
   keywordStyles: boolean;
   lyrics: boolean;
   styleDescription: boolean;
+  excludeStyles: boolean;
 };
 
 type AttachmentFile = {
@@ -239,6 +241,7 @@ type StudioLoadPayload = {
   styleDescription: string;
   lyrics: string;
   notes: string;
+  excludeStyles?: string;
 };
 
 function peekStudioLoad(): StudioLoadPayload | null {
@@ -1383,6 +1386,7 @@ export function ChatPage() {
         keywordStyles: loaded.keywordStyles,
         lyrics: loaded.lyrics,
         styleDescription: loaded.styleDescription,
+        excludeStyles: loaded.excludeStyles ?? "",
       };
     }
     if (prefs.autoSave) {
@@ -1393,13 +1397,19 @@ export function ChatPage() {
           const raw = parsed.outputs ?? (parsed as OutputFields);
           const firstTitle =
             (raw.songTitle ?? "").split("\n").filter(Boolean)[0] ?? raw.songTitle ?? "";
-          return { ...raw, songTitle: firstTitle };
+          return { ...raw, songTitle: firstTitle, excludeStyles: raw.excludeStyles ?? "" };
         }
       } catch {
         autoSaveErrorRef.current = true;
       }
     }
-    return { songTitle: "", keywordStyles: "", lyrics: "", styleDescription: "" };
+    return {
+      songTitle: "",
+      keywordStyles: "",
+      lyrics: "",
+      styleDescription: "",
+      excludeStyles: "",
+    };
   });
   const [notes, setNotes] = useState<string>(() => {
     const loaded = peekStudioLoad();
@@ -1441,6 +1451,7 @@ export function ChatPage() {
     keywordStyles: true,
     lyrics: true,
     styleDescription: true,
+    excludeStyles: true,
   });
   const [loadedSongId] = useState<number | null>(() => {
     try {
@@ -1721,6 +1732,7 @@ export function ChatPage() {
             keywordStyles: response.keywordStyles,
             lyrics: response.lyrics,
             styleDescription: response.styleDescription,
+            excludeStyles: response.excludeStyles ?? "",
           };
           setInteractions((prev) =>
             prev.map((ix) =>
@@ -1741,6 +1753,9 @@ export function ChatPage() {
             styleDescription: liveToggles.styleDescription
               ? response.styleDescription
               : prev.styleDescription,
+            excludeStyles: liveToggles.excludeStyles
+              ? (response.excludeStyles ?? "")
+              : prev.excludeStyles,
           }));
           const incoming = response.debugTerms ?? [];
           setDebugTerms(incoming);
@@ -1823,6 +1838,10 @@ export function ChatPage() {
       parts.push(`Notes:\n${notes}`);
       labels.push("Notes");
     }
+    if (prefs.showExcludeStyles && outputs.excludeStyles) {
+      parts.push(`Exclude Styles:\n${outputs.excludeStyles}`);
+      labels.push("Exclude Styles");
+    }
     navigator.clipboard.writeText(parts.join("\n\n"));
     toast({ title: `Copied: ${labels.join(" · ")}` });
     setCopiedFeedback(true);
@@ -1849,6 +1868,7 @@ export function ChatPage() {
       keywordStyles: outputs.keywordStyles,
       styleDescription: outputs.styleDescription,
       notes,
+      ...(prefs.showExcludeStyles ? { excludeStyles: outputs.excludeStyles } : {}),
     };
 
     if (loadedSongId != null) {
@@ -1895,7 +1915,13 @@ export function ChatPage() {
   };
 
   const handleClearAll = () => {
-    setOutputs({ keywordStyles: "", styleDescription: "", lyrics: "", songTitle: "" });
+    setOutputs({
+      keywordStyles: "",
+      styleDescription: "",
+      lyrics: "",
+      songTitle: "",
+      excludeStyles: "",
+    });
     setTitleOptions([]);
     setSelectedTitleIndex(null);
     setNotes("");
@@ -2271,8 +2297,9 @@ export function ChatPage() {
                   <AlertDialogHeader>
                     <AlertDialogTitle>Clear all output?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      This will clear Keyword Styles, Style Description, Lyrics, Song Title, and
-                      Notes. This cannot be undone.
+                      This will clear Keyword Styles, Style Description, Lyrics, Song Title, Notes
+                      {prefs.showExcludeStyles ? ", and Exclude Styles" : ""}. This cannot be
+                      undone.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
@@ -2386,6 +2413,23 @@ export function ChatPage() {
                   disabled={sendMessageMutation.isPending}
                 />
 
+                {prefs.showExcludeStyles && (
+                  <OutputBox
+                    label="Exclude Styles:"
+                    value={outputs.excludeStyles}
+                    autoUpdate={toggles.excludeStyles}
+                    onToggleAutoUpdate={() =>
+                      setToggles((prev) => ({ ...prev, excludeStyles: !prev.excludeStyles }))
+                    }
+                    onChange={(val) => setOutputs((prev) => ({ ...prev, excludeStyles: val }))}
+                    onClear={() => setOutputs((prev) => ({ ...prev, excludeStyles: "" }))}
+                    testId="excludeStyles"
+                    maxChars={1000}
+                    spellCheck={false}
+                    disabled={sendMessageMutation.isPending}
+                  />
+                )}
+
                 {/* Action buttons */}
                 <div className="flex justify-between items-center pt-2">
                   <AlertDialog>
@@ -2408,8 +2452,9 @@ export function ChatPage() {
                       <AlertDialogHeader>
                         <AlertDialogTitle>Clear all output?</AlertDialogTitle>
                         <AlertDialogDescription>
-                          This will clear Keyword Styles, Style Description, Lyrics, Song Title, and
-                          Notes. This cannot be undone.
+                          This will clear Keyword Styles, Style Description, Lyrics, Song Title,
+                          Notes{prefs.showExcludeStyles ? ", and Exclude Styles" : ""}. This cannot
+                          be undone.
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>

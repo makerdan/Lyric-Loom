@@ -6,7 +6,6 @@
  * OpenAPI spec version: 0.1.0
  */
 import * as zod from "zod";
-import { ALLOWED_MODELS } from "@workspace/shared-config";
 
 /**
  * Returns server health status
@@ -185,12 +184,6 @@ export const SendHelpMessageResponse = zod.object({
 /**
  * @summary Send a message and receive AI-generated song output
  */
-export const ChatAttachmentSchema = zod.object({
-  name: zod.string(),
-  mimeType: zod.string(),
-  dataBase64: zod.string(),
-});
-
 export const SendChatMessageBody = zod.object({
   message: zod.string(),
   history: zod.array(
@@ -200,7 +193,27 @@ export const SendChatMessageBody = zod.object({
     }),
   ),
   model: zod
-    .enum(ALLOWED_MODELS)
+    .enum([
+      "gpt-4o",
+      "gpt-4o-mini",
+      "gpt-4-turbo",
+      "o1",
+      "o1-mini",
+      "o3-mini",
+      "o4-mini",
+      "kimi-k2.5",
+      "Claude-Opus-4.7",
+      "Claude-Opus-4.6",
+      "Claude-Haiku-4.5",
+      "GPT-5.5-Pro",
+      "GPT-5.4",
+      "GPT-5.4-Mini",
+      "Gemini-3.1-Pro",
+      "Gemma-4-31B",
+      "Kimi-K2.5",
+      "MiMo-V2-Omni",
+      "Qwen3.5-Flash",
+    ])
     .optional()
     .describe(
       "Optional OpenAI model ID to use for this request. Falls back to the server default when omitted.",
@@ -212,7 +225,13 @@ export const SendChatMessageBody = zod.object({
     .optional()
     .describe("Override the user's default language for this request."),
   attachments: zod
-    .array(ChatAttachmentSchema)
+    .array(
+      zod.object({
+        name: zod.string(),
+        mimeType: zod.string(),
+        dataBase64: zod.string(),
+      }),
+    )
     .optional()
     .describe("Optional file attachments (images or plain-text files) encoded as base64."),
 });
@@ -222,6 +241,7 @@ export const SendChatMessageResponse = zod.object({
   lyrics: zod.string(),
   keywordStyles: zod.string(),
   styleDescription: zod.string(),
+  excludeStyles: zod.string(),
   alternativeTitles: zod.array(zod.string()).optional(),
   debugTerms: zod
     .array(
@@ -295,6 +315,7 @@ export const GetSettingsResponse = zod.object({
   highContrast: zod.boolean(),
   dyslexiaFont: zod.boolean(),
   genreWeighting: zod.boolean(),
+  showExcludeStyles: zod.boolean(),
   emojiInLyrics: zod.enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"]),
 });
 
@@ -361,6 +382,7 @@ export const UpdateSettingsBody = zod.object({
   highContrast: zod.boolean().optional(),
   dyslexiaFont: zod.boolean().optional(),
   genreWeighting: zod.boolean().optional(),
+  showExcludeStyles: zod.boolean().optional(),
 });
 
 export const UpdateSettingsResponse = zod.object({
@@ -419,6 +441,7 @@ export const UpdateSettingsResponse = zod.object({
   highContrast: zod.boolean(),
   dyslexiaFont: zod.boolean(),
   genreWeighting: zod.boolean(),
+  showExcludeStyles: zod.boolean(),
   emojiInLyrics: zod.enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"]),
 });
 
@@ -432,6 +455,7 @@ export const ListSongsResponseItem = zod.object({
   keywordStyles: zod.string(),
   styleDescription: zod.string(),
   notes: zod.string(),
+  excludeStyles: zod.string(),
   createdAt: zod.coerce.date(),
   folderId: zod.number().nullable(),
   isStarred: zod.boolean(),
@@ -451,6 +475,7 @@ export const SaveSongBody = zod.object({
   keywordStyles: zod.string(),
   styleDescription: zod.string(),
   notes: zod.string(),
+  excludeStyles: zod.string().optional(),
   folderId: zod.number().nullish(),
 });
 
@@ -467,6 +492,7 @@ export const UpdateSongBody = zod.object({
   keywordStyles: zod.string(),
   styleDescription: zod.string(),
   notes: zod.string(),
+  excludeStyles: zod.string().optional(),
   folderId: zod.number().nullish(),
 });
 
@@ -477,6 +503,7 @@ export const UpdateSongResponse = zod.object({
   keywordStyles: zod.string(),
   styleDescription: zod.string(),
   notes: zod.string(),
+  excludeStyles: zod.string(),
   createdAt: zod.coerce.date(),
   folderId: zod.number().nullable(),
   isStarred: zod.boolean(),
@@ -503,6 +530,7 @@ export const ListStarredSongsResponseItem = zod.object({
   keywordStyles: zod.string(),
   styleDescription: zod.string(),
   notes: zod.string(),
+  excludeStyles: zod.string(),
   createdAt: zod.coerce.date(),
   folderId: zod.number().nullable(),
   isStarred: zod.boolean(),
@@ -523,6 +551,7 @@ export const ListRecentSongsResponseItem = zod.object({
   keywordStyles: zod.string(),
   styleDescription: zod.string(),
   notes: zod.string(),
+  excludeStyles: zod.string(),
   createdAt: zod.coerce.date(),
   folderId: zod.number().nullable(),
   isStarred: zod.boolean(),
@@ -558,6 +587,7 @@ export const MoveSongResponse = zod.object({
   keywordStyles: zod.string(),
   styleDescription: zod.string(),
   notes: zod.string(),
+  excludeStyles: zod.string(),
   createdAt: zod.coerce.date(),
   folderId: zod.number().nullable(),
   isStarred: zod.boolean(),
@@ -581,6 +611,7 @@ export const StarSongResponse = zod.object({
   keywordStyles: zod.string(),
   styleDescription: zod.string(),
   notes: zod.string(),
+  excludeStyles: zod.string(),
   createdAt: zod.coerce.date(),
   folderId: zod.number().nullable(),
   isStarred: zod.boolean(),
@@ -604,6 +635,7 @@ export const TouchSongResponse = zod.object({
   keywordStyles: zod.string(),
   styleDescription: zod.string(),
   notes: zod.string(),
+  excludeStyles: zod.string(),
   createdAt: zod.coerce.date(),
   folderId: zod.number().nullable(),
   isStarred: zod.boolean(),
@@ -702,6 +734,7 @@ export const ListFolderSongsResponseItem = zod.object({
   keywordStyles: zod.string(),
   styleDescription: zod.string(),
   notes: zod.string(),
+  excludeStyles: zod.string(),
   createdAt: zod.coerce.date(),
   folderId: zod.number().nullable(),
   isStarred: zod.boolean(),
@@ -731,6 +764,7 @@ export const GetTrashResponse = zod.object({
       keywordStyles: zod.string(),
       styleDescription: zod.string(),
       notes: zod.string(),
+      excludeStyles: zod.string(),
       createdAt: zod.coerce.date(),
       folderId: zod.number().nullable(),
       isStarred: zod.boolean(),
@@ -757,6 +791,7 @@ export const RestoreFromTrashResponse = zod.object({
   keywordStyles: zod.string(),
   styleDescription: zod.string(),
   notes: zod.string(),
+  excludeStyles: zod.string(),
   createdAt: zod.coerce.date(),
   folderId: zod.number().nullable(),
   isStarred: zod.boolean(),

@@ -291,12 +291,13 @@ LYRIC CRAFT RULES (apply to every song):
 - Evoke the song's topic through concrete imagery, specific scenarios, and metaphor rather than restating the prompt's keywords. A chorus should function as a universal emotional hook — not a summary of the user's request. Avoid writing chorus lines that read like a genre description or a literal restatement of the subject (e.g., "Monday workday apocalypse, hear the bluegrass moans" names both the topic and the genre; instead write something that *feels* like that dread without labeling it).
 
 RESPONSE FORMAT:
-You MUST respond with a valid JSON object containing EXACTLY these five fields:
+You MUST respond with a valid JSON object containing EXACTLY these six fields:
 {
   "songTitle": "...",
   "lyrics": "...",
   "keywordStyles": "...",
   "styleDescription": "...",
+  "excludeStyles": "...",
   "alternativeTitles": ["...", "...", "...", "...", "...", "...", "...", "...", "...", "..."]
 }
 
@@ -305,9 +306,10 @@ Field rules:
 - "lyrics": complete song lyrics using the formatting rules above; must be at least 300 characters counting all character types (letters, spaces, punctuation, newlines), unless the user explicitly requests shorter output
 - "keywordStyles": comma-separated style keywords drawn from the knowledge base documents and/or the Relevant Music Terms list above, max 1000 characters counting every character (letters, digits, spaces, punctuation, symbols, emojis) (non-empty string) — do NOT include the "Styles: " prefix
 - "styleDescription": descriptive paragraph of no more than 1000 characters counting every character (letters, digits, spaces, punctuation, symbols, emojis) describing the musical style, mood, instruments, and production qualities (non-empty string)
+- "excludeStyles": comma-separated list of style tags to exclude from the Suno prompt — tags that would conflict with or dilute the intended sound of this song; max 1000 characters counting every character (letters, digits, spaces, punctuation, symbols, emojis) (non-empty string); draw only from styles that genuinely clash with the chosen keywordStyles or genre
 - "alternativeTitles": array of exactly 10 possible song titles appropriate to the content (required whenever full lyrics are generated)
 
-Always return valid JSON. Include ALL five fields. Do not include any text outside the JSON.`;
+Always return valid JSON. Include ALL six fields. Do not include any text outside the JSON.`;
 
   const selectedModel = model ?? AI_MODEL;
   const isKimi = KIMI_MODELS.has(selectedModel);
@@ -365,6 +367,7 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
                     lyrics: { type: "string" },
                     keywordStyles: { type: "string" },
                     styleDescription: { type: "string" },
+                    excludeStyles: { type: "string" },
                     alternativeTitles: {
                       type: "array",
                       items: { type: "string" },
@@ -375,6 +378,7 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
                     "lyrics",
                     "keywordStyles",
                     "styleDescription",
+                    "excludeStyles",
                     "alternativeTitles",
                   ],
                   additionalProperties: false,

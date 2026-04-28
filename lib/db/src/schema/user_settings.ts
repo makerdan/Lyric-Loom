@@ -36,6 +36,7 @@ export const userSettings = pgTable(
     showWordCount: boolean("show_word_count").notNull().default(false),
     lineNumbers: boolean("line_numbers").notNull().default(false),
     spellcheck: boolean("spellcheck").notNull().default(true),
+    showExcludeStyles: boolean("show_exclude_styles").notNull().default(false),
 
     // Accessibility
     reduceMotion: boolean("reduce_motion").notNull().default(false),

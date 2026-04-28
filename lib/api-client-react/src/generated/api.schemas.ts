@@ -107,6 +107,12 @@ export interface ChatMessage {
   content: string;
 }
 
+export interface ChatAttachment {
+  name: string;
+  mimeType: string;
+  dataBase64: string;
+}
+
 /**
  * Optional OpenAI model ID to use for this request. Falls back to the server default when omitted.
  */
@@ -120,15 +126,19 @@ export const ChatRequestModel = {
   "o1-mini": "o1-mini",
   "o3-mini": "o3-mini",
   "o4-mini": "o4-mini",
-  "kimi-k2": "kimi-k2",
   "kimi-k25": "kimi-k2.5",
+  "Claude-Opus-47": "Claude-Opus-4.7",
+  "Claude-Opus-46": "Claude-Opus-4.6",
+  "Claude-Haiku-45": "Claude-Haiku-4.5",
+  "GPT-55-Pro": "GPT-5.5-Pro",
+  "GPT-54": "GPT-5.4",
+  "GPT-54-Mini": "GPT-5.4-Mini",
+  "Gemini-31-Pro": "Gemini-3.1-Pro",
+  "Gemma-4-31B": "Gemma-4-31B",
+  "Kimi-K25": "Kimi-K2.5",
+  "MiMo-V2-Omni": "MiMo-V2-Omni",
+  "Qwen35-Flash": "Qwen3.5-Flash",
 } as const;
-
-export interface ChatAttachment {
-  name: string;
-  mimeType: string;
-  dataBase64: string;
-}
 
 export interface ChatRequest {
   message: string;
@@ -161,6 +171,7 @@ export interface ChatResponse {
   lyrics: string;
   keywordStyles: string;
   styleDescription: string;
+  excludeStyles: string;
   alternativeTitles?: string[];
   debugTerms?: DebugTerm[];
 }
@@ -263,6 +274,7 @@ export interface UserSettings {
   highContrast: boolean;
   dyslexiaFont: boolean;
   genreWeighting: boolean;
+  showExcludeStyles: boolean;
   emojiInLyrics: UserSettingsEmojiInLyrics;
 }
 
@@ -273,6 +285,7 @@ export interface SavedSong {
   keywordStyles: string;
   styleDescription: string;
   notes: string;
+  excludeStyles: string;
   createdAt: string;
   /** @nullable */
   folderId: number | null;
@@ -292,6 +305,7 @@ export interface SaveSongRequest {
   keywordStyles: string;
   styleDescription: string;
   notes: string;
+  excludeStyles?: string;
   /** @nullable */
   folderId?: number | null;
 }
@@ -484,6 +498,7 @@ export interface UpdateSettingsRequest {
   highContrast?: boolean;
   dyslexiaFont?: boolean;
   genreWeighting?: boolean;
+  showExcludeStyles?: boolean;
 }
 
 export type GetTermsParams = {

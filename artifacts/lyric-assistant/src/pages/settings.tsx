@@ -304,6 +304,7 @@ export function SettingsPage() {
   const [showWordCount, setShowWordCount] = useState(false);
   const [lineNumbers, setLineNumbers] = useState(false);
   const [spellcheck, setSpellcheck] = useState(true);
+  const [showExcludeStyles, setShowExcludeStyles] = useState(false);
 
   /* Accessibility */
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -373,6 +374,7 @@ export function SettingsPage() {
     setShowWordCount(settings.showWordCount);
     setLineNumbers(settings.lineNumbers);
     setSpellcheck(settings.spellcheck);
+    setShowExcludeStyles(settings.showExcludeStyles ?? false);
     setReduceMotion(settings.reduceMotion);
     setHighContrast(settings.highContrast);
     setDyslexiaFont(settings.dyslexiaFont);
@@ -421,6 +423,7 @@ export function SettingsPage() {
     showWordCount,
     lineNumbers,
     spellcheck,
+    showExcludeStyles,
     reduceMotion,
     highContrast,
     dyslexiaFont,
@@ -1048,6 +1051,18 @@ export function SettingsPage() {
                     checked={spellcheck}
                     onCheckedChange={(v) => {
                       setSpellcheck(v);
+                      markDirty();
+                    }}
+                  />
+                </SettingRow>
+                <SettingRow
+                  label="Show Exclude Styles"
+                  description="Show an AI-generated list of style tags to exclude from your Suno prompt."
+                >
+                  <Switch
+                    checked={showExcludeStyles}
+                    onCheckedChange={(v) => {
+                      setShowExcludeStyles(v);
                       markDirty();
                     }}
                   />

@@ -6,6 +6,7 @@ const ChatOutputSchema = z
     lyrics: z.string().min(300, "lyrics must be at least 300 characters"),
     keywordStyles: z.string().min(1, "keywordStyles must be non-empty"),
     styleDescription: z.string().min(1, "styleDescription must be non-empty"),
+    excludeStyles: z.string().max(1000, "excludeStyles must be 1000 characters or fewer"),
     alternativeTitles: z.array(z.string()).optional().default([]),
   })
   .strict();
