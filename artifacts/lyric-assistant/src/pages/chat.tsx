@@ -87,6 +87,7 @@ type AttachmentFile = {
   id: string;
   file: File;
   previewUrl?: string;
+  wasCompressed?: boolean;
 };
 
 const VISION_MODELS_FRONTEND = new Set(["gpt-4o", "gpt-4o-mini", "gpt-4-turbo", "o1", "o4-mini"]);
@@ -101,6 +102,64 @@ const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
   "text/plain",
   "text/markdown",
 ]);
+
+async function compressImage(file: File, maxBytes: number): Promise<File | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const origW = img.naturalWidth;
+      const origH = img.naturalHeight;
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve(null);
+        return;
+      }
+
+      const tryBlob = (w: number, h: number, quality: number): Promise<Blob | null> =>
+        new Promise((res) => {
+          canvas.width = w;
+          canvas.height = h;
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          canvas.toBlob((b) => res(b), "image/jpeg", quality);
+        });
+
+      const baseName = file.name.replace(/\.[^.]+$/, "") + ".jpg";
+
+      (async () => {
+        const attempts: Array<{ scale: number; quality: number }> = [
+          { scale: 1, quality: 0.85 },
+          { scale: 1, quality: 0.7 },
+          { scale: 1, quality: 0.5 },
+          { scale: 0.8, quality: 0.7 },
+          { scale: 0.6, quality: 0.6 },
+          { scale: 0.5, quality: 0.5 },
+          { scale: 0.4, quality: 0.4 },
+        ];
+        for (const { scale, quality } of attempts) {
+          const w = Math.max(1, Math.round(origW * scale));
+          const h = Math.max(1, Math.round(origH * scale));
+          const blob = await tryBlob(w, h, quality);
+          if (blob && blob.size <= maxBytes) {
+            resolve(new File([blob], baseName, { type: "image/jpeg" }));
+            return;
+          }
+        }
+        resolve(null);
+      })();
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(null);
+    };
+    img.src = objectUrl;
+  });
+}
 
 const MODEL_GROUPS = [
   {
@@ -1334,8 +1393,9 @@ export function ChatPage() {
     return () => clearInterval(id);
   }, [prefs.autoSave]);
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
+    if (fileInputRef.current) fileInputRef.current.value = "";
     if (files.length === 0) return;
 
     const supportsVision = VISION_MODELS_FRONTEND.has(selectedModel ?? "");
@@ -1349,15 +1409,32 @@ export function ChatPage() {
         );
         continue;
       }
-      if (file.size > MAX_ATTACHMENT_BYTES) {
-        errors.push(`"${file.name}" exceeds the 5 MB limit.`);
-        continue;
-      }
       const isImage = file.type.startsWith("image/");
       if (isImage && !supportsVision) {
         errors.push(
           `The current model does not support image attachments. Switch to gpt-4o, gpt-4o-mini, gpt-4-turbo, o1, or o4-mini to attach images.`,
         );
+        continue;
+      }
+      if (file.size > MAX_ATTACHMENT_BYTES) {
+        if (isImage) {
+          const compressed = await compressImage(file, MAX_ATTACHMENT_BYTES);
+          if (compressed) {
+            const previewUrl = URL.createObjectURL(compressed);
+            valid.push({
+              id: `${Date.now()}-${compressed.name}`,
+              file: compressed,
+              previewUrl,
+              wasCompressed: true,
+            });
+          } else {
+            errors.push(
+              `"${file.name}" is too large and could not be compressed to under 5 MB. Try a smaller image.`,
+            );
+          }
+        } else {
+          errors.push(`"${file.name}" exceeds the 5 MB limit.`);
+        }
         continue;
       }
       const previewUrl = isImage ? URL.createObjectURL(file) : undefined;
@@ -1368,8 +1445,6 @@ export function ChatPage() {
     else setAttachmentError(null);
 
     if (valid.length > 0) setAttachments((prev) => [...prev, ...valid]);
-
-    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const removeAttachment = (id: string) => {
@@ -1851,11 +1926,18 @@ export function ChatPage() {
                         className="relative flex items-center gap-1.5 rounded-lg border border-border bg-muted/50 px-2 py-1 text-xs text-foreground max-w-[160px]"
                       >
                         {a.previewUrl ? (
-                          <img
-                            src={a.previewUrl}
-                            alt={a.file.name}
-                            className="h-10 w-10 rounded object-cover flex-shrink-0"
-                          />
+                          <div className="relative flex-shrink-0">
+                            <img
+                              src={a.previewUrl}
+                              alt={a.file.name}
+                              className="h-10 w-10 rounded object-cover"
+                            />
+                            {a.wasCompressed && (
+                              <span className="absolute -bottom-1 -right-1 rounded bg-primary px-0.5 text-[9px] font-semibold leading-tight text-primary-foreground">
+                                compressed
+                              </span>
+                            )}
+                          </div>
                         ) : (
                           <FileText className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
                         )}
