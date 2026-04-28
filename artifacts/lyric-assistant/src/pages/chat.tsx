@@ -33,6 +33,7 @@ import {
   Camera,
   ImageIcon,
   FolderOpen,
+  Info,
 } from "lucide-react";
 import { EmojiSymbolPicker } from "@/components/EmojiSymbolPicker";
 import { Button } from "@/components/ui/button";
@@ -66,6 +67,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Slider } from "@/components/ui/slider";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
@@ -1115,6 +1119,60 @@ function SunoFieldRow({
   );
 }
 
+type SunoMode = "create" | "remix" | "cover";
+type VocalGender = "male" | "female";
+
+const SUNO_MODE_LABELS: Record<SunoMode, string> = {
+  create: "Create",
+  remix: "Remix",
+  cover: "Cover",
+};
+
+function SunoSliderRow({
+  label,
+  hint,
+  value,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  value: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs font-semibold text-foreground">{label}</span>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Info className="h-3.5 w-3.5 text-muted-foreground/60 cursor-default" />
+            </TooltipTrigger>
+            <TooltipContent side="top" className="max-w-56 text-center text-xs">
+              {hint}
+            </TooltipContent>
+          </Tooltip>
+        </div>
+        <div className="flex items-center gap-1">
+          <input
+            type="number"
+            min={0}
+            max={100}
+            value={value}
+            onChange={(e) => {
+              const n = parseInt(e.target.value, 10);
+              if (!isNaN(n)) onChange(Math.min(100, Math.max(0, n)));
+            }}
+            className="w-12 rounded border border-border bg-background/60 px-1.5 py-0.5 text-right text-xs font-mono focus:outline-none focus:ring-1 focus:ring-ring"
+          />
+          <span className="text-xs text-muted-foreground">%</span>
+        </div>
+      </div>
+      <Slider min={0} max={100} step={1} value={[value]} onValueChange={([v]) => onChange(v)} />
+    </div>
+  );
+}
+
 function SendToSunoModal({
   open,
   onClose,
@@ -1130,6 +1188,22 @@ function SendToSunoModal({
   lyrics: string;
   lyricsCharLimit: number;
 }) {
+  const [mode, setMode] = useState<SunoMode>("create");
+  const [vocalGender, setVocalGender] = useState<VocalGender | null>(null);
+  const [weirdness, setWeirdness] = useState(20);
+  const [styleInfluence, setStyleInfluence] = useState(80);
+  const [audioInfluence, setAudioInfluence] = useState(50);
+  const prevMode = useRef<SunoMode>("create");
+
+  useEffect(() => {
+    if (mode === "cover" && prevMode.current !== "cover") {
+      setStyleInfluence(25);
+    } else if (mode !== "cover" && prevMode.current === "cover") {
+      setStyleInfluence(80);
+    }
+    prevMode.current = mode;
+  }, [mode]);
+
   const sunoStyle = keywordStyles.slice(0, SUNO_STYLE_LIMIT);
   const styleOverLimit = keywordStyles.length > SUNO_STYLE_LIMIT;
   const lyricsOverLimit = lyrics.length > lyricsCharLimit;
@@ -1156,6 +1230,23 @@ function SendToSunoModal({
           </p>
         </DialogHeader>
 
+        {/* Mode selector */}
+        <div className="px-6 pt-5 pb-0">
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground/60 font-semibold mb-2">
+            Mode
+          </p>
+          <Tabs value={mode} onValueChange={(v) => setMode(v as SunoMode)} className="w-full">
+            <TabsList className="w-full">
+              {(["create", "remix", "cover"] as SunoMode[]).map((m) => (
+                <TabsTrigger key={m} value={m} className="flex-1 text-xs">
+                  {SUNO_MODE_LABELS[m]}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        </div>
+
+        {/* Song fields */}
         <div className="px-6 py-5 flex flex-col gap-5">
           <SunoFieldRow label="Song Title" value={title} />
 
@@ -1175,6 +1266,72 @@ function SendToSunoModal({
             overLimit={lyricsOverLimit}
             overLimitMessage={LYRICS_OVER_LIMIT_DESCRIPTION}
           />
+        </div>
+
+        {/* Optional settings */}
+        <div className="px-6 pb-5 border-t border-border pt-5 flex flex-col gap-5">
+          <div className="flex items-center gap-2">
+            <p className="text-xs font-semibold text-foreground">Optional Settings</p>
+            <span className="text-[10px] font-mono text-muted-foreground/50 border border-border rounded px-1 py-0.5 leading-tight">
+              for your reference
+            </span>
+          </div>
+
+          {/* Vocal Gender */}
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-foreground">Vocal Gender</span>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Info className="h-3.5 w-3.5 text-muted-foreground/60 cursor-default" />
+                </TooltipTrigger>
+                <TooltipContent side="top" className="max-w-56 text-center text-xs">
+                  Influences but does not guarantee the voice type Suno uses.
+                </TooltipContent>
+              </Tooltip>
+            </div>
+            <RadioGroup
+              value={vocalGender ?? ""}
+              onValueChange={(v) => setVocalGender((v as VocalGender) || null)}
+              className="flex gap-3"
+            >
+              {(["male", "female"] as VocalGender[]).map((g) => (
+                <label key={g} className="flex items-center gap-2 cursor-pointer select-none">
+                  <RadioGroupItem value={g} id={`gender-${g}`} />
+                  <span className="text-xs capitalize text-foreground">{g}</span>
+                </label>
+              ))}
+            </RadioGroup>
+            {vocalGender === null && (
+              <p className="text-[11px] text-muted-foreground/50">No preference selected.</p>
+            )}
+          </div>
+
+          {/* Weirdness */}
+          <SunoSliderRow
+            label="Weirdness"
+            hint="Controls how experimental and unconventional the generated music sounds."
+            value={weirdness}
+            onChange={setWeirdness}
+          />
+
+          {/* Style Influence */}
+          <SunoSliderRow
+            label="Style Influence"
+            hint="Controls how closely Suno follows your style prompt when generating music."
+            value={styleInfluence}
+            onChange={setStyleInfluence}
+          />
+
+          {/* Audio Influence — Cover only */}
+          {mode === "cover" && (
+            <SunoSliderRow
+              label="Audio Influence"
+              hint="How much the original audio influences the cover. Higher values stay closer to the source."
+              value={audioInfluence}
+              onChange={setAudioInfluence}
+            />
+          )}
         </div>
 
         <div className="px-6 pb-6 shrink-0">
