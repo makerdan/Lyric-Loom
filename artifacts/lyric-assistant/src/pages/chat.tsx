@@ -30,6 +30,9 @@ import {
   Paperclip,
   FileText,
   ExternalLink,
+  Camera,
+  ImageIcon,
+  FolderOpen,
 } from "lucide-react";
 import { EmojiSymbolPicker } from "@/components/EmojiSymbolPicker";
 import { Button } from "@/components/ui/button";
@@ -57,7 +60,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -1319,7 +1329,10 @@ export function ChatPage() {
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const lyricsRef = useRef<HTMLDivElement>(null);
+  const isMobile = useIsMobile();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const libraryInputRef = useRef<HTMLInputElement>(null);
   const togglesRef = useRef<OutputToggles>(toggles);
   const hasScrolledRef = useRef(false);
   const keywordsTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -1395,7 +1408,7 @@ export function ChatPage() {
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
-    if (fileInputRef.current) fileInputRef.current.value = "";
+    e.currentTarget.value = "";
     if (files.length === 0) return;
 
     const supportsVision = VISION_MODELS_FRONTEND.has(selectedModel ?? "");
@@ -1969,7 +1982,7 @@ export function ChatPage() {
                   data-testid="input-prompt"
                 />
 
-                {/* Hidden file input */}
+                {/* Hidden file inputs */}
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -1979,24 +1992,73 @@ export function ChatPage() {
                   onChange={handleFileSelect}
                   aria-label="Attach files"
                 />
+                <input
+                  ref={cameraInputRef}
+                  type="file"
+                  className="hidden"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handleFileSelect}
+                  aria-label="Take a photo"
+                />
+                <input
+                  ref={libraryInputRef}
+                  type="file"
+                  className="hidden"
+                  accept="image/*"
+                  multiple
+                  onChange={handleFileSelect}
+                  aria-label="Photo library"
+                />
 
-                {/* Paperclip button */}
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      disabled={sendMessageMutation.isPending}
-                      className="absolute right-14 bottom-2 h-10 w-10 rounded-lg"
-                      aria-label="Attach file"
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      <Paperclip className="h-4 w-4" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="left">Attach image or text file</TooltipContent>
-                </Tooltip>
+                {/* Paperclip button — dropdown on mobile, direct picker on desktop */}
+                {isMobile ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        disabled={sendMessageMutation.isPending}
+                        className="absolute right-14 bottom-2 h-10 w-10 rounded-lg"
+                        aria-label="Attach file"
+                      >
+                        <Paperclip className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" side="top" className="w-44">
+                      <DropdownMenuItem onClick={() => cameraInputRef.current?.click()}>
+                        <Camera className="h-4 w-4 mr-2 flex-shrink-0" />
+                        Take a photo
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => libraryInputRef.current?.click()}>
+                        <ImageIcon className="h-4 w-4 mr-2 flex-shrink-0" />
+                        Photo library
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => fileInputRef.current?.click()}>
+                        <FolderOpen className="h-4 w-4 mr-2 flex-shrink-0" />
+                        Browse files
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        disabled={sendMessageMutation.isPending}
+                        className="absolute right-14 bottom-2 h-10 w-10 rounded-lg"
+                        aria-label="Attach file"
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        <Paperclip className="h-4 w-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="left">Attach image or text file</TooltipContent>
+                  </Tooltip>
+                )}
 
                 {/* Send button */}
                 <Tooltip>
