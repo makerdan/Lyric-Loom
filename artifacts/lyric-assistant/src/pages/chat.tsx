@@ -29,6 +29,7 @@ import {
   Lightbulb,
   Paperclip,
   FileText,
+  ExternalLink,
 } from "lucide-react";
 import { EmojiSymbolPicker } from "@/components/EmojiSymbolPicker";
 import { Button } from "@/components/ui/button";
@@ -55,6 +56,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { useQueryClient } from "@tanstack/react-query";
@@ -964,6 +966,162 @@ function PromptTipsPanel() {
   );
 }
 
+const LYRICS_CHAR_LIMIT = 5000;
+const LYRICS_OVER_LIMIT_DESCRIPTION =
+  "Your lyrics exceed the limit. They may be truncated or rejected when pasted into Suno.";
+
+const SUNO_STYLE_LIMIT = 120;
+
+function SunoFieldRow({
+  label,
+  value,
+  limitNote,
+  overLimit,
+  overLimitMessage,
+  sourceLength,
+}: {
+  label: string;
+  value: string;
+  limitNote?: string;
+  overLimit?: boolean;
+  overLimitMessage?: string;
+  sourceLength?: number;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(value);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const displayLength = sourceLength ?? value.length;
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs uppercase tracking-wider text-foreground font-bold">{label}</span>
+        <div className="flex items-center gap-1.5">
+          {limitNote && (
+            <span
+              className={`text-[10px] font-mono ${overLimit ? "text-red-400" : "text-muted-foreground/60"}`}
+            >
+              {displayLength.toLocaleString()} / {limitNote}
+            </span>
+          )}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-6 w-6 text-foreground hover:text-foreground"
+                onClick={handleCopy}
+                aria-label={`Copy ${label}`}
+              >
+                <span className="relative flex items-center h-3.5 w-3.5">
+                  <Copy
+                    className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 ${copied ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
+                  />
+                  <Check
+                    className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 text-primary ${copied ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
+                  />
+                </span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top">Copy {label}</TooltipContent>
+          </Tooltip>
+        </div>
+      </div>
+      {overLimit && (
+        <p className="text-[11px] text-red-400 font-mono">
+          {overLimitMessage ?? `Exceeds Suno's limit — content may be truncated or rejected.`}
+        </p>
+      )}
+      <div
+        className={`rounded-md border px-3 py-2 text-sm font-mono whitespace-pre-wrap break-words select-text bg-background/40 ${overLimit ? "border-red-500/40" : "border-border"}`}
+      >
+        {value || <span className="text-muted-foreground/40 italic">—</span>}
+      </div>
+    </div>
+  );
+}
+
+function SendToSunoModal({
+  open,
+  onClose,
+  title,
+  keywordStyles,
+  lyrics,
+  lyricsCharLimit,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  keywordStyles: string;
+  lyrics: string;
+  lyricsCharLimit: number;
+}) {
+  const sunoStyle = keywordStyles.slice(0, SUNO_STYLE_LIMIT);
+  const styleOverLimit = keywordStyles.length > SUNO_STYLE_LIMIT;
+  const lyricsOverLimit = lyrics.length > lyricsCharLimit;
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto flex flex-col gap-0 p-0">
+        <DialogHeader className="px-6 pt-6 pb-4 border-b border-border shrink-0 pr-12">
+          <DialogTitle className="text-base font-semibold flex items-center gap-2">
+            <ExternalLink className="w-4 h-4 text-primary" />
+            Send to Suno
+          </DialogTitle>
+          <p className="text-xs text-muted-foreground mt-1">
+            Copy each field below, then paste into{" "}
+            <a
+              href="https://suno.com/create"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline hover:text-foreground transition-colors"
+            >
+              suno.com/create
+            </a>
+            .
+          </p>
+        </DialogHeader>
+
+        <div className="px-6 py-5 flex flex-col gap-5">
+          <SunoFieldRow label="Song Title" value={title} />
+
+          <SunoFieldRow
+            label="Style of Music"
+            value={sunoStyle}
+            limitNote={`${SUNO_STYLE_LIMIT} chars`}
+            overLimit={styleOverLimit}
+            sourceLength={keywordStyles.length}
+            overLimitMessage={`Suno caps style at ${SUNO_STYLE_LIMIT} characters — the copied text is already trimmed to fit.`}
+          />
+
+          <SunoFieldRow
+            label="Lyrics"
+            value={lyrics}
+            limitNote={`${lyricsCharLimit.toLocaleString()} chars`}
+            overLimit={lyricsOverLimit}
+            overLimitMessage={LYRICS_OVER_LIMIT_DESCRIPTION}
+          />
+        </div>
+
+        <div className="px-6 pb-6 shrink-0">
+          <Button
+            className="w-full gap-2"
+            onClick={() => window.open("https://suno.com/create", "_blank", "noopener,noreferrer")}
+          >
+            <ExternalLink className="h-4 w-4" />
+            Open Suno
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function ChatPage() {
   const prefs = useUserPreferences();
   const [input, setInput] = useState("");
@@ -1098,6 +1256,7 @@ export function ChatPage() {
   const [copiedFeedback, setCopiedFeedback] = useState(false);
   const [savedFeedback, setSavedFeedback] = useState(false);
   const [showNewChatConfirm, setShowNewChatConfirm] = useState(false);
+  const [sunoModalOpen, setSunoModalOpen] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const lyricsRef = useRef<HTMLDivElement>(null);
@@ -1374,16 +1533,13 @@ export function ChatPage() {
     setOutputs((prev) => ({ ...prev, [field]: "" }));
   };
 
-  const LYRICS_CHAR_LIMIT = 5000;
-
   const showLyricsLimitWarning = useCallback(() => {
     const key = loadedSongId != null ? `song-${loadedSongId}` : "unsaved";
     if (!warnedSongsRef.current.has(key)) {
       warnedSongsRef.current.add(key);
       toast({
         title: "Heads up — Suno caps lyrics at 5,000 characters",
-        description:
-          "Your lyrics exceed the limit. They may be truncated or rejected when pasted into Suno.",
+        description: LYRICS_OVER_LIMIT_DESCRIPTION,
         variant: "destructive",
       });
     }
@@ -1968,6 +2124,20 @@ export function ChatPage() {
                         <Button
                           variant="outline"
                           className="gap-2 !border-border/90"
+                          onClick={() => setSunoModalOpen(true)}
+                          disabled={sendMessageMutation.isPending}
+                        >
+                          <ExternalLink className="h-4 w-4" />
+                          Send to Suno
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent side="top">Prepare fields for Suno</TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className="gap-2 !border-border/90"
                           onClick={handleCopySong}
                           disabled={sendMessageMutation.isPending}
                         >
@@ -2046,6 +2216,15 @@ export function ChatPage() {
           </div>
         </div>
       </div>
+
+      <SendToSunoModal
+        open={sunoModalOpen}
+        onClose={() => setSunoModalOpen(false)}
+        title={outputs.songTitle}
+        keywordStyles={outputs.keywordStyles}
+        lyrics={outputs.lyrics}
+        lyricsCharLimit={LYRICS_CHAR_LIMIT}
+      />
     </TooltipProvider>
   );
 }
