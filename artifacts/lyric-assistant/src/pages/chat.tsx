@@ -10,6 +10,7 @@ import type {
   ChatMessage,
   ChatResponse,
   ChatRequestModel,
+  ChatAttachment,
   DebugTerm,
 } from "@workspace/api-client-react";
 import {
@@ -26,6 +27,8 @@ import {
   BookmarkPlus,
   Plus,
   Lightbulb,
+  Paperclip,
+  FileText,
 } from "lucide-react";
 import { EmojiSymbolPicker } from "@/components/EmojiSymbolPicker";
 import { Button } from "@/components/ui/button";
@@ -77,6 +80,16 @@ type OutputToggles = {
   lyrics: boolean;
   styleDescription: boolean;
 };
+
+type AttachmentFile = {
+  id: string;
+  file: File;
+  previewUrl?: string;
+};
+
+const VISION_MODELS_FRONTEND = new Set(["gpt-4o", "gpt-4o-mini", "gpt-4-turbo", "o1", "o4-mini"]);
+
+const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
 const MODEL_GROUPS = [
   {
@@ -945,6 +958,8 @@ function PromptTipsPanel() {
 export function ChatPage() {
   const prefs = useUserPreferences();
   const [input, setInput] = useState("");
+  const [attachments, setAttachments] = useState<AttachmentFile[]>([]);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [selectedModel, setSelectedModel] = useState<ChatRequestModel>(
     DEFAULT_MODEL as ChatRequestModel,
   );
@@ -1077,6 +1092,7 @@ export function ChatPage() {
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const lyricsRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const togglesRef = useRef<OutputToggles>(toggles);
   const hasScrolledRef = useRef(false);
   const keywordsTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -1150,7 +1166,48 @@ export function ChatPage() {
     return () => clearInterval(id);
   }, [prefs.autoSave]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+
+    const supportsVision = VISION_MODELS_FRONTEND.has(selectedModel ?? "");
+    const errors: string[] = [];
+    const valid: AttachmentFile[] = [];
+
+    for (const file of files) {
+      if (file.size > MAX_ATTACHMENT_BYTES) {
+        errors.push(`"${file.name}" exceeds the 5 MB limit.`);
+        continue;
+      }
+      const isImage = file.type.startsWith("image/");
+      if (isImage && !supportsVision) {
+        errors.push(
+          `The current model does not support image attachments. Switch to gpt-4o, gpt-4o-mini, gpt-4-turbo, o1, or o4-mini to attach images.`,
+        );
+        continue;
+      }
+      const previewUrl = isImage ? URL.createObjectURL(file) : undefined;
+      valid.push({ id: `${Date.now()}-${file.name}`, file, previewUrl });
+    }
+
+    if (errors.length > 0) setAttachmentError(errors[0]);
+    else setAttachmentError(null);
+
+    if (valid.length > 0) setAttachments((prev) => [...prev, ...valid]);
+
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const removeAttachment = (id: string) => {
+    setAttachments((prev) => {
+      const removed = prev.find((a) => a.id === id);
+      if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl);
+      return prev.filter((a) => a.id !== id);
+    });
+    setAttachmentError(null);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || sendMessageMutation.isPending) return;
 
@@ -1165,6 +1222,10 @@ export function ChatPage() {
 
     setInteractions((prev) => [...prev, newInteraction]);
     setInput("");
+    setAttachmentError(null);
+
+    const capturedAttachments = attachments;
+    setAttachments([]);
 
     const history: ChatMessage[] = interactions
       .filter((ix) => ix.status === "complete" && ix.responseSnapshot)
@@ -1179,6 +1240,26 @@ export function ChatPage() {
         ];
       });
 
+    const encodedAttachments: ChatAttachment[] = await Promise.all(
+      capturedAttachments.map(
+        (a) =>
+          new Promise<ChatAttachment>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const dataUrl = reader.result as string;
+              const base64 = dataUrl.split(",")[1] ?? "";
+              resolve({ name: a.file.name, mimeType: a.file.type, dataBase64: base64 });
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(a.file);
+          }),
+      ),
+    );
+
+    capturedAttachments.forEach((a) => {
+      if (a.previewUrl) URL.revokeObjectURL(a.previewUrl);
+    });
+
     sendMessageMutation.mutate(
       {
         data: {
@@ -1192,6 +1273,7 @@ export function ChatPage() {
             ? prefs.defaultGenre.filter((g) => g !== "none").join(",") || undefined
             : (prefs.defaultGenre ?? undefined),
           language: prefs.language ?? undefined,
+          attachments: encodedAttachments.length > 0 ? encodedAttachments : undefined,
         },
       },
       {
@@ -1574,19 +1656,81 @@ export function ChatPage() {
             {/* Chat input */}
             <div className="border-t border-border pt-4 pb-2">
               <form onSubmit={handleSubmit} className="relative">
+                {/* Attachment preview strip */}
+                {attachments.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mb-2 px-1">
+                    {attachments.map((a) => (
+                      <div
+                        key={a.id}
+                        className="relative flex items-center gap-1.5 rounded-lg border border-border bg-muted/50 px-2 py-1 text-xs text-foreground max-w-[160px]"
+                      >
+                        {a.previewUrl ? (
+                          <img
+                            src={a.previewUrl}
+                            alt={a.file.name}
+                            className="h-10 w-10 rounded object-cover flex-shrink-0"
+                          />
+                        ) : (
+                          <FileText className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
+                        )}
+                        <span className="truncate">{a.file.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeAttachment(a.id)}
+                          className="ml-0.5 flex-shrink-0 text-muted-foreground hover:text-foreground transition-colors"
+                          aria-label={`Remove ${a.file.name}`}
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 <Textarea
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   placeholder="Describe the vibe, genre, or theme..."
-                  className="min-h-[180px] max-h-[600px] w-full rounded-xl pr-14 py-4 bg-card border-2 border-white/30 shadow-sm focus-visible:ring-primary text-base"
+                  className="min-h-[180px] max-h-[600px] w-full rounded-xl pr-28 py-4 bg-card border-2 border-white/30 shadow-sm focus-visible:ring-primary text-base"
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
-                      handleSubmit(e);
+                      void handleSubmit(e);
                     }
                   }}
                   data-testid="input-prompt"
                 />
+
+                {/* Hidden file input */}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  className="hidden"
+                  accept="image/jpeg,image/png,image/webp,image/gif,text/plain,text/markdown"
+                  multiple
+                  onChange={handleFileSelect}
+                  aria-label="Attach files"
+                />
+
+                {/* Paperclip button */}
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      disabled={sendMessageMutation.isPending}
+                      className="absolute right-14 bottom-2 h-10 w-10 rounded-lg"
+                      aria-label="Attach file"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <Paperclip className="h-4 w-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="left">Attach image or text file</TooltipContent>
+                </Tooltip>
+
+                {/* Send button */}
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
@@ -1607,6 +1751,12 @@ export function ChatPage() {
                   <TooltipContent side="left">Send (Enter)</TooltipContent>
                 </Tooltip>
               </form>
+
+              {/* Attachment error */}
+              {attachmentError && (
+                <p className="mt-1.5 text-xs text-destructive px-1">{attachmentError}</p>
+              )}
+
               <div className="text-center mt-2 mb-1 text-xs text-muted-foreground font-mono">
                 Press Enter to generate • Shift + Enter for new line
               </div>

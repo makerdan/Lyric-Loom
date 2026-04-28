@@ -22,6 +22,14 @@ export const ALLOWED_MODELS = [
 
 export const KIMI_MODELS: ReadonlySet<string> = new Set(["kimi-k2.5"]);
 
+export const VISION_MODELS: ReadonlySet<string> = new Set([
+  "gpt-4o",
+  "gpt-4o-mini",
+  "gpt-4-turbo",
+  "o1",
+  "o4-mini",
+]);
+
 export const POE_MODELS: ReadonlySet<string> = new Set([
   "Claude-Opus-4.7",
   "Claude-Opus-4.6",

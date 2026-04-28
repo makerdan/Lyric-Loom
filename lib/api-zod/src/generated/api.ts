@@ -185,6 +185,12 @@ export const SendHelpMessageResponse = zod.object({
 /**
  * @summary Send a message and receive AI-generated song output
  */
+export const ChatAttachmentSchema = zod.object({
+  name: zod.string(),
+  mimeType: zod.string(),
+  dataBase64: zod.string(),
+});
+
 export const SendChatMessageBody = zod.object({
   message: zod.string(),
   history: zod.array(
@@ -205,6 +211,10 @@ export const SendChatMessageBody = zod.object({
     .string()
     .optional()
     .describe("Override the user's default language for this request."),
+  attachments: zod
+    .array(ChatAttachmentSchema)
+    .optional()
+    .describe("Optional file attachments (images or plain-text files) encoded as base64."),
 });
 
 export const SendChatMessageResponse = zod.object({

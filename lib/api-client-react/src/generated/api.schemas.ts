@@ -124,6 +124,12 @@ export const ChatRequestModel = {
   "kimi-k25": "kimi-k2.5",
 } as const;
 
+export interface ChatAttachment {
+  name: string;
+  mimeType: string;
+  dataBase64: string;
+}
+
 export interface ChatRequest {
   message: string;
   history: ChatMessage[];
@@ -135,6 +141,8 @@ export interface ChatRequest {
   genre?: string;
   /** Override the user's default language for this request. */
   language?: string;
+  /** Optional file attachments (images or plain-text files) encoded as base64. */
+  attachments?: ChatAttachment[];
 }
 
 export interface DebugTerm {

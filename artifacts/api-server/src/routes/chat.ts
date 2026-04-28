@@ -6,7 +6,7 @@ import {
   createMoonshotClient,
   createPoeClient,
 } from "@workspace/integrations-openai-ai-server";
-import { KIMI_MODELS, POE_MODELS } from "@workspace/shared-config";
+import { KIMI_MODELS, POE_MODELS, VISION_MODELS } from "@workspace/shared-config";
 import { SendChatMessageBody } from "@workspace/api-zod";
 import { sql, eq, or, and } from "drizzle-orm";
 import { validateBody } from "../middleware/validate";
@@ -28,6 +28,7 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
     tone: bodyTone,
     genre: bodyGenre,
     language: bodyLanguage,
+    attachments,
   } = req.body as {
     message: string;
     history: Array<{ role: "user" | "assistant"; content: string }>;
@@ -35,6 +36,7 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
     tone?: string;
     genre?: string;
     language?: string;
+    attachments?: Array<{ name: string; mimeType: string; dataBase64: string }>;
   };
 
   const searchQuery = message.trim().slice(0, 500);
@@ -310,6 +312,19 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
   const selectedModel = model ?? AI_MODEL;
   const isKimi = KIMI_MODELS.has(selectedModel);
   const isPoe = POE_MODELS.has(selectedModel);
+  const supportsVision = VISION_MODELS.has(selectedModel);
+
+  const imageAttachments = (attachments ?? []).filter((a) => a.mimeType.startsWith("image/"));
+  const textAttachments = (attachments ?? []).filter(
+    (a) => a.mimeType === "text/plain" || a.mimeType === "text/markdown",
+  );
+
+  if (imageAttachments.length > 0 && !supportsVision) {
+    res.status(400).json({
+      error: `The selected model (${selectedModel}) does not support image attachments. Please switch to a vision-capable model such as gpt-4o, gpt-4o-mini, gpt-4-turbo, o1, or o4-mini, or remove the image attachment.`,
+    });
+    return;
+  }
 
   if (isKimi && !process.env.MOONSHOT_API_KEY) {
     res.status(500).json({
@@ -373,7 +388,39 @@ Always return valid JSON. Include ALL five fields. Do not include any text outsi
           role: m.role,
           content: m.content,
         })),
-        { role: "user", content: message },
+        {
+          role: "user" as const,
+          content: (() => {
+            let textPart = message;
+
+            if (textAttachments.length > 0) {
+              const quotedTexts = textAttachments
+                .map((a) => {
+                  const decoded = Buffer.from(a.dataBase64, "base64").toString("utf-8");
+                  return `--- Attached file: ${a.name} ---\n${decoded}\n---`;
+                })
+                .join("\n\n");
+              textPart = `${quotedTexts}\n\n${message}`;
+            }
+
+            if (imageAttachments.length > 0) {
+              const contentParts: Array<
+                { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }
+              > = [{ type: "text", text: textPart }];
+
+              for (const img of imageAttachments) {
+                contentParts.push({
+                  type: "image_url",
+                  image_url: { url: `data:${img.mimeType};base64,${img.dataBase64}` },
+                });
+              }
+
+              return contentParts;
+            }
+
+            return textPart;
+          })(),
+        },
       ],
     });
     raw = completion.choices[0]?.message?.content ?? "";
