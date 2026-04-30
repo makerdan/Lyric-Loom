@@ -25,17 +25,8 @@ import {
 } from "@/components/ui/select";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { useListSongs } from "@workspace/api-client-react";
-import {
-  parseLyrics,
-  SECTION_COLORS,
-  type LyricLine,
-  type LyricSection,
-} from "@/lib/lyric-parser";
-import {
-  analyzeLineFiveD,
-  buildConnectionCountMap,
-  type FiveDResult,
-} from "@/lib/deconstructor";
+import { parseLyrics, SECTION_COLORS, type LyricLine, type LyricSection } from "@/lib/lyric-parser";
+import { analyzeLineFiveD, buildConnectionCountMap, type FiveDResult } from "@/lib/deconstructor";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                                */
@@ -281,9 +272,7 @@ function DeconstructorContent({
                 <Link2
                   className={`w-3 h-3 shrink-0 ${CONNECTION_TYPE_COLORS[conn.type] ?? "text-muted-foreground"}`}
                 />
-                <span
-                  className={`font-medium shrink-0 ${CONNECTION_TYPE_COLORS[conn.type] ?? ""}`}
-                >
+                <span className={`font-medium shrink-0 ${CONNECTION_TYPE_COLORS[conn.type] ?? ""}`}>
                   {CONNECTION_TYPE_LABELS[conn.type]}
                 </span>
                 <span className="text-muted-foreground truncate">{conn.sectionLabel}</span>

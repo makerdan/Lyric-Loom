@@ -14,16 +14,17 @@ const router = Router();
 router.use(requireAuth);
 
 router.post("/deconstructor", async (req, res) => {
-  const { line, lineIndex, sectionType, surroundingLines, fullLyrics, songTitle, model } =
-    req.body as {
-      line: string;
-      lineIndex?: number;
-      sectionType?: string;
-      surroundingLines?: string[];
-      fullLyrics?: string;
-      songTitle?: string;
-      model?: AllowedModel;
-    };
+  const body = (req.body ?? {}) as {
+    line?: unknown;
+    lineIndex?: number;
+    sectionType?: string;
+    surroundingLines?: string[];
+    fullLyrics?: string;
+    songTitle?: string;
+    model?: AllowedModel;
+  };
+
+  const { line, lineIndex, sectionType, surroundingLines, fullLyrics, songTitle, model } = body;
 
   if (!line || typeof line !== "string" || line.trim() === "") {
     res.status(400).json({ error: "line is required" });
@@ -176,9 +177,8 @@ Return ONLY the JSON object. No markdown. No preamble.`;
 
     res.json(parsed);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "AI request failed";
     logger.error({ err }, "deconstructor AI call failed");
-    res.status(500).json({ error: msg });
+    res.status(500).json({ error: "Analysis request failed. Please try again." });
   }
 });
 

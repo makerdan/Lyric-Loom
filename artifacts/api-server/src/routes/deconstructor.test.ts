@@ -3,12 +3,10 @@ import supertest from "supertest";
 import express from "express";
 
 vi.mock("../middleware/requireAuth", () => ({
-  requireAuth: vi.fn(
-    (req: express.Request, res: express.Response, next: express.NextFunction) => {
-      (req as express.Request & { userId: string }).userId = "test-user-123";
-      next();
-    },
-  ),
+  requireAuth: vi.fn((req: express.Request, res: express.Response, next: express.NextFunction) => {
+    (req as express.Request & { userId: string }).userId = "test-user-123";
+    next();
+  }),
 }));
 
 const mockCreate = vi.fn();
@@ -77,6 +75,13 @@ describe("POST /api/deconstructor", () => {
   });
 
   describe("input validation", () => {
+    it("returns 400 when no body is sent at all", async () => {
+      const response = await supertest(app).post("/api/deconstructor");
+
+      expect(response.status).toBe(400);
+      expect(response.body).toMatchObject({ error: "line is required" });
+    });
+
     it("returns 400 when body has no line field", async () => {
       const response = await supertest(app).post("/api/deconstructor").send({});
 
@@ -85,27 +90,21 @@ describe("POST /api/deconstructor", () => {
     });
 
     it("returns 400 when line is an empty string", async () => {
-      const response = await supertest(app)
-        .post("/api/deconstructor")
-        .send({ line: "" });
+      const response = await supertest(app).post("/api/deconstructor").send({ line: "" });
 
       expect(response.status).toBe(400);
       expect(response.body).toMatchObject({ error: "line is required" });
     });
 
     it("returns 400 when line is whitespace only", async () => {
-      const response = await supertest(app)
-        .post("/api/deconstructor")
-        .send({ line: "   " });
+      const response = await supertest(app).post("/api/deconstructor").send({ line: "   " });
 
       expect(response.status).toBe(400);
       expect(response.body).toMatchObject({ error: "line is required" });
     });
 
     it("returns 400 when line is not a string", async () => {
-      const response = await supertest(app)
-        .post("/api/deconstructor")
-        .send({ line: 99 });
+      const response = await supertest(app).post("/api/deconstructor").send({ line: 99 });
 
       expect(response.status).toBe(400);
       expect(response.body).toMatchObject({ error: "line is required" });
@@ -153,8 +152,8 @@ describe("POST /api/deconstructor", () => {
       const call = mockCreate.mock.calls[0][0] as {
         messages: Array<{ role: string; content: string }>;
       };
-      const userMsg = call.messages.find((m) =>
-        typeof m.content === "string" && m.content.includes("Walk through the night"),
+      const userMsg = call.messages.find(
+        (m) => typeof m.content === "string" && m.content.includes("Walk through the night"),
       );
       expect(userMsg?.content).toContain("chorus");
       expect(userMsg?.content).toContain("Midnight Road");
@@ -173,8 +172,8 @@ describe("POST /api/deconstructor", () => {
       expect(typeof response.body.error).toBe("string");
     });
 
-    it("returns 500 and does not expose stack traces when AI throws", async () => {
-      mockCreate.mockRejectedValueOnce(new Error("Internal secret error"));
+    it("does not leak provider error messages or stack traces to the client", async () => {
+      mockCreate.mockRejectedValueOnce(new Error("sk-secret-key-xyz connection refused"));
 
       const response = await supertest(app)
         .post("/api/deconstructor")
@@ -182,6 +181,8 @@ describe("POST /api/deconstructor", () => {
 
       expect(response.status).toBe(500);
       expect(response.body).not.toHaveProperty("stack");
+      expect(response.body.error).not.toContain("sk-secret-key-xyz");
+      expect(response.body.error).not.toContain("connection refused");
     });
 
     it("returns 500 with a safe message when the AI responds with malformed JSON", async () => {
