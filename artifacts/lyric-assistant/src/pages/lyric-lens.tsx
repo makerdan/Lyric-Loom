@@ -30,11 +30,7 @@ import { useListSongs } from "@workspace/api-client-react";
 import { parseLyrics, SECTION_COLORS, type LyricLine, type LyricSection } from "@/lib/lyric-parser";
 import { analyzeLineFiveD, buildConnectionCountMap, type FiveDResult } from "@/lib/deconstructor";
 import { calculateSongCohesion, type SongCohesionResult } from "@/lib/cohesion-engine";
-import {
-  makeLyricsHash,
-  loadCachedAnalysis,
-  saveCachedAnalysis,
-} from "@/lib/deconstructor-cache";
+import { makeLyricsHash, loadCachedAnalysis, saveCachedAnalysis } from "@/lib/deconstructor-cache";
 import { buildConnectionMap } from "@/lib/connection-map";
 import { SongMapGraph } from "@/components/song-map-graph";
 import { CohesionMeter } from "@/components/cohesion-meter";

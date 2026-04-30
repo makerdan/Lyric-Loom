@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, useCallback } from "react";
+import { useMemo, useRef, useState, useCallback, useEffect } from "react";
 import type { ParsedLyrics, LyricLine, LyricSection, SectionType } from "@/lib/lyric-parser";
 import { buildConnectionsAll } from "@/lib/deconstructor";
 
@@ -146,6 +146,14 @@ export function SongMapGraph({
 }: SongMapGraphProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [clickedId, setClickedId] = useState<string | null>(null);
+  const recentClickRef = useRef(false);
+
+  useEffect(() => {
+    if (selectedLineId === null) {
+      setClickedId(null);
+    }
+  }, [selectedLineId]);
 
   const { nodes, edges } = useMemo(() => {
     const simNodes: SimNode[] = [];
@@ -220,6 +228,7 @@ export function SongMapGraph({
   );
 
   const handleMouseLeave = useCallback(() => {
+    if (recentClickRef.current) return;
     setHoveredId(null);
     setTooltip(null);
     onNodeLeave();
@@ -227,7 +236,12 @@ export function SongMapGraph({
 
   const handleClick = useCallback(
     (node: SimNode) => {
+      recentClickRef.current = true;
+      setClickedId(node.lineId);
       onNodeClick(node.line, node.section);
+      setTimeout(() => {
+        recentClickRef.current = false;
+      }, 150);
     },
     [onNodeClick],
   );
@@ -238,15 +252,17 @@ export function SongMapGraph({
     return [...types];
   }, [parsed]);
 
+  const activeId = hoveredId ?? (selectedLineId ? clickedId : null);
+
   const activeEdgeLineIds = useMemo(() => {
-    if (!hoveredId) return new Set<string>();
+    if (!activeId) return new Set<string>();
     const connected = new Set<string>();
     for (const e of edges) {
-      if (e.sourceId === hoveredId) connected.add(e.targetId);
-      else if (e.targetId === hoveredId) connected.add(e.sourceId);
+      if (e.sourceId === activeId) connected.add(e.targetId);
+      else if (e.targetId === activeId) connected.add(e.sourceId);
     }
     return connected;
-  }, [hoveredId, edges]);
+  }, [activeId, edges]);
 
   return (
     <div className="relative w-full">
@@ -264,16 +280,16 @@ export function SongMapGraph({
             const src = nodeMap.get(edge.sourceId);
             const tgt = nodeMap.get(edge.targetId);
             if (!src || !tgt) return null;
-            const isActive = hoveredId === edge.sourceId || hoveredId === edge.targetId;
+            const isActive = activeId === edge.sourceId || activeId === edge.targetId;
             const isSelected = selectedLineId === edge.sourceId || selectedLineId === edge.targetId;
-            const opacity = hoveredId
+            const opacity = activeId
               ? isActive
                 ? 0.85
-                : 0.05
+                : 0.18
               : selectedLineId
                 ? isSelected
                   ? 0.7
-                  : 0.08
+                  : 0.2
                 : 0.25;
             return (
               <line
@@ -295,11 +311,13 @@ export function SongMapGraph({
         <g>
           {nodes.map((node) => {
             const isHovered = hoveredId === node.lineId;
+            const isClicked = clickedId === node.lineId;
             const isSelected = selectedLineId === node.lineId;
             const isHighlighted = highlightedLineId === node.lineId;
             const isConnected = activeEdgeLineIds.has(node.lineId);
             const color = SECTION_NODE_FILL[node.sectionType] ?? "#888";
-            const dimmed = hoveredId && !isHovered && !isConnected;
+            const isActiveNode = isHovered || (!hoveredId && isClicked);
+            const dimmed = activeId && !isActiveNode && !isConnected;
             return (
               <g
                 key={node.lineId}
@@ -333,9 +351,9 @@ export function SongMapGraph({
                 <circle
                   r={NODE_R}
                   fill={color}
-                  fillOpacity={dimmed ? 0.2 : isHovered ? 1 : isConnected ? 0.9 : 0.75}
-                  stroke={isHovered || isSelected ? "#fff" : color}
-                  strokeWidth={isHovered || isSelected ? 2 : 1}
+                  fillOpacity={dimmed ? 0.2 : isActiveNode ? 1 : isConnected ? 0.9 : 0.75}
+                  stroke={isActiveNode || isSelected ? "#fff" : color}
+                  strokeWidth={isActiveNode || isSelected ? 2 : 1}
                   style={{ transition: "fill-opacity 0.15s, r 0.1s" }}
                 />
               </g>

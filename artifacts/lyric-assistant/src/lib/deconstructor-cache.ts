@@ -34,10 +34,7 @@ function cacheKey(lyricsHash: string, lineId: string): string {
   return `${CACHE_PREFIX}${lyricsHash}:${lineId}`;
 }
 
-export function loadCachedAnalysis(
-  lyricsHash: string,
-  lineId: string,
-): CachedAnalysis | null {
+export function loadCachedAnalysis(lyricsHash: string, lineId: string): CachedAnalysis | null {
   try {
     const raw = localStorage.getItem(cacheKey(lyricsHash, lineId));
     if (!raw) return null;
