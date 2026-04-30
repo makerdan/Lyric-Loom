@@ -28,7 +28,9 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/u
 import { useListSongs } from "@workspace/api-client-react";
 import { parseLyrics, SECTION_COLORS, type LyricLine, type LyricSection } from "@/lib/lyric-parser";
 import { analyzeLineFiveD, buildConnectionCountMap, type FiveDResult } from "@/lib/deconstructor";
+import { calculateSongCohesion, type SongCohesionResult } from "@/lib/cohesion-engine";
 import { SongMapGraph } from "@/components/song-map-graph";
+import { CohesionMeter } from "@/components/cohesion-meter";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                                */
@@ -360,6 +362,11 @@ export function LyricLensPage() {
     [parsed],
   );
 
+  const cohesionResult = useMemo<SongCohesionResult | null>(
+    () => (parsed && parsed.totalLines > 0 ? calculateSongCohesion(parsed) : null),
+    [parsed],
+  );
+
   /* Handle song select from library */
   const handleSongSelect = useCallback(
     (songId: string) => {
@@ -583,6 +590,9 @@ export function LyricLensPage() {
               {/* Parsed lyric display */}
               {parsed && parsed.sections.length > 0 ? (
                 <>
+                  {/* Cohesion Meter — always visible when lyrics are loaded */}
+                  {cohesionResult && <CohesionMeter result={cohesionResult} />}
+
                   {/* Song Map graph */}
                   {showSongMap && (
                     <div className="rounded-lg border border-border/40 bg-card/30 p-3">
