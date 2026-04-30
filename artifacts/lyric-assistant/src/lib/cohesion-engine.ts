@@ -7,6 +7,17 @@ export interface OrphanLine {
   sectionLabel: string;
 }
 
+export interface PerLineCohesion {
+  lineId: string;
+  text: string;
+  sectionLabel: string;
+  connectionCount: number;
+  hasRhyme: boolean;
+  hasMotif: boolean;
+  hasCrossSection: boolean;
+  score: number;
+}
+
 export interface DimensionScore {
   label: string;
   score: number;
@@ -22,6 +33,7 @@ export interface SongCohesionResult {
     motifPresence: DimensionScore;
     crossSectionReach: DimensionScore;
   };
+  perLine: PerLineCohesion[];
   orphanLines: OrphanLine[];
   suggestions: string[];
 }
@@ -35,16 +47,19 @@ interface LineData {
   hasCrossSection: boolean;
 }
 
+const FALLBACK_SUGGESTIONS = [
+  "Experiment with internal rhyme schemes to add musicality within lines.",
+  "Vary line lengths to create rhythmic contrast across sections.",
+  "Try enjambment — let a phrase spill across a section boundary to build tension.",
+  "Consider using a recurring tag line in the chorus to reinforce the hook.",
+  "Add a bridge section to introduce a contrasting perspective or emotional shift.",
+];
+
 export function calculateSongCohesion(parsed: ParsedLyrics): SongCohesionResult {
   const empty: SongCohesionResult = {
     score: 0,
     dimensions: {
-      connectionDensity: {
-        label: "Connection Density",
-        score: 0,
-        earnedPoints: 0,
-        maxPoints: 30,
-      },
+      connectionDensity: { label: "Connection Density", score: 0, earnedPoints: 0, maxPoints: 30 },
       rhymeParticipation: {
         label: "Rhyme Participation",
         score: 0,
@@ -59,8 +74,9 @@ export function calculateSongCohesion(parsed: ParsedLyrics): SongCohesionResult 
         maxPoints: 20,
       },
     },
+    perLine: [],
     orphanLines: [],
-    suggestions: [],
+    suggestions: FALLBACK_SUGGESTIONS.slice(0, 2),
   };
 
   if (parsed.totalLines === 0) return empty;
@@ -104,6 +120,17 @@ export function calculateSongCohesion(parsed: ParsedLyrics): SongCohesionResult 
 
   const totalScore = Math.min(100, densityEarned + rhymeEarned + motifEarned + crossEarned);
 
+  const perLine: PerLineCohesion[] = lineData.map((l) => ({
+    lineId: l.line.id,
+    text: l.line.text,
+    sectionLabel: l.section.label,
+    connectionCount: l.connectionCount,
+    hasRhyme: l.hasRhyme,
+    hasMotif: l.hasMotif,
+    hasCrossSection: l.hasCrossSection,
+    score: Math.min(100, Math.round(l.connectionCount * 12.5)),
+  }));
+
   const orphanLines: OrphanLine[] = lineData
     .filter((l) => l.connectionCount === 0)
     .map((l) => ({
@@ -112,41 +139,46 @@ export function calculateSongCohesion(parsed: ParsedLyrics): SongCohesionResult 
       sectionLabel: l.section.label,
     }));
 
-  const suggestions: string[] = [];
   const orphanRate = orphanLines.length / total;
+  const weaknessSuggestions: string[] = [];
 
   if (rhymeRate < 0.3) {
-    suggestions.push(
+    weaknessSuggestions.push(
       "Strengthen end-rhyme links — fewer than a third of your lines rhyme with another.",
     );
   }
   if (motifRate < 0.3) {
-    suggestions.push(
+    weaknessSuggestions.push(
       "Develop recurring motifs — repeating key words or images across sections builds cohesion.",
     );
   }
   if (crossRate < 0.3) {
-    suggestions.push(
+    weaknessSuggestions.push(
       "Reach across sections — let verse imagery reappear in the chorus to unify the song.",
     );
   }
   if (avgConnections < 2) {
-    suggestions.push(
+    weaknessSuggestions.push(
       "Consider adding a bridge section to create structural contrast and connect themes.",
     );
   }
   if (orphanRate > 0.2) {
-    suggestions.push(
+    weaknessSuggestions.push(
       `${orphanLines.length} line${orphanLines.length > 1 ? "s are" : " is"} structurally isolated — revisit them to echo earlier phrases or rhyme schemes.`,
     );
   }
-  if (suggestions.length === 0 && totalScore < 80) {
-    suggestions.push(
-      "Good cohesion overall — try varying connection types (rhyme, echo, theme) for a richer tapestry.",
-    );
+
+  let suggestions = weaknessSuggestions.slice(0, 5);
+
+  if (suggestions.length < 2) {
+    const fallbackPool = FALLBACK_SUGGESTIONS.filter((f) => !suggestions.includes(f));
+    while (suggestions.length < 2 && fallbackPool.length > 0) {
+      suggestions.push(fallbackPool.shift()!);
+    }
   }
+
   if (suggestions.length === 0) {
-    suggestions.push("Strong cohesion — your lyrics are well-connected across sections.");
+    suggestions = FALLBACK_SUGGESTIONS.slice(0, 2);
   }
 
   return {
@@ -177,7 +209,8 @@ export function calculateSongCohesion(parsed: ParsedLyrics): SongCohesionResult 
         maxPoints: 20,
       },
     },
+    perLine,
     orphanLines,
-    suggestions: suggestions.slice(0, 5),
+    suggestions,
   };
 }
