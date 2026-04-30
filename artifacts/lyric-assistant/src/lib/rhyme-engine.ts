@@ -857,7 +857,7 @@ function getEndSoundGroup(word: string): string {
 
 function toneScore(word: string, styleText: string): number {
   const lw = word.toLowerCase();
-  for (const [tone, words] of Object.entries(EMOTIONAL_MAP)) {
+  for (const [, words] of Object.entries(EMOTIONAL_MAP)) {
     if (words.includes(lw)) {
       const tonePatterns = /dark|sad|melanch|hope|fierce|tender|longing|love/;
       return tonePatterns.test(styleText) ? 3 : 2;
