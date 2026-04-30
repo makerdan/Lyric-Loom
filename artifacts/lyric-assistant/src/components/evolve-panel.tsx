@@ -1,6 +1,6 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useAuth } from "@clerk/react";
-import { Loader2, Sparkles, ArrowLeft, Zap } from "lucide-react";
+import { Loader2, Sparkles, ArrowLeft, Zap, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { AI_MODEL_FALLBACK, MODEL_GROUPS, type EvolveModel } from "@/lib/evolve-models";
+import { hashLyrics, loadEvolveCache, saveEvolveCache, clearEvolveCache } from "@/lib/evolve-cache";
 
 export interface EvolveSuggestion {
   type: "Structure" | "Motif" | "Rhyme" | "Emotion" | "Imagery";
@@ -71,7 +72,12 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
 
   const defaultModel = (prefs.defaultModel as EvolveModel | null) ?? AI_MODEL_FALLBACK;
 
-  const [suggestions, setSuggestions] = useState<EvolveSuggestion[] | null>(null);
+  const lyricsHash = useMemo(() => hashLyrics(lyrics), [lyrics]);
+
+  const [suggestions, setSuggestions] = useState<EvolveSuggestion[] | null>(() => {
+    const cached = loadEvolveCache(hashLyrics(lyrics));
+    return cached?.suggestions ?? null;
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deepLoading, setDeepLoading] = useState(false);
@@ -90,6 +96,12 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
   }, [prefs.defaultModel, hasUserSelectedModel]);
 
   useEffect(() => {
+    const cached = loadEvolveCache(lyricsHash);
+    if (cached && retryKey === 0) {
+      setSuggestions(cached.suggestions);
+      return;
+    }
+
     const abort = new AbortController();
     abortRef.current = abort;
 
@@ -117,7 +129,9 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
       })
       .then((data) => {
         if (!abort.signal.aborted) {
-          setSuggestions(data.suggestions ?? []);
+          const result = data.suggestions ?? [];
+          setSuggestions(result);
+          saveEvolveCache(lyricsHash, result);
         }
       })
       .catch((err) => {
@@ -134,9 +148,16 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
     return () => {
       abort.abort();
     };
-    // retryKey lets the user retry by incrementing the counter
+    // retryKey forces a fresh API call; lyricsHash invalidates when lyrics change
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [retryKey]);
+  }, [retryKey, lyricsHash]);
+
+  const handleRefresh = useCallback(() => {
+    clearEvolveCache(lyricsHash);
+    setSuggestions(null);
+    setError(null);
+    setRetryKey((k) => k + 1);
+  }, [lyricsHash]);
 
   const runDeepPass = useCallback(async () => {
     if (!suggestions) return;
@@ -167,15 +188,17 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
         throw new Error((err as { error: string }).error ?? "Request failed");
       }
       const data = (await res.json()) as { suggestions: EvolveSuggestion[] };
+      const updated = data.suggestions ?? suggestions;
       setFading(false);
-      setSuggestions(data.suggestions ?? suggestions);
+      setSuggestions(updated);
+      saveEvolveCache(lyricsHash, updated);
     } catch (err) {
       setFading(false);
       setDeepError(err instanceof Error ? err.message : "Deep pass failed. Please try again.");
     } finally {
       setDeepLoading(false);
     }
-  }, [suggestions, getToken, lyrics, metadata, selectedModel]);
+  }, [suggestions, getToken, lyrics, metadata, selectedModel, lyricsHash]);
 
   return (
     <div className="flex flex-col h-full">
@@ -196,6 +219,18 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
           </div>
           {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
         </div>
+        {suggestions && !loading && (
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-7 w-7"
+            onClick={handleRefresh}
+            aria-label="Refresh suggestions"
+            title="Refresh — run a new analysis"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+          </Button>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 min-h-0">
