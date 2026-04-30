@@ -159,9 +159,7 @@ export function SongMapGraph({
   } | null>(null);
 
   useEffect(() => {
-    if (selectedLineId === null) {
-      setClickedId(null);
-    }
+    setClickedId(selectedLineId);
   }, [selectedLineId]);
 
   useEffect(() => {
