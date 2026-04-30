@@ -41,6 +41,7 @@ import { CohesionMeter } from "@/components/cohesion-meter";
 import { ConnectionMapView } from "@/components/connection-map-view";
 import { EvolvePanel } from "@/components/evolve-panel";
 import { buildSongMetadata } from "@/lib/evolve-utils";
+import { analyzeFlow, lineSyllables } from "@/lib/flow-analyzer";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                                */
@@ -146,12 +147,18 @@ function DeconstructorContent({
   highlightedLineId,
   onHoverConnection,
   onLeaveConnection,
+  isRhythmOutlier,
+  sectionAvgSyllables,
+  onForge,
 }: {
   result: FiveDResult;
   ai: AIEnrichment;
   highlightedLineId: string | null;
   onHoverConnection: (lineId: string) => void;
   onLeaveConnection: () => void;
+  isRhythmOutlier?: boolean;
+  sectionAvgSyllables?: number;
+  onForge?: () => void;
 }) {
   const em = ai.emotionalContribution ?? result.dimensions.emotionalContribution;
   const cohScore = ai.cohesion?.score ?? result.cohesion.score;
@@ -320,6 +327,22 @@ function DeconstructorContent({
                 ? "Good singability — slight deviation from the ideal range."
                 : "Consider adjusting syllable count for easier delivery."}
           </p>
+          {isRhythmOutlier && sectionAvgSyllables !== undefined && onForge && (
+            <div className="pt-1 flex items-center gap-2 flex-wrap">
+              <span className="text-[10px] text-amber-400/70">
+                {result.singability.syllables > sectionAvgSyllables ? "Above" : "Below"} section
+                avg ({sectionAvgSyllables} syl)
+              </span>
+              <button
+                onClick={onForge}
+                className="flex items-center gap-1 text-[10px] text-muted-foreground/60 hover:text-foreground transition-colors underline-offset-2 hover:underline"
+                title="Send this line to Variant Forge"
+              >
+                <GitBranch className="w-3 h-3" />
+                Forge this line
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -391,6 +414,8 @@ export function LyricLensPage() {
     () => (parsed && parsed.totalLines > 0 ? buildSongMetadata(parsed) : null),
     [parsed],
   );
+
+  const flowData = useMemo(() => (parsed ? analyzeFlow(parsed) : new Map()), [parsed]);
 
   const lyricsHash = useMemo(() => makeLyricsHash(activeLyrics), [activeLyrics]);
 
@@ -565,6 +590,15 @@ export function LyricLensPage() {
   const handleResetMapTypes = useCallback(() => {
     setMapActiveTypes(new Set(["rhyme", "echo", "motif", "theme", "structure"]));
   }, []);
+
+  const handleForgeLine = useCallback(() => {
+    if (!selectedLine) return;
+    try {
+      sessionStorage.setItem("lyric-loom-variant-forge-load", selectedLine.line.text);
+      sessionStorage.setItem("lyric-loom-variant-forge-section", selectedLine.section.label);
+    } catch {}
+    navigate("/lyric-lens/variant-forge");
+  }, [selectedLine, navigate]);
 
   const closePanel = () => {
     const prevLine = selectedLine;
@@ -758,6 +792,8 @@ export function LyricLensPage() {
                   <div className="space-y-4" role="list" aria-label="Song lyrics">
                     {parsed.sections.map((section) => {
                       const colors = SECTION_COLORS[section.type];
+                      const flowSection = flowData.get(section.id);
+                      const outlierCount = flowSection?.outlierLineIds.size ?? 0;
                       return (
                         <div
                           key={section.id}
@@ -772,26 +808,40 @@ export function LyricLensPage() {
                             >
                               {section.label}
                             </span>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                const lines = section.lines.map((l) => l.text).join("\n");
-                                try {
-                                  sessionStorage.setItem("lyric-loom-variant-forge-load", lines);
-                                  sessionStorage.setItem(
-                                    "lyric-loom-variant-forge-section",
-                                    section.label,
-                                  );
-                                } catch {}
-                                navigate("/lyric-lens/variant-forge");
-                              }}
-                              className={`flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded border transition-colors ${colors.text} border-current opacity-60 hover:opacity-100`}
-                              title={`Send "${section.label}" to Variant Forge`}
-                              aria-label={`Send "${section.label}" to Variant Forge`}
-                            >
-                              <GitBranch className="w-3 h-3" />
-                              Forge
-                            </button>
+                            <div className="flex items-center gap-2">
+                              {outlierCount > 0 && (
+                                <span
+                                  className="text-[9px] text-amber-400/50 tabular-nums"
+                                  title={`${outlierCount} line${outlierCount === 1 ? "" : "s"} off-rhythm`}
+                                  aria-hidden="true"
+                                >
+                                  {outlierCount} off-rhythm
+                                </span>
+                              )}
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const lines = section.lines.map((l) => l.text).join("\n");
+                                  try {
+                                    sessionStorage.setItem(
+                                      "lyric-loom-variant-forge-load",
+                                      lines,
+                                    );
+                                    sessionStorage.setItem(
+                                      "lyric-loom-variant-forge-section",
+                                      section.label,
+                                    );
+                                  } catch {}
+                                  navigate("/lyric-lens/variant-forge");
+                                }}
+                                className={`flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded border transition-colors ${colors.text} border-current opacity-60 hover:opacity-100`}
+                                title={`Send "${section.label}" to Variant Forge`}
+                                aria-label={`Send "${section.label}" to Variant Forge`}
+                              >
+                                <GitBranch className="w-3 h-3" />
+                                Forge
+                              </button>
+                            </div>
                           </div>
                           <div className="py-1">
                             {section.lines.map((line) => {
@@ -800,6 +850,9 @@ export function LyricLensPage() {
                               const isHighlighted = highlightedLineId === line.id;
                               const hasCache =
                                 cachedLineIds.has(line.id) || liveAnalyzedLineIds.has(line.id);
+                              const isOutlier =
+                                flowSection?.outlierLineIds.has(line.id) ?? false;
+                              const sylCount = lineSyllables(line.text);
                               return (
                                 <button
                                   key={line.id}
@@ -827,6 +880,17 @@ export function LyricLensPage() {
                                   }`}
                                 >
                                   <span className="flex-1 leading-relaxed">{line.text}</span>
+                                  <span
+                                    className={`shrink-0 text-[10px] tabular-nums ${isOutlier ? "text-amber-400/60" : "text-muted-foreground/25"}`}
+                                    title={
+                                      isOutlier && flowSection
+                                        ? `${sylCount} syl — section avg: ${flowSection.avgSyllables}`
+                                        : `${sylCount} syllables`
+                                    }
+                                    aria-hidden="true"
+                                  >
+                                    {sylCount}
+                                  </span>
                                   {hasCache && !isSelected && (
                                     <span
                                       className="shrink-0 w-1.5 h-1.5 rounded-full bg-emerald-400/60"
@@ -922,6 +986,13 @@ export function LyricLensPage() {
                   highlightedLineId={highlightedLineId}
                   onHoverConnection={setHighlightedLineId}
                   onLeaveConnection={() => setHighlightedLineId(null)}
+                  isRhythmOutlier={
+                    flowData
+                      .get(selectedLine.section.id)
+                      ?.outlierLineIds.has(selectedLine.line.id) ?? false
+                  }
+                  sectionAvgSyllables={flowData.get(selectedLine.section.id)?.avgSyllables}
+                  onForge={handleForgeLine}
                 />
               ) : (
                 <ConnectionMapView
@@ -994,6 +1065,13 @@ export function LyricLensPage() {
                   highlightedLineId={highlightedLineId}
                   onHoverConnection={setHighlightedLineId}
                   onLeaveConnection={() => setHighlightedLineId(null)}
+                  isRhythmOutlier={
+                    flowData
+                      .get(selectedLine.section.id)
+                      ?.outlierLineIds.has(selectedLine.line.id) ?? false
+                  }
+                  sectionAvgSyllables={flowData.get(selectedLine.section.id)?.avgSyllables}
+                  onForge={handleForgeLine}
                 />
               ) : (
                 <ConnectionMapView

@@ -144,6 +144,7 @@ function SuggestionCard({
   onCopy,
   isHovered,
   onHover,
+  targetSyllables,
 }: {
   suggestion: RhymeSuggestion;
   aiOverride?: { word: string; syllableMatch: number; thematicFit: number; emotionalTone: number };
@@ -153,6 +154,7 @@ function SuggestionCard({
   onCopy: (word: string) => void;
   isHovered: boolean;
   onHover: (word: string | null) => void;
+  targetSyllables?: number;
 }) {
   return (
     <div
@@ -168,6 +170,16 @@ function SuggestionCard({
       <div className="flex items-center gap-2 flex-wrap">
         <span className="font-semibold text-sm text-foreground">{suggestion.word}</span>
         <span className="text-[10px] text-muted-foreground/60">{suggestion.syllables}syl</span>
+        {targetSyllables !== undefined && suggestion.syllables !== targetSyllables && (
+          <span
+            className={`text-[10px] tabular-nums ${suggestion.syllables > targetSyllables ? "text-red-400/50" : "text-emerald-400/50"}`}
+            title={`${suggestion.syllables > targetSyllables ? "+" : ""}${suggestion.syllables - targetSyllables} syllables vs target word`}
+            aria-hidden="true"
+          >
+            {suggestion.syllables > targetSyllables ? "+" : "−"}
+            {Math.abs(suggestion.syllables - targetSyllables)}
+          </span>
+        )}
         <SuitabilityDots
           suitability={suggestion.suitability}
           aiOverride={
@@ -252,6 +264,7 @@ function CategoryGrid({
   onCopy,
   loading,
   emptyLabel,
+  targetSyllables,
 }: {
   suggestions: RhymeSuggestion[];
   aiOverrideMap: Record<
@@ -264,6 +277,7 @@ function CategoryGrid({
   onCopy: (word: string) => void;
   loading: boolean;
   emptyLabel: string;
+  targetSyllables?: number;
 }) {
   const [hoveredWord, setHoveredWord] = useState<string | null>(null);
 
@@ -295,6 +309,7 @@ function CategoryGrid({
           onCopy={onCopy}
           isHovered={hoveredWord === s.word}
           onHover={setHoveredWord}
+          targetSyllables={targetSyllables}
         />
       ))}
     </div>
@@ -736,6 +751,7 @@ export default function RhymeSmithPage() {
                       onCopy={handleCopy}
                       loading={false}
                       emptyLabel="No perfect rhymes found for this word."
+                      targetSyllables={localResult?.targetSyllables}
                     />
                   </TabsContent>
                   <TabsContent value="slant" className="mt-0 h-full">
@@ -748,6 +764,7 @@ export default function RhymeSmithPage() {
                       onCopy={handleCopy}
                       loading={false}
                       emptyLabel="No slant rhymes found for this word."
+                      targetSyllables={localResult?.targetSyllables}
                     />
                   </TabsContent>
                   <TabsContent value="multi" className="mt-0 h-full">
@@ -760,6 +777,7 @@ export default function RhymeSmithPage() {
                       onCopy={handleCopy}
                       loading={false}
                       emptyLabel="No multisyllabic rhymes detected for this word."
+                      targetSyllables={localResult?.targetSyllables}
                     />
                   </TabsContent>
                   <TabsContent value="internal" className="mt-0 h-full">
@@ -772,6 +790,7 @@ export default function RhymeSmithPage() {
                       onCopy={handleCopy}
                       loading={false}
                       emptyLabel="No internal rhyme candidates found in this line."
+                      targetSyllables={localResult?.targetSyllables}
                     />
                   </TabsContent>
                   <TabsContent value="rsynonyms" className="mt-0 h-full">
@@ -784,6 +803,7 @@ export default function RhymeSmithPage() {
                       onCopy={handleCopy}
                       loading={aiLoading}
                       emptyLabel="AI is computing rhyming synonyms…"
+                      targetSyllables={localResult?.targetSyllables}
                     />
                   </TabsContent>
                   <TabsContent value="synonyms" className="mt-0 h-full">
@@ -796,6 +816,7 @@ export default function RhymeSmithPage() {
                       onCopy={handleCopy}
                       loading={aiLoading}
                       emptyLabel="AI is generating synonym suggestions…"
+                      targetSyllables={localResult?.targetSyllables}
                     />
                   </TabsContent>
                 </div>
