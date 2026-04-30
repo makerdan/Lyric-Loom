@@ -1,0 +1,70 @@
+The following is a new feature to be found on the Rhyme Smith workspace page; the following code should help jumpstart its creation. Brainstorm first though to help flesh out how best to optimize the feature to help users.
+Description:
+**Singability Engine** runs eight checks including consonant cluster detection, line length warnings, rhythm variance analysis, and rhyme density auditing -- distilling everything into a **Singability Index (0--100)**.
+* * *
+
+
+
+Code:
+// singability-optimization.js
+export function analyzeSingability(song) {
+  const suggestions = [];
+
+  song.sections.forEach(sec => {
+    sec.lines.forEach((ln, li) => {
+      const syl = lineSyllables(ln.text);
+      const clusters = ln.text.match(/[bcdfghjklmnpqrstvwxyz]{4,}/gi);
+
+      if (clusters) suggestions.push({
+        type: "cluster",
+        severity: "high",
+        section: sec.label,
+        lineId: ln.id,
+        detail: `Hard consonant cluster "${clusters[0]}" may be hard to sing smoothly.`
+      });
+
+      if (syl > 14) suggestions.push({
+        type: "breath",
+        severity: "medium",
+        section: sec.label,
+        lineId: ln.id,
+        detail: `Line ${li + 1} has ${syl} syllables; consider trimming to 6–12.`
+      });
+
+      if (syl < 3 && sec.lines.length > 2) suggestions.push({
+        type: "short",
+        severity: "low",
+        section: sec.label,
+        lineId: ln.id,
+        detail: `Line ${li + 1} is very short (${syl} syllables); abrupt pause unless intentional.`
+      });
+    });
+
+    const secSyl = sec.lines.map(l => lineSyllables(l.text));
+    const sd = stdDev(secSyl);
+    if (sd > 3.5 && secSyl.length > 2) suggestions.push({
+      type: "rhythm",
+      severity: "medium",
+      section: sec.label,
+      lineId: null,
+      detail: `Uneven rhythm (std dev ${sd.toFixed(1)}). Normalize line lengths.`
+    });
+  });
+
+  if (!suggestions.length) suggestions.push({
+    type: "pass",
+    severity: "info",
+    detail: "Great singability profile: balanced syllables and smooth phrasing."
+  });
+
+  return suggestions;
+}
+
+function lineSyllables(text) {
+  return (text.match(/[a-zA-Z']+/g) || []).reduce((s, w) => s + Math.max(1, (w.match(/[aeiouy]+/gi) || []).length), 0);
+}
+function stdDev(arr) {
+  if (arr.length < 2) return 0;
+  const m = arr.reduce((a, b) => a + b, 0) / arr.length;
+  return Math.sqrt(arr.reduce((s, v) => s + (v - m) ** 2, 0) / arr.length);
+}
