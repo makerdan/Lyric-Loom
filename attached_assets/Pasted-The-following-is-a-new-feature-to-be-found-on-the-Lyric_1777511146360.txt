@@ -1,0 +1,66 @@
+The following is a new feature to be found on the Lyric Lens workspace page; the following code should help jumpstart its creation. Brainstorm first though to help flesh out how best to optimize the feature to help users.
+Description:
+See the invisible architecture of your song. The **Connection Map** draws a visual tree diagram showing how any selected line connects to every other line in the song through five relationship types:
+- **Rhyme** -- Phonetic matches across sections
+- **Echo** -- Repeated imagery or phrasing
+- **Motif** -- Shared thematic clusters (e.g., "digital decay," "rain/water")
+- **Theme** -- Deeper conceptual resonance
+- **Structure** -- Narrative role parallels and section position
+
+
+
+Code:
+// connection-map.js
+export function buildConnectionMap(song, selectedLineId) {
+  const lineRef = findLine(song, selectedLineId);
+  if (!lineRef) return { nodes: [], edges: [] };
+
+  const { line, section } = lineRef;
+  const edges = buildEdges(line, section, song);
+
+  const nodes = edges.map((e, i) => ({
+    id: `${e.lineId}-${i}`,
+    ref: e.lineId,
+    type: e.type,
+    detail: e.detail,
+    sectionId: e.sectionId
+  }));
+
+  return { selectedLineId, nodes, edges };
+}
+
+function buildEdges(line, section, song) {
+  const out = [];
+  const lineWords = sig(line.text);
+  const endSound = end(getLastWord(line.text));
+  const idx = section.lines.indexOf(line);
+
+  song.sections.forEach(sec => {
+    sec.lines.forEach((ln, li) => {
+      if (ln.id === line.id) return;
+
+      if (endSound && end(getLastWord(ln.text)) === endSound) {
+        out.push({ type: "rhyme", lineId: ln.id, sectionId: sec.id, detail: "End-rhyme tie" });
+      }
+      const overlap = sig(ln.text).filter(w => lineWords.includes(w));
+      if (overlap.length) out.push({ type: "echo", lineId: ln.id, sectionId: sec.id, detail: `Echo: ${overlap[0]}` });
+
+      if (sec.id !== section.id && sec.type === section.type && li === idx) {
+        out.push({ type: "structure", lineId: ln.id, sectionId: sec.id, detail: "Parallel structure" });
+      }
+    });
+  });
+
+  return out.slice(0, 10);
+}
+
+function findLine(song, lineId) {
+  for (const sec of song.sections) {
+    const line = sec.lines.find(l => l.id === lineId);
+    if (line) return { line, section: sec };
+  }
+  return null;
+}
+function sig(t) { return t.toLowerCase().replace(/[^a-z\s]/g, "").split(/\s+/).filter(w => w.length > 3); }
+function getLastWord(line) { return (line.match(/[a-zA-Z']+/g) || []).slice(-1)[0] || ""; }
+function end(word) { word = word.toLowerCase(); return word.slice(-3); }

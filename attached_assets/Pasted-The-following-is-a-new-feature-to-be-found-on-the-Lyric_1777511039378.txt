@@ -1,0 +1,158 @@
+The following is a new feature to be found on the Lyric Lens workspace page; the following code should help jumpstart its creation. Brainstorm first though to help flesh out how best to optimize the feature to help users.
+Description:
+### 🔍 The Deconstructor -- Five-Dimensional Line Analysis
+
+Click any line and watch it unfold. The Deconstructor breaks every lyric down across five dimensions:
+
+1. **Literal Meaning** -- What the line says on the surface.
+2. **Metaphor & Subtext** -- The figurative machinery beneath: simile, personification, oxymoron, synesthesia, and more.
+3. **Literary Devices** -- Auto-detected techniques including alliteration, assonance, antithesis, enjambment, metonymy, and 10+ others.
+4. **Emotional Contribution** -- Mood classification, intensity rating (1--10), and narrative role (anchor, pivot, builder, or release).
+5. **Cohesion & Connection** -- How that single line supports the chorus payoff and ripples through the song's entire thematic architecture.
+
+Generates intelligent analysis for user-created lyrics using contextual heuristics and AI.
+
+Code:
+// deconstructor-five-d.js
+export function analyzeLineFiveD({ line, section, song, analysisDB = {} }) {
+  const prewritten = analysisDB[line.id];
+  const generated = prewritten || generateAnalysis(line.text, section.type, section.lines.indexOf(line));
+
+  const connections = buildEnrichedConnections(line, section, song);
+  const cohesion = calculateLineCohesion(line, section, song, connections);
+
+  return {
+    lineId: line.id,
+    quote: line.text,
+    section: section.label,
+    dimensions: {
+      literalMeaning: generated.literal,
+      metaphorEngine: generated.metaphorical,
+      literaryDevices: generated.devices || [],
+      emotionalContribution: generated.emotion,
+      thematicRole: generated.connection
+    },
+    singability: {
+      syllables: lineSyllables(line.text),
+      score: estimateSingabilityScore(line.text)
+    },
+    connectionMap: connections,
+    cohesion
+  };
+}
+
+const THEME_FIELDS = {
+  technology: /digital|pixel|binary|screen|data|code|algorithm|signal|static|neon|circuit/i,
+  nature: /sun|moon|star|rain|wind|flower|tree|ocean|sea|sky|earth|storm|river|seed|root|bloom/i,
+  emotion: /love|heart|soul|tears|pain|hope|dream|fear|joy|lonely|broken|grief|ache/i,
+  sound: /whisper|scream|echo|silence|song|voice|call|music|rhythm|beat/i
+};
+
+function generateAnalysis(text, sectionType, lineIdx) {
+  return {
+    literal: `Describes: ${text.slice(0, 80)}${text.length > 80 ? "..." : ""}`,
+    metaphorical: /like|as/i.test(text)
+      ? "Contains figurative framing; likely metaphor/simile-driven."
+      : "More literal line; metaphor can be increased for depth.",
+    devices: inferDevices(text),
+    emotion: "Contributes emotional tone and pacing inside the section arc.",
+    connection: `Supports ${sectionType} function (${role(sectionType)}), line ${lineIdx + 1}.`
+  };
+}
+
+function inferDevices(text) {
+  const out = [];
+  if (/like| as /i.test(text)) out.push("Simile");
+  if (/(.)\1/i.test(text.replace(/\s/g, ""))) out.push("Sound patterning");
+  if (/echo|whisper|silence|shadow|ghost/i.test(text)) out.push("Imagery");
+  return out.length ? out : ["Imagery"];
+}
+
+function role(type) {
+  return ({
+    verse: "narrative development",
+    prechorus: "escalation",
+    chorus: "thematic declaration",
+    bridge: "perspective pivot",
+    outro: "resolution"
+  })[type] || "narrative contribution";
+}
+
+function buildEnrichedConnections(line, section, song) {
+  const out = [];
+  const lineWords = significantWords(line.text);
+  const lineEndSound = getEndSound(getLastWord(line.text));
+  const lineIdx = section.lines.indexOf(line);
+
+  song.sections.forEach(sec => {
+    sec.lines.forEach((ln, li) => {
+      if (ln.id === line.id) return;
+
+      if (lineEndSound && getEndSound(getLastWord(ln.text)) === lineEndSound) {
+        out.push({ type: "rhyme", lineId: ln.id, sectionId: sec.id, detail: `End rhyme with "${getLastWord(ln.text)}"` });
+      }
+
+      const shared = significantWords(ln.text).filter(w => lineWords.includes(w));
+      if (shared.length) out.push({ type: "echo", lineId: ln.id, sectionId: sec.id, detail: `Shared: ${shared.slice(0, 3).join(", ")}` });
+
+      if (sec.id !== section.id) {
+        Object.entries(THEME_FIELDS).forEach(([k, rx]) => {
+          if (rx.test(line.text) && rx.test(ln.text)) out.push({ type: "theme", lineId: ln.id, sectionId: sec.id, detail: `Theme: ${k}` });
+        });
+      }
+
+      if (sec.id !== section.id && sec.type === section.type && li === lineIdx) {
+        out.push({ type: "structure", lineId: ln.id, sectionId: sec.id, detail: `Parallel line ${li + 1}` });
+      }
+    });
+  });
+
+  return out.slice(0, 12);
+}
+
+function calculateLineCohesion(line, section, song, connections) {
+  const hasRhyme = connections.some(c => c.type === "rhyme");
+  const hasMotifEcho = connections.some(c => c.type === "echo" || c.type === "theme");
+  const cross = connections.filter(c => c.sectionId !== section.id).length;
+
+  const score = Math.min(100,
+    Math.min(30, connections.length * 6) +
+    (hasRhyme ? 25 : 0) +
+    (hasMotifEcho ? 25 : 10) +
+    Math.min(20, cross * 7)
+  );
+
+  return { score, hasRhyme, hasMotifEcho, crossSectionCount: cross };
+}
+
+function estimateSingabilityScore(text) {
+  const syl = lineSyllables(text);
+  const ideal = 8;
+  return Math.max(0, Math.min(10, 10 - Math.abs(syl - ideal) * 0.8));
+}
+
+function significantWords(t) {
+  return t.toLowerCase().replace(/[^a-z\s]/g, "").split(/\s+/).filter(w => w.length > 3);
+}
+function getLastWord(line) { return (line.match(/[a-zA-Z']+/g) || []).slice(-1)[0] || ""; }
+function getEndSound(word) {
+  word = word.toLowerCase().replace(/[^a-z]/g, "");
+  if (!word) return "";
+  const endings = { ight: "AIT", ain: "AIN", ame: "AIM", ore: "OR", old: "OLD", ing: "ING", eep: "EEP", ire: "IRE", ay: "AY", est: "EST" };
+  for (let l = 5; l >= 2; l--) {
+    const e = word.slice(-l);
+    if (endings[e]) return endings[e];
+  }
+  return word.slice(-3).toUpperCase();
+}
+function countSyllables(word) {
+  word = word.toLowerCase().replace(/[^a-z]/g, "");
+  if (!word) return 0;
+  if (word.length <= 2) return 1;
+  word = word.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "").replace(/^y/, "");
+  const m = word.match(/[aeiouy]{1,2}/g);
+  return m ? Math.max(1, m.length) : 1;
+}
+function lineSyllables(text) {
+  return text.split(/\s+/).reduce((s, w) => s + countSyllables(w), 0);
+}
