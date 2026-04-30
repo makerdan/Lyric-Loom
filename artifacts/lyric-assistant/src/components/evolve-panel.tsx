@@ -1,0 +1,292 @@
+import { useState, useCallback, useEffect, useRef } from "react";
+import { useAuth } from "@clerk/react";
+import { Loader2, Sparkles, ArrowLeft, Zap } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useUserPreferences } from "@/contexts/UserPreferencesContext";
+import { AI_MODEL_FALLBACK, MODEL_GROUPS, type EvolveModel } from "@/lib/evolve-models";
+
+export interface EvolveSuggestion {
+  type: "Structure" | "Motif" | "Rhyme" | "Emotion" | "Imagery";
+  title: string;
+  detail: string;
+}
+
+interface EvolvePanelProps {
+  lyrics: string;
+  metadata: Record<string, unknown>;
+  onClose: () => void;
+}
+
+const TYPE_COLORS: Record<EvolveSuggestion["type"], string> = {
+  Structure: "bg-violet-500/20 text-violet-300 border-violet-500/30",
+  Motif: "bg-rose-500/20 text-rose-300 border-rose-500/30",
+  Rhyme: "bg-blue-500/20 text-blue-300 border-blue-500/30",
+  Emotion: "bg-amber-500/20 text-amber-300 border-amber-500/30",
+  Imagery: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
+};
+
+function SuggestionCard({ suggestion, fading }: { suggestion: EvolveSuggestion; fading: boolean }) {
+  return (
+    <div
+      className={`rounded-lg border border-border/60 bg-card/50 p-4 space-y-2 transition-opacity duration-300 ${fading ? "opacity-0" : "opacity-100"}`}
+    >
+      <div className="flex items-start gap-2 flex-wrap">
+        <span
+          className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${TYPE_COLORS[suggestion.type]}`}
+        >
+          {suggestion.type}
+        </span>
+      </div>
+      <p className="text-sm font-semibold leading-snug">{suggestion.title}</p>
+      <p className="text-xs text-muted-foreground leading-relaxed">{suggestion.detail}</p>
+    </div>
+  );
+}
+
+function SkeletonCard() {
+  return (
+    <div className="rounded-lg border border-border/60 bg-card/50 p-4 space-y-2 animate-pulse">
+      <div className="h-4 w-20 bg-white/10 rounded" />
+      <div className="h-4 w-3/4 bg-white/10 rounded" />
+      <div className="space-y-1.5">
+        <div className="h-3 bg-white/10 rounded w-full" />
+        <div className="h-3 bg-white/10 rounded w-5/6" />
+      </div>
+    </div>
+  );
+}
+
+export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
+  const { getToken } = useAuth();
+  const prefs = useUserPreferences();
+
+  const defaultModel = (prefs.defaultModel as EvolveModel | null) ?? AI_MODEL_FALLBACK;
+
+  const [suggestions, setSuggestions] = useState<EvolveSuggestion[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [deepLoading, setDeepLoading] = useState(false);
+  const [deepError, setDeepError] = useState<string | null>(null);
+  const [selectedModel, setSelectedModel] = useState<EvolveModel>(defaultModel);
+  const [hasUserSelectedModel, setHasUserSelectedModel] = useState(false);
+  const [fading, setFading] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
+
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!hasUserSelectedModel && prefs.defaultModel) {
+      setSelectedModel(prefs.defaultModel as EvolveModel);
+    }
+  }, [prefs.defaultModel, hasUserSelectedModel]);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    abortRef.current = abort;
+
+    setLoading(true);
+    setError(null);
+
+    getToken()
+      .then((token) =>
+        fetch("/api/evolve", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ lyrics, metadata, model: defaultModel }),
+          signal: abort.signal,
+        }),
+      )
+      .then(async (res) => {
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: "Request failed" }));
+          throw new Error((err as { error: string }).error ?? "Request failed");
+        }
+        return res.json() as Promise<{ suggestions: EvolveSuggestion[] }>;
+      })
+      .then((data) => {
+        if (!abort.signal.aborted) {
+          setSuggestions(data.suggestions ?? []);
+        }
+      })
+      .catch((err) => {
+        if (!abort.signal.aborted) {
+          setError(err instanceof Error ? err.message : "Analysis failed. Please try again.");
+        }
+      })
+      .finally(() => {
+        if (!abort.signal.aborted) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      abort.abort();
+    };
+    // retryKey lets the user retry by incrementing the counter
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [retryKey]);
+
+  const runDeepPass = useCallback(async () => {
+    if (!suggestions) return;
+    setDeepLoading(true);
+    setDeepError(null);
+    setFading(true);
+
+    await new Promise((r) => setTimeout(r, 280));
+
+    try {
+      const token = await getToken();
+      const res = await fetch("/api/evolve", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          lyrics,
+          metadata,
+          suggestions,
+          model: selectedModel,
+          deepPass: true,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: "Request failed" }));
+        throw new Error((err as { error: string }).error ?? "Request failed");
+      }
+      const data = (await res.json()) as { suggestions: EvolveSuggestion[] };
+      setFading(false);
+      setSuggestions(data.suggestions ?? suggestions);
+    } catch (err) {
+      setFading(false);
+      setDeepError(err instanceof Error ? err.message : "Deep pass failed. Please try again.");
+    } finally {
+      setDeepLoading(false);
+    }
+  }, [suggestions, getToken, lyrics, metadata, selectedModel]);
+
+  return (
+    <div className="flex flex-col h-full">
+      <div className="shrink-0 flex items-center justify-between px-4 py-2.5 border-b border-border/40">
+        <div className="flex items-center gap-2">
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-7 w-7"
+            onClick={onClose}
+            aria-label="Back to lyrics"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </Button>
+          <div className="flex items-center gap-1.5 text-sm font-semibold">
+            <Sparkles className="w-4 h-4 text-primary" />
+            Evolve Song
+          </div>
+          {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 min-h-0">
+        {loading && !suggestions && (
+          <>
+            <p className="text-xs text-muted-foreground mb-3 flex items-center gap-1.5">
+              <Loader2 className="w-3 h-3 animate-spin" />
+              Analyzing your song…
+            </p>
+            {Array.from({ length: 5 }).map((_, i) => (
+              <SkeletonCard key={i} />
+            ))}
+          </>
+        )}
+
+        {error && !loading && (
+          <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            {error}
+            <Button
+              size="sm"
+              variant="ghost"
+              className="mt-2 h-7 text-xs w-full"
+              onClick={() => {
+                setError(null);
+                setSuggestions(null);
+                setRetryKey((k) => k + 1);
+              }}
+            >
+              Retry
+            </Button>
+          </div>
+        )}
+
+        {suggestions &&
+          suggestions.map((s, i) => <SuggestionCard key={i} suggestion={s} fading={fading} />)}
+
+        {deepLoading && !fading && (
+          <p className="text-xs text-muted-foreground flex items-center gap-1.5 py-2">
+            <Loader2 className="w-3 h-3 animate-spin" />
+            Expanding suggestions…
+          </p>
+        )}
+      </div>
+
+      {suggestions && (
+        <div className="shrink-0 border-t border-border/40 px-4 py-3 space-y-3">
+          {deepError && (
+            <p className="text-xs text-destructive/80 bg-destructive/10 rounded px-2 py-1">
+              {deepError}
+            </p>
+          )}
+          <div className="flex items-center gap-2 flex-wrap">
+            <Select
+              value={selectedModel}
+              onValueChange={(v) => {
+                setSelectedModel(v as EvolveModel);
+                setHasUserSelectedModel(true);
+              }}
+            >
+              <SelectTrigger className="h-8 text-xs flex-1 min-w-[140px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {MODEL_GROUPS.map((group) => (
+                  <SelectGroup key={group.label}>
+                    <SelectLabel className="text-[10px]">{group.label}</SelectLabel>
+                    {group.models.map((m) => (
+                      <SelectItem key={m} value={m} className="text-xs">
+                        {group.labels?.[m] ?? m}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button
+              size="sm"
+              className="gap-1.5 h-8 text-xs shrink-0"
+              onClick={runDeepPass}
+              disabled={deepLoading || fading}
+            >
+              {deepLoading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Zap className="w-3.5 h-3.5" />
+              )}
+              Go Deeper with AI
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   FlaskConical,
   GitBranch,
+  TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -38,6 +39,8 @@ import { buildConnectionMap } from "@/lib/connection-map";
 import { SongMapGraph } from "@/components/song-map-graph";
 import { CohesionMeter } from "@/components/cohesion-meter";
 import { ConnectionMapView } from "@/components/connection-map-view";
+import { EvolvePanel } from "@/components/evolve-panel";
+import { buildSongMetadata } from "@/lib/evolve-utils";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                                */
@@ -352,6 +355,7 @@ export function LyricLensPage() {
     () => new Set(["rhyme", "echo", "motif", "theme", "structure"]),
   );
   const [showSongMap, setShowSongMap] = useState(false);
+  const [showEvolvePanel, setShowEvolvePanel] = useState(false);
   const [savedFromCache, setSavedFromCache] = useState(false);
   const [liveAnalyzedLineIds, setLiveAnalyzedLineIds] = useState<Set<string>>(new Set());
   const [deconstructorTab, setDeconstructorTab] = useState<"analysis" | "map">("analysis");
@@ -380,6 +384,11 @@ export function LyricLensPage() {
 
   const cohesionResult = useMemo<SongCohesionResult | null>(
     () => (parsed && parsed.totalLines > 0 ? calculateSongCohesion(parsed) : null),
+    [parsed],
+  );
+
+  const evolveMetadata = useMemo(
+    () => (parsed && parsed.totalLines > 0 ? buildSongMetadata(parsed) : null),
     [parsed],
   );
 
@@ -584,7 +593,7 @@ export function LyricLensPage() {
                 emotion, and cohesion.
               </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
               <Button
                 size="sm"
                 variant="outline"
@@ -603,13 +612,37 @@ export function LyricLensPage() {
                 <GitBranch className="w-3.5 h-3.5" />
                 Variant Forge
               </Button>
+              <Button
+                size="sm"
+                variant={showEvolvePanel ? "default" : "outline"}
+                className="gap-1.5 h-8 text-xs"
+                onClick={() => setShowEvolvePanel((v) => !v)}
+                disabled={!parsed || parsed.totalLines === 0}
+                aria-pressed={showEvolvePanel}
+              >
+                <TrendingUp className="w-3.5 h-3.5" />
+                Evolve
+              </Button>
             </div>
           </div>
         </div>
       </div>
 
+      {/* ---- Evolve panel overlay ---- */}
+      {showEvolvePanel && evolveMetadata && (
+        <div className="flex-1 overflow-hidden flex min-h-0">
+          <div className="flex-1 min-h-0">
+            <EvolvePanel
+              lyrics={activeLyrics}
+              metadata={evolveMetadata as unknown as Record<string, unknown>}
+              onClose={() => setShowEvolvePanel(false)}
+            />
+          </div>
+        </div>
+      )}
+
       {/* ---- Main layout ---- */}
-      <div className="flex-1 overflow-hidden flex min-h-0">
+      <div className={`flex-1 overflow-hidden flex min-h-0 ${showEvolvePanel ? "hidden" : ""}`}>
         {/* ---- Left: lyrics input + display ---- */}
         <div
           className={`flex flex-col min-h-0 transition-all duration-200 ${selectedLine ? "hidden md:flex md:flex-1" : "flex flex-1"}`}

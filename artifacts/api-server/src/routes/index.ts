@@ -12,6 +12,7 @@ import trashRouter from "./trash";
 import deconstructorRouter from "./deconstructor";
 import rhymesmithRouter from "./rhymesmith";
 import variantForgeRouter from "./variant-forge";
+import evolveRouter from "./evolve";
 
 const router: IRouter = Router();
 
@@ -28,5 +29,6 @@ router.use(trashRouter);
 router.use(deconstructorRouter);
 router.use(rhymesmithRouter);
 router.use(variantForgeRouter);
+router.use(evolveRouter);
 
 export default router;
