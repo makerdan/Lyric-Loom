@@ -421,7 +421,7 @@ export function LyricLensPage() {
       analysisAbortRef.current = abort;
 
       setSelectedLine({ line, section });
-      setMobileOpen(true);
+      if (window.innerWidth < 768) setMobileOpen(true);
       setDeconstructorTab("analysis");
 
       const result = analyzeLineFiveD(line, section, parsed);

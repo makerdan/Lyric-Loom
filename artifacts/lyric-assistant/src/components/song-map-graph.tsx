@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, useCallback, useEffect } from "react";
+import { RotateCcw, Shuffle } from "lucide-react";
 import type { ParsedLyrics, LyricLine, LyricSection, SectionType } from "@/lib/lyric-parser";
 import { buildConnectionsAll } from "@/lib/deconstructor";
 
@@ -35,6 +36,10 @@ const NODE_R = 9;
 const SIM_W = 800;
 const SIM_H = 520;
 const PADDING = 40;
+
+const MIN_SCALE = 0.3;
+const MAX_SCALE = 4;
+const DRAG_THRESHOLD = 4;
 
 /* ------------------------------------------------------------------ */
 /* Force simulation (pure JS, no external deps)                        */
@@ -137,6 +142,14 @@ interface SongMapGraphProps {
   onDeselect?: () => void;
 }
 
+interface ViewTransform {
+  x: number;
+  y: number;
+  scale: number;
+}
+
+const DEFAULT_TRANSFORM: ViewTransform = { x: 0, y: 0, scale: 1 };
+
 export function SongMapGraph({
   parsed,
   selectedLineId,
@@ -150,6 +163,25 @@ export function SongMapGraph({
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [clickedId, setClickedId] = useState<string | null>(null);
   const recentClickRef = useRef(false);
+
+  const [layoutSeed, setLayoutSeed] = useState(0);
+  const [transform, setTransform] = useState<ViewTransform>(DEFAULT_TRANSFORM);
+
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const gestureRef = useRef<{
+    type: "pan" | "pinch";
+    startTransform: ViewTransform;
+    panPointerId: number;
+    panStartX: number;
+    panStartY: number;
+    panMoved: boolean;
+    panFromNode: boolean;
+    pinchDist0: number;
+    pinchFocalSimX: number;
+    pinchFocalSimY: number;
+  } | null>(null);
+  const lastGestureMovedRef = useRef(false);
+  const lastGestureMovedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [tooltip, setTooltip] = useState<{
     x: number;
@@ -222,7 +254,8 @@ export function SongMapGraph({
     runSimulation(simNodes, simEdges);
 
     return { nodes: simNodes, edges: simEdges };
-  }, [parsed]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parsed, layoutSeed]);
 
   const nodeMap = useMemo(() => new Map(nodes.map((n) => [n.lineId, n])), [nodes]);
 
@@ -259,6 +292,199 @@ export function SongMapGraph({
     [onNodeClick],
   );
 
+  /* ---- Helpers ---- */
+
+  const clientToSvg = useCallback((clientX: number, clientY: number): { x: number; y: number } => {
+    const svg = svgRef.current;
+    if (!svg) return { x: 0, y: 0 };
+    const rect = svg.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * SIM_W,
+      y: ((clientY - rect.top) / rect.height) * SIM_H,
+    };
+  }, []);
+
+  const applyZoom = useCallback(
+    (
+      prev: ViewTransform,
+      focalSvgX: number,
+      focalSvgY: number,
+      scaleFactor: number,
+    ): ViewTransform => {
+      const newScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, prev.scale * scaleFactor));
+      const ratio = newScale / prev.scale;
+      return {
+        x: focalSvgX - (focalSvgX - prev.x) * ratio,
+        y: focalSvgY - (focalSvgY - prev.y) * ratio,
+        scale: newScale,
+      };
+    },
+    [],
+  );
+
+  /* ---- Pan/zoom handlers ---- */
+
+  const handleWheel = useCallback(
+    (e: React.WheelEvent<SVGSVGElement>) => {
+      e.preventDefault();
+      const focal = clientToSvg(e.clientX, e.clientY);
+      const delta = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+      setTransform((prev) => applyZoom(prev, focal.x, focal.y, delta));
+    },
+    [clientToSvg, applyZoom],
+  );
+
+  const startPinch = useCallback(
+    (pointers: Map<number, { x: number; y: number }>, currentTransform: ViewTransform) => {
+      const pts = [...pointers.values()];
+      const svgA = clientToSvg(pts[0].x, pts[0].y);
+      const svgB = clientToSvg(pts[1].x, pts[1].y);
+      const midSvgX = (svgA.x + svgB.x) / 2;
+      const midSvgY = (svgA.y + svgB.y) / 2;
+      const dx = pts[1].x - pts[0].x;
+      const dy = pts[1].y - pts[0].y;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      const focalSimX = (midSvgX - currentTransform.x) / currentTransform.scale;
+      const focalSimY = (midSvgY - currentTransform.y) / currentTransform.scale;
+      gestureRef.current = {
+        type: "pinch",
+        startTransform: currentTransform,
+        panPointerId: -1,
+        panStartX: 0,
+        panStartY: 0,
+        panMoved: false,
+        panFromNode: false,
+        pinchDist0: dist,
+        pinchFocalSimX: focalSimX,
+        pinchFocalSimY: focalSimY,
+      };
+    },
+    [clientToSvg],
+  );
+
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent<SVGSVGElement>) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      (e.currentTarget as SVGSVGElement).setPointerCapture(e.pointerId);
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      setTransform((currentTransform) => {
+        if (pointersRef.current.size === 2) {
+          startPinch(pointersRef.current, currentTransform);
+        } else if (pointersRef.current.size === 1) {
+          const target = e.target as Element;
+          gestureRef.current = {
+            type: "pan",
+            startTransform: currentTransform,
+            panPointerId: e.pointerId,
+            panStartX: e.clientX,
+            panStartY: e.clientY,
+            panMoved: false,
+            panFromNode: !!target.closest("[data-node]"),
+            pinchDist0: 0,
+            pinchFocalSimX: 0,
+            pinchFocalSimY: 0,
+          };
+        }
+        return currentTransform;
+      });
+    },
+    [startPinch],
+  );
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<SVGSVGElement>) => {
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const gesture = gestureRef.current;
+      if (!gesture) return;
+      const svg = svgRef.current;
+      if (!svg) return;
+      const rect = svg.getBoundingClientRect();
+
+      if (gesture.type === "pan" && gesture.panPointerId === e.pointerId) {
+        const scaleRatio = SIM_W / rect.width;
+        const dx = (e.clientX - gesture.panStartX) * scaleRatio;
+        const dy = (e.clientY - gesture.panStartY) * scaleRatio;
+        if (!gesture.panMoved && Math.abs(dx) + Math.abs(dy) > DRAG_THRESHOLD) {
+          gesture.panMoved = true;
+        }
+        if (gesture.panMoved && !gesture.panFromNode) {
+          setTransform({
+            ...gesture.startTransform,
+            x: gesture.startTransform.x + dx,
+            y: gesture.startTransform.y + dy,
+          });
+        }
+      } else if (gesture.type === "pinch" && pointersRef.current.size === 2) {
+        const pts = [...pointersRef.current.values()];
+        const svgA = clientToSvg(pts[0].x, pts[0].y);
+        const svgB = clientToSvg(pts[1].x, pts[1].y);
+        const midSvgX = (svgA.x + svgB.x) / 2;
+        const midSvgY = (svgA.y + svgB.y) / 2;
+        const dx = pts[1].x - pts[0].x;
+        const dy = pts[1].y - pts[0].y;
+        const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+        const scaleFactor = dist / gesture.pinchDist0;
+        const newScale = Math.max(
+          MIN_SCALE,
+          Math.min(MAX_SCALE, gesture.startTransform.scale * scaleFactor),
+        );
+        setTransform({
+          x: midSvgX - newScale * gesture.pinchFocalSimX,
+          y: midSvgY - newScale * gesture.pinchFocalSimY,
+          scale: newScale,
+        });
+      }
+    },
+    [clientToSvg],
+  );
+
+  const handlePointerUp = useCallback(
+    (e: React.PointerEvent<SVGSVGElement>) => {
+      const gesture = gestureRef.current;
+      const wasPanDrag = gesture?.type === "pan" && gesture.panMoved;
+      const wasPinch = gesture?.type === "pinch";
+
+      if (wasPanDrag || wasPinch) {
+        lastGestureMovedRef.current = true;
+        if (lastGestureMovedTimerRef.current !== null) {
+          clearTimeout(lastGestureMovedTimerRef.current);
+        }
+        lastGestureMovedTimerRef.current = setTimeout(() => {
+          lastGestureMovedRef.current = false;
+          lastGestureMovedTimerRef.current = null;
+        }, 200);
+      }
+
+      pointersRef.current.delete(e.pointerId);
+      (e.currentTarget as SVGSVGElement).releasePointerCapture(e.pointerId);
+
+      if (pointersRef.current.size < 2) {
+        gestureRef.current = null;
+      }
+
+      if (!wasPanDrag && !wasPinch && (selectedLineId || clickedId)) {
+        const target = e.target as Element;
+        if (!target.closest("[data-node]")) {
+          setClickedId(null);
+          setHoveredId(null);
+          setTooltip(null);
+          onDeselect?.();
+        }
+      }
+    },
+    [selectedLineId, clickedId, onDeselect],
+  );
+
+  const resetView = useCallback(() => {
+    setTransform(DEFAULT_TRANSFORM);
+  }, []);
+
+  const reLayout = useCallback(() => {
+    setLayoutSeed((s) => s + 1);
+    setTransform(DEFAULT_TRANSFORM);
+  }, []);
+
   const sectionTypes = useMemo(() => {
     const types = new Set<SectionType>();
     for (const s of parsed.sections) types.add(s.type);
@@ -277,177 +503,209 @@ export function SongMapGraph({
     return connected;
   }, [activeId, edges]);
 
+  const transformStr = `translate(${transform.x}, ${transform.y}) scale(${transform.scale})`;
+  const isDragging =
+    (gestureRef.current?.type === "pan" && gestureRef.current.panMoved) ||
+    gestureRef.current?.type === "pinch";
+
   return (
     <div className="relative w-full">
+      {/* Toolbar */}
+      <div className="flex items-center justify-end gap-1.5 mb-2">
+        <button
+          onClick={reLayout}
+          title="Re-layout — shuffle node positions"
+          className="flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded border border-border/50 bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors"
+        >
+          <Shuffle className="w-3 h-3" />
+          Re-layout
+        </button>
+        <button
+          onClick={resetView}
+          title="Reset view to default"
+          className="flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded border border-border/50 bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors"
+        >
+          <RotateCcw className="w-3 h-3" />
+          Reset view
+        </button>
+      </div>
+
       <svg
         ref={svgRef}
         viewBox={`0 0 ${SIM_W} ${SIM_H}`}
         className="w-full"
-        style={{ maxHeight: "500px" }}
+        style={{
+          maxHeight: "500px",
+          cursor: isDragging ? "grabbing" : "grab",
+          touchAction: "none",
+        }}
         aria-label="Song connection map"
         role="img"
-        onClick={() => {
-          if (selectedLineId || clickedId) {
-            setClickedId(null);
-            setHoveredId(null);
-            setTooltip(null);
-            onDeselect?.();
-          }
-        }}
+        onWheel={handleWheel}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
       >
-        {/* Edges */}
-        <g>
-          {edges.map((edge, i) => {
-            const src = nodeMap.get(edge.sourceId);
-            const tgt = nodeMap.get(edge.targetId);
-            if (!src || !tgt) return null;
-            const isActive = activeId === edge.sourceId || activeId === edge.targetId;
-            const isSelected = selectedLineId === edge.sourceId || selectedLineId === edge.targetId;
-            const opacity = activeId
-              ? isActive
-                ? 0.85
-                : 0.18
-              : selectedLineId
-                ? isSelected
-                  ? 0.7
-                  : 0.2
-                : 0.25;
-            return (
-              <line
-                key={i}
-                x1={src.x}
-                y1={src.y}
-                x2={tgt.x}
-                y2={tgt.y}
-                stroke={EDGE_STROKE[edge.type] ?? "#888"}
-                strokeWidth={isActive ? 2.5 : 1.5}
-                strokeOpacity={opacity}
-                strokeLinecap="round"
-              />
-            );
-          })}
-        </g>
-
-        {/* Nodes */}
-        <g>
-          {nodes.map((node) => {
-            const isHovered = hoveredId === node.lineId;
-            const isClicked = clickedId === node.lineId;
-            const isSelected = selectedLineId === node.lineId;
-            const isHighlighted = highlightedLineId === node.lineId;
-            const isConnected = activeEdgeLineIds.has(node.lineId);
-            const color = SECTION_NODE_FILL[node.sectionType] ?? "#888";
-            const isActiveNode = isHovered || (!hoveredId && isClicked);
-            const dimmed = activeId && !isActiveNode && !isConnected;
-            return (
-              <g
-                key={node.lineId}
-                transform={`translate(${node.x},${node.y})`}
-                style={{ cursor: "pointer" }}
-                onMouseEnter={() => handleMouseEnter(node)}
-                onMouseLeave={handleMouseLeave}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleClick(node);
-                }}
-                role="button"
-                aria-label={`${node.sectionLabel}: ${node.text}`}
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    handleClick(node);
-                  }
-                }}
-                onFocus={() => handleMouseEnter(node)}
-                onBlur={handleMouseLeave}
-              >
-                {/* Outer ring for selected/highlighted */}
-                {(isSelected || isHighlighted) && (
-                  <circle
-                    r={NODE_R + 5}
-                    fill="none"
-                    stroke={isSelected ? color : "#fbbf24"}
-                    strokeWidth={2}
-                    strokeOpacity={0.7}
-                  />
-                )}
-                <circle
-                  r={NODE_R}
-                  fill={color}
-                  fillOpacity={dimmed ? 0.2 : isActiveNode ? 1 : isConnected ? 0.9 : 0.75}
-                  stroke={isActiveNode || isSelected ? "#fff" : color}
-                  strokeWidth={isActiveNode || isSelected ? 2 : 1}
-                  style={{ transition: "fill-opacity 0.15s, r 0.1s" }}
+        <g transform={transformStr}>
+          {/* Edges */}
+          <g>
+            {edges.map((edge, i) => {
+              const src = nodeMap.get(edge.sourceId);
+              const tgt = nodeMap.get(edge.targetId);
+              if (!src || !tgt) return null;
+              const isActive = activeId === edge.sourceId || activeId === edge.targetId;
+              const isSelected =
+                selectedLineId === edge.sourceId || selectedLineId === edge.targetId;
+              const opacity = activeId
+                ? isActive
+                  ? 0.85
+                  : 0.18
+                : selectedLineId
+                  ? isSelected
+                    ? 0.7
+                    : 0.2
+                  : 0.25;
+              return (
+                <line
+                  key={i}
+                  x1={src.x}
+                  y1={src.y}
+                  x2={tgt.x}
+                  y2={tgt.y}
+                  stroke={EDGE_STROKE[edge.type] ?? "#888"}
+                  strokeWidth={isActive ? 2.5 : 1.5}
+                  strokeOpacity={opacity}
+                  strokeLinecap="round"
                 />
-              </g>
-            );
-          })}
-        </g>
+              );
+            })}
+          </g>
 
-        {/* Tooltip */}
-        {tooltip &&
-          (() => {
-            const maxW = 220;
-            const padX = 10;
-            const padY = 6;
-            const lineH = 14;
-            const words = tooltip.text.split(" ");
-            const lines: string[] = [];
-            let cur = "";
-            for (const w of words) {
-              const test = cur ? `${cur} ${w}` : w;
-              if (test.length > 28 && cur) {
-                lines.push(cur);
-                cur = w;
-              } else {
-                cur = test;
-              }
-            }
-            if (cur) lines.push(cur);
-            const bh = padY * 2 + lineH * (lines.length + 1) + 4;
-            const bw = Math.min(maxW, Math.max(140, tooltip.text.length * 5.5));
-            let tx = tooltip.x + 14;
-            let ty = tooltip.y - bh / 2;
-            if (tx + bw > SIM_W - 10) tx = tooltip.x - bw - 14;
-            if (ty < 4) ty = 4;
-            if (ty + bh > SIM_H - 4) ty = SIM_H - bh - 4;
-            return (
-              <g pointerEvents="none">
-                <rect
-                  x={tx}
-                  y={ty}
-                  width={bw}
-                  height={bh}
-                  rx={6}
-                  fill="#1e1e2e"
-                  stroke="#3f3f5f"
-                  strokeWidth={1}
-                  opacity={0.97}
-                />
-                <text
-                  x={tx + padX}
-                  y={ty + padY + lineH - 2}
-                  fontSize={10}
-                  fontWeight="600"
-                  fill="#a5b4fc"
+          {/* Nodes */}
+          <g>
+            {nodes.map((node) => {
+              const isHovered = hoveredId === node.lineId;
+              const isClicked = clickedId === node.lineId;
+              const isSelected = selectedLineId === node.lineId;
+              const isHighlighted = highlightedLineId === node.lineId;
+              const isConnected = activeEdgeLineIds.has(node.lineId);
+              const color = SECTION_NODE_FILL[node.sectionType] ?? "#888";
+              const isActiveNode = isHovered || (!hoveredId && isClicked);
+              const dimmed = activeId && !isActiveNode && !isConnected;
+              return (
+                <g
+                  key={node.lineId}
+                  data-node="true"
+                  transform={`translate(${node.x},${node.y})`}
+                  style={{ cursor: "pointer" }}
+                  onMouseEnter={() => handleMouseEnter(node)}
+                  onMouseLeave={handleMouseLeave}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (!lastGestureMovedRef.current) {
+                      handleClick(node);
+                    }
+                  }}
+                  role="button"
+                  aria-label={`${node.sectionLabel}: ${node.text}`}
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleClick(node);
+                    }
+                  }}
+                  onFocus={() => handleMouseEnter(node)}
+                  onBlur={handleMouseLeave}
                 >
-                  {tooltip.section}
-                </text>
-                {lines.map((l, i) => (
+                  {/* Outer ring for selected/highlighted */}
+                  {(isSelected || isHighlighted) && (
+                    <circle
+                      r={NODE_R + 5}
+                      fill="none"
+                      stroke={isSelected ? color : "#fbbf24"}
+                      strokeWidth={2}
+                      strokeOpacity={0.7}
+                    />
+                  )}
+                  <circle
+                    r={NODE_R}
+                    fill={color}
+                    fillOpacity={dimmed ? 0.2 : isActiveNode ? 1 : isConnected ? 0.9 : 0.75}
+                    stroke={isActiveNode || isSelected ? "#fff" : color}
+                    strokeWidth={isActiveNode || isSelected ? 2 : 1}
+                    style={{ transition: "fill-opacity 0.15s, r 0.1s" }}
+                  />
+                </g>
+              );
+            })}
+          </g>
+
+          {/* Tooltip */}
+          {tooltip &&
+            (() => {
+              const maxW = 220;
+              const padX = 10;
+              const padY = 6;
+              const lineH = 14;
+              const words = tooltip.text.split(" ");
+              const lines: string[] = [];
+              let cur = "";
+              for (const w of words) {
+                const test = cur ? `${cur} ${w}` : w;
+                if (test.length > 28 && cur) {
+                  lines.push(cur);
+                  cur = w;
+                } else {
+                  cur = test;
+                }
+              }
+              if (cur) lines.push(cur);
+              const bh = padY * 2 + lineH * (lines.length + 1) + 4;
+              const bw = Math.min(maxW, Math.max(140, tooltip.text.length * 5.5));
+              let tx = tooltip.x + 14;
+              let ty = tooltip.y - bh / 2;
+              if (tx + bw > SIM_W - 10) tx = tooltip.x - bw - 14;
+              if (ty < 4) ty = 4;
+              if (ty + bh > SIM_H - 4) ty = SIM_H - bh - 4;
+              return (
+                <g pointerEvents="none">
+                  <rect
+                    x={tx}
+                    y={ty}
+                    width={bw}
+                    height={bh}
+                    rx={6}
+                    fill="#1e1e2e"
+                    stroke="#3f3f5f"
+                    strokeWidth={1}
+                    opacity={0.97}
+                  />
                   <text
-                    key={i}
                     x={tx + padX}
-                    y={ty + padY + lineH * (i + 2)}
+                    y={ty + padY + lineH - 2}
                     fontSize={10}
-                    fill="#e2e8f0"
+                    fontWeight="600"
+                    fill="#a5b4fc"
                   >
-                    {l}
+                    {tooltip.section}
                   </text>
-                ))}
-              </g>
-            );
-          })()}
+                  {lines.map((l, i) => (
+                    <text
+                      key={i}
+                      x={tx + padX}
+                      y={ty + padY + lineH * (i + 2)}
+                      fontSize={10}
+                      fill="#e2e8f0"
+                    >
+                      {l}
+                    </text>
+                  ))}
+                </g>
+              );
+            })()}
+        </g>
       </svg>
 
       {/* Legend */}
