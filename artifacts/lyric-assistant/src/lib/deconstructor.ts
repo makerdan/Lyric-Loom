@@ -220,7 +220,7 @@ function generateHeuristicAnalysis(
   };
 }
 
-function buildConnections(
+export function buildConnections(
   line: LyricLine,
   section: LyricSection,
   song: ParsedLyrics,
@@ -342,6 +342,72 @@ export function analyzeLineFiveD(
     connectionMap: connections,
     cohesion,
   };
+}
+
+export function buildConnectionsAll(
+  line: LyricLine,
+  section: LyricSection,
+  song: ParsedLyrics,
+): ConnectionLink[] {
+  const out: ConnectionLink[] = [];
+  const lineWords = significantWords(line.text);
+  const lineEndSound = getEndSound(getLastWord(line.text));
+
+  for (const sec of song.sections) {
+    for (const ln of sec.lines) {
+      if (ln.id === line.id) continue;
+
+      if (lineEndSound && getEndSound(getLastWord(ln.text)) === lineEndSound) {
+        out.push({
+          type: "rhyme",
+          lineId: ln.id,
+          sectionId: sec.id,
+          sectionLabel: sec.label,
+          detail: `End rhyme with "${getLastWord(ln.text)}"`,
+        });
+      }
+
+      const shared = significantWords(ln.text).filter((w) => lineWords.includes(w));
+      if (shared.length > 0) {
+        out.push({
+          type: "echo",
+          lineId: ln.id,
+          sectionId: sec.id,
+          sectionLabel: sec.label,
+          detail: `Shared words: ${shared.slice(0, 3).join(", ")}`,
+        });
+      }
+
+      if (sec.id !== section.id) {
+        for (const [theme, rx] of Object.entries(THEME_FIELDS)) {
+          if (rx.test(line.text) && rx.test(ln.text)) {
+            out.push({
+              type: "theme",
+              lineId: ln.id,
+              sectionId: sec.id,
+              sectionLabel: sec.label,
+              detail: `Shared theme: ${theme}`,
+            });
+          }
+        }
+      }
+
+      if (sec.id !== section.id && sec.type === section.type) {
+        const li = sec.lines.indexOf(ln);
+        if (li === line.lineIndex) {
+          out.push({
+            type: "structure",
+            lineId: ln.id,
+            sectionId: sec.id,
+            sectionLabel: sec.label,
+            detail: `Parallel position in matching section`,
+          });
+        }
+      }
+    }
+  }
+
+  return out;
 }
 
 export function buildConnectionCountMap(song: ParsedLyrics): Map<string, number> {

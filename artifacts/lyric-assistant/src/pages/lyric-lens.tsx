@@ -12,6 +12,7 @@ import {
   Lightbulb,
   Heart,
   Network,
+  GitFork,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -27,6 +28,7 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/u
 import { useListSongs } from "@workspace/api-client-react";
 import { parseLyrics, SECTION_COLORS, type LyricLine, type LyricSection } from "@/lib/lyric-parser";
 import { analyzeLineFiveD, buildConnectionCountMap, type FiveDResult } from "@/lib/deconstructor";
+import { SongMapGraph } from "@/components/song-map-graph";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                                */
@@ -334,6 +336,7 @@ export function LyricLensPage() {
   const [aiEnrichment, setAiEnrichment] = useState<AIEnrichment>({ loading: false });
   const [highlightedLineId, setHighlightedLineId] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [showSongMap, setShowSongMap] = useState(false);
 
   const lineRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const analysisAbortRef = useRef<AbortController | null>(null);
@@ -457,6 +460,18 @@ export function LyricLensPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  const handleLineHover = useCallback(
+    (line: LyricLine, section: LyricSection) => {
+      if (!parsed) return;
+      setHighlightedLineId(line.id);
+      setSelectedLine({ line, section });
+      const result = analyzeLineFiveD(line, section, parsed);
+      setHeuristicResult(result);
+      setAiEnrichment({ loading: false });
+    },
+    [parsed],
+  );
+
   const closePanel = () => {
     const prevLine = selectedLine;
     setSelectedLine(null);
@@ -494,7 +509,7 @@ export function LyricLensPage() {
             <div className="max-w-2xl mx-auto px-4 py-4 space-y-4">
               {/* Input controls */}
               <div className="space-y-3">
-                <div className="flex gap-2">
+                <div className="flex gap-2 flex-wrap">
                   <Button
                     size="sm"
                     variant={inputMode === "library" ? "default" : "outline"}
@@ -513,6 +528,18 @@ export function LyricLensPage() {
                     <ClipboardPaste className="w-3.5 h-3.5" />
                     Paste Lyrics
                   </Button>
+                  {parsed && parsed.sections.length > 0 && (
+                    <Button
+                      size="sm"
+                      variant={showSongMap ? "default" : "outline"}
+                      onClick={() => setShowSongMap((v) => !v)}
+                      className="gap-1.5 ml-auto"
+                      aria-pressed={showSongMap}
+                    >
+                      <GitFork className="w-3.5 h-3.5" />
+                      Song Map
+                    </Button>
+                  )}
                 </div>
 
                 {inputMode === "library" && (
@@ -555,71 +582,94 @@ export function LyricLensPage() {
 
               {/* Parsed lyric display */}
               {parsed && parsed.sections.length > 0 ? (
-                <div className="space-y-4" role="list" aria-label="Song lyrics">
-                  {parsed.sections.map((section) => {
-                    const colors = SECTION_COLORS[section.type];
-                    return (
-                      <div
-                        key={section.id}
-                        className={`rounded-lg border ${colors.border} ${colors.bg} overflow-hidden`}
-                        role="listitem"
-                      >
-                        <div className={`px-3 py-1.5 border-b ${colors.border}`}>
-                          <span
-                            className={`text-xs font-semibold uppercase tracking-wider ${colors.text}`}
-                          >
-                            {section.label}
-                          </span>
-                        </div>
-                        <div className="py-1">
-                          {section.lines.map((line) => {
-                            const count = connectionCounts.get(line.id) ?? 0;
-                            const isSelected = selectedLine?.line.id === line.id;
-                            const isHighlighted = highlightedLineId === line.id;
-                            return (
-                              <button
-                                key={line.id}
-                                ref={(el) => {
-                                  if (el) lineRefs.current.set(line.id, el);
-                                  else lineRefs.current.delete(line.id);
-                                }}
-                                role="listitem"
-                                tabIndex={0}
-                                onClick={() => handleLineClick(line, section)}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter" || e.key === " ") {
-                                    e.preventDefault();
-                                    handleLineClick(line, section);
-                                  }
-                                }}
-                                aria-label={`Analyze: ${line.text}`}
-                                aria-pressed={isSelected}
-                                className={`w-full text-left px-3 py-1.5 flex items-center gap-2 text-sm font-mono transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary rounded-sm ${
-                                  isSelected
-                                    ? "bg-primary/20 text-foreground"
-                                    : isHighlighted
-                                      ? "bg-amber-500/20 text-foreground"
-                                      : "hover:bg-white/5 text-foreground/80 hover:text-foreground"
-                                }`}
-                              >
-                                <span className="flex-1 leading-relaxed">{line.text}</span>
-                                {count > 0 && (
-                                  <span
-                                    className={`shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${colors.badge}`}
-                                    title={`${count} connection${count === 1 ? "" : "s"}`}
-                                    aria-label={`${count} connection${count === 1 ? "" : "s"}`}
-                                  >
-                                    {count}
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
+                <>
+                  {/* Song Map graph */}
+                  {showSongMap && (
+                    <div className="rounded-lg border border-border/40 bg-card/30 p-3">
+                      <div className="flex items-center gap-1.5 mb-3">
+                        <GitFork className="w-3.5 h-3.5 text-primary" />
+                        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                          Song Map — hover to preview, click for AI analysis
+                        </span>
                       </div>
-                    );
-                  })}
-                </div>
+                      <SongMapGraph
+                        parsed={parsed}
+                        selectedLineId={selectedLine?.line.id ?? null}
+                        highlightedLineId={highlightedLineId}
+                        onNodeHover={(_lineId, line, section) => handleLineHover(line, section)}
+                        onNodeLeave={() => setHighlightedLineId(null)}
+                        onNodeClick={handleLineClick}
+                      />
+                    </div>
+                  )}
+
+                  {/* Line-by-line display */}
+                  <div className="space-y-4" role="list" aria-label="Song lyrics">
+                    {parsed.sections.map((section) => {
+                      const colors = SECTION_COLORS[section.type];
+                      return (
+                        <div
+                          key={section.id}
+                          className={`rounded-lg border ${colors.border} ${colors.bg} overflow-hidden`}
+                          role="listitem"
+                        >
+                          <div className={`px-3 py-1.5 border-b ${colors.border}`}>
+                            <span
+                              className={`text-xs font-semibold uppercase tracking-wider ${colors.text}`}
+                            >
+                              {section.label}
+                            </span>
+                          </div>
+                          <div className="py-1">
+                            {section.lines.map((line) => {
+                              const count = connectionCounts.get(line.id) ?? 0;
+                              const isSelected = selectedLine?.line.id === line.id;
+                              const isHighlighted = highlightedLineId === line.id;
+                              return (
+                                <button
+                                  key={line.id}
+                                  ref={(el) => {
+                                    if (el) lineRefs.current.set(line.id, el);
+                                    else lineRefs.current.delete(line.id);
+                                  }}
+                                  role="listitem"
+                                  tabIndex={0}
+                                  onClick={() => handleLineClick(line, section)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter" || e.key === " ") {
+                                      e.preventDefault();
+                                      handleLineClick(line, section);
+                                    }
+                                  }}
+                                  aria-label={`Analyze: ${line.text}`}
+                                  aria-pressed={isSelected}
+                                  className={`w-full text-left px-3 py-1.5 flex items-center gap-2 text-sm font-mono transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary rounded-sm ${
+                                    isSelected
+                                      ? "bg-primary/20 text-foreground"
+                                      : isHighlighted
+                                        ? "bg-amber-500/20 text-foreground"
+                                        : "hover:bg-white/5 text-foreground/80 hover:text-foreground"
+                                  }`}
+                                >
+                                  <span className="flex-1 leading-relaxed">{line.text}</span>
+                                  {count > 0 && (
+                                    <span
+                                      className={`shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${colors.badge}`}
+                                      title={`${count} connection${count === 1 ? "" : "s"}`}
+                                      aria-label={`${count} connection${count === 1 ? "" : "s"}`}
+                                    >
+                                      {count}
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
               ) : activeLyrics.trim() ? (
                 <div className="text-center py-10 text-muted-foreground text-sm">
                   No parseable lyrics found. Make sure lines are formatted with{" "}
