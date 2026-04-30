@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import * as zod from "zod";
+import { ALLOWED_MODELS } from "@workspace/shared-config";
 
 /**
  * Returns server health status
@@ -193,27 +194,7 @@ export const SendChatMessageBody = zod.object({
     }),
   ),
   model: zod
-    .enum([
-      "gpt-4o",
-      "gpt-4o-mini",
-      "gpt-4-turbo",
-      "o1",
-      "o1-mini",
-      "o3-mini",
-      "o4-mini",
-      "kimi-k2.5",
-      "Claude-Opus-4.7",
-      "Claude-Opus-4.6",
-      "Claude-Haiku-4.5",
-      "GPT-5.5-Pro",
-      "GPT-5.4",
-      "GPT-5.4-Mini",
-      "Gemini-3.1-Pro",
-      "Gemma-4-31B",
-      "Kimi-K2.5",
-      "MiMo-V2-Omni",
-      "Qwen3.5-Flash",
-    ])
+    .enum(ALLOWED_MODELS)
     .optional()
     .describe(
       "Optional OpenAI model ID to use for this request. Falls back to the server default when omitted.",
@@ -799,4 +780,35 @@ export const RestoreFromTrashResponse = zod.object({
   isDeleted: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
+});
+
+/**
+ * @summary Generate six AI creative variants of a lyric section
+ */
+export const GenerateVariantsBody = zod.object({
+  lines: zod.array(zod.string()).describe("The lyric lines to transform"),
+  songTitle: zod.string().optional().describe("Optional song title for context"),
+  flavorIds: zod
+    .array(zod.string())
+    .optional()
+    .describe("Optional subset of flavor IDs to generate (defaults to all six)"),
+});
+
+export const GenerateVariantsResponse = zod.object({
+  variants: zod.array(
+    zod.object({
+      flavorId: zod.string(),
+      flavorName: zod.string(),
+      lines: zod.array(zod.string()),
+      metrics: zod.object({
+        syllableConsistency: zod
+          .number()
+          .describe("0-100 score for how consistently syllable counts match the original"),
+        rhymeStrength: zod.number().describe("0-100 score for end-rhyme density in this variant"),
+        thematicAlignment: zod
+          .number()
+          .describe("0-100 AI self-assessment of thematic alignment with the original"),
+      }),
+    }),
+  ),
 });

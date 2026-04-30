@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
+import { useLocation } from "wouter";
 import { useAuth } from "@clerk/react";
 import {
   Music2,
@@ -14,6 +15,8 @@ import {
   Network,
   GitFork,
   CheckCircle2,
+  FlaskConical,
+  GitBranch,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -332,6 +335,7 @@ function DeconstructorContent({
 
 export function LyricLensPage() {
   const { getToken } = useAuth();
+  const [, navigate] = useLocation();
   const { data: songs = [] } = useListSongs();
 
   const [inputMode, setInputMode] = useState<"library" | "paste">("paste");
@@ -569,14 +573,38 @@ export function LyricLensPage() {
 
       {/* ---- Page header ---- */}
       <div className="shrink-0 px-4 pt-5 pb-3 border-b border-border/40">
-        <div className="max-w-5xl mx-auto space-y-0.5">
-          <h1 className="text-lg font-bold flex items-center gap-2">
-            <span className="text-primary">Lyric Lens</span>
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            Click any line to deconstruct it across five dimensions: meaning, metaphor, devices,
-            emotion, and cohesion.
-          </p>
+        <div className="max-w-5xl mx-auto space-y-2">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="space-y-0.5">
+              <h1 className="text-lg font-bold flex items-center gap-2">
+                <span className="text-primary">Lyric Lens</span>
+              </h1>
+              <p className="text-xs text-muted-foreground">
+                Click any line to deconstruct it across five dimensions: meaning, metaphor, devices,
+                emotion, and cohesion.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5 h-8 text-xs"
+                onClick={() => navigate("/lyric-lens/rhymesmith")}
+              >
+                <FlaskConical className="w-3.5 h-3.5" />
+                RhymeSmith
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5 h-8 text-xs"
+                onClick={() => navigate("/lyric-lens/variant-forge")}
+              >
+                <GitBranch className="w-3.5 h-3.5" />
+                Variant Forge
+              </Button>
+            </div>
+          </div>
         </div>
       </div>
 

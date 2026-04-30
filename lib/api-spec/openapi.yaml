@@ -989,6 +989,43 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /variant-forge:
+    post:
+      operationId: generateVariants
+      tags: [chat]
+      summary: Generate six AI creative variants of a lyric section
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VariantForgeRequest"
+      responses:
+        "200":
+          description: Variant cards
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VariantForgeResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: AI error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -1663,3 +1700,68 @@ components:
           type: boolean
         showExcludeStyles:
           type: boolean
+
+    VariantMetrics:
+      type: object
+      properties:
+        syllableConsistency:
+          type: integer
+          description: 0-100 score for how consistently syllable counts match the original
+        rhymeStrength:
+          type: integer
+          description: 0-100 score for end-rhyme density in this variant
+        thematicAlignment:
+          type: integer
+          description: 0-100 AI self-assessment of thematic alignment with the original
+      required:
+        - syllableConsistency
+        - rhymeStrength
+        - thematicAlignment
+
+    VariantCard:
+      type: object
+      properties:
+        flavorId:
+          type: string
+        flavorName:
+          type: string
+        lines:
+          type: array
+          items:
+            type: string
+        metrics:
+          $ref: "#/components/schemas/VariantMetrics"
+      required:
+        - flavorId
+        - flavorName
+        - lines
+        - metrics
+
+    VariantForgeRequest:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            type: string
+          description: The lyric lines to transform
+        songTitle:
+          type: string
+          description: Optional song title for context
+        flavorIds:
+          type: array
+          items:
+            type: string
+          description: Optional subset of flavor IDs to generate (defaults to all six)
+      required:
+        - lines
+
+    VariantForgeResponse:
+      type: object
+      properties:
+        variants:
+          type: array
+          items:
+            $ref: "#/components/schemas/VariantCard"
+      required:
+        - variants

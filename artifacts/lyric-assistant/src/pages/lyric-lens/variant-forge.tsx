@@ -1,0 +1,590 @@
+import { useState, useCallback, useMemo } from "react";
+import { useLocation } from "wouter";
+import {
+  GitBranch,
+  Wand2,
+  Loader2,
+  Check,
+  Copy,
+  Send,
+  BookmarkPlus,
+  RefreshCw,
+  AlertCircle,
+  DownloadCloud,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { useSaveSong, useGenerateVariants } from "@workspace/api-client-react";
+import type { VariantCard } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { getListSongsQueryKey } from "@workspace/api-client-react";
+
+const VARIANT_FORGE_LOAD_KEY = "lyric-loom-variant-forge-load";
+const AUTO_SAVE_KEY = "lyric-loom-autosave";
+
+const FLAVORS = [
+  {
+    id: "metaphorical",
+    label: "More Metaphorical",
+    color: "bg-violet-500/20 text-violet-300 border-violet-500/30",
+  },
+  {
+    id: "catchier",
+    label: "Catchier Hook",
+    color: "bg-amber-500/20 text-amber-300 border-amber-500/30",
+  },
+  { id: "darker", label: "Darker", color: "bg-slate-500/20 text-slate-300 border-slate-500/30" },
+  {
+    id: "vulnerable",
+    label: "More Vulnerable",
+    color: "bg-rose-500/20 text-rose-300 border-rose-500/30",
+  },
+  { id: "anthemic", label: "Anthemic", color: "bg-blue-500/20 text-blue-300 border-blue-500/30" },
+  {
+    id: "concise",
+    label: "More Concise",
+    color: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
+  },
+];
+
+const FLAVOR_COLORS: Record<string, string> = Object.fromEntries(
+  FLAVORS.map((f) => [f.id, f.color]),
+);
+
+function readSessionStorage(key: string): string {
+  try {
+    return sessionStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function readCurrentLyricsFromSession(): string {
+  try {
+    // Studio auto-save persists to localStorage — match the same source
+    const raw = localStorage.getItem(AUTO_SAVE_KEY);
+    if (!raw) return "";
+    const parsed = JSON.parse(raw) as { outputs?: { lyrics?: string } };
+    return parsed.outputs?.lyrics ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function diffWords(original: string, variant: string): Array<{ text: string; changed: boolean }> {
+  const origWords = original.split(/(\s+)/);
+  const varWords = variant.split(/(\s+)/);
+  const origSet = new Set(origWords.map((w) => w.toLowerCase().replace(/[^a-z]/g, "")));
+  return varWords.map((word) => {
+    const clean = word.toLowerCase().replace(/[^a-z]/g, "");
+    const changed = clean.length > 0 && !origSet.has(clean);
+    return { text: word, changed };
+  });
+}
+
+function MetricBadge({ label, value, color }: { label: string; value: number; color: string }) {
+  return (
+    <div className={`flex flex-col items-center px-2 py-1 rounded border text-center ${color}`}>
+      <span className="text-[10px] font-medium uppercase tracking-wider opacity-70 leading-none mb-0.5">
+        {label}
+      </span>
+      <span className="text-sm font-bold leading-none">{value}</span>
+    </div>
+  );
+}
+
+function SkeletonCard() {
+  return (
+    <div className="rounded-xl border border-border/40 bg-card/50 p-4 space-y-3 animate-pulse">
+      <div className="flex items-center gap-2">
+        <div className="h-5 w-28 bg-white/10 rounded-full" />
+      </div>
+      <div className="space-y-1.5">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div
+            key={i}
+            className={`h-3.5 bg-white/10 rounded ${i % 3 === 2 ? "w-3/4" : "w-full"}`}
+          />
+        ))}
+      </div>
+      <div className="flex gap-2 pt-1">
+        <div className="h-6 w-14 bg-white/10 rounded" />
+        <div className="h-6 w-14 bg-white/10 rounded" />
+        <div className="h-6 w-14 bg-white/10 rounded" />
+      </div>
+    </div>
+  );
+}
+
+export function VariantForgePage() {
+  const [, navigate] = useLocation();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const [inputText, setInputText] = useState<string>(() =>
+    readSessionStorage(VARIANT_FORGE_LOAD_KEY),
+  );
+  const [selectedFlavorIds, setSelectedFlavorIds] = useState<Set<string>>(
+    () => new Set(FLAVORS.map((f) => f.id)),
+  );
+  const [variants, setVariants] = useState<VariantCard[]>([]);
+  const [checkedLines, setCheckedLines] = useState<Record<string, Set<number>>>({});
+  const [savingFlavor, setSavingFlavor] = useState<string | null>(null);
+  const [copiedMerge, setCopiedMerge] = useState(false);
+  const [hasGenerated, setHasGenerated] = useState(false);
+
+  const originalLines = useMemo(() => inputText.split("\n"), [inputText]);
+
+  const {
+    mutate: generateVariants,
+    isPending: isGenerating,
+    error: generateError,
+  } = useGenerateVariants({
+    mutation: {
+      onSuccess: (data) => {
+        setVariants(data.variants ?? []);
+        setCheckedLines({});
+        setHasGenerated(true);
+      },
+      onError: (err) => {
+        toast({
+          title: "Variant generation failed",
+          description: err instanceof Error ? err.message : "Unknown error",
+          variant: "destructive",
+        });
+      },
+    },
+  });
+
+  const { mutate: saveSong } = useSaveSong({
+    mutation: {
+      onSuccess: (_, variables) => {
+        queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
+        toast({ title: `Saved "${variables.data.songTitle}"` });
+        setSavingFlavor(null);
+      },
+      onError: () => {
+        toast({ title: "Save failed", variant: "destructive" });
+        setSavingFlavor(null);
+      },
+    },
+  });
+
+  const handleLoadFromSession = () => {
+    const lyrics = readCurrentLyricsFromSession();
+    if (lyrics.trim()) {
+      setInputText(lyrics);
+      setVariants([]);
+      setHasGenerated(false);
+    } else {
+      toast({ title: "No lyrics found in Studio Session", variant: "destructive" });
+    }
+  };
+
+  const handleForge = () => {
+    if (!inputText.trim()) {
+      toast({ title: "Please paste or load lyrics first", variant: "destructive" });
+      return;
+    }
+    const lines = inputText.split("\n");
+    const flavorIds = [...selectedFlavorIds];
+    generateVariants({ data: { lines, flavorIds } });
+  };
+
+  const toggleFlavor = (id: string) => {
+    setSelectedFlavorIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        if (next.size > 1) next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const toggleLine = (flavorId: string, lineIdx: number) => {
+    setCheckedLines((prev) => {
+      const next = { ...prev };
+      if (!next[flavorId]) next[flavorId] = new Set();
+      else next[flavorId] = new Set(next[flavorId]);
+      if (next[flavorId]!.has(lineIdx)) {
+        next[flavorId]!.delete(lineIdx);
+      } else {
+        next[flavorId]!.add(lineIdx);
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectAll = (flavorId: string, lines: string[]) => {
+    setCheckedLines((prev) => {
+      const existing = prev[flavorId];
+      const allSelected = existing && existing.size === lines.length;
+      const next = { ...prev };
+      if (allSelected) {
+        next[flavorId] = new Set();
+      } else {
+        next[flavorId] = new Set(lines.map((_, i) => i));
+      }
+      return next;
+    });
+  };
+
+  const mergedLines = useMemo(() => {
+    if (variants.length === 0) return originalLines;
+    return originalLines.map((origLine, lineIdx) => {
+      for (const variant of variants) {
+        const flavorChecked = checkedLines[variant.flavorId];
+        if (flavorChecked?.has(lineIdx)) {
+          return variant.lines[lineIdx] ?? origLine;
+        }
+      }
+      return origLine;
+    });
+  }, [originalLines, variants, checkedLines]);
+
+  const mergedText = mergedLines.join("\n");
+  const hasAnyChecked = Object.values(checkedLines).some((s) => s.size > 0);
+
+  const handleCopyMerged = () => {
+    navigator.clipboard.writeText(mergedText);
+    setCopiedMerge(true);
+    setTimeout(() => setCopiedMerge(false), 2000);
+  };
+
+  const handleSendToStudio = () => {
+    try {
+      // Studio reads AUTO_SAVE_KEY from localStorage — write to the same source
+      const raw = localStorage.getItem(AUTO_SAVE_KEY);
+      const existing = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+      const outputs = (existing.outputs as Record<string, unknown>) ?? {};
+      outputs.lyrics = mergedText;
+      existing.outputs = outputs;
+      localStorage.setItem(AUTO_SAVE_KEY, JSON.stringify(existing));
+    } catch {
+      try {
+        localStorage.setItem(AUTO_SAVE_KEY, JSON.stringify({ outputs: { lyrics: mergedText } }));
+      } catch {}
+    }
+    navigate("/studio");
+  };
+
+  const handleSaveAsBranch = useCallback(
+    (variant: VariantCard, songTitle?: string) => {
+      const branchTitle = `${songTitle ?? "Untitled"} — ${variant.flavorName}`;
+      setSavingFlavor(variant.flavorId);
+      saveSong({
+        data: {
+          songTitle: branchTitle,
+          lyrics: variant.lines.join("\n"),
+          keywordStyles: "",
+          styleDescription: "",
+          notes: `Variant Forge branch: ${variant.flavorName}`,
+          excludeStyles: "",
+        },
+      });
+    },
+    [saveSong],
+  );
+
+  const guessedTitle = useMemo(() => {
+    try {
+      // Studio auto-save is in localStorage
+      const raw = localStorage.getItem(AUTO_SAVE_KEY);
+      if (!raw) return "";
+      const parsed = JSON.parse(raw) as { outputs?: { songTitle?: string } };
+      return parsed.outputs?.songTitle?.split("\n")[0] ?? "";
+    } catch {
+      return "";
+    }
+  }, []);
+
+  const retryable = !isGenerating && hasGenerated;
+
+  return (
+    <div className="flex flex-col h-full bg-background overflow-hidden">
+      {/* Header */}
+      <div className="shrink-0 px-4 pt-5 pb-3 border-b border-border/40">
+        <div className="max-w-6xl mx-auto space-y-0.5">
+          <h1 className="text-lg font-bold flex items-center gap-2">
+            <GitBranch className="w-5 h-5 text-primary" />
+            <span className="text-primary">Variant Forge</span>
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            Generate six creative transformations of your lyrics — cherry-pick lines and merge them
+            into a refined draft.
+          </p>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto">
+        <div className="max-w-6xl mx-auto px-4 py-5 space-y-6">
+          {/* Input section */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Lyrics Input
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleLoadFromSession}
+                className="gap-1.5 h-7 text-xs"
+              >
+                <DownloadCloud className="w-3.5 h-3.5" />
+                Load from Session
+              </Button>
+            </div>
+            <textarea
+              value={inputText}
+              onChange={(e) => {
+                setInputText(e.target.value);
+                setVariants([]);
+                setHasGenerated(false);
+              }}
+              placeholder={`Paste your lyrics here, or click "Load from Session"…\n\n[Verse 1]\nYour lyrics go here\nEach line will be transformed\n\n[Chorus]\nThe hook goes here`}
+              rows={8}
+              className="w-full font-mono text-sm resize-y bg-transparent border border-border rounded-md px-3 py-2 focus:outline-none focus:ring-1 focus:ring-primary placeholder:text-muted-foreground/50"
+            />
+
+            {/* Flavor chips */}
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Flavors to generate
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {FLAVORS.map((flavor) => {
+                  const active = selectedFlavorIds.has(flavor.id);
+                  return (
+                    <button
+                      key={flavor.id}
+                      onClick={() => toggleFlavor(flavor.id)}
+                      className={`px-3 py-1 rounded-full border text-xs font-medium transition-all ${
+                        active
+                          ? flavor.color
+                          : "bg-transparent border-border text-muted-foreground hover:border-foreground/30"
+                      }`}
+                      aria-pressed={active}
+                    >
+                      {flavor.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <Button
+              onClick={handleForge}
+              disabled={isGenerating || !inputText.trim()}
+              className="gap-2 w-full sm:w-auto"
+            >
+              {isGenerating ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : retryable ? (
+                <RefreshCw className="w-4 h-4" />
+              ) : (
+                <Wand2 className="w-4 h-4" />
+              )}
+              {isGenerating ? "Forging variants…" : retryable ? "Forge Again" : "Forge Variants"}
+            </Button>
+
+            {generateError && !isGenerating && (
+              <div className="flex items-center gap-2 text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>
+                  {generateError instanceof Error ? generateError.message : "Generation failed"}
+                </span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={handleForge}
+                  className="ml-auto gap-1 h-7 text-xs"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  Retry
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {/* Variant cards grid */}
+          {(isGenerating || hasGenerated) && (
+            <div className="space-y-3">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {isGenerating ? "Generating variants…" : "Variant Cards"}
+              </span>
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {isGenerating
+                  ? Array.from({ length: 6 }, (_, i) => <SkeletonCard key={i} />)
+                  : variants.map((variant) => {
+                      const flavorColor =
+                        FLAVOR_COLORS[variant.flavorId] ??
+                        "bg-muted/20 text-muted-foreground border-border";
+                      const checked = checkedLines[variant.flavorId] ?? new Set<number>();
+                      const allSelected = checked.size === variant.lines.length;
+                      const isSaving = savingFlavor === variant.flavorId;
+
+                      return (
+                        <div
+                          key={variant.flavorId}
+                          className="rounded-xl border border-border/40 bg-card/50 p-4 flex flex-col gap-3"
+                        >
+                          {/* Card header */}
+                          <div className="flex items-center justify-between gap-2">
+                            <Badge
+                              className={`text-xs font-medium px-2.5 py-0.5 border ${flavorColor}`}
+                              variant="outline"
+                            >
+                              {variant.flavorName}
+                            </Badge>
+                            <button
+                              onClick={() => toggleSelectAll(variant.flavorId, variant.lines)}
+                              className="text-[10px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+                              aria-label={allSelected ? "Deselect all lines" : "Select all lines"}
+                            >
+                              {allSelected ? "Deselect all" : "Select all"}
+                            </button>
+                          </div>
+
+                          {/* Lines with diff highlighting */}
+                          <div className="flex-1 space-y-0.5">
+                            {variant.lines.map((line, lineIdx) => {
+                              const isChecked = checked.has(lineIdx);
+                              const origLine = originalLines[lineIdx] ?? "";
+                              const diffParts = diffWords(origLine, line);
+                              const isHeader =
+                                line.trim().startsWith("[") && line.trim().endsWith("]");
+
+                              return (
+                                <label
+                                  key={lineIdx}
+                                  className={`flex items-start gap-2 px-2 py-1 rounded cursor-pointer transition-colors text-sm font-mono leading-snug ${
+                                    isChecked ? "bg-primary/10" : "hover:bg-white/5"
+                                  } ${isHeader ? "opacity-60 cursor-default pointer-events-none" : ""}`}
+                                >
+                                  {!isHeader && (
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      onChange={() => toggleLine(variant.flavorId, lineIdx)}
+                                      className="mt-0.5 shrink-0 accent-primary"
+                                      aria-label={`Select line ${lineIdx + 1}: ${line}`}
+                                    />
+                                  )}
+                                  {isHeader && <span className="w-3.5 shrink-0" />}
+                                  <span className="flex-1 flex flex-wrap">
+                                    {diffParts.map((part, pi) => (
+                                      <span
+                                        key={pi}
+                                        className={
+                                          part.changed
+                                            ? "text-amber-300 underline decoration-amber-400/50"
+                                            : ""
+                                        }
+                                      >
+                                        {part.text}
+                                      </span>
+                                    ))}
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          </div>
+
+                          {/* Metrics */}
+                          <div className="flex gap-2 flex-wrap">
+                            <MetricBadge
+                              label="Syllables"
+                              value={variant.metrics.syllableConsistency}
+                              color="bg-violet-500/10 text-violet-300 border-violet-500/20"
+                            />
+                            <MetricBadge
+                              label="Rhyme"
+                              value={variant.metrics.rhymeStrength}
+                              color="bg-blue-500/10 text-blue-300 border-blue-500/20"
+                            />
+                            <MetricBadge
+                              label="Theme"
+                              value={variant.metrics.thematicAlignment}
+                              color="bg-emerald-500/10 text-emerald-300 border-emerald-500/20"
+                            />
+                          </div>
+
+                          {/* Save as Branch */}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="gap-1.5 w-full h-7 text-xs mt-1"
+                            onClick={() => handleSaveAsBranch(variant, guessedTitle)}
+                            disabled={isSaving}
+                          >
+                            {isSaving ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <BookmarkPlus className="w-3.5 h-3.5" />
+                            )}
+                            Save as Branch
+                          </Button>
+                        </div>
+                      );
+                    })}
+              </div>
+            </div>
+          )}
+
+          {/* Spacer for sticky panel */}
+          {hasGenerated && <div className="h-28" />}
+        </div>
+      </div>
+
+      {/* Sticky Merge Panel */}
+      {hasGenerated && !isGenerating && (
+        <div className="shrink-0 border-t border-border/60 bg-card/80 backdrop-blur-sm px-4 pt-3 pb-3">
+          <div className="max-w-6xl mx-auto flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Merged Draft
+                </p>
+                <span className="text-xs text-muted-foreground/60 truncate">
+                  {hasAnyChecked
+                    ? `— ${Object.values(checkedLines).reduce((sum, s) => sum + s.size, 0)} line${Object.values(checkedLines).reduce((sum, s) => sum + s.size, 0) === 1 ? "" : "s"} cherry-picked`
+                    : "— showing original (no lines selected)"}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5 h-8 text-xs"
+                  onClick={handleCopyMerged}
+                >
+                  <span className="relative flex items-center w-3.5 h-3.5">
+                    <Copy
+                      className={`w-3.5 h-3.5 absolute inset-0 transition-all duration-200 ${copiedMerge ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
+                    />
+                    <Check
+                      className={`w-3.5 h-3.5 absolute inset-0 transition-all duration-200 text-primary ${copiedMerge ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
+                    />
+                  </span>
+                  {copiedMerge ? "Copied!" : "Copy Merged"}
+                </Button>
+                <Button size="sm" className="gap-1.5 h-8 text-xs" onClick={handleSendToStudio}>
+                  <Send className="w-3.5 h-3.5" />
+                  Send to Studio
+                </Button>
+              </div>
+            </div>
+            <pre className="w-full max-h-28 overflow-y-auto rounded-md border border-border/50 bg-background/60 px-3 py-2 text-xs font-mono text-foreground/80 whitespace-pre-wrap leading-relaxed">
+              {mergedText || <span className="text-muted-foreground/50 italic">No lyrics yet</span>}
+            </pre>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default VariantForgePage;

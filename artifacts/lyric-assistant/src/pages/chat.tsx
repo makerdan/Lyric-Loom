@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import { useLocation } from "wouter";
 import {
   useSendChatMessage,
   useSaveSong,
@@ -34,6 +35,7 @@ import {
   ImageIcon,
   FolderOpen,
   Info,
+  GitBranch,
 } from "lucide-react";
 import { EmojiSymbolPicker } from "@/components/EmojiSymbolPicker";
 import { Button } from "@/components/ui/button";
@@ -233,6 +235,7 @@ const DEFAULT_MODEL = "o4-mini";
 
 const AUTO_SAVE_KEY = "lyric-loom-autosave";
 const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
+const VARIANT_FORGE_LOAD_KEY = "lyric-loom-variant-forge-load";
 
 type StudioLoadPayload = {
   id?: number;
@@ -1353,6 +1356,7 @@ function SendToSunoModal({
 
 export function ChatPage() {
   const prefs = useUserPreferences();
+  const [, navigate] = useLocation();
   const [input, setInput] = useState("");
   const [attachments, setAttachments] = useState<AttachmentFile[]>([]);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
@@ -1914,6 +1918,17 @@ export function ChatPage() {
     }
   };
 
+  const handleSendToVariantForge = () => {
+    if (!outputs.lyrics.trim()) {
+      toast({ title: "Generate some lyrics first before sending to Variant Forge" });
+      return;
+    }
+    try {
+      sessionStorage.setItem(VARIANT_FORGE_LOAD_KEY, outputs.lyrics);
+    } catch {}
+    navigate("/lyric-lens/variant-forge");
+  };
+
   const handleClearAll = () => {
     setOutputs({
       keywordStyles: "",
@@ -2464,7 +2479,23 @@ export function ChatPage() {
                     </AlertDialogContent>
                   </AlertDialog>
 
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 flex-wrap">
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className="gap-2 !border-border/90"
+                          onClick={handleSendToVariantForge}
+                          disabled={sendMessageMutation.isPending}
+                        >
+                          <GitBranch className="h-4 w-4" />
+                          Variant Forge
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent side="top">
+                        Branch and remix lyrics in Variant Forge
+                      </TooltipContent>
+                    </Tooltip>
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <Button

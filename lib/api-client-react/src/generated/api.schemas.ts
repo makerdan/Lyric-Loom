@@ -501,6 +501,35 @@ export interface UpdateSettingsRequest {
   showExcludeStyles?: boolean;
 }
 
+export interface VariantMetrics {
+  /** 0-100 score for how consistently syllable counts match the original */
+  syllableConsistency: number;
+  /** 0-100 score for end-rhyme density in this variant */
+  rhymeStrength: number;
+  /** 0-100 AI self-assessment of thematic alignment with the original */
+  thematicAlignment: number;
+}
+
+export interface VariantCard {
+  flavorId: string;
+  flavorName: string;
+  lines: string[];
+  metrics: VariantMetrics;
+}
+
+export interface VariantForgeRequest {
+  /** The lyric lines to transform */
+  lines: string[];
+  /** Optional song title for context */
+  songTitle?: string;
+  /** Optional subset of flavor IDs to generate (defaults to all six) */
+  flavorIds?: string[];
+}
+
+export interface VariantForgeResponse {
+  variants: VariantCard[];
+}
+
 export type GetTermsParams = {
   /**
    * Full-text search query

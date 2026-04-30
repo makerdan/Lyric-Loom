@@ -41,6 +41,8 @@ import type {
   UpdateSettingsRequest,
   UserSettings,
   UserVerifyTermResponse,
+  VariantForgeRequest,
+  VariantForgeResponse,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -2480,4 +2482,88 @@ export const usePurgeAllTrash = <TError = ErrorType<ErrorResponse>, TContext = u
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<Awaited<ReturnType<typeof purgeAllTrash>>, TError, void, TContext> => {
   return useMutation(getPurgeAllTrashMutationOptions(options));
+};
+
+/**
+ * @summary Generate six AI creative variants of a lyric section
+ */
+export const getGenerateVariantsUrl = () => {
+  return `/api/variant-forge`;
+};
+
+export const generateVariants = async (
+  variantForgeRequest: VariantForgeRequest,
+  options?: RequestInit,
+): Promise<VariantForgeResponse> => {
+  return customFetch<VariantForgeResponse>(getGenerateVariantsUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(variantForgeRequest),
+  });
+};
+
+export const getGenerateVariantsMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateVariants>>,
+    TError,
+    { data: BodyType<VariantForgeRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof generateVariants>>,
+  TError,
+  { data: BodyType<VariantForgeRequest> },
+  TContext
+> => {
+  const mutationKey = ["generateVariants"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof generateVariants>>,
+    { data: BodyType<VariantForgeRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return generateVariants(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GenerateVariantsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof generateVariants>>
+>;
+export type GenerateVariantsMutationBody = BodyType<VariantForgeRequest>;
+export type GenerateVariantsMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Generate six AI creative variants of a lyric section
+ */
+export const useGenerateVariants = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateVariants>>,
+    TError,
+    { data: BodyType<VariantForgeRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof generateVariants>>,
+  TError,
+  { data: BodyType<VariantForgeRequest> },
+  TContext
+> => {
+  return useMutation(getGenerateVariantsMutationOptions(options));
 };
