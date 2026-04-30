@@ -459,3 +459,308 @@ describe("buildConnections — structure", () => {
     expect(structural).toHaveLength(0);
   });
 });
+
+/* ------------------------------------------------------------------ */
+/* buildConnections — strength value formulas                           */
+/* ------------------------------------------------------------------ */
+
+describe("buildConnections — rhyme strength formula", () => {
+  it("assigns strength 3 for a plain rhyme with no shared significant words", () => {
+    const line1 = makeLine("l1", "I look at the moon night", 0);
+    const line2 = makeLine("l2", "Stars fill the cool night", 1);
+    const sec = makeSection("s1", "Verse 1", "verse", [line1, line2]);
+    const song = makeSong(sec);
+
+    const conns = buildConnections(line1, sec, song);
+    const rhyme = conns.find((c) => c.type === "rhyme" && c.lineId === "l2");
+    expect(rhyme).toBeDefined();
+    expect(rhyme!.strength).toBe(3);
+  });
+
+  it("assigns strength 4 for a rhyme with two shared significant words", () => {
+    const line1 = makeLine("l1", "I chase the fading dream tonight", 0);
+    const line2 = makeLine("l2", "I chase the fading moon tonight", 1);
+    const sec = makeSection("s1", "Verse 1", "verse", [line1, line2]);
+    const song = makeSong(sec);
+
+    const conns = buildConnections(line1, sec, song);
+    const rhyme = conns.find((c) => c.type === "rhyme" && c.lineId === "l2");
+    expect(rhyme).toBeDefined();
+    expect(rhyme!.strength).toBe(4);
+  });
+
+  it("caps rhyme strength at 5 regardless of how many words are shared", () => {
+    const line1 = makeLine("l1", "I chase every dream across every river night", 0);
+    const line2 = makeLine("l2", "I chase every dream across every distant night", 1);
+    const sec = makeSection("s1", "Verse 1", "verse", [line1, line2]);
+    const song = makeSong(sec);
+
+    const conns = buildConnections(line1, sec, song);
+    const rhyme = conns.find((c) => c.type === "rhyme" && c.lineId === "l2");
+    expect(rhyme).toBeDefined();
+    expect(rhyme!.strength).toBe(5);
+  });
+
+  it("rhyme strength is always in [1, 5]", () => {
+    const line1 = makeLine("l1", "running through the night", 0);
+    const line2 = makeLine("l2", "gone far out of sight", 1);
+    const sec = makeSection("s1", "Verse 1", "verse", [line1, line2]);
+    const song = makeSong(sec);
+
+    const conns = buildConnections(line1, sec, song);
+    for (const c of conns.filter((c) => c.type === "rhyme")) {
+      expect(c.strength).toBeGreaterThanOrEqual(1);
+      expect(c.strength).toBeLessThanOrEqual(5);
+    }
+  });
+});
+
+describe("buildConnections — echo strength formula", () => {
+  it("assigns strength 1 for exactly one shared significant word", () => {
+    const line1 = makeLine("l1", "I remember the storm", 0);
+    const line2 = makeLine("l2", "She forget the storm", 1);
+    const sec = makeSection("s1", "Verse 1", "verse", [line1, line2]);
+    const song = makeSong(sec);
+
+    const conns = buildConnections(line1, sec, song);
+    const echo = conns.find((c) => c.type === "echo" && c.lineId === "l2");
+    expect(echo).toBeDefined();
+    expect(echo!.strength).toBe(1);
+  });
+
+  it("assigns strength equal to the number of shared significant words up to 4", () => {
+    const line1 = makeLine("l1", "I remember every dream beyond horizon", 0);
+    const line2 = makeLine("l2", "She remember every dream beyond sunset", 1);
+    const sec = makeSection("s1", "Verse 1", "verse", [line1, line2]);
+    const song = makeSong(sec);
+
+    const conns = buildConnections(line1, sec, song);
+    const echo = conns.find((c) => c.type === "echo" && c.lineId === "l2");
+    expect(echo).toBeDefined();
+    expect(echo!.strength).toBe(4);
+  });
+
+  it("caps echo strength at 5 when five or more significant words are shared", () => {
+    const line1 = makeLine("l1", "I remember every dream beyond horizon above clouds", 0);
+    const line2 = makeLine("l2", "I remember every dream beyond horizon above stars", 1);
+    const sec = makeSection("s1", "Verse 1", "verse", [line1, line2]);
+    const song = makeSong(sec);
+
+    const conns = buildConnections(line1, sec, song);
+    const echo = conns.find((c) => c.type === "echo" && c.lineId === "l2");
+    expect(echo).toBeDefined();
+    expect(echo!.strength).toBe(5);
+  });
+
+  it("echo strength is always in [1, 5]", () => {
+    const line1 = makeLine("l1", "I remember every dream beyond river ocean mountain", 0);
+    const line2 = makeLine("l2", "I remember every dream beyond river ocean valley", 1);
+    const sec = makeSection("s1", "Verse 1", "verse", [line1, line2]);
+    const song = makeSong(sec);
+
+    const conns = buildConnections(line1, sec, song);
+    for (const c of conns.filter((c) => c.type === "echo")) {
+      expect(c.strength).toBeGreaterThanOrEqual(1);
+      expect(c.strength).toBeLessThanOrEqual(5);
+    }
+  });
+});
+
+describe("buildConnections — motif strength formula", () => {
+  it("assigns strength 1 when exactly two motif-field matches exist across both lines (one each)", () => {
+    const line1 = makeLine("l1", "The rain descends slowly", 0);
+    const line2 = makeLine("l2", "A wave breaks here", 1);
+    const sec = makeSection("s1", "Verse 1", "verse", [line1, line2]);
+    const song = makeSong(sec);
+
+    const conns = buildConnections(line1, sec, song);
+    const motif = conns.find(
+      (c) => c.type === "motif" && c.lineId === "l2" && c.detail.includes("water/rain"),
+    );
+    expect(motif).toBeDefined();
+    expect(motif!.strength).toBe(1);
+  });
+
+  it("assigns strength 2 when two or three motif-field matches exist across both lines", () => {
+    const line1 = makeLine("l1", "The rain pours down", 0);
+    const line2 = makeLine("l2", "River and flood rise", 1);
+    const sec = makeSection("s1", "Verse 1", "verse", [line1, line2]);
+    const song = makeSong(sec);
+
+    const conns = buildConnections(line1, sec, song);
+    const motif = conns.find(
+      (c) => c.type === "motif" && c.lineId === "l2" && c.detail.includes("water/rain"),
+    );
+    expect(motif).toBeDefined();
+    expect(motif!.strength).toBe(2);
+  });
+
+  it("caps motif strength at 5 for a very high overlap count", () => {
+    const line1 = makeLine(
+      "l1",
+      "Rain river ocean flood drown wave stream pour tears wash current tide",
+      0,
+    );
+    const line2 = makeLine(
+      "l2",
+      "Rain river ocean flood drown wave stream pour tears wash current drops",
+      1,
+    );
+    const sec = makeSection("s1", "Verse 1", "verse", [line1, line2]);
+    const song = makeSong(sec);
+
+    const conns = buildConnections(line1, sec, song);
+    const motif = conns.find(
+      (c) => c.type === "motif" && c.lineId === "l2" && c.detail.includes("water/rain"),
+    );
+    expect(motif).toBeDefined();
+    expect(motif!.strength).toBe(5);
+  });
+
+  it("motif strength is always in [1, 5]", () => {
+    const line1 = makeLine("l1", "Fire flame burn ember blaze spark ignite torch inferno ash", 0);
+    const line2 = makeLine("l2", "Fire flame burn ember blaze spark ignite torch smoke heat", 1);
+    const sec = makeSection("s1", "Verse 1", "verse", [line1, line2]);
+    const song = makeSong(sec);
+
+    const conns = buildConnections(line1, sec, song);
+    for (const c of conns.filter((c) => c.type === "motif")) {
+      expect(c.strength).toBeGreaterThanOrEqual(1);
+      expect(c.strength).toBeLessThanOrEqual(5);
+    }
+  });
+});
+
+describe("buildConnections — theme strength formula", () => {
+  it("assigns strength 1 for a single cross-section theme match", () => {
+    const line1 = makeLine("l1", "The moon rises", 0);
+    const line2 = makeLine("l2", "A star appears", 0);
+    const sec1 = makeSection("s1", "Verse 1", "verse", [line1]);
+    const sec2 = makeSection("s2", "Chorus", "chorus", [line2]);
+    const song = makeSong(sec1, sec2);
+
+    const conns = buildConnections(line1, sec1, song);
+    const theme = conns.find(
+      (c) => c.type === "theme" && c.lineId === "l2" && c.detail.includes("nature"),
+    );
+    expect(theme).toBeDefined();
+    expect(theme!.strength).toBe(1);
+  });
+
+  it("caps theme strength at 5 for very high overlap", () => {
+    const line1 = makeLine(
+      "l1",
+      "sun moon star rain wind flower tree ocean sea sky earth storm river seed root bloom",
+      0,
+    );
+    const line2 = makeLine(
+      "l2",
+      "sun moon star rain wind flower tree ocean sea sky earth storm river seed root bloom",
+      0,
+    );
+    const sec1 = makeSection("s1", "Verse 1", "verse", [line1]);
+    const sec2 = makeSection("s2", "Chorus", "chorus", [line2]);
+    const song = makeSong(sec1, sec2);
+
+    const conns = buildConnections(line1, sec1, song);
+    for (const c of conns.filter((c) => c.type === "theme")) {
+      expect(c.strength).toBe(5);
+    }
+  });
+
+  it("theme strength is always in [1, 5]", () => {
+    const line1 = makeLine("l1", "The sun and moon and stars and rain and storm", 0);
+    const line2 = makeLine("l2", "The wind and flower and tree and ocean and sea", 0);
+    const sec1 = makeSection("s1", "Verse 1", "verse", [line1]);
+    const sec2 = makeSection("s2", "Chorus", "chorus", [line2]);
+    const song = makeSong(sec1, sec2);
+
+    const conns = buildConnections(line1, sec1, song);
+    for (const c of conns.filter((c) => c.type === "theme")) {
+      expect(c.strength).toBeGreaterThanOrEqual(1);
+      expect(c.strength).toBeLessThanOrEqual(5);
+    }
+  });
+});
+
+describe("buildConnections — structure strength", () => {
+  it("always assigns strength 2 for structural connections", () => {
+    const line1 = makeLine("l1", "I walk into the morning", 0);
+    const line2 = makeLine("l2", "She drifts into the evening", 0);
+    const sec1 = makeSection("s1", "Verse 1", "verse", [line1]);
+    const sec2 = makeSection("s2", "Verse 2", "verse", [line2]);
+    const song = makeSong(sec1, sec2);
+
+    const conns = buildConnections(line1, sec1, song);
+    const structural = conns.filter((c) => c.type === "structure");
+    expect(structural.length).toBeGreaterThan(0);
+    for (const c of structural) {
+      expect(c.strength).toBe(2);
+    }
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* buildConnections — edge cases                                        */
+/* ------------------------------------------------------------------ */
+
+describe("buildConnections — edge cases", () => {
+  it("returns an empty array for a song with only one line", () => {
+    const line1 = makeLine("l1", "I fly into the night", 0);
+    const sec = makeSection("s1", "Verse 1", "verse", [line1]);
+    const song = makeSong(sec);
+
+    const conns = buildConnections(line1, sec, song);
+    expect(conns).toHaveLength(0);
+  });
+
+  it("returns no connections when the line is empty", () => {
+    const line1 = makeLine("l1", "", 0);
+    const line2 = makeLine("l2", "I remember every dream", 1);
+    const sec = makeSection("s1", "Verse 1", "verse", [line1, line2]);
+    const song = makeSong(sec);
+
+    const conns = buildConnections(line1, sec, song);
+    expect(conns).toHaveLength(0);
+  });
+
+  it("does not crash and produces no NaN or out-of-range strength for single-word lines", () => {
+    const line1 = makeLine("l1", "Rain", 0);
+    const line2 = makeLine("l2", "Rain", 1);
+    const sec = makeSection("s1", "Verse 1", "verse", [line1, line2]);
+    const song = makeSong(sec);
+
+    const conns = buildConnections(line1, sec, song);
+    for (const c of conns) {
+      expect(Number.isNaN(c.strength)).toBe(false);
+      expect(c.strength).toBeGreaterThanOrEqual(1);
+      expect(c.strength).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it("produces no connections when no words overlap and end sounds differ", () => {
+    const line1 = makeLine("l1", "digital pixel binary screen code", 0);
+    const line2 = makeLine("l2", "love heart soul tears pain hope", 1);
+    const sec = makeSection("s1", "Verse 1", "verse", [line1, line2]);
+    const song = makeSong(sec);
+
+    const conns = buildConnections(line1, sec, song);
+    expect(conns).toHaveLength(0);
+  });
+
+  it("all strength values across all connection types are integers in [1, 5]", () => {
+    const line1 = makeLine("l1", "The rain falls on the fire and the shadow fades to light", 0);
+    const line2 = makeLine("l2", "The rain burns ember smoke and the glow dims in the dark", 1);
+    const sec1 = makeSection("s1", "Verse 1", "verse", [line1]);
+    const sec2 = makeSection("s2", "Chorus", "chorus", [line2]);
+    const song = makeSong(sec1, sec2);
+
+    const conns = buildConnections(line1, sec1, song);
+    for (const c of conns) {
+      expect(Number.isNaN(c.strength)).toBe(false);
+      expect(Number.isInteger(c.strength)).toBe(true);
+      expect(c.strength).toBeGreaterThanOrEqual(1);
+      expect(c.strength).toBeLessThanOrEqual(5);
+    }
+  });
+});
