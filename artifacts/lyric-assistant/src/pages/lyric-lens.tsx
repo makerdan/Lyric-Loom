@@ -549,6 +549,10 @@ export function LyricLensPage() {
     });
   }, []);
 
+  const handleResetMapTypes = useCallback(() => {
+    setMapActiveTypes(new Set(["rhyme", "echo", "motif", "theme", "structure"]));
+  }, []);
+
   const closePanel = () => {
     const prevLine = selectedLine;
     setSelectedLine(null);
@@ -846,6 +850,7 @@ export function LyricLensPage() {
                   }}
                   activeTypes={mapActiveTypes}
                   onToggleType={handleToggleMapType}
+                  onResetTypes={handleResetMapTypes}
                 />
               )}
             </div>
@@ -917,6 +922,7 @@ export function LyricLensPage() {
                   }}
                   activeTypes={mapActiveTypes}
                   onToggleType={handleToggleMapType}
+                  onResetTypes={handleResetMapTypes}
                 />
               ))}
           </div>

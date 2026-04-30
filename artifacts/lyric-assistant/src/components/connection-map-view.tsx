@@ -9,6 +9,7 @@ interface ConnectionMapViewProps {
   onSelectLine: (lineId: string) => void;
   activeTypes?: Set<string>;
   onToggleType?: (type: string) => void;
+  onResetTypes?: () => void;
 }
 
 function truncate(text: string, max = 32): string {
@@ -342,6 +343,17 @@ export function ConnectionMapView(props: ConnectionMapViewProps) {
     }
   };
 
+  const allTypes = props.groups.map((g) => g.type);
+  const hasInactiveType = allTypes.some((t) => !activeTypes.has(t));
+
+  const resetTypes = () => {
+    if (props.onResetTypes) {
+      props.onResetTypes();
+    } else {
+      setLocalActiveTypes(new Set(allTypes));
+    }
+  };
+
   if (totalConnections === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center space-y-2">
@@ -357,7 +369,7 @@ export function ConnectionMapView(props: ConnectionMapViewProps) {
   return (
     <>
       {/* Type filter toggles */}
-      <div className="flex flex-wrap gap-1.5 mb-3">
+      <div className="flex flex-wrap gap-1.5 mb-3 items-center">
         {props.groups.map((group) => {
           const active = activeTypes.has(group.type);
           return (
@@ -372,6 +384,15 @@ export function ConnectionMapView(props: ConnectionMapViewProps) {
             </button>
           );
         })}
+        {hasInactiveType && (
+          <button
+            onClick={resetTypes}
+            className="ml-auto px-2 py-0.5 rounded text-[11px] font-medium border border-white/15 text-muted-foreground hover:text-foreground hover:border-white/30 transition-colors"
+            title="Show all connection types"
+          >
+            Reset
+          </button>
+        )}
       </div>
 
       {filteredGroups.length === 0 || filteredGroups.every((g) => g.nodes.length === 0) ? (
