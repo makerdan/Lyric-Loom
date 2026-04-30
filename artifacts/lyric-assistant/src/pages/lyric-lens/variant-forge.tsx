@@ -11,6 +11,7 @@ import {
   RefreshCw,
   AlertCircle,
   DownloadCloud,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +22,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { getListSongsQueryKey } from "@workspace/api-client-react";
 
 const VARIANT_FORGE_LOAD_KEY = "lyric-loom-variant-forge-load";
+const VARIANT_FORGE_SECTION_KEY = "lyric-loom-variant-forge-section";
 const AUTO_SAVE_KEY = "lyric-loom-autosave";
 
 const FLAVORS = [
@@ -125,6 +127,15 @@ export function VariantForgePage() {
   const [inputText, setInputText] = useState<string>(() =>
     readSessionStorage(VARIANT_FORGE_LOAD_KEY),
   );
+  const [sectionLabel, setSectionLabel] = useState<string>(() => {
+    try {
+      const label = sessionStorage.getItem(VARIANT_FORGE_SECTION_KEY) ?? "";
+      if (label) sessionStorage.removeItem(VARIANT_FORGE_SECTION_KEY);
+      return label;
+    } catch {
+      return "";
+    }
+  });
   const [selectedFlavorIds, setSelectedFlavorIds] = useState<Set<string>>(
     () => new Set(FLAVORS.map((f) => f.id)),
   );
@@ -175,6 +186,7 @@ export function VariantForgePage() {
     const lyrics = readCurrentLyricsFromSession();
     if (lyrics.trim()) {
       setInputText(lyrics);
+      setSectionLabel("");
       setVariants([]);
       setHasGenerated(false);
     } else {
@@ -337,10 +349,24 @@ export function VariantForgePage() {
                 Load from Session
               </Button>
             </div>
+            {sectionLabel && (
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-primary/30 bg-primary/10 text-xs font-semibold text-primary">
+                <GitBranch className="w-3.5 h-3.5 shrink-0" />
+                <span>Section: {sectionLabel}</span>
+                <button
+                  onClick={() => setSectionLabel("")}
+                  className="ml-auto text-primary/60 hover:text-primary transition-colors"
+                  aria-label="Dismiss section label"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            )}
             <textarea
               value={inputText}
               onChange={(e) => {
                 setInputText(e.target.value);
+                setSectionLabel("");
                 setVariants([]);
                 setHasGenerated(false);
               }}

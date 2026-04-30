@@ -731,12 +731,34 @@ export function LyricLensPage() {
                           className={`rounded-lg border ${colors.border} ${colors.bg} overflow-hidden`}
                           role="listitem"
                         >
-                          <div className={`px-3 py-1.5 border-b ${colors.border}`}>
+                          <div
+                            className={`px-3 py-1.5 border-b ${colors.border} flex items-center justify-between gap-2`}
+                          >
                             <span
                               className={`text-xs font-semibold uppercase tracking-wider ${colors.text}`}
                             >
                               {section.label}
                             </span>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const lines = section.lines.map((l) => l.text).join("\n");
+                                try {
+                                  sessionStorage.setItem("lyric-loom-variant-forge-load", lines);
+                                  sessionStorage.setItem(
+                                    "lyric-loom-variant-forge-section",
+                                    section.label,
+                                  );
+                                } catch {}
+                                navigate("/lyric-lens/variant-forge");
+                              }}
+                              className={`flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded border transition-colors ${colors.text} border-current opacity-60 hover:opacity-100`}
+                              title={`Send "${section.label}" to Variant Forge`}
+                              aria-label={`Send "${section.label}" to Variant Forge`}
+                            >
+                              <GitBranch className="w-3 h-3" />
+                              Forge
+                            </button>
                           </div>
                           <div className="py-1">
                             {section.lines.map((line) => {
