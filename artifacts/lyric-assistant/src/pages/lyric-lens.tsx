@@ -1,110 +1,717 @@
-import { useState, useEffect } from "react";
-import { useLocation } from "wouter";
-import { Microscope, Music2, ArrowLeft, FileText } from "lucide-react";
+import { useState, useCallback, useRef, useEffect, useMemo } from "react";
+import { useAuth } from "@clerk/react";
+import {
+  Music2,
+  ClipboardPaste,
+  X,
+  Loader2,
+  Sparkles,
+  Link2,
+  Mic2,
+  BookOpen,
+  Lightbulb,
+  Heart,
+  Network,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
+import { useListSongs } from "@workspace/api-client-react";
+import {
+  parseLyrics,
+  SECTION_COLORS,
+  type LyricLine,
+  type LyricSection,
+} from "@/lib/lyric-parser";
+import {
+  analyzeLineFiveD,
+  buildConnectionCountMap,
+  type FiveDResult,
+} from "@/lib/deconstructor";
 
-const LENS_LOAD_KEY = "lyric-loom-lens-load";
+/* ------------------------------------------------------------------ */
+/* Types                                                                */
+/* ------------------------------------------------------------------ */
 
-type LensPayload = {
-  id: number;
-  songTitle: string;
-  keywordStyles: string;
-  styleDescription: string;
-  lyrics: string;
-  notes: string;
-  excludeStyles: string;
+interface AIEnrichment {
+  literalMeaning?: string;
+  metaphorEngine?: { deviceType: string; explanation: string };
+  literaryDevices?: string[];
+  emotionalContribution?: { mood: string; intensity: number; role: string };
+  cohesion?: { score: number; summary: string };
+  loading: boolean;
+  error?: string;
+}
+
+interface SelectedLine {
+  line: LyricLine;
+  section: LyricSection;
+}
+
+/* ------------------------------------------------------------------ */
+/* Helpers                                                              */
+/* ------------------------------------------------------------------ */
+
+const CONNECTION_TYPE_COLORS: Record<string, string> = {
+  rhyme: "text-violet-400",
+  echo: "text-blue-400",
+  theme: "text-amber-400",
+  structure: "text-emerald-400",
 };
 
-function ReadBlock({ label, value }: { label: string; value: string }) {
-  if (!value.trim()) return null;
+const CONNECTION_TYPE_LABELS: Record<string, string> = {
+  rhyme: "Rhyme",
+  echo: "Echo",
+  theme: "Theme",
+  structure: "Structure",
+};
+
+function CircleGauge({ score, size = 64 }: { score: number; size?: number }) {
+  const radius = (size - 8) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference - (score / 100) * circumference;
+  const color = score >= 70 ? "#a78bfa" : score >= 40 ? "#fbbf24" : "#64748b";
+
   return (
-    <div className="space-y-1.5">
-      <p className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground/60">
-        {label}
-      </p>
-      <pre className="whitespace-pre-wrap font-mono text-sm text-foreground/90 bg-muted/30 rounded-lg px-4 py-3 border border-border/50 leading-relaxed">
-        {value}
-      </pre>
+    <svg width={size} height={size} className="shrink-0">
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={radius}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={4}
+        className="text-white/10"
+      />
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={radius}
+        fill="none"
+        stroke={color}
+        strokeWidth={4}
+        strokeDasharray={circumference}
+        strokeDashoffset={dashOffset}
+        strokeLinecap="round"
+        transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        style={{ transition: "stroke-dashoffset 0.5s ease" }}
+      />
+      <text
+        x={size / 2}
+        y={size / 2}
+        textAnchor="middle"
+        dominantBaseline="middle"
+        fontSize={size / 4.5}
+        fontWeight="bold"
+        fill={color}
+      >
+        {score}
+      </text>
+    </svg>
+  );
+}
+
+function Shimmer() {
+  return (
+    <div className="space-y-2 animate-pulse">
+      <div className="h-3 bg-white/10 rounded w-full" />
+      <div className="h-3 bg-white/10 rounded w-4/5" />
+      <div className="h-3 bg-white/10 rounded w-3/5" />
     </div>
   );
 }
 
-export function LyricLensPage() {
-  const [song, setSong] = useState<LensPayload | null>(null);
-  const [, navigate] = useLocation();
+/* ------------------------------------------------------------------ */
+/* Deconstructor Panel Content                                          */
+/* ------------------------------------------------------------------ */
 
-  useEffect(() => {
-    try {
-      const raw = sessionStorage.getItem(LENS_LOAD_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as LensPayload;
-        setSong(parsed);
-      }
-    } catch {}
-  }, []);
+function DeconstructorContent({
+  result,
+  ai,
+  highlightedLineId,
+  onHoverConnection,
+  onLeaveConnection,
+}: {
+  result: FiveDResult;
+  ai: AIEnrichment;
+  highlightedLineId: string | null;
+  onHoverConnection: (lineId: string) => void;
+  onLeaveConnection: () => void;
+}) {
+  const em = ai.emotionalContribution ?? result.dimensions.emotionalContribution;
+  const cohScore = ai.cohesion?.score ?? result.cohesion.score;
+  const cohSummary = ai.cohesion?.summary ?? result.dimensions.cohesionSummary;
 
-  const previewTitle = song?.songTitle.split("\n")[0] || "Untitled";
+  const roleBadgeColor: Record<string, string> = {
+    Anchor: "bg-violet-500/20 text-violet-300",
+    Pivot: "bg-amber-500/20 text-amber-300",
+    Builder: "bg-blue-500/20 text-blue-300",
+    Release: "bg-emerald-500/20 text-emerald-300",
+  };
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto bg-background">
-      <div className="max-w-3xl mx-auto w-full px-6 py-10 space-y-8">
-        {/* Header */}
-        <div className="flex items-center gap-3">
-          <Microscope className="w-6 h-6 text-primary flex-shrink-0" />
-          <h1 className="text-3xl font-bold tracking-tight">Lyric Lens</h1>
+    <div className="space-y-3 pb-4">
+      <blockquote className="border-l-2 border-primary/60 pl-3 italic text-sm text-foreground/80 leading-relaxed">
+        &ldquo;{result.quote}&rdquo;
+        <span className="block not-italic text-xs text-muted-foreground mt-1">
+          — {result.sectionLabel}
+        </span>
+      </blockquote>
+
+      {/* Literal Meaning */}
+      <div className="rounded-lg border border-border/60 bg-card/50 p-3 space-y-1.5">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+          <BookOpen className="w-3.5 h-3.5" />
+          Literal Meaning
         </div>
-
-        {song ? (
-          <>
-            {/* Song identity bar */}
-            <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-muted/20 px-4 py-3">
-              <div className="flex items-center gap-2 min-w-0">
-                <Music2 className="w-4 h-4 text-primary shrink-0" />
-                <span className="font-semibold text-sm truncate">{previewTitle}</span>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-xs text-muted-foreground gap-1.5 shrink-0"
-                onClick={() => navigate("/workspace")}
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Song Library
-              </Button>
-            </div>
-
-            {/* Song fields */}
-            <div className="space-y-5">
-              <ReadBlock label="Song Title" value={song.songTitle} />
-              <ReadBlock label="Style — Keywords" value={song.keywordStyles} />
-              <ReadBlock label="Style — Description" value={song.styleDescription} />
-              <ReadBlock label="Exclude Styles" value={song.excludeStyles} />
-              <ReadBlock label="Lyrics" value={song.lyrics} />
-              <ReadBlock label="Notes" value={song.notes} />
-            </div>
-          </>
+        {ai.loading && !ai.literalMeaning ? (
+          <Shimmer />
         ) : (
-          /* Empty state */
-          <div className="flex flex-col items-center justify-center py-24 gap-4 text-center">
-            <div className="w-12 h-12 rounded-full bg-muted/40 flex items-center justify-center">
-              <FileText className="w-5 h-5 text-muted-foreground/50" />
+          <p className="text-sm leading-relaxed">
+            {ai.literalMeaning ?? result.dimensions.literalMeaning}
+          </p>
+        )}
+      </div>
+
+      {/* Metaphor & Subtext */}
+      <div className="rounded-lg border border-border/60 bg-card/50 p-3 space-y-1.5">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+          <Lightbulb className="w-3.5 h-3.5" />
+          Metaphor &amp; Subtext
+        </div>
+        {ai.loading && !ai.metaphorEngine ? (
+          <Shimmer />
+        ) : (
+          <>
+            <Badge variant="secondary" className="text-xs">
+              {ai.metaphorEngine?.deviceType ?? result.dimensions.metaphorEngine.deviceType}
+            </Badge>
+            <p className="text-sm leading-relaxed mt-1">
+              {ai.metaphorEngine?.explanation ?? result.dimensions.metaphorEngine.explanation}
+            </p>
+          </>
+        )}
+      </div>
+
+      {/* Literary Devices */}
+      <div className="rounded-lg border border-border/60 bg-card/50 p-3 space-y-1.5">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+          <Sparkles className="w-3.5 h-3.5" />
+          Literary Devices
+        </div>
+        {ai.loading && !ai.literaryDevices ? (
+          <Shimmer />
+        ) : (
+          <div className="flex flex-wrap gap-1.5 mt-1">
+            {(ai.literaryDevices ?? result.dimensions.literaryDevices).map((d) => (
+              <Badge key={d} className="text-xs bg-primary/15 text-primary border-primary/30">
+                {d}
+              </Badge>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Emotional Contribution */}
+      <div className="rounded-lg border border-border/60 bg-card/50 p-3 space-y-2">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+          <Heart className="w-3.5 h-3.5" />
+          Emotional Contribution
+        </div>
+        {ai.loading && !ai.emotionalContribution ? (
+          <Shimmer />
+        ) : (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm font-medium">{em.mood}</span>
+              <span
+                className={`text-xs px-2 py-0.5 rounded-full font-medium ${roleBadgeColor[em.role] ?? "bg-zinc-500/20 text-zinc-300"}`}
+              >
+                {em.role}
+              </span>
             </div>
             <div className="space-y-1">
-              <p className="text-sm font-medium text-foreground/60">No song loaded</p>
-              <p className="text-xs text-muted-foreground/50 max-w-xs">
-                Open the action menu on any song in the{" "}
-                <button
-                  className="underline hover:text-foreground/70 transition-colors"
-                  onClick={() => navigate("/workspace")}
-                >
-                  Song Library
-                </button>{" "}
-                and choose &ldquo;Analyze in Lyric Lens&rdquo;.
-              </p>
+              <div className="flex justify-between text-xs text-muted-foreground">
+                <span>Intensity</span>
+                <span>{em.intensity}/10</span>
+              </div>
+              <Progress value={em.intensity * 10} className="h-1.5" />
             </div>
           </div>
         )}
       </div>
+
+      {/* Cohesion & Connection */}
+      <div className="rounded-lg border border-border/60 bg-card/50 p-3 space-y-2">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+          <Network className="w-3.5 h-3.5" />
+          Cohesion &amp; Connection
+        </div>
+        <div className="flex items-start gap-3">
+          <CircleGauge score={cohScore} size={60} />
+          <div className="flex-1 min-w-0">
+            {ai.loading && !ai.cohesion ? (
+              <Shimmer />
+            ) : (
+              <p className="text-sm leading-relaxed">{cohSummary}</p>
+            )}
+          </div>
+        </div>
+
+        {result.connectionMap.length > 0 && (
+          <div className="space-y-1 mt-2 max-h-40 overflow-y-auto pr-1">
+            {result.connectionMap.map((conn, i) => (
+              <button
+                key={i}
+                className={`w-full text-left text-xs px-2 py-1.5 rounded transition-colors flex items-center gap-2 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${highlightedLineId === conn.lineId ? "bg-white/10" : ""}`}
+                onMouseEnter={() => onHoverConnection(conn.lineId)}
+                onMouseLeave={onLeaveConnection}
+                onFocus={() => onHoverConnection(conn.lineId)}
+                onBlur={onLeaveConnection}
+                aria-label={`${CONNECTION_TYPE_LABELS[conn.type]} link to ${conn.sectionLabel}: ${conn.detail}`}
+              >
+                <Link2
+                  className={`w-3 h-3 shrink-0 ${CONNECTION_TYPE_COLORS[conn.type] ?? "text-muted-foreground"}`}
+                />
+                <span
+                  className={`font-medium shrink-0 ${CONNECTION_TYPE_COLORS[conn.type] ?? ""}`}
+                >
+                  {CONNECTION_TYPE_LABELS[conn.type]}
+                </span>
+                <span className="text-muted-foreground truncate">{conn.sectionLabel}</span>
+                <span className="text-foreground/60 truncate">{conn.detail}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Singability */}
+      <div className="rounded-lg border border-border/60 bg-card/50 p-3 space-y-2">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+          <Mic2 className="w-3.5 h-3.5" />
+          Singability
+        </div>
+        <div className="space-y-1">
+          <div className="flex justify-between text-xs">
+            <span className="text-muted-foreground">{result.singability.syllables} syllables</span>
+            <span className="text-muted-foreground">
+              Ideal: {result.singability.idealMin}–{result.singability.idealMax}
+            </span>
+          </div>
+          <Progress value={result.singability.score * 10} className="h-1.5" />
+          <p className="text-xs text-muted-foreground">
+            {result.singability.score >= 8
+              ? "Excellent flow — sits comfortably in the singable range."
+              : result.singability.score >= 5
+                ? "Good singability — slight deviation from the ideal range."
+                : "Consider adjusting syllable count for easier delivery."}
+          </p>
+        </div>
+      </div>
+
+      {ai.error && (
+        <p className="text-xs text-destructive/80 bg-destructive/10 rounded px-2 py-1">
+          AI enrichment unavailable: {ai.error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Main LyricLensPage                                                  */
+/* ------------------------------------------------------------------ */
+
+export function LyricLensPage() {
+  const { getToken } = useAuth();
+  const { data: songs = [] } = useListSongs();
+
+  const [inputMode, setInputMode] = useState<"library" | "paste">("paste");
+  const [selectedSongId, setSelectedSongId] = useState<string>("");
+  const [pastedLyrics, setPastedLyrics] = useState("");
+  const [songTitle, setSongTitle] = useState("");
+
+  const [selectedLine, setSelectedLine] = useState<SelectedLine | null>(null);
+  const [heuristicResult, setHeuristicResult] = useState<FiveDResult | null>(null);
+  const [aiEnrichment, setAiEnrichment] = useState<AIEnrichment>({ loading: false });
+  const [highlightedLineId, setHighlightedLineId] = useState<string | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const lineRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const analysisAbortRef = useRef<AbortController | null>(null);
+
+  /* Active lyrics source */
+  const activeLyrics = useMemo(() => {
+    if (inputMode === "library" && selectedSongId) {
+      const song = songs.find((s) => String(s.id) === selectedSongId);
+      return song?.lyrics ?? "";
+    }
+    return pastedLyrics;
+  }, [inputMode, selectedSongId, pastedLyrics, songs]);
+
+  const parsed = useMemo(
+    () => (activeLyrics.trim() ? parseLyrics(activeLyrics) : null),
+    [activeLyrics],
+  );
+
+  const connectionCounts = useMemo(
+    () => (parsed ? buildConnectionCountMap(parsed) : new Map<string, number>()),
+    [parsed],
+  );
+
+  /* Handle song select from library */
+  const handleSongSelect = useCallback(
+    (songId: string) => {
+      setSelectedSongId(songId);
+      const song = songs.find((s) => String(s.id) === songId);
+      setSongTitle(song?.songTitle.split("\n")[0] ?? "");
+      setSelectedLine(null);
+      setHeuristicResult(null);
+      setAiEnrichment({ loading: false });
+    },
+    [songs],
+  );
+
+  /* Analyze a clicked line */
+  const handleLineClick = useCallback(
+    async (line: LyricLine, section: LyricSection) => {
+      if (!parsed) return;
+
+      analysisAbortRef.current?.abort();
+      const abort = new AbortController();
+      analysisAbortRef.current = abort;
+
+      setSelectedLine({ line, section });
+      setMobileOpen(true);
+
+      const result = analyzeLineFiveD(line, section, parsed);
+      setHeuristicResult(result);
+      setAiEnrichment({ loading: true });
+
+      const surroundingLines = section.lines
+        .filter((l) => l.id !== line.id)
+        .slice(Math.max(0, line.lineIndex - 2), line.lineIndex + 3)
+        .map((l) => l.text);
+
+      try {
+        const token = await getToken();
+        const response = await fetch("/api/deconstructor", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            line: line.text,
+            lineIndex: line.lineIndex,
+            sectionType: section.type,
+            surroundingLines,
+            fullLyrics: activeLyrics.slice(0, 3000),
+            songTitle,
+          }),
+          signal: abort.signal,
+        });
+
+        if (!response.ok) {
+          const err = await response.json().catch(() => ({ error: "Request failed" }));
+          throw new Error((err as { error: string }).error ?? "AI request failed");
+        }
+
+        const data = (await response.json()) as {
+          literalMeaning?: string;
+          metaphorEngine?: { deviceType: string; explanation: string };
+          literaryDevices?: string[];
+          emotionalContribution?: { mood: string; intensity: number; role: string };
+          cohesion?: { score: number; summary: string };
+        };
+
+        if (!abort.signal.aborted) {
+          setAiEnrichment({
+            loading: false,
+            literalMeaning: data.literalMeaning,
+            metaphorEngine: data.metaphorEngine,
+            literaryDevices: data.literaryDevices,
+            emotionalContribution: data.emotionalContribution,
+            cohesion: data.cohesion,
+          });
+        }
+      } catch (err) {
+        if (!abort.signal.aborted) {
+          setAiEnrichment({
+            loading: false,
+            error: err instanceof Error ? err.message : "Unknown error",
+          });
+        }
+      }
+    },
+    [parsed, activeLyrics, songTitle, getToken],
+  );
+
+  /* Keyboard nav */
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSelectedLine(null);
+        setMobileOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  const closePanel = () => {
+    const prevLine = selectedLine;
+    setSelectedLine(null);
+    setMobileOpen(false);
+    if (prevLine) {
+      lineRefs.current.get(prevLine.line.id)?.focus();
+    }
+  };
+
+  return (
+    <div className="flex flex-col h-full bg-background overflow-hidden">
+      {/* ---- ARIA live region ---- */}
+      <div id="lyric-lens-live" aria-live="polite" aria-atomic="true" className="sr-only" />
+
+      {/* ---- Page header ---- */}
+      <div className="shrink-0 px-4 pt-5 pb-3 border-b border-border/40">
+        <div className="max-w-5xl mx-auto space-y-0.5">
+          <h1 className="text-lg font-bold flex items-center gap-2">
+            <span className="text-primary">Lyric Lens</span>
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            Click any line to deconstruct it across five dimensions: meaning, metaphor, devices,
+            emotion, and cohesion.
+          </p>
+        </div>
+      </div>
+
+      {/* ---- Main layout ---- */}
+      <div className="flex-1 overflow-hidden flex min-h-0">
+        {/* ---- Left: lyrics input + display ---- */}
+        <div
+          className={`flex flex-col min-h-0 transition-all duration-200 ${selectedLine ? "hidden md:flex md:flex-1" : "flex flex-1"}`}
+        >
+          <div className="flex-1 overflow-y-auto">
+            <div className="max-w-2xl mx-auto px-4 py-4 space-y-4">
+              {/* Input controls */}
+              <div className="space-y-3">
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant={inputMode === "library" ? "default" : "outline"}
+                    onClick={() => setInputMode("library")}
+                    className="gap-1.5"
+                  >
+                    <Music2 className="w-3.5 h-3.5" />
+                    Load Song
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={inputMode === "paste" ? "default" : "outline"}
+                    onClick={() => setInputMode("paste")}
+                    className="gap-1.5"
+                  >
+                    <ClipboardPaste className="w-3.5 h-3.5" />
+                    Paste Lyrics
+                  </Button>
+                </div>
+
+                {inputMode === "library" && (
+                  <Select value={selectedSongId} onValueChange={handleSongSelect}>
+                    <SelectTrigger className="w-full text-sm">
+                      <SelectValue placeholder="Choose a song from your library…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {songs
+                        .filter((s) => !s.isDeleted && s.lyrics?.trim())
+                        .map((s) => (
+                          <SelectItem key={s.id} value={String(s.id)}>
+                            {s.songTitle.split("\n")[0] || "Untitled"}
+                          </SelectItem>
+                        ))}
+                      {songs.filter((s) => !s.isDeleted && s.lyrics?.trim()).length === 0 && (
+                        <SelectItem value="__empty" disabled>
+                          No songs with lyrics saved yet
+                        </SelectItem>
+                      )}
+                    </SelectContent>
+                  </Select>
+                )}
+
+                {inputMode === "paste" && (
+                  <textarea
+                    value={pastedLyrics}
+                    onChange={(e) => {
+                      setPastedLyrics(e.target.value);
+                      setSelectedLine(null);
+                      setHeuristicResult(null);
+                      setAiEnrichment({ loading: false });
+                    }}
+                    placeholder={`Paste your lyrics here…\n\n[Verse 1]\nYour first line goes here\nAnd the second line too\n\n[Chorus]\nThis is the chorus\nSing it loud and true`}
+                    rows={8}
+                    className="w-full font-mono text-sm resize-y bg-transparent border border-border rounded-md px-3 py-2 focus:outline-none focus:ring-1 focus:ring-primary placeholder:text-muted-foreground/50"
+                  />
+                )}
+              </div>
+
+              {/* Parsed lyric display */}
+              {parsed && parsed.sections.length > 0 ? (
+                <div className="space-y-4" role="list" aria-label="Song lyrics">
+                  {parsed.sections.map((section) => {
+                    const colors = SECTION_COLORS[section.type];
+                    return (
+                      <div
+                        key={section.id}
+                        className={`rounded-lg border ${colors.border} ${colors.bg} overflow-hidden`}
+                        role="listitem"
+                      >
+                        <div className={`px-3 py-1.5 border-b ${colors.border}`}>
+                          <span
+                            className={`text-xs font-semibold uppercase tracking-wider ${colors.text}`}
+                          >
+                            {section.label}
+                          </span>
+                        </div>
+                        <div className="py-1">
+                          {section.lines.map((line) => {
+                            const count = connectionCounts.get(line.id) ?? 0;
+                            const isSelected = selectedLine?.line.id === line.id;
+                            const isHighlighted = highlightedLineId === line.id;
+                            return (
+                              <button
+                                key={line.id}
+                                ref={(el) => {
+                                  if (el) lineRefs.current.set(line.id, el);
+                                  else lineRefs.current.delete(line.id);
+                                }}
+                                role="listitem"
+                                tabIndex={0}
+                                onClick={() => handleLineClick(line, section)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    handleLineClick(line, section);
+                                  }
+                                }}
+                                aria-label={`Analyze: ${line.text}`}
+                                aria-pressed={isSelected}
+                                className={`w-full text-left px-3 py-1.5 flex items-center gap-2 text-sm font-mono transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary rounded-sm ${
+                                  isSelected
+                                    ? "bg-primary/20 text-foreground"
+                                    : isHighlighted
+                                      ? "bg-amber-500/20 text-foreground"
+                                      : "hover:bg-white/5 text-foreground/80 hover:text-foreground"
+                                }`}
+                              >
+                                <span className="flex-1 leading-relaxed">{line.text}</span>
+                                {count > 0 && (
+                                  <span
+                                    className={`shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${colors.badge}`}
+                                    title={`${count} connection${count === 1 ? "" : "s"}`}
+                                    aria-label={`${count} connection${count === 1 ? "" : "s"}`}
+                                  >
+                                    {count}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : activeLyrics.trim() ? (
+                <div className="text-center py-10 text-muted-foreground text-sm">
+                  No parseable lyrics found. Make sure lines are formatted with{" "}
+                  <code className="bg-muted px-1 rounded text-xs">[Section]</code> headers.
+                </div>
+              ) : (
+                <div className="text-center py-12 text-muted-foreground/50 text-sm space-y-2">
+                  <Music2 className="w-8 h-8 mx-auto opacity-30" />
+                  <p>Load a song or paste lyrics to begin.</p>
+                  <p className="text-xs">Click any line to get a five-dimensional analysis.</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* ---- Right: Deconstructor panel (desktop) ---- */}
+        {selectedLine && heuristicResult && (
+          <div className="hidden md:flex flex-col w-[380px] shrink-0 border-l border-border/50 min-h-0">
+            <div className="flex items-center justify-between px-4 py-2.5 border-b border-border/40 shrink-0">
+              <div className="flex items-center gap-1.5 text-sm font-semibold">
+                <Sparkles className="w-4 h-4 text-primary" />
+                Deconstructor
+                {aiEnrichment.loading && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />
+                )}
+              </div>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7"
+                onClick={closePanel}
+                aria-label="Close panel"
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-4 py-3">
+              <DeconstructorContent
+                result={heuristicResult}
+                ai={aiEnrichment}
+                highlightedLineId={highlightedLineId}
+                onHoverConnection={setHighlightedLineId}
+                onLeaveConnection={() => setHighlightedLineId(null)}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* ---- Mobile: bottom drawer ---- */}
+      <Drawer
+        open={mobileOpen && !!selectedLine && !!heuristicResult}
+        onOpenChange={(open) => {
+          setMobileOpen(open);
+          if (!open) setSelectedLine(null);
+        }}
+      >
+        <DrawerContent className="md:hidden max-h-[85dvh] flex flex-col">
+          <DrawerHeader className="shrink-0 border-b border-border/40 pb-2">
+            <DrawerTitle className="flex items-center gap-1.5 text-sm font-semibold">
+              <Sparkles className="w-4 h-4 text-primary" />
+              Deconstructor
+              {aiEnrichment.loading && (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />
+              )}
+            </DrawerTitle>
+          </DrawerHeader>
+          <div className="flex-1 overflow-y-auto px-4 py-3 min-h-0">
+            {selectedLine && heuristicResult && (
+              <DeconstructorContent
+                result={heuristicResult}
+                ai={aiEnrichment}
+                highlightedLineId={highlightedLineId}
+                onHoverConnection={setHighlightedLineId}
+                onLeaveConnection={() => setHighlightedLineId(null)}
+              />
+            )}
+          </div>
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }

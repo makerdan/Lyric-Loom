@@ -9,6 +9,7 @@ import settingsRouter from "./settings";
 import songsRouter from "./songs";
 import foldersRouter from "./folders";
 import trashRouter from "./trash";
+import deconstructorRouter from "./deconstructor";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(settingsRouter);
 router.use(songsRouter);
 router.use(foldersRouter);
 router.use(trashRouter);
+router.use(deconstructorRouter);
 
 export default router;
