@@ -50,6 +50,38 @@ router.post("/evolve", async (req, res) => {
     return;
   }
 
+  const VALID_SUGGESTION_TYPES = new Set<string>([
+    "Structure",
+    "Motif",
+    "Rhyme",
+    "Emotion",
+    "Imagery",
+  ]);
+
+  if (deepPass && suggestions && suggestions.length > 0) {
+    for (let i = 0; i < suggestions.length; i++) {
+      const s = suggestions[i] as unknown as Record<string, unknown>;
+      if (!s || typeof s !== "object") {
+        res.status(400).json({ error: `suggestions[${i}] is not a valid object` });
+        return;
+      }
+      if (typeof s.type !== "string" || !VALID_SUGGESTION_TYPES.has(s.type)) {
+        res.status(400).json({
+          error: `suggestions[${i}].type must be one of: Structure, Motif, Rhyme, Emotion, Imagery`,
+        });
+        return;
+      }
+      if (typeof s.title !== "string" || s.title.trim() === "") {
+        res.status(400).json({ error: `suggestions[${i}].title must be a non-empty string` });
+        return;
+      }
+      if (typeof s.detail !== "string" || s.detail.trim() === "") {
+        res.status(400).json({ error: `suggestions[${i}].detail must be a non-empty string` });
+        return;
+      }
+    }
+  }
+
   const useCompatMode = isKimi || isPoe;
   const aiClient = isPoe ? createPoeClient() : isKimi ? createMoonshotClient() : openai;
 

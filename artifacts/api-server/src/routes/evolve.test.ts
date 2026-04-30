@@ -171,6 +171,81 @@ describe("POST /api/evolve", () => {
     });
   });
 
+  describe("deep pass suggestion validation", () => {
+    it("returns 400 when a suggestion has an invalid type", async () => {
+      const bad = VALID_SUGGESTIONS.map((s, i) => (i === 2 ? { ...s, type: "Vibe" } : s));
+      const response = await supertest(app).post("/api/evolve").send({
+        lyrics: "Walk through the night\nInto the dark",
+        deepPass: true,
+        suggestions: bad,
+      });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error).toMatch(/type/i);
+      expect(response.body.error).toContain("Structure, Motif, Rhyme, Emotion, Imagery");
+    });
+
+    it("returns 400 when a suggestion has an empty title", async () => {
+      const bad = VALID_SUGGESTIONS.map((s, i) => (i === 0 ? { ...s, title: "" } : s));
+      const response = await supertest(app).post("/api/evolve").send({
+        lyrics: "Walk through the night\nInto the dark",
+        deepPass: true,
+        suggestions: bad,
+      });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error).toMatch(/title/i);
+    });
+
+    it("returns 400 when a suggestion has a whitespace-only title", async () => {
+      const bad = VALID_SUGGESTIONS.map((s, i) => (i === 1 ? { ...s, title: "   " } : s));
+      const response = await supertest(app).post("/api/evolve").send({
+        lyrics: "Walk through the night\nInto the dark",
+        deepPass: true,
+        suggestions: bad,
+      });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error).toMatch(/title/i);
+    });
+
+    it("returns 400 when a suggestion has an empty detail", async () => {
+      const bad = VALID_SUGGESTIONS.map((s, i) => (i === 3 ? { ...s, detail: "" } : s));
+      const response = await supertest(app).post("/api/evolve").send({
+        lyrics: "Walk through the night\nInto the dark",
+        deepPass: true,
+        suggestions: bad,
+      });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error).toMatch(/detail/i);
+    });
+
+    it("returns 400 when a suggestion has a whitespace-only detail", async () => {
+      const bad = VALID_SUGGESTIONS.map((s, i) => (i === 4 ? { ...s, detail: "\t\n" } : s));
+      const response = await supertest(app).post("/api/evolve").send({
+        lyrics: "Walk through the night\nInto the dark",
+        deepPass: true,
+        suggestions: bad,
+      });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error).toMatch(/detail/i);
+    });
+
+    it("does not validate suggestions when deepPass is false", async () => {
+      const response = await supertest(app)
+        .post("/api/evolve")
+        .send({
+          lyrics: "Walk through the night\nInto the dark",
+          deepPass: false,
+          suggestions: [{ type: "BadType", title: "", detail: "" }],
+        });
+
+      expect(response.status).toBe(200);
+    });
+  });
+
   describe("successful deep pass (deepPass: true)", () => {
     it("returns 200 with a suggestions array when deepPass and suggestions are provided", async () => {
       const response = await supertest(app).post("/api/evolve").send({
