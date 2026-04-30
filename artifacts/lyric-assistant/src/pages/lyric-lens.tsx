@@ -13,6 +13,7 @@ import {
   Heart,
   Network,
   GitFork,
+  CheckCircle2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -29,6 +30,11 @@ import { useListSongs } from "@workspace/api-client-react";
 import { parseLyrics, SECTION_COLORS, type LyricLine, type LyricSection } from "@/lib/lyric-parser";
 import { analyzeLineFiveD, buildConnectionCountMap, type FiveDResult } from "@/lib/deconstructor";
 import { calculateSongCohesion, type SongCohesionResult } from "@/lib/cohesion-engine";
+import {
+  makeLyricsHash,
+  loadCachedAnalysis,
+  saveCachedAnalysis,
+} from "@/lib/deconstructor-cache";
 import { SongMapGraph } from "@/components/song-map-graph";
 import { CohesionMeter } from "@/components/cohesion-meter";
 
@@ -339,6 +345,8 @@ export function LyricLensPage() {
   const [highlightedLineId, setHighlightedLineId] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [showSongMap, setShowSongMap] = useState(false);
+  const [savedFromCache, setSavedFromCache] = useState(false);
+  const [liveAnalyzedLineIds, setLiveAnalyzedLineIds] = useState<Set<string>>(new Set());
 
   const lineRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const analysisAbortRef = useRef<AbortController | null>(null);
@@ -367,6 +375,23 @@ export function LyricLensPage() {
     [parsed],
   );
 
+  const lyricsHash = useMemo(() => makeLyricsHash(activeLyrics), [activeLyrics]);
+
+  /* Track which line IDs have a cached analysis for the current lyrics */
+  const cachedLineIds = useMemo(() => {
+    if (!parsed || !activeLyrics.trim()) return new Set<string>();
+    const ids = new Set<string>();
+    for (const section of parsed.sections) {
+      for (const line of section.lines) {
+        if (loadCachedAnalysis(lyricsHash, line.id)) {
+          ids.add(line.id);
+        }
+      }
+    }
+    return ids;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lyricsHash, parsed]);
+
   /* Handle song select from library */
   const handleSongSelect = useCallback(
     (songId: string) => {
@@ -376,6 +401,8 @@ export function LyricLensPage() {
       setSelectedLine(null);
       setHeuristicResult(null);
       setAiEnrichment({ loading: false });
+      setSavedFromCache(false);
+      setLiveAnalyzedLineIds(new Set());
     },
     [songs],
   );
@@ -394,6 +421,17 @@ export function LyricLensPage() {
 
       const result = analyzeLineFiveD(line, section, parsed);
       setHeuristicResult(result);
+
+      /* Check cache first */
+      const cached = loadCachedAnalysis(lyricsHash, line.id);
+      if (cached) {
+        setSavedFromCache(true);
+        setLiveAnalyzedLineIds((prev) => new Set([...prev, line.id]));
+        setAiEnrichment({ loading: false, ...cached.ai });
+        return;
+      }
+
+      setSavedFromCache(false);
       setAiEnrichment({ loading: true });
 
       const surroundingLines = section.lines
@@ -434,13 +472,27 @@ export function LyricLensPage() {
         };
 
         if (!abort.signal.aborted) {
-          setAiEnrichment({
+          const enrichment: AIEnrichment = {
             loading: false,
             literalMeaning: data.literalMeaning,
             metaphorEngine: data.metaphorEngine,
             literaryDevices: data.literaryDevices,
             emotionalContribution: data.emotionalContribution,
             cohesion: data.cohesion,
+          };
+          setAiEnrichment(enrichment);
+          setSavedFromCache(true);
+          setLiveAnalyzedLineIds((prev) => new Set([...prev, line.id]));
+          saveCachedAnalysis(lyricsHash, line.id, {
+            heuristic: result,
+            ai: {
+              literalMeaning: data.literalMeaning,
+              metaphorEngine: data.metaphorEngine,
+              literaryDevices: data.literaryDevices,
+              emotionalContribution: data.emotionalContribution,
+              cohesion: data.cohesion,
+            },
+            savedAt: Date.now(),
           });
         }
       } catch (err) {
@@ -452,7 +504,7 @@ export function LyricLensPage() {
         }
       }
     },
-    [parsed, activeLyrics, songTitle, getToken],
+    [parsed, activeLyrics, lyricsHash, songTitle, getToken],
   );
 
   /* Keyboard nav */
@@ -475,6 +527,7 @@ export function LyricLensPage() {
       const result = analyzeLineFiveD(line, section, parsed);
       setHeuristicResult(result);
       setAiEnrichment({ loading: false });
+      setSavedFromCache(false);
     },
     [parsed],
   );
@@ -579,6 +632,8 @@ export function LyricLensPage() {
                       setSelectedLine(null);
                       setHeuristicResult(null);
                       setAiEnrichment({ loading: false });
+                      setSavedFromCache(false);
+                      setLiveAnalyzedLineIds(new Set());
                     }}
                     placeholder={`Paste your lyrics here…\n\n[Verse 1]\nYour first line goes here\nAnd the second line too\n\n[Chorus]\nThis is the chorus\nSing it loud and true`}
                     rows={8}
@@ -635,6 +690,8 @@ export function LyricLensPage() {
                               const count = connectionCounts.get(line.id) ?? 0;
                               const isSelected = selectedLine?.line.id === line.id;
                               const isHighlighted = highlightedLineId === line.id;
+                              const hasCache =
+                                cachedLineIds.has(line.id) || liveAnalyzedLineIds.has(line.id);
                               return (
                                 <button
                                   key={line.id}
@@ -651,7 +708,7 @@ export function LyricLensPage() {
                                       handleLineClick(line, section);
                                     }
                                   }}
-                                  aria-label={`Analyze: ${line.text}`}
+                                  aria-label={`Analyze: ${line.text}${hasCache ? " (analysis saved)" : ""}`}
                                   aria-pressed={isSelected}
                                   className={`w-full text-left px-3 py-1.5 flex items-center gap-2 text-sm font-mono transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary rounded-sm ${
                                     isSelected
@@ -662,6 +719,13 @@ export function LyricLensPage() {
                                   }`}
                                 >
                                   <span className="flex-1 leading-relaxed">{line.text}</span>
+                                  {hasCache && !isSelected && (
+                                    <span
+                                      className="shrink-0 w-1.5 h-1.5 rounded-full bg-emerald-400/60"
+                                      title="Analysis saved"
+                                      aria-hidden="true"
+                                    />
+                                  )}
                                   {count > 0 && (
                                     <span
                                       className={`shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${colors.badge}`}
@@ -706,6 +770,12 @@ export function LyricLensPage() {
                 {aiEnrichment.loading && (
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />
                 )}
+                {!aiEnrichment.loading && savedFromCache && (
+                  <span className="flex items-center gap-1 text-[10px] font-medium text-emerald-400/80 ml-1">
+                    <CheckCircle2 className="w-3 h-3" />
+                    Saved
+                  </span>
+                )}
               </div>
               <Button
                 size="icon"
@@ -745,6 +815,12 @@ export function LyricLensPage() {
               Deconstructor
               {aiEnrichment.loading && (
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />
+              )}
+              {!aiEnrichment.loading && savedFromCache && (
+                <span className="flex items-center gap-1 text-[10px] font-medium text-emerald-400/80 ml-1">
+                  <CheckCircle2 className="w-3 h-3" />
+                  Saved
+                </span>
               )}
             </DrawerTitle>
           </DrawerHeader>
