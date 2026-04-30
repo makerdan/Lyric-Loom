@@ -134,6 +134,7 @@ interface SongMapGraphProps {
   onNodeHover: (lineId: string, line: LyricLine, section: LyricSection) => void;
   onNodeLeave: () => void;
   onNodeClick: (line: LyricLine, section: LyricSection) => void;
+  onDeselect?: () => void;
 }
 
 export function SongMapGraph({
@@ -143,17 +144,38 @@ export function SongMapGraph({
   onNodeHover,
   onNodeLeave,
   onNodeClick,
+  onDeselect,
 }: SongMapGraphProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [clickedId, setClickedId] = useState<string | null>(null);
   const recentClickRef = useRef(false);
 
+  const [tooltip, setTooltip] = useState<{
+    x: number;
+    y: number;
+    text: string;
+    section: string;
+  } | null>(null);
+
   useEffect(() => {
     if (selectedLineId === null) {
       setClickedId(null);
     }
   }, [selectedLineId]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && (selectedLineId || clickedId)) {
+        setClickedId(null);
+        setHoveredId(null);
+        setTooltip(null);
+        onDeselect?.();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [selectedLineId, clickedId, onDeselect]);
 
   const { nodes, edges } = useMemo(() => {
     const simNodes: SimNode[] = [];
@@ -205,13 +227,6 @@ export function SongMapGraph({
   }, [parsed]);
 
   const nodeMap = useMemo(() => new Map(nodes.map((n) => [n.lineId, n])), [nodes]);
-
-  const [tooltip, setTooltip] = useState<{
-    x: number;
-    y: number;
-    text: string;
-    section: string;
-  } | null>(null);
 
   const handleMouseEnter = useCallback(
     (node: SimNode) => {
@@ -273,6 +288,14 @@ export function SongMapGraph({
         style={{ maxHeight: "500px" }}
         aria-label="Song connection map"
         role="img"
+        onClick={() => {
+          if (selectedLineId || clickedId) {
+            setClickedId(null);
+            setHoveredId(null);
+            setTooltip(null);
+            onDeselect?.();
+          }
+        }}
       >
         {/* Edges */}
         <g>
@@ -325,7 +348,7 @@ export function SongMapGraph({
                 style={{ cursor: "pointer" }}
                 onMouseEnter={() => handleMouseEnter(node)}
                 onMouseLeave={handleMouseLeave}
-                onClick={() => handleClick(node)}
+                onClick={(e) => { e.stopPropagation(); handleClick(node); }}
                 role="button"
                 aria-label={`${node.sectionLabel}: ${node.text}`}
                 tabIndex={0}

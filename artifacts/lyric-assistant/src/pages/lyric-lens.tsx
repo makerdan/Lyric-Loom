@@ -666,6 +666,10 @@ export function LyricLensPage() {
                         onNodeHover={(_lineId, line, section) => handleLineHover(line, section)}
                         onNodeLeave={() => setHighlightedLineId(null)}
                         onNodeClick={handleLineClick}
+                        onDeselect={() => {
+                          setSelectedLine(null);
+                          setMobileOpen(false);
+                        }}
                       />
                     </div>
                   )}
