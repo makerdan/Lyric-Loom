@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import { useLocation } from "wouter";
 import {
   GitBranch,
@@ -24,6 +24,37 @@ import { getListSongsQueryKey } from "@workspace/api-client-react";
 const VARIANT_FORGE_LOAD_KEY = "lyric-loom-variant-forge-load";
 const VARIANT_FORGE_SECTION_KEY = "lyric-loom-variant-forge-section";
 const AUTO_SAVE_KEY = "lyric-loom-autosave";
+const VARIANT_FORGE_STATE_KEY = "lyric-loom-variant-forge-state";
+
+interface PersistedForgeState {
+  inputText: string;
+  selectedFlavorIds: string[];
+  variants: VariantCard[];
+  checkedLines: Record<string, number[]>;
+  hasGenerated: boolean;
+}
+
+function saveForgeState(state: PersistedForgeState): void {
+  try {
+    sessionStorage.setItem(VARIANT_FORGE_STATE_KEY, JSON.stringify(state));
+  } catch {}
+}
+
+function loadForgeState(): PersistedForgeState | null {
+  try {
+    const raw = sessionStorage.getItem(VARIANT_FORGE_STATE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as PersistedForgeState;
+  } catch {
+    return null;
+  }
+}
+
+function clearForgeState(): void {
+  try {
+    sessionStorage.removeItem(VARIANT_FORGE_STATE_KEY);
+  } catch {}
+}
 
 const FLAVORS = [
   {
@@ -124,9 +155,11 @@ export function VariantForgePage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const [inputText, setInputText] = useState<string>(() =>
-    readSessionStorage(VARIANT_FORGE_LOAD_KEY),
-  );
+  const [inputText, setInputText] = useState<string>(() => {
+    const persisted = loadForgeState();
+    if (persisted) return persisted.inputText;
+    return readSessionStorage(VARIANT_FORGE_LOAD_KEY);
+  });
   const [sectionLabel, setSectionLabel] = useState<string>(() => {
     try {
       const label = sessionStorage.getItem(VARIANT_FORGE_SECTION_KEY) ?? "";
@@ -136,14 +169,48 @@ export function VariantForgePage() {
       return "";
     }
   });
-  const [selectedFlavorIds, setSelectedFlavorIds] = useState<Set<string>>(
-    () => new Set(FLAVORS.map((f) => f.id)),
-  );
-  const [variants, setVariants] = useState<VariantCard[]>([]);
-  const [checkedLines, setCheckedLines] = useState<Record<string, Set<number>>>({});
+  const [selectedFlavorIds, setSelectedFlavorIds] = useState<Set<string>>(() => {
+    const persisted = loadForgeState();
+    if (persisted) return new Set(persisted.selectedFlavorIds);
+    return new Set(FLAVORS.map((f) => f.id));
+  });
+  const [variants, setVariants] = useState<VariantCard[]>(() => {
+    const persisted = loadForgeState();
+    return persisted?.variants ?? [];
+  });
+  const [checkedLines, setCheckedLines] = useState<Record<string, Set<number>>>(() => {
+    const persisted = loadForgeState();
+    if (!persisted) return {};
+    return Object.fromEntries(
+      Object.entries(persisted.checkedLines).map(([k, v]) => [k, new Set(v)]),
+    );
+  });
   const [savingFlavor, setSavingFlavor] = useState<string | null>(null);
   const [copiedMerge, setCopiedMerge] = useState(false);
-  const [hasGenerated, setHasGenerated] = useState(false);
+  const [hasGenerated, setHasGenerated] = useState<boolean>(() => {
+    const persisted = loadForgeState();
+    return persisted?.hasGenerated ?? false;
+  });
+
+  useEffect(() => {
+    saveForgeState({
+      inputText,
+      selectedFlavorIds: [...selectedFlavorIds],
+      variants,
+      checkedLines: Object.fromEntries(Object.entries(checkedLines).map(([k, v]) => [k, [...v]])),
+      hasGenerated,
+    });
+  }, [inputText, selectedFlavorIds, variants, checkedLines, hasGenerated]);
+
+  const handleClear = () => {
+    clearForgeState();
+    setInputText("");
+    setSectionLabel("");
+    setSelectedFlavorIds(new Set(FLAVORS.map((f) => f.id)));
+    setVariants([]);
+    setCheckedLines({});
+    setHasGenerated(false);
+  };
 
   const originalLines = useMemo(() => inputText.split("\n"), [inputText]);
 
@@ -339,15 +406,28 @@ export function VariantForgePage() {
               <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Lyrics Input
               </span>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleLoadFromSession}
-                className="gap-1.5 h-7 text-xs"
-              >
-                <DownloadCloud className="w-3.5 h-3.5" />
-                Load from Session
-              </Button>
+              <div className="flex items-center gap-2">
+                {(inputText.trim() || hasGenerated) && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={handleClear}
+                    className="gap-1.5 h-7 text-xs text-muted-foreground hover:text-destructive"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    Clear
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleLoadFromSession}
+                  className="gap-1.5 h-7 text-xs"
+                >
+                  <DownloadCloud className="w-3.5 h-3.5" />
+                  Load from Session
+                </Button>
+              </div>
             </div>
             {sectionLabel && (
               <div className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-primary/30 bg-primary/10 text-xs font-semibold text-primary">
