@@ -233,6 +233,17 @@ describe("POST /api/evolve", () => {
       expect(response.body.error).toMatch(/detail/i);
     });
 
+    it("returns 400 when deepPass is true and suggestions is a plain object (not an array)", async () => {
+      const response = await supertest(app).post("/api/evolve").send({
+        lyrics: "Walk through the night\nInto the dark",
+        deepPass: true,
+        suggestions: {},
+      });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error).toMatch(/suggestions must be an array/i);
+    });
+
     it("does not validate suggestions when deepPass is false", async () => {
       const response = await supertest(app)
         .post("/api/evolve")

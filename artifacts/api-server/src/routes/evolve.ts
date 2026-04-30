@@ -58,7 +58,17 @@ router.post("/evolve", async (req, res) => {
     "Imagery",
   ]);
 
-  if (deepPass && suggestions && suggestions.length > 0) {
+  if (
+    deepPass &&
+    suggestions !== undefined &&
+    suggestions !== null &&
+    !Array.isArray(suggestions)
+  ) {
+    res.status(400).json({ error: "suggestions must be an array" });
+    return;
+  }
+
+  if (deepPass && Array.isArray(suggestions) && suggestions.length > 0) {
     for (let i = 0; i < suggestions.length; i++) {
       const s = suggestions[i] as unknown as Record<string, unknown>;
       if (!s || typeof s !== "object") {
@@ -91,7 +101,7 @@ router.post("/evolve", async (req, res) => {
   let systemPrompt: string;
   let userMessage: string;
 
-  if (deepPass && suggestions && suggestions.length > 0) {
+  if (deepPass && Array.isArray(suggestions) && suggestions.length > 0) {
     systemPrompt = `You are an expert songwriting strategist. You have already provided initial improvement suggestions for a song. Now, revise and expand each suggestion with richer detail and a concrete actionable approach the songwriter can apply immediately.
 
 Return a valid JSON object with EXACTLY this structure:
