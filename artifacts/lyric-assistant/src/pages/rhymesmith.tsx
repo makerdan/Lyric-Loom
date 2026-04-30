@@ -1,0 +1,809 @@
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { Link } from "wouter";
+import { useAuth } from "@clerk/react";
+import {
+  ChevronLeft,
+  FlaskConical,
+  Undo2,
+  Copy,
+  Replace,
+  Plus,
+  Loader2,
+  Sparkles,
+  Info,
+} from "lucide-react";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useToast } from "@/hooks/use-toast";
+import {
+  RhymeSmithToolkit,
+  type RhymeToolkitResult,
+  type RhymeSuggestion,
+} from "@/lib/rhyme-engine";
+import { cn } from "@/lib/utils";
+
+const RHYMESMITH_LOAD_KEY = "lyric-loom-rhymesmith-load";
+
+interface LoadedSong {
+  lyrics?: string;
+  songTitle?: string;
+  keywordStyles?: string;
+  styleDescription?: string;
+}
+
+interface AiEnriched {
+  enrichedSuggestions: {
+    perfect?: Array<{
+      word: string;
+      syllableMatch: number;
+      thematicFit: number;
+      emotionalTone: number;
+    }>;
+    slant?: Array<{
+      word: string;
+      syllableMatch: number;
+      thematicFit: number;
+      emotionalTone: number;
+    }>;
+    multisyllabic?: Array<{
+      word: string;
+      syllableMatch: number;
+      thematicFit: number;
+      emotionalTone: number;
+    }>;
+    internal?: Array<{
+      word: string;
+      syllableMatch: number;
+      thematicFit: number;
+      emotionalTone: number;
+    }>;
+    rhymingSynonyms?: Array<{
+      word: string;
+      syllableMatch: number;
+      thematicFit: number;
+      emotionalTone: number;
+    }>;
+    plainSynonyms?: Array<{
+      word: string;
+      syllableMatch: number;
+      thematicFit: number;
+      emotionalTone: number;
+    }>;
+  };
+  sampleLines: Record<string, string>;
+}
+
+interface WordSelection {
+  word: string;
+  lineText: string;
+  selStart: number;
+  selEnd: number;
+  lineStart: number;
+  lineEnd: number;
+}
+
+const toolkit = new RhymeSmithToolkit();
+
+function SuitabilityDots({
+  suitability,
+  aiOverride,
+}: {
+  suitability: RhymeSuggestion["suitability"];
+  aiOverride?: { syllableMatch: number; thematicFit: number; emotionalTone: number };
+}) {
+  const s = aiOverride ?? suitability;
+
+  function Dot({ value, color }: { value: number; color: string }) {
+    return (
+      <span className="flex gap-0.5">
+        {[1, 2, 3].map((i) => (
+          <span
+            key={i}
+            className={cn(
+              "inline-block w-1.5 h-1.5 rounded-full",
+              i <= value ? color : "bg-muted-foreground/20",
+            )}
+          />
+        ))}
+      </span>
+    );
+  }
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="flex items-center gap-1 cursor-default" aria-label="Suitability scores">
+          <Dot value={s.syllableMatch} color="bg-violet-500" />
+          <Dot value={s.thematicFit} color="bg-amber-500" />
+          <Dot value={s.emotionalTone} color="bg-teal-500" />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="top" className="text-xs space-y-0.5 max-w-[180px]">
+        <p>
+          <span className="text-violet-400 font-medium">Syllable match:</span> {s.syllableMatch}/3
+        </p>
+        <p>
+          <span className="text-amber-400 font-medium">Thematic fit:</span> {s.thematicFit}/3
+        </p>
+        <p>
+          <span className="text-teal-400 font-medium">Emotional tone:</span> {s.emotionalTone}/3
+        </p>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function SuggestionCard({
+  suggestion,
+  aiOverride,
+  sampleLine,
+  onReplace,
+  onInsert,
+  onCopy,
+  isHovered,
+  onHover,
+}: {
+  suggestion: RhymeSuggestion;
+  aiOverride?: { word: string; syllableMatch: number; thematicFit: number; emotionalTone: number };
+  sampleLine?: string;
+  onReplace: (word: string) => void;
+  onInsert: (line: string) => void;
+  onCopy: (word: string) => void;
+  isHovered: boolean;
+  onHover: (word: string | null) => void;
+}) {
+  return (
+    <div
+      className={cn(
+        "group rounded-md border transition-all duration-150 px-3 py-2 space-y-1.5",
+        isHovered
+          ? "border-primary/40 bg-primary/5"
+          : "border-border/50 bg-card/40 hover:border-border hover:bg-card/70",
+      )}
+      onMouseEnter={() => onHover(suggestion.word)}
+      onMouseLeave={() => onHover(null)}
+    >
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="font-semibold text-sm text-foreground">{suggestion.word}</span>
+        <span className="text-[10px] text-muted-foreground/60">{suggestion.syllables}syl</span>
+        <SuitabilityDots
+          suitability={suggestion.suitability}
+          aiOverride={
+            aiOverride
+              ? {
+                  syllableMatch: aiOverride.syllableMatch,
+                  thematicFit: aiOverride.thematicFit,
+                  emotionalTone: aiOverride.emotionalTone,
+                }
+              : undefined
+          }
+        />
+        <div className="flex gap-1 ml-auto opacity-0 group-hover:opacity-100 transition-opacity">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-6 w-6"
+                onClick={() => onReplace(suggestion.word)}
+                aria-label={`Replace with ${suggestion.word}`}
+              >
+                <Replace className="w-3 h-3" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="text-xs">
+              Replace word
+            </TooltipContent>
+          </Tooltip>
+          {sampleLine && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-6 w-6"
+                  onClick={() => onInsert(sampleLine)}
+                  aria-label={`Insert sample line with ${suggestion.word}`}
+                >
+                  <Plus className="w-3 h-3" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="text-xs">
+                Insert sample line below
+              </TooltipContent>
+            </Tooltip>
+          )}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-6 w-6"
+                onClick={() => onCopy(suggestion.word)}
+                aria-label={`Copy ${suggestion.word}`}
+              >
+                <Copy className="w-3 h-3" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="text-xs">
+              Copy word
+            </TooltipContent>
+          </Tooltip>
+        </div>
+      </div>
+
+      {isHovered && sampleLine && (
+        <p className="text-[11px] text-muted-foreground/80 italic leading-relaxed border-t border-border/30 pt-1.5">
+          "{sampleLine}"
+        </p>
+      )}
+    </div>
+  );
+}
+
+function CategoryGrid({
+  suggestions,
+  aiOverrideMap,
+  sampleLines,
+  onReplace,
+  onInsert,
+  onCopy,
+  loading,
+  emptyLabel,
+}: {
+  suggestions: RhymeSuggestion[];
+  aiOverrideMap: Record<
+    string,
+    { syllableMatch: number; thematicFit: number; emotionalTone: number }
+  >;
+  sampleLines: Record<string, string>;
+  onReplace: (word: string) => void;
+  onInsert: (line: string) => void;
+  onCopy: (word: string) => void;
+  loading: boolean;
+  emptyLabel: string;
+}) {
+  const [hoveredWord, setHoveredWord] = useState<string | null>(null);
+
+  if (suggestions.length === 0 && loading) {
+    return (
+      <div className="flex items-center gap-1.5 text-xs text-muted-foreground/60 py-2">
+        <Loader2 className="w-3 h-3 animate-spin" />
+        Generating…
+      </div>
+    );
+  }
+
+  if (suggestions.length === 0) {
+    return <p className="text-xs text-muted-foreground/50 italic py-1">{emptyLabel}</p>;
+  }
+
+  return (
+    <div className="grid grid-cols-1 gap-1.5">
+      {suggestions.map((s) => (
+        <SuggestionCard
+          key={s.word}
+          suggestion={s}
+          aiOverride={
+            aiOverrideMap[s.word] ? { word: s.word, ...aiOverrideMap[s.word] } : undefined
+          }
+          sampleLine={sampleLines[s.word]}
+          onReplace={onReplace}
+          onInsert={onInsert}
+          onCopy={onCopy}
+          isHovered={hoveredWord === s.word}
+          onHover={setHoveredWord}
+        />
+      ))}
+    </div>
+  );
+}
+
+export default function RhymeSmithPage() {
+  const { getToken } = useAuth();
+  const { toast } = useToast();
+
+  const [lyrics, setLyrics] = useState("");
+  const [songTitle, setSongTitle] = useState<string | undefined>();
+  const [styleKeywords, setStyleKeywords] = useState<string[]>([]);
+  const [history, setHistory] = useState<string[]>([]);
+  const [selection, setSelection] = useState<WordSelection | null>(null);
+  const [localResult, setLocalResult] = useState<RhymeToolkitResult | null>(null);
+  const [aiResult, setAiResult] = useState<AiEnriched | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(RHYMESMITH_LOAD_KEY);
+      if (raw) {
+        const data = JSON.parse(raw) as LoadedSong;
+        if (data.lyrics) setLyrics(data.lyrics);
+        if (data.songTitle) setSongTitle(data.songTitle);
+        if (data.keywordStyles) {
+          setStyleKeywords(
+            data.keywordStyles
+              .split(/[,;]+/)
+              .map((k) => k.trim())
+              .filter(Boolean),
+          );
+        }
+        sessionStorage.removeItem(RHYMESMITH_LOAD_KEY);
+      }
+    } catch {}
+  }, []);
+
+  const fireAiEnrichment = useCallback(
+    async (word: string, lineText: string, result: RhymeToolkitResult) => {
+      setAiLoading(true);
+      setAiResult(null);
+      try {
+        const token = await getToken();
+        const resp = await fetch("/api/rhymesmith", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            word,
+            lineText,
+            songContext: { title: songTitle, styleKeywords },
+            localSuggestions: {
+              perfect: result.perfect.map((s) => s.word),
+              slant: result.slant.map((s) => s.word),
+              multisyllabic: result.multisyllabic.map((s) => s.word),
+              internal: result.internal.map((s) => s.word),
+            },
+          }),
+        });
+        if (resp.ok) {
+          const data = (await resp.json()) as AiEnriched;
+          setAiResult(data);
+        }
+      } catch {
+      } finally {
+        setAiLoading(false);
+      }
+    },
+    [getToken, songTitle, styleKeywords],
+  );
+
+  const handleDoubleClick = useCallback(
+    (e: React.MouseEvent<HTMLTextAreaElement>) => {
+      const textarea = e.currentTarget;
+      const selStart = textarea.selectionStart;
+      const selEnd = textarea.selectionEnd;
+      if (selStart === selEnd) return;
+
+      const selected = lyrics.slice(selStart, selEnd);
+      const word = selected.replace(/[^a-zA-Z']/g, "");
+      if (!word || word.length < 2) return;
+
+      const lineStart = lyrics.lastIndexOf("\n", selStart - 1) + 1;
+      let lineEnd = lyrics.indexOf("\n", selEnd);
+      if (lineEnd === -1) lineEnd = lyrics.length;
+      const lineText = lyrics.slice(lineStart, lineEnd);
+
+      setSelection({ word, lineText, selStart, selEnd, lineStart, lineEnd });
+      setAiResult(null);
+
+      const result = toolkit.getToolkit(lineText, word, styleKeywords);
+      setLocalResult(result);
+      void fireAiEnrichment(word, lineText, result);
+    },
+    [lyrics, styleKeywords, fireAiEnrichment],
+  );
+
+  const handleReplace = useCallback(
+    (newWord: string) => {
+      if (!selection) return;
+      setHistory((h) => [...h.slice(-49), lyrics]);
+      const { selStart, selEnd } = selection;
+      const newLyrics = lyrics.slice(0, selStart) + newWord + lyrics.slice(selEnd);
+      setLyrics(newLyrics);
+      setSelection((prev) =>
+        prev ? { ...prev, word: newWord, selEnd: selStart + newWord.length } : null,
+      );
+      toast({ description: `Replaced with "${newWord}"` });
+    },
+    [selection, lyrics, toast],
+  );
+
+  const handleInsert = useCallback(
+    (sampleLine: string) => {
+      if (!selection) return;
+      setHistory((h) => [...h.slice(-49), lyrics]);
+      const { lineEnd } = selection;
+      const newLyrics = lyrics.slice(0, lineEnd) + "\n" + sampleLine + lyrics.slice(lineEnd);
+      setLyrics(newLyrics);
+      toast({ description: "Sample line inserted below." });
+    },
+    [selection, lyrics, toast],
+  );
+
+  const handleCopy = useCallback(
+    (word: string) => {
+      void navigator.clipboard.writeText(word);
+      toast({ description: `Copied "${word}" to clipboard.` });
+    },
+    [toast],
+  );
+
+  const handleUndo = useCallback(() => {
+    if (history.length === 0) return;
+    const prev = history[history.length - 1];
+    setHistory((h) => h.slice(0, -1));
+    setLyrics(prev);
+  }, [history]);
+
+  const aiOverrideMaps = useMemo(() => {
+    const maps: Record<
+      string,
+      Record<string, { syllableMatch: number; thematicFit: number; emotionalTone: number }>
+    > = {
+      perfect: {},
+      slant: {},
+      multisyllabic: {},
+      internal: {},
+      rhymingSynonyms: {},
+      plainSynonyms: {},
+    };
+    if (!aiResult) return maps;
+    for (const [cat, items] of Object.entries(aiResult.enrichedSuggestions)) {
+      if (!items) continue;
+      for (const item of items) {
+        if (cat in maps) {
+          maps[cat][item.word] = {
+            syllableMatch: item.syllableMatch,
+            thematicFit: item.thematicFit,
+            emotionalTone: item.emotionalTone,
+          };
+        }
+      }
+    }
+    return maps;
+  }, [aiResult]);
+
+  const rhymingSynonyms = useMemo<RhymeSuggestion[]>(() => {
+    if (!aiResult?.enrichedSuggestions.rhymingSynonyms) return [];
+    return aiResult.enrichedSuggestions.rhymingSynonyms.map((item) => ({
+      word: item.word,
+      syllables: item.word.replace(/[^aeiouy]/gi, "").length || 1,
+      suitability: {
+        syllableMatch: item.syllableMatch,
+        thematicFit: item.thematicFit,
+        emotionalTone: item.emotionalTone,
+        total: item.syllableMatch + item.thematicFit + item.emotionalTone,
+      },
+    }));
+  }, [aiResult]);
+
+  const plainSynonyms = useMemo<RhymeSuggestion[]>(() => {
+    if (!aiResult?.enrichedSuggestions.plainSynonyms) return [];
+    return aiResult.enrichedSuggestions.plainSynonyms.map((item) => ({
+      word: item.word,
+      syllables: item.word.replace(/[^aeiouy]/gi, "").length || 1,
+      suitability: {
+        syllableMatch: item.syllableMatch,
+        thematicFit: item.thematicFit,
+        emotionalTone: item.emotionalTone,
+        total: item.syllableMatch + item.thematicFit + item.emotionalTone,
+      },
+    }));
+  }, [aiResult]);
+
+  const sampleLines = aiResult?.sampleLines ?? {};
+
+  return (
+    <div className="flex flex-col h-full bg-background">
+      {/* Header */}
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-border/60 shrink-0">
+        <Link
+          href="/lyric-lens"
+          className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <ChevronLeft className="w-3.5 h-3.5" />
+          Lyric Lens
+        </Link>
+        <span className="text-border">/</span>
+        <div className="flex items-center gap-2">
+          <FlaskConical className="w-4 h-4 text-primary" />
+          <h1 className="text-sm font-semibold text-foreground">RhymeSmith Toolkit</h1>
+        </div>
+        {songTitle && (
+          <>
+            <span className="text-border">/</span>
+            <span className="text-xs text-muted-foreground truncate max-w-[180px]">
+              {songTitle}
+            </span>
+          </>
+        )}
+        {styleKeywords.length > 0 && (
+          <div className="flex gap-1 ml-2">
+            {styleKeywords.slice(0, 4).map((kw) => (
+              <span
+                key={kw}
+                className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary/80"
+              >
+                {kw}
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={handleUndo}
+                disabled={history.length === 0}
+                aria-label="Undo last change"
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="text-xs">
+              Undo
+            </TooltipContent>
+          </Tooltip>
+        </div>
+      </div>
+
+      {/* Body */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* Left: Lyrics editor */}
+        <div className="flex flex-col w-[45%] min-w-[280px] border-r border-border/60 p-4 gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              Lyrics
+            </span>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Info className="w-3.5 h-3.5 text-muted-foreground/40 cursor-default" />
+              </TooltipTrigger>
+              <TooltipContent side="right" className="text-xs max-w-[220px]">
+                Double-click any word to open the rhyme toolkit for that word.
+              </TooltipContent>
+            </Tooltip>
+          </div>
+
+          {selection && (
+            <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-xs">
+              <span className="text-muted-foreground">Analysing:</span>
+              <span className="font-bold text-amber-400">"{selection.word}"</span>
+              {aiLoading && (
+                <span className="flex items-center gap-1 ml-auto text-muted-foreground/60">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  AI enriching…
+                </span>
+              )}
+              {!aiLoading && aiResult && (
+                <span className="flex items-center gap-1 ml-auto text-teal-400/80">
+                  <Sparkles className="w-3 h-3" />
+                  AI enriched
+                </span>
+              )}
+            </div>
+          )}
+
+          <Textarea
+            ref={textareaRef}
+            value={lyrics}
+            onChange={(e) => setLyrics(e.target.value)}
+            onDoubleClick={handleDoubleClick}
+            placeholder={`Paste your lyrics here…\n\nDouble-click any word to open the rhyme toolkit for that word.`}
+            className="flex-1 resize-none font-mono text-sm leading-relaxed min-h-0 bg-card/30 border-border/50 focus:border-primary/40 selection:bg-amber-500/30"
+            spellCheck={false}
+          />
+
+          {lyrics.length === 0 && (
+            <p className="text-[11px] text-muted-foreground/40 text-center">
+              Or open a song from your{" "}
+              <Link
+                href="/workspace"
+                className="underline hover:text-muted-foreground transition-colors"
+              >
+                Song Library
+              </Link>
+            </p>
+          )}
+        </div>
+
+        {/* Right: Suggestion panel */}
+        <div className="flex-1 flex flex-col overflow-hidden">
+          {!selection ? (
+            <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center px-8">
+              <FlaskConical className="w-10 h-10 text-muted-foreground/20" />
+              <p className="text-sm text-muted-foreground/50 max-w-[280px] leading-relaxed">
+                Double-click any word in your lyrics to see perfect rhymes, slant rhymes, synonyms,
+                and AI-generated sample lines.
+              </p>
+              <div className="flex items-center gap-3 text-[11px] text-muted-foreground/40 mt-2">
+                <span className="flex items-center gap-1">
+                  <span className="inline-flex gap-0.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/20" />
+                  </span>
+                  Syllable match
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="inline-flex gap-0.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/20" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/20" />
+                  </span>
+                  Thematic fit
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="inline-flex gap-0.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
+                  </span>
+                  Emotional tone
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col h-full overflow-hidden">
+              <div className="px-4 pt-4 pb-2 shrink-0">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[10px] uppercase tracking-widest text-muted-foreground/60 font-semibold">
+                      Rhyme suggestions for
+                    </p>
+                    <p className="text-xl font-bold text-foreground tracking-tight mt-0.5">
+                      "{selection.word}"
+                    </p>
+                    <p className="text-[11px] text-muted-foreground/60 mt-0.5 truncate max-w-[340px]">
+                      in: <em>{selection.lineText}</em>
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <Tabs
+                defaultValue="perfect"
+                className="flex flex-col flex-1 overflow-hidden px-4 pb-4"
+              >
+                <TabsList className="shrink-0 w-full justify-start overflow-x-auto gap-0 h-8 bg-muted/40 mb-3">
+                  <TabsTrigger value="perfect" className="text-[11px] px-2.5 h-7">
+                    Perfect
+                    {localResult && (
+                      <span className="ml-1 text-[9px] text-muted-foreground/60">
+                        ({localResult.perfect.length})
+                      </span>
+                    )}
+                  </TabsTrigger>
+                  <TabsTrigger value="slant" className="text-[11px] px-2.5 h-7">
+                    Slant
+                    {localResult && (
+                      <span className="ml-1 text-[9px] text-muted-foreground/60">
+                        ({localResult.slant.length})
+                      </span>
+                    )}
+                  </TabsTrigger>
+                  <TabsTrigger value="multi" className="text-[11px] px-2.5 h-7">
+                    Multisyl.
+                    {localResult && (
+                      <span className="ml-1 text-[9px] text-muted-foreground/60">
+                        ({localResult.multisyllabic.length})
+                      </span>
+                    )}
+                  </TabsTrigger>
+                  <TabsTrigger value="internal" className="text-[11px] px-2.5 h-7">
+                    Internal
+                    {localResult && (
+                      <span className="ml-1 text-[9px] text-muted-foreground/60">
+                        ({localResult.internal.length})
+                      </span>
+                    )}
+                  </TabsTrigger>
+                  <TabsTrigger value="rsynonyms" className="text-[11px] px-2.5 h-7">
+                    Rhyme+Syn.
+                    {rhymingSynonyms.length > 0 && (
+                      <span className="ml-1 text-[9px] text-muted-foreground/60">
+                        ({rhymingSynonyms.length})
+                      </span>
+                    )}
+                    {aiLoading && <Loader2 className="w-2.5 h-2.5 ml-1 animate-spin" />}
+                  </TabsTrigger>
+                  <TabsTrigger value="synonyms" className="text-[11px] px-2.5 h-7">
+                    Synonyms
+                    {plainSynonyms.length > 0 && (
+                      <span className="ml-1 text-[9px] text-muted-foreground/60">
+                        ({plainSynonyms.length})
+                      </span>
+                    )}
+                    {aiLoading && <Loader2 className="w-2.5 h-2.5 ml-1 animate-spin" />}
+                  </TabsTrigger>
+                </TabsList>
+
+                <div className="flex-1 overflow-y-auto">
+                  <TabsContent value="perfect" className="mt-0 h-full">
+                    <CategoryGrid
+                      suggestions={localResult?.perfect ?? []}
+                      aiOverrideMap={aiOverrideMaps.perfect}
+                      sampleLines={sampleLines}
+                      onReplace={handleReplace}
+                      onInsert={handleInsert}
+                      onCopy={handleCopy}
+                      loading={false}
+                      emptyLabel="No perfect rhymes found for this word."
+                    />
+                  </TabsContent>
+                  <TabsContent value="slant" className="mt-0 h-full">
+                    <CategoryGrid
+                      suggestions={localResult?.slant ?? []}
+                      aiOverrideMap={aiOverrideMaps.slant}
+                      sampleLines={sampleLines}
+                      onReplace={handleReplace}
+                      onInsert={handleInsert}
+                      onCopy={handleCopy}
+                      loading={false}
+                      emptyLabel="No slant rhymes found for this word."
+                    />
+                  </TabsContent>
+                  <TabsContent value="multi" className="mt-0 h-full">
+                    <CategoryGrid
+                      suggestions={localResult?.multisyllabic ?? []}
+                      aiOverrideMap={aiOverrideMaps.multisyllabic}
+                      sampleLines={sampleLines}
+                      onReplace={handleReplace}
+                      onInsert={handleInsert}
+                      onCopy={handleCopy}
+                      loading={false}
+                      emptyLabel="No multisyllabic rhymes detected for this word."
+                    />
+                  </TabsContent>
+                  <TabsContent value="internal" className="mt-0 h-full">
+                    <CategoryGrid
+                      suggestions={localResult?.internal ?? []}
+                      aiOverrideMap={aiOverrideMaps.internal}
+                      sampleLines={sampleLines}
+                      onReplace={handleReplace}
+                      onInsert={handleInsert}
+                      onCopy={handleCopy}
+                      loading={false}
+                      emptyLabel="No internal rhyme candidates found in this line."
+                    />
+                  </TabsContent>
+                  <TabsContent value="rsynonyms" className="mt-0 h-full">
+                    <CategoryGrid
+                      suggestions={rhymingSynonyms}
+                      aiOverrideMap={aiOverrideMaps.rhymingSynonyms}
+                      sampleLines={sampleLines}
+                      onReplace={handleReplace}
+                      onInsert={handleInsert}
+                      onCopy={handleCopy}
+                      loading={aiLoading}
+                      emptyLabel="AI is computing rhyming synonyms…"
+                    />
+                  </TabsContent>
+                  <TabsContent value="synonyms" className="mt-0 h-full">
+                    <CategoryGrid
+                      suggestions={plainSynonyms}
+                      aiOverrideMap={aiOverrideMaps.plainSynonyms}
+                      sampleLines={sampleLines}
+                      onReplace={handleReplace}
+                      onInsert={handleInsert}
+                      onCopy={handleCopy}
+                      loading={aiLoading}
+                      emptyLabel="AI is generating synonym suggestions…"
+                    />
+                  </TabsContent>
+                </div>
+              </Tabs>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -16,6 +16,7 @@ import {
   FolderInput,
   Download,
   Microscope,
+  FlaskConical,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -56,6 +57,7 @@ import { ContextMenu, type ContextMenuEntry, type ContextMenuPosition } from "./
 
 const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
 const LENS_LOAD_KEY = "lyric-loom-lens-load";
+const RHYMESMITH_LOAD_KEY = "lyric-loom-rhymesmith-load";
 const AUTO_SAVE_KEY = "lyric-loom-autosave";
 
 function hasUnsavedStudioContent(): boolean {
@@ -340,6 +342,22 @@ export function SongCardFull({
     navigate("/lyric-lens");
   };
 
+  const handleOpenInRhymeSmith = () => {
+    try {
+      sessionStorage.setItem(
+        RHYMESMITH_LOAD_KEY,
+        JSON.stringify({
+          id: song.id,
+          songTitle: song.songTitle,
+          keywordStyles: song.keywordStyles,
+          styleDescription: song.styleDescription,
+          lyrics: song.lyrics,
+        }),
+      );
+    } catch {}
+    navigate("/lyric-lens/rhymesmith");
+  };
+
   const formattedDate = new Date(song.createdAt).toLocaleDateString(undefined, {
     year: "numeric",
     month: "short",
@@ -353,6 +371,7 @@ export function SongCardFull({
   const contextMenuItems: ContextMenuEntry[] = [
     { label: "Open in Studio", onClick: handleOpenInStudio },
     { label: "Analyze in Lyric Lens", onClick: handleOpenInLyricLens },
+    { label: "Open in RhymeSmith →", onClick: handleOpenInRhymeSmith },
     {
       label: "Edit",
       onClick: () => {
@@ -482,6 +501,10 @@ export function SongCardFull({
                 <DropdownMenuItem onClick={handleOpenInLyricLens}>
                   <Microscope className="h-3.5 w-3.5 mr-2" />
                   Analyze in Lyric Lens
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleOpenInRhymeSmith}>
+                  <FlaskConical className="h-3.5 w-3.5 mr-2" />
+                  Open in RhymeSmith
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={handleDuplicate}>

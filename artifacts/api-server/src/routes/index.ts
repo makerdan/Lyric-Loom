@@ -10,6 +10,7 @@ import songsRouter from "./songs";
 import foldersRouter from "./folders";
 import trashRouter from "./trash";
 import deconstructorRouter from "./deconstructor";
+import rhymesmithRouter from "./rhymesmith";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(songsRouter);
 router.use(foldersRouter);
 router.use(trashRouter);
 router.use(deconstructorRouter);
+router.use(rhymesmithRouter);
 
 export default router;

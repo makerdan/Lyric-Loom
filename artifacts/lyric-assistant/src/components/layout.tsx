@@ -15,6 +15,7 @@ import {
   ImageIcon,
   Sun,
   Moon,
+  FlaskConical,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUser, useClerk } from "@clerk/react";
@@ -241,7 +242,8 @@ export function Layout({
   const navItems = [
     { href: "/studio", label: "Studio Session", icon: MessageSquare, exact: true },
     { href: "/workspace", label: "Song Library", icon: FolderOpen },
-    { href: "/lyric-lens", label: "Lyric Lens", icon: Microscope },
+    { href: "/lyric-lens", label: "Lyric Lens", icon: Microscope, exact: true },
+    { href: "/lyric-lens/rhymesmith", label: "RhymeSmith Toolkit", icon: FlaskConical },
     { href: "/cover-art", label: "Cover Art", icon: ImageIcon },
     { href: "/knowledge", label: "Knowledge Base", icon: Library },
     { href: "/terms", label: "Music Terms Database", icon: BookOpen },
