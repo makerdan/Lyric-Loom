@@ -1,0 +1,75 @@
+The following is a new feature to be found on the Lyric Lens workspace page; the following code should help jumpstart its creation. Brainstorm first though to help flesh out how best to optimize the feature to help users.
+Description:
+A **Cohesion Meter** (0--100) scores connection density, rhyme participation, motif presence, and cross-section reach. **Orphan node detection** flags lines with zero connections -- your highest-priority rewrite targets. Smart **cohesion suggestions** recommend rhyme callbacks, motif echoes, cross-section bridges, and language sharpening to unify your song.
+
+
+
+Code:
+// cohesion-engine.js
+export function calculateSongCohesion(song) {
+  let total = 0;
+  let count = 0;
+  const perLine = [];
+
+  song.sections.forEach(sec => {
+    sec.lines.forEach(line => {
+      const c = calculateLineCohesion(song, sec, line);
+      total += c.score;
+      count++;
+      perLine.push({ lineId: line.id, sectionId: sec.id, ...c });
+    });
+  });
+
+  const score = count ? Math.round(total / count) : 0;
+  return {
+    score,
+    perLine,
+    suggestions: buildSongSuggestions(song, score, perLine)
+  };
+}
+
+export function calculateLineCohesion(song, section, line) {
+  const connections = getConnections(song, section, line);
+  const hasRhyme = connections.some(c => c.type === "rhyme");
+  const hasEcho = connections.some(c => c.type === "echo" || c.type === "motif");
+  const cross = connections.filter(c => c.crossSection).length;
+
+  const score = Math.min(100,
+    Math.min(30, connections.length * 6) +
+    (hasRhyme ? 25 : 0) +
+    (hasEcho ? 25 : 8) +
+    Math.min(20, cross * 7)
+  );
+
+  return { score, hasRhyme, hasEcho, crossSectionCount: cross, connections };
+}
+
+function buildSongSuggestions(song, score, perLine) {
+  const out = [];
+  if (score < 55) out.push("Strengthen motif callbacks across verse/chorus.");
+  if (perLine.some(l => l.score < 30)) out.push("Rewrite low-cohesion orphan lines first.");
+  if (!song.sections.some(s => s.type === "bridge")) out.push("Consider adding a bridge for contrast.");
+  if (!out.length) out.push("Cohesion is strong; focus on line-level polish.");
+  return out;
+}
+
+function getConnections(song, section, line) {
+  const out = [];
+  const endSound = last3(getLastWord(line.text));
+  const words = sig(line.text);
+
+  song.sections.forEach(sec => {
+    sec.lines.forEach(ln => {
+      if (ln.id === line.id) return;
+      const crossSection = sec.id !== section.id;
+      if (endSound && last3(getLastWord(ln.text)) === endSound) out.push({ type: "rhyme", crossSection });
+      if (sig(ln.text).some(w => words.includes(w))) out.push({ type: "echo", crossSection });
+    });
+  });
+
+  return out;
+}
+
+function sig(t) { return t.toLowerCase().replace(/[^a-z\s]/g, "").split(/\s+/).filter(w => w.length > 3); }
+function getLastWord(line) { return (line.match(/[a-zA-Z']+/g) || []).slice(-1)[0] || ""; }
+function last3(w) { return w.toLowerCase().slice(-3); }
