@@ -49,8 +49,6 @@ function ScoreGauge({ score }: { score: number }) {
 }
 
 function DimBar({ label, score, maxPoints }: { label: string; score: number; maxPoints: number }) {
-  const barColor = score >= 70 ? "bg-violet-500" : score >= 40 ? "bg-amber-500" : "bg-slate-500";
-
   return (
     <div className="space-y-0.5">
       <div className="flex items-center justify-between gap-2">
@@ -60,7 +58,7 @@ function DimBar({ label, score, maxPoints }: { label: string; score: number; max
           <span className="text-muted-foreground/50">/{maxPoints}pt</span>
         </span>
       </div>
-      <Progress value={score} className="h-1" style={{}} />
+      <Progress value={Math.round((score / maxPoints) * 100)} className="h-1" />
     </div>
   );
 }
