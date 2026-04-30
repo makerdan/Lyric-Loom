@@ -35,8 +35,10 @@ import {
   loadCachedAnalysis,
   saveCachedAnalysis,
 } from "@/lib/deconstructor-cache";
+import { buildConnectionMap } from "@/lib/connection-map";
 import { SongMapGraph } from "@/components/song-map-graph";
 import { CohesionMeter } from "@/components/cohesion-meter";
+import { ConnectionMapView } from "@/components/connection-map-view";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                                */
@@ -64,6 +66,7 @@ interface SelectedLine {
 const CONNECTION_TYPE_COLORS: Record<string, string> = {
   rhyme: "text-violet-400",
   echo: "text-blue-400",
+  motif: "text-rose-400",
   theme: "text-amber-400",
   structure: "text-emerald-400",
 };
@@ -71,6 +74,7 @@ const CONNECTION_TYPE_COLORS: Record<string, string> = {
 const CONNECTION_TYPE_LABELS: Record<string, string> = {
   rhyme: "Rhyme",
   echo: "Echo",
+  motif: "Motif",
   theme: "Theme",
   structure: "Structure",
 };
@@ -347,6 +351,7 @@ export function LyricLensPage() {
   const [showSongMap, setShowSongMap] = useState(false);
   const [savedFromCache, setSavedFromCache] = useState(false);
   const [liveAnalyzedLineIds, setLiveAnalyzedLineIds] = useState<Set<string>>(new Set());
+  const [deconstructorTab, setDeconstructorTab] = useState<"analysis" | "map">("analysis");
 
   const lineRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const analysisAbortRef = useRef<AbortController | null>(null);
@@ -418,6 +423,7 @@ export function LyricLensPage() {
 
       setSelectedLine({ line, section });
       setMobileOpen(true);
+      setDeconstructorTab("analysis");
 
       const result = analyzeLineFiveD(line, section, parsed);
       setHeuristicResult(result);
@@ -763,7 +769,7 @@ export function LyricLensPage() {
         {/* ---- Right: Deconstructor panel (desktop) ---- */}
         {selectedLine && heuristicResult && (
           <div className="hidden md:flex flex-col w-[380px] shrink-0 border-l border-border/50 min-h-0">
-            <div className="flex items-center justify-between px-4 py-2.5 border-b border-border/40 shrink-0">
+            <div className="flex items-center justify-between px-4 py-2 border-b border-border/40 shrink-0">
               <div className="flex items-center gap-1.5 text-sm font-semibold">
                 <Sparkles className="w-4 h-4 text-primary" />
                 Deconstructor
@@ -787,14 +793,44 @@ export function LyricLensPage() {
                 <X className="w-4 h-4" />
               </Button>
             </div>
+            {/* Tab row */}
+            <div className="flex shrink-0 border-b border-border/40 px-4">
+              <button
+                className={`text-xs font-medium py-2 mr-4 border-b-2 transition-colors ${deconstructorTab === "analysis" ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                onClick={() => setDeconstructorTab("analysis")}
+                aria-selected={deconstructorTab === "analysis"}
+                role="tab"
+              >
+                Analysis
+              </button>
+              <button
+                className={`text-xs font-medium py-2 border-b-2 transition-colors ${deconstructorTab === "map" ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                onClick={() => setDeconstructorTab("map")}
+                aria-selected={deconstructorTab === "map"}
+                role="tab"
+              >
+                Map
+              </button>
+            </div>
             <div className="flex-1 overflow-y-auto px-4 py-3">
-              <DeconstructorContent
-                result={heuristicResult}
-                ai={aiEnrichment}
-                highlightedLineId={highlightedLineId}
-                onHoverConnection={setHighlightedLineId}
-                onLeaveConnection={() => setHighlightedLineId(null)}
-              />
+              {deconstructorTab === "analysis" ? (
+                <DeconstructorContent
+                  result={heuristicResult}
+                  ai={aiEnrichment}
+                  highlightedLineId={highlightedLineId}
+                  onHoverConnection={setHighlightedLineId}
+                  onLeaveConnection={() => setHighlightedLineId(null)}
+                />
+              ) : (
+                <ConnectionMapView
+                  groups={buildConnectionMap(heuristicResult)}
+                  rootLabel={heuristicResult.quote}
+                  onHighlightLine={(id) => setHighlightedLineId(id)}
+                  onSelectLine={(lineId) => {
+                    setHighlightedLineId(lineId);
+                  }}
+                />
+              )}
             </div>
           </div>
         )}
@@ -809,8 +845,8 @@ export function LyricLensPage() {
         }}
       >
         <DrawerContent className="md:hidden max-h-[85dvh] flex flex-col">
-          <DrawerHeader className="shrink-0 border-b border-border/40 pb-2">
-            <DrawerTitle className="flex items-center gap-1.5 text-sm font-semibold">
+          <DrawerHeader className="shrink-0 border-b border-border/40 pb-0">
+            <DrawerTitle className="flex items-center gap-1.5 text-sm font-semibold pb-2">
               <Sparkles className="w-4 h-4 text-primary" />
               Deconstructor
               {aiEnrichment.loading && (
@@ -823,17 +859,47 @@ export function LyricLensPage() {
                 </span>
               )}
             </DrawerTitle>
+            {/* Mobile tab row */}
+            <div className="flex px-0 -mb-px">
+              <button
+                className={`text-xs font-medium py-1.5 mr-4 border-b-2 transition-colors ${deconstructorTab === "analysis" ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                onClick={() => setDeconstructorTab("analysis")}
+                role="tab"
+                aria-selected={deconstructorTab === "analysis"}
+              >
+                Analysis
+              </button>
+              <button
+                className={`text-xs font-medium py-1.5 border-b-2 transition-colors ${deconstructorTab === "map" ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                onClick={() => setDeconstructorTab("map")}
+                role="tab"
+                aria-selected={deconstructorTab === "map"}
+              >
+                Map
+              </button>
+            </div>
           </DrawerHeader>
           <div className="flex-1 overflow-y-auto px-4 py-3 min-h-0">
-            {selectedLine && heuristicResult && (
-              <DeconstructorContent
-                result={heuristicResult}
-                ai={aiEnrichment}
-                highlightedLineId={highlightedLineId}
-                onHoverConnection={setHighlightedLineId}
-                onLeaveConnection={() => setHighlightedLineId(null)}
-              />
-            )}
+            {selectedLine &&
+              heuristicResult &&
+              (deconstructorTab === "analysis" ? (
+                <DeconstructorContent
+                  result={heuristicResult}
+                  ai={aiEnrichment}
+                  highlightedLineId={highlightedLineId}
+                  onHoverConnection={setHighlightedLineId}
+                  onLeaveConnection={() => setHighlightedLineId(null)}
+                />
+              ) : (
+                <ConnectionMapView
+                  groups={buildConnectionMap(heuristicResult)}
+                  rootLabel={heuristicResult.quote}
+                  onHighlightLine={(id) => setHighlightedLineId(id)}
+                  onSelectLine={(lineId) => {
+                    setHighlightedLineId(lineId);
+                  }}
+                />
+              ))}
           </div>
         </DrawerContent>
       </Drawer>

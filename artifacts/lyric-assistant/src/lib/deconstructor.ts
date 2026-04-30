@@ -1,7 +1,7 @@
 import type { LyricLine, LyricSection, ParsedLyrics } from "./lyric-parser";
 
 export interface ConnectionLink {
-  type: "rhyme" | "echo" | "theme" | "structure";
+  type: "rhyme" | "echo" | "motif" | "theme" | "structure";
   lineId: string;
   sectionId: string;
   sectionLabel: string;
@@ -56,6 +56,19 @@ const THEME_FIELDS: Record<string, RegExp> = {
   sound: /whisper|scream|echo|silence|song|voice|call|music|rhythm|beat/i,
   time: /yesterday|tomorrow|moment|always|never|forever|night|day|morning|evening/i,
   motion: /run|walk|fly|fall|rise|drift|chase|carry|move|rush|leap|crawl/i,
+};
+
+const MOTIF_FIELDS: Record<string, RegExp> = {
+  "water/rain": /rain|river|ocean|flood|drown|wave|stream|pour|tears|wash|current|tide|wet|drops?/i,
+  "fire/heat": /fire|flame|burn|ash|ember|heat|smoke|blaze|spark|inferno|torch|ignite/i,
+  "light/dark": /light|dark|shadow|glow|shine|bright|dim|fade|candle|lantern|blind|eclipse/i,
+  "digital/tech":
+    /digital|pixel|screen|code|data|binary|signal|algorithm|network|glitch|static|neon/i,
+  "nature/earth": /earth|soil|tree|root|seed|bloom|forest|mountain|stone|ground|grow|leaf|field/i,
+  "time/memory":
+    /memory|remember|forget|past|future|moment|yesterday|tomorrow|always|never|forever|once/i,
+  "journey/motion":
+    /road|path|walk|run|fly|drift|lost|found|wander|journey|travel|arrive|leave|go|come/i,
 };
 
 function countSyllables(word: string): number {
@@ -268,6 +281,18 @@ export function buildConnections(
         }
       }
 
+      for (const [motif, rx] of Object.entries(MOTIF_FIELDS)) {
+        if (rx.test(line.text) && rx.test(ln.text)) {
+          out.push({
+            type: "motif",
+            lineId: ln.id,
+            sectionId: sec.id,
+            sectionLabel: sec.label,
+            detail: `Motif cluster: ${motif}`,
+          });
+        }
+      }
+
       if (sec.id !== section.id && sec.type === section.type) {
         const li = sec.lines.indexOf(ln);
         if (li === line.lineIndex) {
@@ -288,7 +313,9 @@ export function buildConnections(
 
 function calculateCohesion(connections: ConnectionLink[], section: LyricSection): CohesionResult {
   const hasRhyme = connections.some((c) => c.type === "rhyme");
-  const hasMotifEcho = connections.some((c) => c.type === "echo" || c.type === "theme");
+  const hasMotifEcho = connections.some(
+    (c) => c.type === "echo" || c.type === "theme" || c.type === "motif",
+  );
   const cross = connections.filter((c) => c.sectionId !== section.id).length;
 
   const score = Math.min(
@@ -389,6 +416,18 @@ export function buildConnectionsAll(
               detail: `Shared theme: ${theme}`,
             });
           }
+        }
+      }
+
+      for (const [motif, rx] of Object.entries(MOTIF_FIELDS)) {
+        if (rx.test(line.text) && rx.test(ln.text)) {
+          out.push({
+            type: "motif",
+            lineId: ln.id,
+            sectionId: sec.id,
+            sectionLabel: sec.label,
+            detail: `Motif cluster: ${motif}`,
+          });
         }
       }
 
