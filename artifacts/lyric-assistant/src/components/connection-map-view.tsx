@@ -316,6 +316,24 @@ function MobileList({
 export function ConnectionMapView(props: ConnectionMapViewProps) {
   const totalConnections = props.groups.reduce((n, g) => n + g.nodes.length, 0);
 
+  const [activeTypes, setActiveTypes] = useState<Set<string>>(
+    () => new Set(props.groups.map((g) => g.type)),
+  );
+
+  const filteredGroups = props.groups.filter((g) => activeTypes.has(g.type));
+
+  const toggleType = (type: string) => {
+    setActiveTypes((prev) => {
+      const next = new Set(prev);
+      if (next.has(type)) {
+        next.delete(type);
+      } else {
+        next.add(type);
+      }
+      return next;
+    });
+  };
+
   if (totalConnections === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center space-y-2">
@@ -330,19 +348,45 @@ export function ConnectionMapView(props: ConnectionMapViewProps) {
 
   return (
     <>
-      {/* Desktop: SVG tree */}
-      <div className="hidden md:block">
-        <SvgTree {...props} />
+      {/* Type filter toggles */}
+      <div className="flex flex-wrap gap-1.5 mb-3">
+        {props.groups.map((group) => {
+          const active = activeTypes.has(group.type);
+          return (
+            <button
+              key={group.type}
+              onClick={() => toggleType(group.type)}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold border transition-opacity ${group.accentClass} ${active ? "opacity-100" : "opacity-30"}`}
+              aria-pressed={active}
+              title={active ? `Hide ${group.label} connections` : `Show ${group.label} connections`}
+            >
+              {group.label}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Mobile: grouped list */}
-      <div className="md:hidden">
-        <MobileList
-          groups={props.groups}
-          onHighlightLine={props.onHighlightLine}
-          onSelectLine={props.onSelectLine}
-        />
-      </div>
+      {filteredGroups.length === 0 || filteredGroups.every((g) => g.nodes.length === 0) ? (
+        <p className="text-xs text-muted-foreground/50 py-4 text-center">
+          No connections visible — toggle a type above to show results.
+        </p>
+      ) : (
+        <>
+          {/* Desktop: SVG tree */}
+          <div className="hidden md:block">
+            <SvgTree {...props} groups={filteredGroups} />
+          </div>
+
+          {/* Mobile: grouped list */}
+          <div className="md:hidden">
+            <MobileList
+              groups={filteredGroups}
+              onHighlightLine={props.onHighlightLine}
+              onSelectLine={props.onSelectLine}
+            />
+          </div>
+        </>
+      )}
 
       {/* Strength legend */}
       <div className="flex items-center gap-3 mt-3 pt-2.5 border-t border-white/8">
