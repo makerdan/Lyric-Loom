@@ -6,6 +6,8 @@ export interface ConnectionMapNode {
   lineId: string;
   sectionLabel: string;
   detail: string;
+  /** Connection strength 1 (weakest) – 5 (strongest) */
+  strength: number;
 }
 
 export interface ConnectionMapGroup {
@@ -64,6 +66,7 @@ export function buildConnectionMap(result: FiveDResult): ConnectionMapGroup[] {
       lineId: conn.lineId,
       sectionLabel: conn.sectionLabel,
       detail: conn.detail,
+      strength: conn.strength,
     });
   }
 

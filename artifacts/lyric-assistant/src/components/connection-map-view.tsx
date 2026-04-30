@@ -164,65 +164,88 @@ function SvgTree({ groups, rootLabel, onHighlightLine, onSelectLine }: Connectio
           );
         })}
 
-        {/* Lines: type nodes → leaf nodes */}
+        {/* Lines: type nodes → leaf nodes — stroke-width proportional to strength */}
         {leafColumns.map((col, gi) =>
-          col.map(({ pos, group }, li) => (
-            <line
-              key={`type-leaf-${gi}-${li}`}
-              x1={typePositions[gi].x}
-              y1={typePositions[gi].y + TYPE_H / 2}
-              x2={pos.x}
-              y2={pos.y - LEAF_H / 2}
-              stroke={`${group.color}44`}
-              strokeWidth={1.5}
-            />
-          )),
+          col.map(({ pos, node, group }, li) => {
+            const sw = 1 + (node.strength - 1) * 0.55;
+            const opacity = Math.round((0.25 + (node.strength - 1) * 0.15) * 100) / 100;
+            return (
+              <line
+                key={`type-leaf-${gi}-${li}`}
+                x1={typePositions[gi].x}
+                y1={typePositions[gi].y + TYPE_H / 2}
+                x2={pos.x}
+                y2={pos.y - LEAF_H / 2}
+                stroke={group.color}
+                strokeOpacity={opacity}
+                strokeWidth={sw}
+              />
+            );
+          }),
         )}
 
-        {/* Leaf nodes */}
+        {/* Leaf nodes — border/fill opacity reflects strength */}
         {leafColumns.map((col, gi) =>
-          col.map(({ pos, node, group }, li) => (
-            <g
-              key={`leaf-${gi}-${li}`}
-              tabIndex={0}
-              role="button"
-              aria-label={`${group.label}: ${node.detail} — ${node.sectionLabel}`}
-              style={{ cursor: "pointer" }}
-              onMouseEnter={() => onHighlightLine(node.lineId)}
-              onMouseLeave={() => onHighlightLine(null)}
-              onFocus={() => onHighlightLine(node.lineId)}
-              onBlur={() => onHighlightLine(null)}
-              onClick={() => onSelectLine(node.lineId)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  onSelectLine(node.lineId);
-                }
-              }}
-            >
-              <rect
-                x={pos.x - LEAF_W / 2}
-                y={pos.y - LEAF_H / 2}
-                width={LEAF_W}
-                height={LEAF_H}
-                rx={5}
-                fill={`${group.color}18`}
-                stroke={`${group.color}40`}
-                strokeWidth={1}
-              />
-              <title>{`${node.sectionLabel}: ${node.detail}`}</title>
-              <text
-                x={pos.x}
-                y={pos.y + 1}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                fontSize={10}
-                fill="rgba(255,255,255,0.75)"
+          col.map(({ pos, node, group }, li) => {
+            const fillOpacity = Math.round((0.08 + (node.strength - 1) * 0.06) * 100) / 100;
+            const strokeOpacity = Math.round((0.25 + (node.strength - 1) * 0.15) * 100) / 100;
+            const strokeWidth = 1 + (node.strength - 1) * 0.35;
+            return (
+              <g
+                key={`leaf-${gi}-${li}`}
+                tabIndex={0}
+                role="button"
+                aria-label={`${group.label}: ${node.detail} — ${node.sectionLabel} (strength ${node.strength}/5)`}
+                style={{ cursor: "pointer" }}
+                onMouseEnter={() => onHighlightLine(node.lineId)}
+                onMouseLeave={() => onHighlightLine(null)}
+                onFocus={() => onHighlightLine(node.lineId)}
+                onBlur={() => onHighlightLine(null)}
+                onClick={() => onSelectLine(node.lineId)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onSelectLine(node.lineId);
+                  }
+                }}
               >
-                {truncate(node.detail, 18)}
-              </text>
-            </g>
-          )),
+                <rect
+                  x={pos.x - LEAF_W / 2}
+                  y={pos.y - LEAF_H / 2}
+                  width={LEAF_W}
+                  height={LEAF_H}
+                  rx={5}
+                  fill={group.color}
+                  fillOpacity={fillOpacity}
+                  stroke={group.color}
+                  strokeOpacity={strokeOpacity}
+                  strokeWidth={strokeWidth}
+                />
+                <title>{`${node.sectionLabel}: ${node.detail} — strength ${node.strength}/5`}</title>
+                <text
+                  x={pos.x - LEAF_W / 2 + 6}
+                  y={pos.y + 1}
+                  dominantBaseline="middle"
+                  fontSize={10}
+                  fill="rgba(255,255,255,0.75)"
+                >
+                  {truncate(node.detail, 15)}
+                </text>
+                {/* Strength dots in the top-right corner of the leaf */}
+                <text
+                  x={pos.x + LEAF_W / 2 - 4}
+                  y={pos.y + 1}
+                  textAnchor="end"
+                  dominantBaseline="middle"
+                  fontSize={8}
+                  fill={group.color}
+                  fillOpacity={0.85}
+                >
+                  {"•".repeat(Math.ceil(node.strength / 2))}
+                </text>
+              </g>
+            );
+          }),
         )}
       </svg>
     </div>
@@ -260,9 +283,18 @@ function MobileList({
                     onFocus={() => onHighlightLine(node.lineId)}
                     onBlur={() => onHighlightLine(null)}
                     onClick={() => onSelectLine(node.lineId)}
-                    title={`${node.sectionLabel}: ${node.detail}`}
+                    title={`${node.sectionLabel}: ${node.detail} — strength ${node.strength}/5`}
                   >
-                    <span className="text-muted-foreground truncate block">{node.detail}</span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="text-muted-foreground truncate flex-1">{node.detail}</span>
+                      <span
+                        className="shrink-0 font-mono tracking-tighter"
+                        style={{ color: group.color, opacity: 0.8, fontSize: 10 }}
+                        aria-label={`strength ${node.strength} out of 5`}
+                      >
+                        {"•".repeat(Math.ceil(node.strength / 2))}
+                      </span>
+                    </span>
                     <span className="text-muted-foreground/50 text-[10px]">
                       {node.sectionLabel}
                     </span>

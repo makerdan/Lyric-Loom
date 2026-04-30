@@ -6,6 +6,8 @@ export interface ConnectionLink {
   sectionId: string;
   sectionLabel: string;
   detail: string;
+  /** Numeric connection strength 1 (weakest) – 5 (strongest) */
+  strength: number;
 }
 
 export interface EmotionalContribution {
@@ -116,6 +118,14 @@ function getEndSound(word: string): string {
     if (endings[e]) return endings[e];
   }
   return word.slice(-3).toUpperCase();
+}
+
+/** Count how many keyword tokens from a pattern appear across both lines (global scan). */
+function countPatternOverlap(rx: RegExp, textA: string, textB: string): number {
+  const global = new RegExp(rx.source, rx.flags.includes("g") ? rx.flags : rx.flags + "g");
+  const matchesA = textA.match(global) ?? [];
+  const matchesB = textB.match(global) ?? [];
+  return matchesA.length + matchesB.length;
 }
 
 function significantWords(t: string): string[] {
@@ -247,35 +257,43 @@ export function buildConnections(
       if (ln.id === line.id) continue;
 
       if (lineEndSound && getEndSound(getLastWord(ln.text)) === lineEndSound) {
+        const shared = significantWords(ln.text).filter((w) => lineWords.includes(w));
+        const rhymeStrength = Math.min(5, 3 + Math.floor(shared.length / 2));
         out.push({
           type: "rhyme",
           lineId: ln.id,
           sectionId: sec.id,
           sectionLabel: sec.label,
           detail: `End rhyme with "${getLastWord(ln.text)}"`,
+          strength: rhymeStrength,
         });
       }
 
       const shared = significantWords(ln.text).filter((w) => lineWords.includes(w));
       if (shared.length > 0) {
+        const echoStrength = Math.min(5, shared.length);
         out.push({
           type: "echo",
           lineId: ln.id,
           sectionId: sec.id,
           sectionLabel: sec.label,
           detail: `Shared words: ${shared.slice(0, 3).join(", ")}`,
+          strength: echoStrength,
         });
       }
 
       if (sec.id !== section.id) {
         for (const [theme, rx] of Object.entries(THEME_FIELDS)) {
           if (rx.test(line.text) && rx.test(ln.text)) {
+            const overlap = countPatternOverlap(rx, line.text, ln.text);
+            const themeStrength = Math.min(5, Math.max(1, Math.ceil(overlap / 2)));
             out.push({
               type: "theme",
               lineId: ln.id,
               sectionId: sec.id,
               sectionLabel: sec.label,
               detail: `Shared theme: ${theme}`,
+              strength: themeStrength,
             });
           }
         }
@@ -283,12 +301,15 @@ export function buildConnections(
 
       for (const [motif, rx] of Object.entries(MOTIF_FIELDS)) {
         if (rx.test(line.text) && rx.test(ln.text)) {
+          const overlap = countPatternOverlap(rx, line.text, ln.text);
+          const motifStrength = Math.min(5, Math.max(1, Math.ceil(overlap / 2)));
           out.push({
             type: "motif",
             lineId: ln.id,
             sectionId: sec.id,
             sectionLabel: sec.label,
             detail: `Motif cluster: ${motif}`,
+            strength: motifStrength,
           });
         }
       }
@@ -302,6 +323,7 @@ export function buildConnections(
             sectionId: sec.id,
             sectionLabel: sec.label,
             detail: `Parallel position in matching section`,
+            strength: 2,
           });
         }
       }
@@ -385,35 +407,43 @@ export function buildConnectionsAll(
       if (ln.id === line.id) continue;
 
       if (lineEndSound && getEndSound(getLastWord(ln.text)) === lineEndSound) {
+        const sharedForRhyme = significantWords(ln.text).filter((w) => lineWords.includes(w));
+        const rhymeStrength = Math.min(5, 3 + Math.floor(sharedForRhyme.length / 2));
         out.push({
           type: "rhyme",
           lineId: ln.id,
           sectionId: sec.id,
           sectionLabel: sec.label,
           detail: `End rhyme with "${getLastWord(ln.text)}"`,
+          strength: rhymeStrength,
         });
       }
 
       const shared = significantWords(ln.text).filter((w) => lineWords.includes(w));
       if (shared.length > 0) {
+        const echoStrength = Math.min(5, shared.length);
         out.push({
           type: "echo",
           lineId: ln.id,
           sectionId: sec.id,
           sectionLabel: sec.label,
           detail: `Shared words: ${shared.slice(0, 3).join(", ")}`,
+          strength: echoStrength,
         });
       }
 
       if (sec.id !== section.id) {
         for (const [theme, rx] of Object.entries(THEME_FIELDS)) {
           if (rx.test(line.text) && rx.test(ln.text)) {
+            const overlap = countPatternOverlap(rx, line.text, ln.text);
+            const themeStrength = Math.min(5, Math.max(1, Math.ceil(overlap / 2)));
             out.push({
               type: "theme",
               lineId: ln.id,
               sectionId: sec.id,
               sectionLabel: sec.label,
               detail: `Shared theme: ${theme}`,
+              strength: themeStrength,
             });
           }
         }
@@ -421,12 +451,15 @@ export function buildConnectionsAll(
 
       for (const [motif, rx] of Object.entries(MOTIF_FIELDS)) {
         if (rx.test(line.text) && rx.test(ln.text)) {
+          const overlap = countPatternOverlap(rx, line.text, ln.text);
+          const motifStrength = Math.min(5, Math.max(1, Math.ceil(overlap / 2)));
           out.push({
             type: "motif",
             lineId: ln.id,
             sectionId: sec.id,
             sectionLabel: sec.label,
             detail: `Motif cluster: ${motif}`,
+            strength: motifStrength,
           });
         }
       }
@@ -440,6 +473,7 @@ export function buildConnectionsAll(
             sectionId: sec.id,
             sectionLabel: sec.label,
             detail: `Parallel position in matching section`,
+            strength: 2,
           });
         }
       }
