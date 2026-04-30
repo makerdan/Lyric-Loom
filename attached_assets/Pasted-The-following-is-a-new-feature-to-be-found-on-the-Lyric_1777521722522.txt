@@ -1,0 +1,58 @@
+The following is a new feature to be found on the Lyric Lens workspace page; the following code should help jumpstart its creation. Brainstorm first though to help flesh out how best to optimize the feature to help users.
+Description:
+### 🧬 Evolve Song -- High-Level Creative Intelligence
+
+Go beyond line edits. The Evolve feature analyzes your entire song and delivers 5--7 strategic, high-level suggestions for improvement -- bridge additions, motif weaving opportunities, rhyme density improvements, emotional escalation arcs, abstract imagery enrichment, and bookend effects. Connect to AI via the Poe platform for even deeper evolution analysis that incorporates your full Connection Map and orphan line data.
+* * *
+
+
+
+Code:
+// evolve-song.js
+export function evolveSongSuggestions(song) {
+  const motifs = detectMotifs(song);
+  const top = Object.keys(motifs).sort((a, b) => motifs[b] - motifs[a]).slice(0, 5);
+  const totalLines = song.sections.reduce((n, s) => n + s.lines.length, 0);
+  const rhymeDensity = estimateRhymeDensity(song);
+
+  const suggestions = [];
+  if (!song.sections.some(s => s.type === "bridge") && totalLines > 8) {
+    suggestions.push({ type: "structure", title: "Add a Bridge", detail: "A bridge adds contrast before final chorus payoff." });
+  }
+  if (top.length >= 2) {
+    suggestions.push({ type: "motif", title: "Collide Key Motifs", detail: `Combine motifs like "${top.slice(0, 2).join('" + "')}" in one line.` });
+  }
+  suggestions.push({
+    type: "rhyme",
+    title: rhymeDensity < 50 ? "Strengthen Rhyme Architecture" : "Strategically Break Rhyme Pattern",
+    detail: rhymeDensity < 50 ? `Rhyme density is ${rhymeDensity}%. Add more end/internal callbacks.` : "Break pattern at key emotional line for impact."
+  });
+  suggestions.push({ type: "emotion", title: "Escalate Emotional Stakes", detail: "Ensure each section raises pressure or perspective." });
+  suggestions.push({ type: "imagery", title: "Convert Abstractions to Concrete Images", detail: `Rewrite lines like "I feel lost" into sensory moments.` });
+
+  return suggestions;
+}
+
+export async function evolveSongWithAI(song, aiCall) {
+  if (!aiCall) return evolveSongSuggestions(song);
+  const lyrics = song.sections.map(s => `[${s.label}]\n${s.lines.map(l => l.text).join("\n")}`).join("\n\n");
+  const prompt = `Analyze and suggest 5-7 song evolution improvements as JSON.\n\n${lyrics}`;
+  const raw = await aiCall(prompt);
+  return tryParse(raw) || evolveSongSuggestions(song);
+}
+
+function detectMotifs(song) {
+  const f = {};
+  song.sections.forEach(sec => sec.lines.forEach(ln => {
+    ln.text.toLowerCase().replace(/[^a-z\s]/g, "").split(/\s+/).filter(w => w.length > 3).forEach(w => f[w] = (f[w] || 0) + 1);
+  }));
+  Object.keys(f).forEach(k => { if (f[k] < 2) delete f[k]; });
+  return f;
+}
+function estimateRhymeDensity(song) {
+  const ends = song.sections.flatMap(s => s.lines).map(l => (l.text.match(/[a-zA-Z']+/g) || []).slice(-1)[0]?.toLowerCase() || "");
+  let matches = 0;
+  for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) if (ends[i].slice(-2) === ends[j].slice(-2)) matches++;
+  return Math.min(100, Math.round((matches / Math.max(1, ends.length)) * 100));
+}
+function tryParse(raw) { try { const x = JSON.parse(raw); return x.suggestions || x; } catch { return null; } }
