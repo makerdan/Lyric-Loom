@@ -7,6 +7,8 @@ interface ConnectionMapViewProps {
   rootLabel: string;
   onHighlightLine: (lineId: string | null) => void;
   onSelectLine: (lineId: string) => void;
+  activeTypes?: Set<string>;
+  onToggleType?: (type: string) => void;
 }
 
 function truncate(text: string, max = 32): string {
@@ -316,22 +318,28 @@ function MobileList({
 export function ConnectionMapView(props: ConnectionMapViewProps) {
   const totalConnections = props.groups.reduce((n, g) => n + g.nodes.length, 0);
 
-  const [activeTypes, setActiveTypes] = useState<Set<string>>(
+  const [localActiveTypes, setLocalActiveTypes] = useState<Set<string>>(
     () => new Set(props.groups.map((g) => g.type)),
   );
+
+  const activeTypes = props.activeTypes ?? localActiveTypes;
 
   const filteredGroups = props.groups.filter((g) => activeTypes.has(g.type));
 
   const toggleType = (type: string) => {
-    setActiveTypes((prev) => {
-      const next = new Set(prev);
-      if (next.has(type)) {
-        next.delete(type);
-      } else {
-        next.add(type);
-      }
-      return next;
-    });
+    if (props.onToggleType) {
+      props.onToggleType(type);
+    } else {
+      setLocalActiveTypes((prev) => {
+        const next = new Set(prev);
+        if (next.has(type)) {
+          next.delete(type);
+        } else {
+          next.add(type);
+        }
+        return next;
+      });
+    }
   };
 
   if (totalConnections === 0) {

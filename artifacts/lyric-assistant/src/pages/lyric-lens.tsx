@@ -344,6 +344,9 @@ export function LyricLensPage() {
   const [aiEnrichment, setAiEnrichment] = useState<AIEnrichment>({ loading: false });
   const [highlightedLineId, setHighlightedLineId] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mapActiveTypes, setMapActiveTypes] = useState<Set<string>>(
+    () => new Set(["rhyme", "echo", "motif", "theme", "structure"]),
+  );
   const [showSongMap, setShowSongMap] = useState(false);
   const [savedFromCache, setSavedFromCache] = useState(false);
   const [liveAnalyzedLineIds, setLiveAnalyzedLineIds] = useState<Set<string>>(new Set());
@@ -533,6 +536,18 @@ export function LyricLensPage() {
     },
     [parsed],
   );
+
+  const handleToggleMapType = useCallback((type: string) => {
+    setMapActiveTypes((prev) => {
+      const next = new Set(prev);
+      if (next.has(type)) {
+        next.delete(type);
+      } else {
+        next.add(type);
+      }
+      return next;
+    });
+  }, []);
 
   const closePanel = () => {
     const prevLine = selectedLine;
@@ -829,6 +844,8 @@ export function LyricLensPage() {
                   onSelectLine={(lineId) => {
                     setHighlightedLineId(lineId);
                   }}
+                  activeTypes={mapActiveTypes}
+                  onToggleType={handleToggleMapType}
                 />
               )}
             </div>
@@ -898,6 +915,8 @@ export function LyricLensPage() {
                   onSelectLine={(lineId) => {
                     setHighlightedLineId(lineId);
                   }}
+                  activeTypes={mapActiveTypes}
+                  onToggleType={handleToggleMapType}
                 />
               ))}
           </div>
