@@ -343,6 +343,31 @@ export function ConnectionMapView(props: ConnectionMapViewProps) {
           onSelectLine={props.onSelectLine}
         />
       </div>
+
+      {/* Strength legend */}
+      <div className="flex items-center gap-3 mt-3 pt-2.5 border-t border-white/8">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/60">
+          Strength
+        </span>
+        {(
+          [
+            { dots: "•", label: "Weaker" },
+            { dots: "••", label: "Moderate" },
+            { dots: "•••", label: "Strongest" },
+          ] as const
+        ).map(({ dots, label }) => (
+          <span key={label} className="flex items-center gap-1">
+            <span
+              className="font-mono tracking-tighter leading-none text-muted-foreground"
+              style={{ fontSize: 11 }}
+              aria-hidden="true"
+            >
+              {dots}
+            </span>
+            <span className="text-[10px] text-muted-foreground/60">{label}</span>
+          </span>
+        ))}
+      </div>
     </>
   );
 }

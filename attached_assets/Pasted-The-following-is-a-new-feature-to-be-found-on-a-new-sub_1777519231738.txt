@@ -1,0 +1,81 @@
+The following is a new feature to be found on a new subpage of Lyric Lens workspace; the following code should help jumpstart its creation. Brainstorm first though to help flesh out how best to optimize the feature to help users.
+Description:
+### 🔥 Variant Forge -- Branching and Merging for Lyrics
+
+Stuck on a verse? The Variant Forge generates **six flavor variants** of any section, each applying a distinct creative transformation:
+- **More Metaphorical** -- Adds poetic layers, simile insertions, abstract rewording
+- **Catchier Hook** -- Shortens lines, adds repetition and punch
+- **Darker** -- Substitutes toward shadow and despair vocabulary
+- **More Vulnerable** -- Softens assertions, adds emotional uncertainty
+- **Anthemic** -- Intensifies language and elevates scope
+- **More Concise** -- Strips filler words for leaner writing
+
+Open the full-screen **Forge View** to compare original and variants side by side. Each variant card displays **metrics** -- Syllable Consistency, Rhyme Strength, and Thematic Alignment scores. **Line-level diff highlighting** marks every changed word. Cherry-pick your favorite lines across flavors and merge them back into your draft with one click. Save any variant as a separate **branch** for exploring divergent creative directions.
+* * *
+
+
+
+Code:
+// variant-forge.js
+export const FORGE_FLAVORS = [
+  { id: "metaphorical", name: "More Metaphorical", transform: t => t.replace(/\blove\b/gi, "cathedral of thorns").replace(/\bheart\b/gi, "compass of scars") },
+  { id: "hook", name: "Catchier Hook", transform: t => { const w = t.split(/\s+/).slice(0, 7); const tail = w.slice(-2).join(" "); return `${w.join(" ")}, ${tail}`; } },
+  { id: "darker", name: "Darker", transform: t => t.replace(/\blight\b/gi, "shadow").replace(/\bhope\b/gi, "hollow").replace(/\bbloom\b/gi, "decay") },
+  { id: "vulnerable", name: "More Vulnerable", transform: t => `If I'm honest, ${t.charAt(0).toLowerCase()}${t.slice(1)}` },
+  { id: "anthemic", name: "Anthemic", transform: t => `${t.replace(/\bwalk\b/gi, "march").replace(/\bsay\b/gi, "shout")}!` },
+  { id: "concise", name: "More Concise", transform: t => t.split(/\s+/).filter(w => !["the","a","an","and","but","very","really","just"].includes(w.toLowerCase())).join(" ") }
+];
+
+export function generateVariants(originalLines, flavorIds = FORGE_FLAVORS.map(f => f.id)) {
+  return flavorIds.map(fid => {
+    const flavor = FORGE_FLAVORS.find(f => f.id === fid);
+    const lines = originalLines.map(l => flavor.transform(l));
+    return {
+      flavorId: flavor.id,
+      flavorName: flavor.name,
+      lines,
+      metrics: calculateMetrics(originalLines, lines)
+    };
+  });
+}
+
+export function mergeVariantLines(originalLines, variantLines, selectedIndexes) {
+  return originalLines.map((line, i) => selectedIndexes.includes(i) ? variantLines[i] : line);
+}
+
+export function diffLine(original, variant) {
+  const o = original.split(/\s+/), v = variant.split(/\s+/);
+  const max = Math.max(o.length, v.length);
+  const chunks = [];
+  for (let i = 0; i < max; i++) {
+    if ((o[i] || "").toLowerCase() === (v[i] || "").toLowerCase()) chunks.push({ type: "same", text: v[i] || "" });
+    else if (v[i]) chunks.push({ type: "add", text: v[i] });
+  }
+  return chunks;
+}
+
+function calculateMetrics(originalLines, variantLines) {
+  const sylDelta = avg(originalLines.map((l, i) => Math.abs(lineSyllables(l) - lineSyllables(variantLines[i] || ""))));
+  const syllableConsistency = Math.max(0, Math.round(100 - sylDelta * 12));
+  const rhymeStrength = estimateRhymeDensity(variantLines);
+  const themeAlignment = 60; // plug in style-keyword matching if needed
+  return {
+    sylConsistency: syllableConsistency,
+    rhymeStrength,
+    themeAlignment,
+    overall: Math.round((syllableConsistency + rhymeStrength + themeAlignment) / 3)
+  };
+}
+
+function estimateRhymeDensity(lines) {
+  const ends = lines.map(l => (l.match(/[a-zA-Z']+/g) || []).slice(-1)[0]?.toLowerCase() || "");
+  let rhyming = 0;
+  for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) {
+    if (ends[i] && ends[j] && ends[i].slice(-2) === ends[j].slice(-2)) rhyming++;
+  }
+  return Math.min(100, rhyming * 20);
+}
+function lineSyllables(text) {
+  return (text.match(/[a-zA-Z']+/g) || []).reduce((s, w) => s + Math.max(1, (w.match(/[aeiouy]+/gi) || []).length), 0);
+}
+function avg(arr) { return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0; }
