@@ -16,21 +16,25 @@ unobtrusively inside the existing Lyric Lens, RhymeSmith, and Variant Forge work
 ## Core Library (`lib/flow-analyzer.ts`)
 
 ### `lineSyllables(text: string): number`
+
 Splits the line into words and sums `countSyllables(word)` (imported from `rhyme-engine.ts`).
 
 ### `SectionFlowData`
+
 ```ts
 {
   sectionId: string;
-  avgSyllables: number;   // section average, 1 decimal
-  variance: number;       // std-dev, 1 decimal
-  isConsistent: boolean;  // sd < 2.5
+  avgSyllables: number; // section average, 1 decimal
+  variance: number; // std-dev, 1 decimal
+  isConsistent: boolean; // sd < 2.5
   outlierLineIds: Set<string>;
 }
 ```
 
 ### `analyzeFlow(parsed: ParsedLyrics): Map<string, SectionFlowData>`
+
 Iterates every section:
+
 1. Computes per-line syllable counts via `lineSyllables`.
 2. Calculates mean and std-dev.
 3. Marks a line as an outlier when `|syl − avg| > max(sd × 1.3, 2)` AND the section has
@@ -58,11 +62,13 @@ Iterates every section:
 **Where:** `DeconstructorContent` component, Singability card
 
 New optional props:
+
 - `isRhythmOutlier?: boolean`
 - `sectionAvgSyllables?: number`
 - `onForge?: () => void`
 
 When `isRhythmOutlier` is true, an additional row appears below the singability description:
+
 - A muted amber label: `"Above/Below section avg (N syl)"`
 - A ghost-style **Forge this line** link that pre-fills Variant Forge with only that single
   line and navigates to it.

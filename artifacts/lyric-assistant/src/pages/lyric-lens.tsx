@@ -330,8 +330,8 @@ function DeconstructorContent({
           {isRhythmOutlier && sectionAvgSyllables !== undefined && onForge && (
             <div className="pt-1 flex items-center gap-2 flex-wrap">
               <span className="text-[10px] text-amber-400/70">
-                {result.singability.syllables > sectionAvgSyllables ? "Above" : "Below"} section
-                avg ({sectionAvgSyllables} syl)
+                {result.singability.syllables > sectionAvgSyllables ? "Above" : "Below"} section avg
+                ({sectionAvgSyllables} syl)
               </span>
               <button
                 onClick={onForge}
@@ -823,10 +823,7 @@ export function LyricLensPage() {
                                   e.stopPropagation();
                                   const lines = section.lines.map((l) => l.text).join("\n");
                                   try {
-                                    sessionStorage.setItem(
-                                      "lyric-loom-variant-forge-load",
-                                      lines,
-                                    );
+                                    sessionStorage.setItem("lyric-loom-variant-forge-load", lines);
                                     sessionStorage.setItem(
                                       "lyric-loom-variant-forge-section",
                                       section.label,
@@ -850,8 +847,7 @@ export function LyricLensPage() {
                               const isHighlighted = highlightedLineId === line.id;
                               const hasCache =
                                 cachedLineIds.has(line.id) || liveAnalyzedLineIds.has(line.id);
-                              const isOutlier =
-                                flowSection?.outlierLineIds.has(line.id) ?? false;
+                              const isOutlier = flowSection?.outlierLineIds.has(line.id) ?? false;
                               const sylCount = lineSyllables(line.text);
                               return (
                                 <button
