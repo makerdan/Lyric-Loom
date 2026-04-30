@@ -78,9 +78,7 @@ describe("POST /api/variant-forge", () => {
     });
 
     it("returns 400 when lines is not an array", async () => {
-      const response = await supertest(app)
-        .post("/api/variant-forge")
-        .send({ lines: "some text" });
+      const response = await supertest(app).post("/api/variant-forge").send({ lines: "some text" });
       expect(response.status).toBe(400);
     });
 
