@@ -33,7 +33,7 @@ const DEFAULT_SIZE = { w: 520, h: 600 };
 
 const SECTIONS = [
   { id: "studio", label: "Studio Session" },
-  { id: "mysongs", label: "My Songs" },
+  { id: "mysongs", label: "Song Library" },
   { id: "knowledge", label: "Knowledge Base" },
   { id: "terms", label: "Music Terms" },
   { id: "settings", label: "Settings" },
@@ -197,9 +197,9 @@ function GuideContent({ activeSection }: { activeSection: string }) {
     return (
       <div className="space-y-5">
         <div>
-          <h3 className="text-base font-semibold text-foreground mb-2">My Songs</h3>
+          <h3 className="text-base font-semibold text-foreground mb-2">Song Library</h3>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            My Songs is your personal library of saved song packages. Every song you save from
+            Song Library is your personal library of saved song packages. Every song you save from
             Studio Session appears here, and you can also create songs manually from scratch.
           </p>
         </div>
@@ -207,7 +207,7 @@ function GuideContent({ activeSection }: { activeSection: string }) {
           <h4 className="text-sm font-semibold text-foreground mb-2">Saving from Studio Session</h4>
           <p className="text-sm text-muted-foreground">
             After generating a result you like, click the{" "}
-            <span className="text-foreground font-medium">Save to My Songs</span> button in the
+            <span className="text-foreground font-medium">Save to Song Library</span> button in the
             Studio toolbar. The song is saved with its title, style keywords, lyrics, and style
             description.
           </p>
@@ -216,7 +216,7 @@ function GuideContent({ activeSection }: { activeSection: string }) {
           <h4 className="text-sm font-semibold text-foreground mb-2">Creating a song manually</h4>
           <ol className="space-y-2 text-sm text-muted-foreground list-decimal list-inside">
             <li>
-              Go to <span className="text-foreground font-medium">My Songs</span> in the sidebar
+              Go to <span className="text-foreground font-medium">Song Library</span> in the sidebar
             </li>
             <li>
               Click <span className="text-foreground font-medium">New Song</span>
@@ -228,16 +228,16 @@ function GuideContent({ activeSection }: { activeSection: string }) {
           <h4 className="text-sm font-semibold text-foreground mb-2">Folders</h4>
           <p className="text-sm text-muted-foreground">
             Organise your library by creating folders. Drag songs into a folder or assign a folder
-            from the song&apos;s edit view. Folders appear in the left panel of My Songs and can be
-            renamed or deleted at any time.
+            from the song&apos;s edit view. Folders appear in the left panel of Song Library and can
+            be renamed or deleted at any time.
           </p>
         </div>
         <div>
           <h4 className="text-sm font-semibold text-foreground mb-2">Search and filter</h4>
           <p className="text-sm text-muted-foreground">
-            Use the search bar at the top of My Songs to find a song by title or keyword. Filter the
-            list by folder, date, or other criteria using the filter controls — results update as
-            you type.
+            Use the search bar at the top of Song Library to find a song by title or keyword. Filter
+            the list by folder, date, or other criteria using the filter controls — results update
+            as you type.
           </p>
         </div>
         <div>
@@ -885,10 +885,10 @@ export function HelpWindow({ onClose, geometry, onGeometryChange }: HelpWindowPr
                         Ask me anything about Lyric Loom or Suno music concepts.
                       </p>
                       <button
-                        onClick={() => setChatInput("How do I save a song to My Songs?")}
+                        onClick={() => setChatInput("How do I save a song to Song Library?")}
                         className="text-xs text-left w-full px-3 py-2 rounded-lg border border-border bg-muted/30 hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
                       >
-                        How do I save a song to My Songs?
+                        How do I save a song to Song Library?
                       </button>
                       <button
                         onClick={() => setChatInput("How do I change the AI model in Studio?")}

@@ -240,7 +240,7 @@ export function Layout({
 
   const navItems = [
     { href: "/studio", label: "Studio Session", icon: MessageSquare, exact: true },
-    { href: "/workspace", label: "My Songs", icon: FolderOpen },
+    { href: "/workspace", label: "Song Library", icon: FolderOpen },
     { href: "/lyric-lens", label: "Lyric Lens", icon: Microscope },
     { href: "/cover-art", label: "Cover Art", icon: ImageIcon },
     { href: "/knowledge", label: "Knowledge Base", icon: Library },

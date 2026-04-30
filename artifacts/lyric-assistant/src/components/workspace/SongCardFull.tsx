@@ -15,6 +15,7 @@ import {
   Copy,
   FolderInput,
   Download,
+  Microscope,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -54,6 +55,7 @@ import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { ContextMenu, type ContextMenuEntry, type ContextMenuPosition } from "./ContextMenu";
 
 const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
+const LENS_LOAD_KEY = "lyric-loom-lens-load";
 const AUTO_SAVE_KEY = "lyric-loom-autosave";
 
 function hasUnsavedStudioContent(): boolean {
@@ -320,6 +322,24 @@ export function SongCardFull({
     window.location.href = url;
   };
 
+  const handleOpenInLyricLens = () => {
+    try {
+      sessionStorage.setItem(
+        LENS_LOAD_KEY,
+        JSON.stringify({
+          id: song.id,
+          songTitle: song.songTitle,
+          keywordStyles: song.keywordStyles,
+          styleDescription: song.styleDescription,
+          lyrics: song.lyrics,
+          notes: song.notes,
+          excludeStyles: song.excludeStyles ?? "",
+        }),
+      );
+    } catch {}
+    navigate("/lyric-lens");
+  };
+
   const formattedDate = new Date(song.createdAt).toLocaleDateString(undefined, {
     year: "numeric",
     month: "short",
@@ -332,6 +352,7 @@ export function SongCardFull({
 
   const contextMenuItems: ContextMenuEntry[] = [
     { label: "Open in Studio", onClick: handleOpenInStudio },
+    { label: "Analyze in Lyric Lens", onClick: handleOpenInLyricLens },
     {
       label: "Edit",
       onClick: () => {
@@ -457,7 +478,12 @@ export function SongCardFull({
                   <MoreHorizontal className="h-3.5 w-3.5" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem onClick={handleOpenInLyricLens}>
+                  <Microscope className="h-3.5 w-3.5 mr-2" />
+                  Analyze in Lyric Lens
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={handleDuplicate}>
                   <Copy className="h-3.5 w-3.5 mr-2" />
                   Duplicate

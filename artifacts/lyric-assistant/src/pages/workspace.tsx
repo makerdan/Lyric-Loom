@@ -105,7 +105,7 @@ function NewSongPanel({ onDone }: { onDone: () => void }) {
       { data: fields },
       {
         onSuccess: () => {
-          toast({ title: "Song saved to My Songs" });
+          toast({ title: "Song saved to Song Library" });
           queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
           onDone();
         },
@@ -526,7 +526,7 @@ export function WorkspacePage() {
         {/* ---- Header ---- */}
         <div className="flex items-center gap-3">
           <FolderOpen className="w-6 h-6 text-primary" />
-          <h1 className="text-3xl font-bold tracking-tight">My Songs</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Song Library</h1>
           <div className="ml-auto flex items-center gap-2">
             <Button
               size="sm"

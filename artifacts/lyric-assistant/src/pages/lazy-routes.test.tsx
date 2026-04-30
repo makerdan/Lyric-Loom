@@ -358,7 +358,7 @@ describe("Lazy page routes mount under Suspense boundary (unauthenticated)", () 
       render(withSuspense(LazyPage));
     });
     await waitFor(() =>
-      expect(screen.getByRole("heading", { name: "My Songs" })).toBeInTheDocument(),
+      expect(screen.getByRole("heading", { name: "Song Library" })).toBeInTheDocument(),
     );
   });
 });

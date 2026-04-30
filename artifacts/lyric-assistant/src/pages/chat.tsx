@@ -1526,7 +1526,7 @@ export function ChatPage() {
         const payload = JSON.parse(loaded) as StudioLoadPayload;
         const previewTitle = payload.songTitle.split("\n")[0] || "Song";
         toast({
-          title: "Loaded from My Songs",
+          title: "Loaded from Song Library",
           description: `"${previewTitle}" is ready to edit in Studio.`,
         });
       } catch {}
@@ -1896,7 +1896,7 @@ export function ChatPage() {
         { data: songData },
         {
           onSuccess: () => {
-            toast({ title: "Song saved to My Songs" });
+            toast({ title: "Song saved to Song Library" });
             queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
             localStorage.removeItem(AUTO_SAVE_KEY);
             setSavedFeedback(true);
@@ -2528,7 +2528,7 @@ export function ChatPage() {
                           Save Song
                         </Button>
                       </TooltipTrigger>
-                      <TooltipContent side="top">Save to My Songs</TooltipContent>
+                      <TooltipContent side="top">Save to Song Library</TooltipContent>
                     </Tooltip>
                   </div>
                 </div>
