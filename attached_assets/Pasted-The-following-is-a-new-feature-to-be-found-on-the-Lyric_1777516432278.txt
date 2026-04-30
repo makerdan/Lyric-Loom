@@ -1,0 +1,130 @@
+The following is a new feature to be found on the Lyric Lens workspace page; the following code should help jumpstart its creation. Brainstorm first though to help flesh out how best to optimize the feature to help users.
+Description:
+### 🔧 RhymeSmith Toolkit -- Your Rhyme Laboratory
+
+Double-click any word to activate the most sophisticated rhyme tool in any lyric editor. RhymeSmith surfaces six categories of suggestions:
+
+- **Perfect Rhymes** -- Exact phonetic end-sound matches
+- **Slant/Near Rhymes** -- Sophisticated, less predictable options using a phonetically-adjacent group mapping system
+- **Multisyllabic Rhymes** -- Complex multi-syllable matches (e.g., "creation" / "salvation" / "sensation")
+- **Internal Rhymes** -- Mid-line rhyming candidates drawn from the words already in your line
+- **Rhyming Synonyms** -- Words that rhyme with your target AND carry similar meaning
+- **Plain Synonyms** -- Non-rhyming alternatives for broadening vocabulary
+
+Every suggestion is scored on a **three-dimensional suitability scale** -- syllable match, thematic fit, and emotional tone -- displayed as colored fitness dots. Hover any word to preview it in a generated **sample line** that adapts to your song's genre and style keywords. One-click **Replace** swaps the word in place; **Insert** adds a full sample line below. All replacements integrate with undo history.
+
+
+
+Code:
+// rhymesmith-toolkit.js
+export class RhymeSmithToolkit {
+  constructor({ rhymeDict = DEFAULT_RHYME_DICT, slantMap = DEFAULT_SLANT_MAP, emotionalMap = DEFAULT_EMOTIONAL_MAP } = {}) {
+    this.rhymeDict = rhymeDict;
+    this.slantMap = slantMap;
+    this.emotionalMap = emotionalMap;
+  }
+
+  getToolkit(lineText, targetWord, styleKeywords = []) {
+    const group = this.getEndSound(targetWord);
+    const perfect = (this.rhymeDict[group] || []).filter(w => w !== targetWord.toLowerCase());
+    const slant = this.getSlantRhymes(group, targetWord);
+    const internal = this.getInternal(lineText, targetWord);
+    const multisyllabic = this.getMultisyllabic(targetWord);
+
+    const decorate = word => ({
+      word,
+      syllables: countSyllables(word),
+      suitability: this.calculateSuitability(word, targetWord, styleKeywords)
+    });
+
+    return {
+      targetWord,
+      perfect: perfect.slice(0, 12).map(decorate),
+      slant: slant.slice(0, 12).map(decorate),
+      multisyllabic: multisyllabic.slice(0, 8).map(decorate),
+      internal: internal.slice(0, 8).map(decorate)
+    };
+  }
+
+  calculateSuitability(suggestion, targetWord, styleKeywords = []) {
+    const sylDiff = Math.abs(countSyllables(suggestion) - countSyllables(targetWord));
+    const syllableMatch = sylDiff === 0 ? 3 : sylDiff === 1 ? 2 : sylDiff === 2 ? 1 : 0;
+    const styleText = styleKeywords.join(" ").toLowerCase();
+    const thematicFit = styleText && styleText.includes(suggestion.toLowerCase()) ? 3 : 1;
+    const emotionalTone = this.toneScore(suggestion, styleText);
+    return { syllableMatch, thematicFit, emotionalTone, total: syllableMatch + thematicFit + emotionalTone };
+  }
+
+  getEndSound(word) {
+    const w = word.toLowerCase().replace(/[^a-z]/g, "");
+    for (let len = 5; len >= 2; len--) {
+      const e = w.slice(-len);
+      if (ENDINGS[e]) return ENDINGS[e];
+    }
+    return w.slice(-3).toUpperCase();
+  }
+
+  getSlantRhymes(group, targetWord) {
+    const out = [];
+    (this.slantMap[group] || []).forEach(g => {
+      (this.rhymeDict[g] || []).forEach(w => {
+        if (w !== targetWord.toLowerCase() && !out.includes(w)) out.push(w);
+      });
+    });
+    return out;
+  }
+
+  getInternal(lineText, targetWord) {
+    const out = [];
+    const words = (lineText.match(/[a-zA-Z']+/g) || []).map(w => w.toLowerCase()).filter(w => w !== targetWord.toLowerCase());
+    words.forEach(w => {
+      const g = this.getEndSound(w);
+      (this.rhymeDict[g] || []).slice(0, 2).forEach(r => { if (!out.includes(r)) out.push(r); });
+    });
+    return out;
+  }
+
+  getMultisyllabic(word) {
+    const w = word.toLowerCase();
+    if (w.endsWith("ation")) return ["creation", "station", "sensation", "foundation"];
+    if (w.endsWith("orrow")) return ["tomorrow", "sorrow", "borrow", "hollow"];
+    if (w.endsWith("ing")) return ["singing", "bringing", "ringing", "swinging"];
+    return [];
+  }
+
+  toneScore(word, styleText) {
+    const lw = word.toLowerCase();
+    for (const [tone, words] of Object.entries(this.emotionalMap)) {
+      if (words.includes(lw)) return /dark|sad|melanch|hope|fierce|tender/.test(styleText) ? 3 : 2;
+    }
+    return 1;
+  }
+}
+
+const ENDINGS = { ight: "AIT", ain: "AIN", ame: "AIM", ore: "OR", old: "OLD", ing: "ING", eep: "EEP", ire: "IRE", ay: "AY", est: "EST" };
+const DEFAULT_RHYME_DICT = {
+  AIT: ["light", "night", "sight", "flight", "bright"],
+  AIN: ["rain", "pain", "train", "chain", "remain"],
+  AIM: ["name", "flame", "game", "claim"],
+  OR: ["more", "before", "shore", "adore"],
+  OLD: ["hold", "cold", "told", "gold"],
+  ING: ["sing", "ring", "bring", "spring"],
+  EEP: ["deep", "sleep", "keep", "weep"],
+  IRE: ["fire", "desire", "inspire", "higher"],
+  AY: ["day", "way", "stay", "betray"],
+  EST: ["rest", "best", "quest", "manifest"]
+};
+const DEFAULT_SLANT_MAP = { AIT: ["AIN", "AY"], AIN: ["AIM", "AIT"], OR: ["OLD"], ING: ["EST"] };
+const DEFAULT_EMOTIONAL_MAP = {
+  dark: ["shadow", "void", "ashes", "grave"],
+  hopeful: ["rise", "bloom", "glow", "renew"],
+  melancholy: ["fade", "rain", "lonely", "echo"]
+};
+
+function countSyllables(word) {
+  word = word.toLowerCase().replace(/[^a-z]/g, "");
+  if (!word) return 0;
+  if (word.length <= 2) return 1;
+  const m = word.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "").match(/[aeiouy]{1,2}/g);
+  return m ? Math.max(1, m.length) : 1;
+}
