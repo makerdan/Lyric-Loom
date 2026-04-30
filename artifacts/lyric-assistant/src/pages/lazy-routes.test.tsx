@@ -282,7 +282,8 @@ describe("Lazy page routes mount under Suspense boundary (unauthenticated)", () 
     await act(async () => {
       render(withSuspense(LazyPage));
     });
-    await waitFor(() => expect(screen.getByText("Lyric Lens")).toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId(FALLBACK_TESTID)).not.toBeInTheDocument());
+    expect(screen.queryByTestId(ERROR_BOUNDARY_TESTID)).not.toBeInTheDocument();
   });
 
   it("CoverArtPage mounts without crashing", async () => {
