@@ -348,7 +348,10 @@ export function SongMapGraph({
                 style={{ cursor: "pointer" }}
                 onMouseEnter={() => handleMouseEnter(node)}
                 onMouseLeave={handleMouseLeave}
-                onClick={(e) => { e.stopPropagation(); handleClick(node); }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleClick(node);
+                }}
                 role="button"
                 aria-label={`${node.sectionLabel}: ${node.text}`}
                 tabIndex={0}
