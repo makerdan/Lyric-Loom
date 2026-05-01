@@ -28,6 +28,7 @@ import {
 } from "@workspace/api-client-react";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { cn } from "@/lib/utils";
+import { isChildItem } from "@/lib/sidebar-hierarchy";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const SIDEBAR_COLLAPSED_KEY = "lyric-loom-sidebar-collapsed";
@@ -311,9 +312,7 @@ export function Layout({
 
             {navItems.map((item) => {
               const isActive = item.exact ? location === item.href : location.startsWith(item.href);
-              const isChild = navItems.some(
-                (other) => other.href !== item.href && item.href.startsWith(other.href + "/"),
-              );
+              const isChild = isChildItem(navItems, item);
               return (
                 <div
                   key={item.href}
