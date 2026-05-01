@@ -9,18 +9,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/layout";
 import { HelpWindow, defaultHelpGeometry, type HelpGeometry } from "@/components/help-window";
 import { UserPreferencesProvider } from "@/contexts/UserPreferencesContext";
-import { ROUTES } from "@/lib/app-routes";
+import { PROTECTED_ROUTE_CONFIG } from "@/lib/app-routes";
 
-const ChatPage = lazy(() => import("@/pages/chat"));
-const KnowledgePage = lazy(() => import("@/pages/knowledge"));
-const TermsPage = lazy(() => import("@/pages/terms"));
-const SettingsPage = lazy(() => import("@/pages/settings"));
-const WorkspacePage = lazy(() => import("@/pages/workspace"));
-const LyricLensPage = lazy(() => import("@/pages/lyric-lens"));
-const RhymeSmithPage = lazy(() => import("@/pages/rhymesmith"));
-const VariantForgePage = lazy(() => import("@/pages/lyric-lens/variant-forge"));
-const SongOverviewPage = lazy(() => import("@/pages/song-overview"));
-const CoverArtPage = lazy(() => import("@/pages/cover-art"));
 const LandingPage = lazy(() => import("@/pages/landing"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
@@ -203,36 +193,11 @@ function Router() {
         <Route path="/" component={HomeRedirect} />
         <Route path="/sign-in/*?" component={SignInPage} />
         <Route path="/sign-up/*?" component={SignUpPage} />
-        <Route path={ROUTES.STUDIO}>
-          <ProtectedRoute component={ChatPage} onHelpOpen={openHelp} />
-        </Route>
-        <Route path={ROUTES.KNOWLEDGE}>
-          <ProtectedRoute component={KnowledgePage} onHelpOpen={openHelp} />
-        </Route>
-        <Route path={ROUTES.TERMS}>
-          <ProtectedRoute component={TermsPage} onHelpOpen={openHelp} />
-        </Route>
-        <Route path={ROUTES.SETTINGS}>
-          <ProtectedRoute component={SettingsPage} onHelpOpen={openHelp} />
-        </Route>
-        <Route path={ROUTES.WORKSPACE}>
-          <ProtectedRoute component={WorkspacePage} onHelpOpen={openHelp} />
-        </Route>
-        <Route path={ROUTES.RHYMESMITH}>
-          <ProtectedRoute component={RhymeSmithPage} onHelpOpen={openHelp} />
-        </Route>
-        <Route path={ROUTES.VARIANT_FORGE}>
-          <ProtectedRoute component={VariantForgePage} onHelpOpen={openHelp} />
-        </Route>
-        <Route path={ROUTES.OVERVIEW}>
-          <ProtectedRoute component={SongOverviewPage} onHelpOpen={openHelp} />
-        </Route>
-        <Route path={ROUTES.LYRIC_LENS}>
-          <ProtectedRoute component={LyricLensPage} onHelpOpen={openHelp} />
-        </Route>
-        <Route path={ROUTES.COVER_ART}>
-          <ProtectedRoute component={CoverArtPage} onHelpOpen={openHelp} />
-        </Route>
+        {PROTECTED_ROUTE_CONFIG.map(({ path, component }) => (
+          <Route key={path} path={path}>
+            <ProtectedRoute component={component} onHelpOpen={openHelp} />
+          </Route>
+        ))}
         <Route component={NotFound} />
       </Switch>
       {helpOpen && (

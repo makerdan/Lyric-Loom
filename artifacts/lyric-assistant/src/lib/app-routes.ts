@@ -1,18 +1,20 @@
+import { lazy } from "react";
+import type { ComponentType } from "react";
+
 /**
- * Single source of truth for every protected route path in the application.
+ * Single source of truth for every protected route in the application.
  *
- * App.tsx imports ROUTES and uses these values directly in its <Route path>
- * declarations, so this file IS the authoritative route registry — not a
- * secondary copy.
+ * App.tsx maps over PROTECTED_ROUTE_CONFIG to build its <Route> declarations,
+ * so a route cannot be added to the router without also appearing here.
  *
  * Adding a new page:
- *   1. Add the path to ROUTES below
- *   2. Add a <Route path={ROUTES.YOUR_ROUTE}> in App.tsx
- *   3. If it appears in the sidebar, add it to SIDEBAR_NAV_ROUTE_PATHS and
- *      add an entry to navItems in nav-items.ts
+ *   1. Add the path constant to ROUTES below
+ *   2. Add an entry to PROTECTED_ROUTE_CONFIG (set sidebar: true if it should
+ *      appear in the sidebar nav)
+ *   3. If sidebar: true, also add an entry to navItems in nav-items.ts
  *
- * nav-items.test.ts cross-checks SIDEBAR_NAV_ROUTE_PATHS against navItems
- * and will fail loudly if the two fall out of sync.
+ * nav-items.test.ts cross-checks SIDEBAR_NAV_ROUTE_PATHS (derived from this
+ * config) against navItems and will fail loudly if the two fall out of sync.
  */
 
 export const ROUTES = {
@@ -28,18 +30,77 @@ export const ROUTES = {
   SETTINGS: "/settings",
 } as const;
 
-/** Routes that must have a corresponding sidebar nav entry in navItems. */
-export const SIDEBAR_NAV_ROUTE_PATHS = [
-  ROUTES.STUDIO,
-  ROUTES.WORKSPACE,
-  ROUTES.LYRIC_LENS,
-  ROUTES.RHYMESMITH,
-  ROUTES.VARIANT_FORGE,
-  ROUTES.OVERVIEW,
-  ROUTES.COVER_ART,
-  ROUTES.KNOWLEDGE,
-  ROUTES.TERMS,
-] as const;
+export interface ProtectedRouteConfig {
+  path: string;
+  /** Lazy-loaded page component (rendered without props by ProtectedRoute). */
+  component: ComponentType;
+  /** True if this route should have a corresponding sidebar nav entry. */
+  sidebar: boolean;
+}
 
-/** Protected routes intentionally absent from the sidebar nav. */
-export const UTILITY_ROUTE_PATHS = [ROUTES.SETTINGS] as const;
+/**
+ * Ordered list of protected routes — order matters for wouter's Switch
+ * (more specific paths must come before their parent paths).
+ */
+export const PROTECTED_ROUTE_CONFIG: ProtectedRouteConfig[] = [
+  {
+    path: ROUTES.RHYMESMITH,
+    component: lazy(() => import("@/pages/rhymesmith")),
+    sidebar: true,
+  },
+  {
+    path: ROUTES.VARIANT_FORGE,
+    component: lazy(() => import("@/pages/lyric-lens/variant-forge")),
+    sidebar: true,
+  },
+  {
+    path: ROUTES.OVERVIEW,
+    component: lazy(() => import("@/pages/song-overview")),
+    sidebar: true,
+  },
+  {
+    path: ROUTES.LYRIC_LENS,
+    component: lazy(() => import("@/pages/lyric-lens")),
+    sidebar: true,
+  },
+  {
+    path: ROUTES.STUDIO,
+    component: lazy(() => import("@/pages/chat")),
+    sidebar: true,
+  },
+  {
+    path: ROUTES.WORKSPACE,
+    component: lazy(() => import("@/pages/workspace")),
+    sidebar: true,
+  },
+  {
+    path: ROUTES.COVER_ART,
+    component: lazy(() => import("@/pages/cover-art")),
+    sidebar: true,
+  },
+  {
+    path: ROUTES.KNOWLEDGE,
+    component: lazy(() => import("@/pages/knowledge")),
+    sidebar: true,
+  },
+  {
+    path: ROUTES.TERMS,
+    component: lazy(() => import("@/pages/terms")),
+    sidebar: true,
+  },
+  {
+    path: ROUTES.SETTINGS,
+    component: lazy(() => import("@/pages/settings")),
+    sidebar: false,
+  },
+];
+
+/** Paths that must have a corresponding sidebar nav entry in navItems. */
+export const SIDEBAR_NAV_ROUTE_PATHS = PROTECTED_ROUTE_CONFIG.filter((r) => r.sidebar).map(
+  (r) => r.path,
+);
+
+/** Protected paths intentionally absent from the sidebar nav. */
+export const UTILITY_ROUTE_PATHS = PROTECTED_ROUTE_CONFIG.filter((r) => !r.sidebar).map(
+  (r) => r.path,
+);
