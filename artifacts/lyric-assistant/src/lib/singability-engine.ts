@@ -83,10 +83,7 @@ function findLineOffsets(rawLyrics: string, lineTexts: string[]): number[] {
 
 const SIBILANT_RE = /\b(?:[szx][aeiou]|sh|ch[aeiou]|[aeiou]s(?!t)|ce|ci)/i;
 
-export function analyzeSingability(
-  parsed: ParsedLyrics,
-  rawLyrics: string,
-): SingabilityReport {
+export function analyzeSingability(parsed: ParsedLyrics, rawLyrics: string): SingabilityReport {
   const issues: SingabilityIssue[] = [];
 
   const allLines = parsed.sections.flatMap((s) => s.lines);
@@ -211,8 +208,7 @@ export function analyzeSingability(
       const words = line.text.trim().split(/\s+/).filter(Boolean);
       const hasPause = /[,;.\u2014\u2013\u2026!?]/.test(line.text);
       if (words.length > 9 && !hasPause) {
-        const preview =
-          line.text.length > 32 ? line.text.slice(0, 32) + "…" : line.text;
+        const preview = line.text.length > 32 ? line.text.slice(0, 32) + "…" : line.text;
         flagLine(
           "breath",
           "medium",

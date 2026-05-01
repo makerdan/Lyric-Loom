@@ -14,11 +14,11 @@ The Singability Engine runs nine checks against the parsed lyrics and distills t
 
 ## Files
 
-| File | Action |
-|------|--------|
-| `artifacts/lyric-assistant/src/lib/singability-engine.ts` | **Create** — pure analysis library |
-| `artifacts/lyric-assistant/src/components/singability-panel.tsx` | **Create** — report UI component |
-| `artifacts/lyric-assistant/src/pages/rhymesmith.tsx` | **Modify** — wire up memos, badge, empty-state swap |
+| File                                                             | Action                                              |
+| ---------------------------------------------------------------- | --------------------------------------------------- |
+| `artifacts/lyric-assistant/src/lib/singability-engine.ts`        | **Create** — pure analysis library                  |
+| `artifacts/lyric-assistant/src/components/singability-panel.tsx` | **Create** — report UI component                    |
+| `artifacts/lyric-assistant/src/pages/rhymesmith.tsx`             | **Modify** — wire up memos, badge, empty-state swap |
 
 ---
 
@@ -28,23 +28,30 @@ The Singability Engine runs nine checks against the parsed lyrics and distills t
 
 ```ts
 export type IssueType =
-  | "cluster" | "long" | "short" | "rhythm"
-  | "rhyme"   | "breath" | "plosive" | "symmetry" | "sibilance";
+  | "cluster"
+  | "long"
+  | "short"
+  | "rhythm"
+  | "rhyme"
+  | "breath"
+  | "plosive"
+  | "symmetry"
+  | "sibilance";
 
 export type Severity = "high" | "medium" | "low";
 
 export interface SingabilityIssue {
   type: IssueType;
   severity: Severity;
-  section: string;           // human-readable section label, e.g. "Verse 1"
-  lineId: string | null;     // null for section-level issues
+  section: string; // human-readable section label, e.g. "Verse 1"
+  lineId: string | null; // null for section-level issues
   lineCharOffset: number | null; // character offset of line start in raw lyrics string
-  lineLength: number | null;    // length of the line text (for setSelectionRange)
-  detail: string;            // plain-English description shown in the panel
+  lineLength: number | null; // length of the line text (for setSelectionRange)
+  detail: string; // plain-English description shown in the panel
 }
 
 export interface SingabilityReport {
-  score: number;  // 0–100
+  score: number; // 0–100
   label: "Excellent" | "Good" | "Fair" | "Needs Work";
   issues: SingabilityIssue[];
 }
@@ -59,34 +66,34 @@ Takes the already-parsed lyrics structure and the raw lyrics string (needed to c
 
 All line-level checks receive a per-line syllable count via `lineSyllables()` (re-exported from `flow-analyzer.ts`).
 
-| # | Type | Severity | Trigger condition |
-|---|------|----------|-------------------|
-| 1 | `cluster` | high | Line contains a run of 4+ consecutive consonants (regex `[bcdfghjklmnpqrstvwxyz]{4,}/gi`) |
-| 2 | `rhythm` | medium | Section std-dev of syllable counts > 3.5 AND section has > 2 lines |
-| 3 | `rhyme` | medium | 4 or more consecutive lines within a section share no end-rhyme. End-rhyme key = last word lowercased, last 2+ chars (vowel onset to end); uses the same suffix-extraction logic as `rhyme-engine.ts`. Two lines rhyme if their keys match. |
-| 4 | `long` | medium | Line syllable count > 14 |
-| 5 | `breath` | medium | Line word count > 9 and line contains no comma, period, semicolon, dash, or ellipsis |
-| 6 | `plosive` | low | Line contains 3+ hard-stop consonants (p, b, t, d, k, g) in a sequence of 4 consecutive words |
-| 7 | `symmetry` | low | Two sections with the same type (e.g. both "verse") differ in line count by more than 2 |
-| 8 | `sibilance` | low | Line contains 3+ sibilant words. A word is sibilant if it matches `/\b(s[aeiou]|sh|z[aeiou]|ch[aeiou]|[aeiou]s(?!t)|ce|ci)/i` — covers leading s/sh/z/ch and soft-c sounds. Count ≥ 3 per line triggers the flag. |
-| 9 | `short` | low | Line syllable count < 3 AND section has > 2 lines (avoids flagging intentional single-word punches) |
+| #   | Type        | Severity | Trigger condition                                                                                                                                                                                                                           |
+| --- | ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | -------- | --------- | ------------- | --- | ------------------------------------------------------------------------------------------ |
+| 1   | `cluster`   | high     | Line contains a run of 4+ consecutive consonants (regex `[bcdfghjklmnpqrstvwxyz]{4,}/gi`)                                                                                                                                                   |
+| 2   | `rhythm`    | medium   | Section std-dev of syllable counts > 3.5 AND section has > 2 lines                                                                                                                                                                          |
+| 3   | `rhyme`     | medium   | 4 or more consecutive lines within a section share no end-rhyme. End-rhyme key = last word lowercased, last 2+ chars (vowel onset to end); uses the same suffix-extraction logic as `rhyme-engine.ts`. Two lines rhyme if their keys match. |
+| 4   | `long`      | medium   | Line syllable count > 14                                                                                                                                                                                                                    |
+| 5   | `breath`    | medium   | Line word count > 9 and line contains no comma, period, semicolon, dash, or ellipsis                                                                                                                                                        |
+| 6   | `plosive`   | low      | Line contains 3+ hard-stop consonants (p, b, t, d, k, g) in a sequence of 4 consecutive words                                                                                                                                               |
+| 7   | `symmetry`  | low      | Two sections with the same type (e.g. both "verse") differ in line count by more than 2                                                                                                                                                     |
+| 8   | `sibilance` | low      | Line contains 3+ sibilant words. A word is sibilant if it matches `/\b(s[aeiou]                                                                                                                                                             | sh  | z[aeiou] | ch[aeiou] | [aeiou]s(?!t) | ce  | ci)/i` — covers leading s/sh/z/ch and soft-c sounds. Count ≥ 3 per line triggers the flag. |
+| 9   | `short`     | low      | Line syllable count < 3 AND section has > 2 lines (avoids flagging intentional single-word punches)                                                                                                                                         |
 
 #### Scoring
 
 Each check type owns a slice of the 100-point budget. Deductions scale with prevalence (how many lines or sections are affected), using a square-root curve so a single bad line doesn't tank the score but widespread issues do.
 
-| Check | Max deduction |
-|-------|--------------|
-| cluster | 18 |
-| rhythm | 14 |
-| rhyme | 14 |
-| long | 12 |
-| breath | 12 |
-| plosive | 8 |
-| symmetry | 8 |
-| sibilance | 8 |
-| short | 6 |
-| **Total** | **100** |
+| Check     | Max deduction |
+| --------- | ------------- |
+| cluster   | 18            |
+| rhythm    | 14            |
+| rhyme     | 14            |
+| long      | 12            |
+| breath    | 12            |
+| plosive   | 8             |
+| symmetry  | 8             |
+| sibilance | 8             |
+| short     | 6             |
+| **Total** | **100**       |
 
 **Line-level checks** (cluster, long, short, breath, plosive, sibilance):  
 `deduction = weight × clamp(affectedLines / totalLines, 0, 1)^0.5`
@@ -98,12 +105,12 @@ Final score: `max(0, round(100 - sum(deductions)))`
 
 Score bands:
 
-| Range | Label | Tailwind colour |
-|-------|-------|----------------|
-| 85–100 | Excellent | `text-emerald-400` |
-| 70–84 | Good | `text-amber-400` |
-| 50–69 | Fair | `text-orange-400` |
-| 0–49 | Needs Work | `text-rose-400` |
+| Range  | Label      | Tailwind colour    |
+| ------ | ---------- | ------------------ |
+| 85–100 | Excellent  | `text-emerald-400` |
+| 70–84  | Good       | `text-amber-400`   |
+| 50–69  | Fair       | `text-orange-400`  |
+| 0–49   | Needs Work | `text-rose-400`    |
 
 ---
 
@@ -160,10 +167,7 @@ const [lineHighlight, setLineHighlight] = useState<{
 
 ```ts
 // parseLyrics imported from "@/lib/lyric-parser" — same parser used by Lyric Lens
-const parsed = useMemo(
-  () => (lyrics.trim() ? parseLyrics(lyrics) : null),
-  [lyrics],
-);
+const parsed = useMemo(() => (lyrics.trim() ? parseLyrics(lyrics) : null), [lyrics]);
 
 const singabilityReport = useMemo(
   () => (parsed ? analyzeSingability(parsed, lyrics) : null),
@@ -189,15 +193,17 @@ const singabilityReport = useMemo(
 Rendered inside the lyrics panel wrapper (relative-positioned), pinned bottom-right:
 
 ```tsx
-{singabilityReport && (
-  <button
-    className="absolute bottom-3 right-3 …score-band colours…"
-    onClick={() => setSelection(null)}
-    title="View Singability report"
-  >
-    {singabilityReport.score} / 100
-  </button>
-)}
+{
+  singabilityReport && (
+    <button
+      className="absolute bottom-3 right-3 …score-band colours…"
+      onClick={() => setSelection(null)}
+      title="View Singability report"
+    >
+      {singabilityReport.score} / 100
+    </button>
+  );
+}
 ```
 
 Clicking the badge when rhyme results are showing clears `selection`, revealing the report.
@@ -232,6 +238,7 @@ function handleIssueClick(issue: SingabilityIssue) {
 A `<div>` absolutely positioned over the lyrics textarea, rendered when `lineHighlight !== null`.
 
 Position computation (in a `useEffect` or inline style calculation):
+
 - Count `\n` chars before `lineHighlight.charOffset` → `lineIndex`
 - `lineHeight` from `getComputedStyle(ta).lineHeight`
 - `top = ta.offsetTop + paddingTop + lineIndex * lineHeight - ta.scrollTop`

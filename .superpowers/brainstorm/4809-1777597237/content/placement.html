@@ -1,5 +1,8 @@
 <h2>Where should the Singability Engine live?</h2>
-<p class="subtitle">RhymeSmith has a fixed two-pane layout: lyrics editor (left) + results panel (right). Pick the placement that feels most natural.</p>
+<p class="subtitle">
+  RhymeSmith has a fixed two-pane layout: lyrics editor (left) + results panel (right). Pick the
+  placement that feels most natural.
+</p>
 
 <style>
   .mock-page {
@@ -43,7 +46,7 @@
     overflow: hidden;
   }
   .highlight-line {
-    background: rgba(251,191,36,0.12);
+    background: rgba(251, 191, 36, 0.12);
     border-left: 2px solid #f59e0b;
     padding-left: 4px;
     margin-left: -4px;
@@ -103,15 +106,25 @@
     color: #4ade80;
     line-height: 1;
   }
-  .big-score.mid { color: #fbbf24; }
-  .sing-label { color: #888; font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .big-score.mid {
+    color: #fbbf24;
+  }
+  .sing-label {
+    color: #888;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
   .progress-bar {
     height: 4px;
     background: #1e1e2e;
     border-radius: 2px;
     overflow: hidden;
   }
-  .progress-fill { height: 100%; border-radius: 2px; }
+  .progress-fill {
+    height: 100%;
+    border-radius: 2px;
+  }
   .issue-row {
     display: flex;
     align-items: flex-start;
@@ -121,11 +134,21 @@
     line-height: 1.4;
   }
   .sev-dot {
-    width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; margin-top: 3px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 3px;
   }
-  .sev-high { background: #ef4444; }
-  .sev-med  { background: #f59e0b; }
-  .sev-low  { background: #6b7280; }
+  .sev-high {
+    background: #ef4444;
+  }
+  .sev-med {
+    background: #f59e0b;
+  }
+  .sev-low {
+    background: #6b7280;
+  }
   .mock-tabs {
     display: flex;
     border-bottom: 1px solid #222;
@@ -165,7 +188,9 @@
     border-color: #fbbf2450;
     color: #fbbf24;
   }
-  .left-relative { position: relative; }
+  .left-relative {
+    position: relative;
+  }
   .top-bar {
     background: #13131e;
     border-bottom: 1px solid #2a2a3a;
@@ -177,7 +202,6 @@
 </style>
 
 <div class="cards">
-
   <!-- Option A -->
   <div class="card" data-choice="a" onclick="toggleSelect(this)">
     <div class="card-image">
@@ -186,7 +210,7 @@
           <div class="mock-pane-label">Lyrics</div>
           <div class="top-bar">
             <div class="score-pill warn">Singability 62/100</div>
-            <span style="color:#666;font-size:9px;">2 issues · expand ▾</span>
+            <span style="color: #666; font-size: 9px">2 issues · expand ▾</span>
           </div>
           <div class="mock-lyrics">
             <div>Walk through the fire and the rain</div>
@@ -198,7 +222,7 @@
         <div class="mock-right">
           <div class="mock-pane-label">Double-click a word to analyze</div>
           <div class="mock-right-empty">
-            <div style="font-size:18px;opacity:.2">⌖</div>
+            <div style="font-size: 18px; opacity: 0.2">⌖</div>
             <div>Double-click any word</div>
           </div>
         </div>
@@ -206,7 +230,10 @@
     </div>
     <div class="card-body">
       <h3>A — Score bar above lyrics</h3>
-      <p>Always-visible score pill sits at the top of the lyrics panel. Expand it to see the issues list. Doesn't interfere with word selection or results panel.</p>
+      <p>
+        Always-visible score pill sits at the top of the lyrics panel. Expand it to see the issues
+        list. Doesn't interfere with word selection or results panel.
+      </p>
     </div>
   </div>
 
@@ -232,23 +259,38 @@
                 <div class="big-score mid">62</div>
                 <div class="sing-label">/ 100</div>
               </div>
-              <div style="flex:1">
+              <div style="flex: 1">
                 <div class="progress-bar">
-                  <div class="progress-fill" style="width:62%;background:#fbbf24"></div>
+                  <div class="progress-fill" style="width: 62%; background: #fbbf24"></div>
                 </div>
-                <div style="color:#666;font-size:9px;margin-top:3px">Fair — some lines may be difficult to sing</div>
+                <div style="color: #666; font-size: 9px; margin-top: 3px">
+                  Fair — some lines may be difficult to sing
+                </div>
               </div>
             </div>
-            <div class="issue-row"><div class="sev-dot sev-high"></div><span><b>Verse · Line 2:</b> Hard cluster "ngths" — may be difficult</span></div>
-            <div class="issue-row"><div class="sev-dot sev-med"></div><span><b>Chorus:</b> Uneven rhythm (std dev 4.2)</span></div>
-            <div class="issue-row"><div class="sev-dot sev-low"></div><span><b>Bridge · Line 1:</b> Very short (2 syl)</span></div>
+            <div class="issue-row">
+              <div class="sev-dot sev-high"></div>
+              <span><b>Verse · Line 2:</b> Hard cluster "ngths" — may be difficult</span>
+            </div>
+            <div class="issue-row">
+              <div class="sev-dot sev-med"></div>
+              <span><b>Chorus:</b> Uneven rhythm (std dev 4.2)</span>
+            </div>
+            <div class="issue-row">
+              <div class="sev-dot sev-low"></div>
+              <span><b>Bridge · Line 1:</b> Very short (2 syl)</span>
+            </div>
           </div>
         </div>
       </div>
     </div>
     <div class="card-body">
       <h3>B — Right panel (replaces empty state)</h3>
-      <p>When no word is selected, the right panel shows the full Singability report. A floating score badge in the lyrics corner acts as a quick indicator. Switch to rhymes by double-clicking any word.</p>
+      <p>
+        When no word is selected, the right panel shows the full Singability report. A floating
+        score badge in the lyrics corner acts as a quick indicator. Switch to rhymes by
+        double-clicking any word.
+      </p>
     </div>
   </div>
 
@@ -265,7 +307,7 @@
             <div>Dance until we find our way</div>
           </div>
         </div>
-        <div class="mock-right" style="flex-direction:column">
+        <div class="mock-right" style="flex-direction: column">
           <div class="mock-tabs">
             <div class="mock-tab sing-tab">Singability</div>
             <div class="mock-tab">Perfect</div>
@@ -279,23 +321,34 @@
                 <div class="big-score mid">62</div>
                 <div class="sing-label">/ 100</div>
               </div>
-              <div style="flex:1">
+              <div style="flex: 1">
                 <div class="progress-bar">
-                  <div class="progress-fill" style="width:62%;background:#fbbf24"></div>
+                  <div class="progress-fill" style="width: 62%; background: #fbbf24"></div>
                 </div>
-                <div style="color:#666;font-size:9px;margin-top:3px">Fair — some lines need attention</div>
+                <div style="color: #666; font-size: 9px; margin-top: 3px">
+                  Fair — some lines need attention
+                </div>
               </div>
             </div>
-            <div class="issue-row"><div class="sev-dot sev-high"></div><span><b>Verse · Line 2:</b> Hard cluster "ngths"</span></div>
-            <div class="issue-row"><div class="sev-dot sev-med"></div><span><b>Chorus:</b> Uneven rhythm (std dev 4.2)</span></div>
+            <div class="issue-row">
+              <div class="sev-dot sev-high"></div>
+              <span><b>Verse · Line 2:</b> Hard cluster "ngths"</span>
+            </div>
+            <div class="issue-row">
+              <div class="sev-dot sev-med"></div>
+              <span><b>Chorus:</b> Uneven rhythm (std dev 4.2)</span>
+            </div>
           </div>
         </div>
       </div>
     </div>
     <div class="card-body">
       <h3>C — Dedicated tab in results panel</h3>
-      <p>A "Singability" tab is always visible in the results panel header, before the rhyme type tabs. Clicking it shows the full report. Rhyme tabs are still accessible; the Singability tab is just the default view.</p>
+      <p>
+        A "Singability" tab is always visible in the results panel header, before the rhyme type
+        tabs. Clicking it shows the full report. Rhyme tabs are still accessible; the Singability
+        tab is just the default view.
+      </p>
     </div>
   </div>
-
 </div>

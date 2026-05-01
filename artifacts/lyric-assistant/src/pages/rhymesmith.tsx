@@ -23,10 +23,7 @@ import {
   type RhymeSuggestion,
 } from "@/lib/rhyme-engine";
 import { parseLyrics } from "@/lib/lyric-parser";
-import {
-  analyzeSingability,
-  type SingabilityIssue,
-} from "@/lib/singability-engine";
+import { analyzeSingability, type SingabilityIssue } from "@/lib/singability-engine";
 import { SingabilityPanel } from "@/components/singability-panel";
 import { cn } from "@/lib/utils";
 
@@ -465,10 +462,7 @@ export default function RhymeSmithPage() {
     setLyrics(prev);
   }, [history]);
 
-  const parsedLyrics = useMemo(
-    () => (lyrics.trim() ? parseLyrics(lyrics) : null),
-    [lyrics],
-  );
+  const parsedLyrics = useMemo(() => (lyrics.trim() ? parseLyrics(lyrics) : null), [lyrics]);
 
   const singabilityReport = useMemo(
     () => (parsedLyrics ? analyzeSingability(parsedLyrics, lyrics) : null),
@@ -718,10 +712,7 @@ export default function RhymeSmithPage() {
         {/* Right: Suggestion panel */}
         <div className="flex-1 flex flex-col overflow-hidden">
           {!selection ? (
-            <SingabilityPanel
-              report={singabilityReport}
-              onIssueClick={handleIssueClick}
-            />
+            <SingabilityPanel report={singabilityReport} onIssueClick={handleIssueClick} />
           ) : (
             <div className="flex flex-col h-full overflow-hidden">
               <div className="px-4 pt-4 pb-2 shrink-0">

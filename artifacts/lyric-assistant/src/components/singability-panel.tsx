@@ -79,9 +79,7 @@ export function SingabilityPanel({ report, onIssueClick }: SingabilityPanelProps
             <div className="w-8 h-8 rounded-full bg-emerald-500/10 flex items-center justify-center">
               <span className="text-emerald-400 text-base leading-none">✓</span>
             </div>
-            <p className="text-sm font-medium text-emerald-400">
-              Great singability profile
-            </p>
+            <p className="text-sm font-medium text-emerald-400">Great singability profile</p>
             <p className="text-xs text-muted-foreground/50 leading-relaxed">
               Balanced syllables, smooth phrasing — ready to sing.
             </p>
@@ -94,9 +92,7 @@ export function SingabilityPanel({ report, onIssueClick }: SingabilityPanelProps
                 <li key={i}>
                   <button
                     className={`w-full text-left px-4 py-2.5 flex items-start gap-2.5 transition-colors ${
-                      jumpable
-                        ? "hover:bg-white/[0.03] cursor-pointer"
-                        : "cursor-default"
+                      jumpable ? "hover:bg-white/[0.03] cursor-pointer" : "cursor-default"
                     }`}
                     onClick={() => jumpable && onIssueClick(issue)}
                     disabled={!jumpable}
