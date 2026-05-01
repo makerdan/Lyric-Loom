@@ -9,6 +9,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/layout";
 import { HelpWindow, defaultHelpGeometry, type HelpGeometry } from "@/components/help-window";
 import { UserPreferencesProvider } from "@/contexts/UserPreferencesContext";
+import { ROUTES } from "@/lib/app-routes";
 
 const ChatPage = lazy(() => import("@/pages/chat"));
 const KnowledgePage = lazy(() => import("@/pages/knowledge"));
@@ -202,34 +203,34 @@ function Router() {
         <Route path="/" component={HomeRedirect} />
         <Route path="/sign-in/*?" component={SignInPage} />
         <Route path="/sign-up/*?" component={SignUpPage} />
-        <Route path="/studio">
+        <Route path={ROUTES.STUDIO}>
           <ProtectedRoute component={ChatPage} onHelpOpen={openHelp} />
         </Route>
-        <Route path="/knowledge">
+        <Route path={ROUTES.KNOWLEDGE}>
           <ProtectedRoute component={KnowledgePage} onHelpOpen={openHelp} />
         </Route>
-        <Route path="/terms">
+        <Route path={ROUTES.TERMS}>
           <ProtectedRoute component={TermsPage} onHelpOpen={openHelp} />
         </Route>
-        <Route path="/settings">
+        <Route path={ROUTES.SETTINGS}>
           <ProtectedRoute component={SettingsPage} onHelpOpen={openHelp} />
         </Route>
-        <Route path="/workspace">
+        <Route path={ROUTES.WORKSPACE}>
           <ProtectedRoute component={WorkspacePage} onHelpOpen={openHelp} />
         </Route>
-        <Route path="/lyric-lens/rhymesmith">
+        <Route path={ROUTES.RHYMESMITH}>
           <ProtectedRoute component={RhymeSmithPage} onHelpOpen={openHelp} />
         </Route>
-        <Route path="/lyric-lens/variant-forge">
+        <Route path={ROUTES.VARIANT_FORGE}>
           <ProtectedRoute component={VariantForgePage} onHelpOpen={openHelp} />
         </Route>
-        <Route path="/lyric-lens/overview">
+        <Route path={ROUTES.OVERVIEW}>
           <ProtectedRoute component={SongOverviewPage} onHelpOpen={openHelp} />
         </Route>
-        <Route path="/lyric-lens">
+        <Route path={ROUTES.LYRIC_LENS}>
           <ProtectedRoute component={LyricLensPage} onHelpOpen={openHelp} />
         </Route>
-        <Route path="/cover-art">
+        <Route path={ROUTES.COVER_ART}>
           <ProtectedRoute component={CoverArtPage} onHelpOpen={openHelp} />
         </Route>
         <Route component={NotFound} />

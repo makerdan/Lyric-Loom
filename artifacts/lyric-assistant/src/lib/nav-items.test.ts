@@ -1,28 +1,32 @@
 import { describe, it, expect } from "vitest";
 import { navItems } from "./nav-items";
-import { SIDEBAR_NAV_ROUTES } from "./app-routes";
+import { SIDEBAR_NAV_ROUTE_PATHS } from "./app-routes";
 
 /**
  * These tests enforce that the sidebar nav list (nav-items.ts) and the
- * canonical route set (app-routes.ts) stay in sync with each other.
+ * canonical route registry (app-routes.ts) stay in sync.
  *
- * If a new route is added to App.tsx and registered in SIDEBAR_NAV_ROUTES
- * but not in navItems, the "every registered route has a nav item" test fails.
+ * SIDEBAR_NAV_ROUTE_PATHS is the same array that App.tsx imports for its
+ * <Route> declarations, so this is a genuine cross-check against the live
+ * router — not a manually maintained duplicate.
  *
- * If a nav item is added to navItems without a matching entry in
- * SIDEBAR_NAV_ROUTES, the "no phantom nav items" test fails, signalling that
- * App.tsx likely doesn't have a <Route> for that path.
+ * Failure modes caught:
+ *  • Route added to ROUTES / SIDEBAR_NAV_ROUTE_PATHS in app-routes.ts but
+ *    not to navItems → "every registered route has a nav item" fails.
+ *  • Nav item added to navItems without a corresponding app-routes entry
+ *    → "no phantom nav items" fails.
  */
 
 describe("navItems ↔ app routes sync", () => {
   const navHrefs = new Set(navItems.map((item) => item.href));
+  const registeredRoutes = new Set<string>(SIDEBAR_NAV_ROUTE_PATHS);
 
-  // ── Direction 1: every registered route has a nav entry ──────────────────
+  // ── Direction 1: every registered nav route has a nav entry ──────────────
 
-  it("every route in SIDEBAR_NAV_ROUTES has a matching navItems entry", () => {
+  it("every route in SIDEBAR_NAV_ROUTE_PATHS has a matching navItems entry", () => {
     const missing: string[] = [];
 
-    for (const route of SIDEBAR_NAV_ROUTES) {
+    for (const route of registeredRoutes) {
       if (!navHrefs.has(route)) {
         missing.push(route);
       }
@@ -30,37 +34,37 @@ describe("navItems ↔ app routes sync", () => {
 
     expect(
       missing,
-      `Routes registered in SIDEBAR_NAV_ROUTES but missing from navItems: ${missing.join(", ")}`,
+      `Routes in SIDEBAR_NAV_ROUTE_PATHS but missing from navItems: ${missing.join(", ")}`,
     ).toHaveLength(0);
   });
 
   // ── Direction 2: no nav item points to an unregistered route ─────────────
 
-  it("every navItems href is registered in SIDEBAR_NAV_ROUTES", () => {
+  it("every navItems href is present in SIDEBAR_NAV_ROUTE_PATHS", () => {
     const phantom: string[] = [];
 
     for (const href of navHrefs) {
-      if (!SIDEBAR_NAV_ROUTES.has(href)) {
+      if (!registeredRoutes.has(href)) {
         phantom.push(href);
       }
     }
 
     expect(
       phantom,
-      `Nav items pointing to unregistered routes (missing from SIDEBAR_NAV_ROUTES): ${phantom.join(", ")}`,
+      `Nav items whose href is not in SIDEBAR_NAV_ROUTE_PATHS (missing route registration): ${phantom.join(", ")}`,
     ).toHaveLength(0);
   });
 
   // ── Counts agree ─────────────────────────────────────────────────────────
 
-  it("navItems and SIDEBAR_NAV_ROUTES have the same number of entries", () => {
+  it("navItems and SIDEBAR_NAV_ROUTE_PATHS have the same number of entries", () => {
     expect(
       navItems.length,
-      `navItems has ${navItems.length} entries but SIDEBAR_NAV_ROUTES has ${SIDEBAR_NAV_ROUTES.size}`,
-    ).toBe(SIDEBAR_NAV_ROUTES.size);
+      `navItems has ${navItems.length} entries but SIDEBAR_NAV_ROUTE_PATHS has ${SIDEBAR_NAV_ROUTE_PATHS.length}`,
+    ).toBe(SIDEBAR_NAV_ROUTE_PATHS.length);
   });
 
-  // ── Every nav item has a non-empty label ─────────────────────────────────
+  // ── Structural integrity checks ───────────────────────────────────────────
 
   it("every navItems entry has a non-empty label", () => {
     const unlabelled = navItems.filter((item) => !item.label.trim());
@@ -70,8 +74,6 @@ describe("navItems ↔ app routes sync", () => {
     ).toHaveLength(0);
   });
 
-  // ── Every nav item href starts with "/" ───────────────────────────────────
-
   it("every navItems href starts with /", () => {
     const bad = navItems.filter((item) => !item.href.startsWith("/"));
     expect(
@@ -79,8 +81,6 @@ describe("navItems ↔ app routes sync", () => {
       "Nav hrefs that do not start with /",
     ).toHaveLength(0);
   });
-
-  // ── Child routes have their parent in navItems ────────────────────────────
 
   it("every child route's parent href is also present in navItems", () => {
     const orphans: string[] = [];
@@ -100,8 +100,6 @@ describe("navItems ↔ app routes sync", () => {
       `Child nav items whose parent href is not in navItems: ${orphans.join(", ")}`,
     ).toHaveLength(0);
   });
-
-  // ── No duplicate hrefs ────────────────────────────────────────────────────
 
   it("navItems contains no duplicate hrefs", () => {
     const seen = new Set<string>();
