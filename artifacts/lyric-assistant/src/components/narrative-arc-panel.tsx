@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Loader2, Sparkles, ChevronDown } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import type { ArcSection, NarrativeRole } from "@/lib/song-overview";
 
 const ALL_ROLES: NarrativeRole[] = [
@@ -46,7 +45,8 @@ export function NarrativeArcPanel({
   if (sections.length === 0) {
     return (
       <div className="flex items-center justify-center h-24 text-sm text-muted-foreground/50">
-        No sections detected — make sure your lyrics use <code className="mx-1 text-xs">[Section]</code> headers.
+        No sections detected — make sure your lyrics use{" "}
+        <code className="mx-1 text-xs">[Section]</code> headers.
       </div>
     );
   }
@@ -70,10 +70,7 @@ export function NarrativeArcPanel({
             const isOpen = openDropdown === section.sectionId;
 
             return (
-              <div
-                key={section.sectionId}
-                className="flex-shrink-0 w-44 flex flex-col gap-1.5"
-              >
+              <div key={section.sectionId} className="flex-shrink-0 w-44 flex flex-col gap-1.5">
                 {/* Step number + connector dot */}
                 <div className="flex items-center gap-1.5 h-7">
                   <span className="w-5 h-5 rounded-full bg-muted/40 border border-border/50 flex items-center justify-center text-[9px] text-muted-foreground/60 font-bold shrink-0 relative z-10">
@@ -120,9 +117,7 @@ export function NarrativeArcPanel({
                 <p
                   className={`text-[10px] text-muted-foreground/60 leading-relaxed italic ${loading && section.source === "algorithmic" ? "animate-pulse" : ""}`}
                 >
-                  {loading && section.source === "algorithmic"
-                    ? "Analysing…"
-                    : section.rationale}
+                  {loading && section.source === "algorithmic" ? "Analysing…" : section.rationale}
                 </p>
 
                 {/* Line count */}

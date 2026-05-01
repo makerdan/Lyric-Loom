@@ -42,9 +42,7 @@ router.post("/overview/arc", async (req, res) => {
     .map((s) => ({
       id: s.id,
       label: s.label,
-      lines: (s.lines as unknown[])
-        .filter((l): l is string => typeof l === "string")
-        .slice(0, 50),
+      lines: (s.lines as unknown[]).filter((l): l is string => typeof l === "string").slice(0, 50),
     }));
 
   if (sections.length === 0) {
@@ -60,10 +58,7 @@ router.post("/overview/arc", async (req, res) => {
   const aiClient = createMoonshotClient();
 
   const sectionBlocks = sections
-    .map(
-      (s) =>
-        `[${s.label}]\n${s.lines.slice(0, 8).join("\n")}${s.lines.length > 8 ? "\n…" : ""}`,
-    )
+    .map((s) => `[${s.label}]\n${s.lines.slice(0, 8).join("\n")}${s.lines.length > 8 ? "\n…" : ""}`)
     .join("\n\n");
 
   const systemPrompt = `You are a professional songwriting analyst. Your task is to assign a narrative role to each section of a song and provide a short rationale.

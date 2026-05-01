@@ -17,12 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { parseLyrics } from "@/lib/lyric-parser";
-import {
-  buildSongOverview,
-  inferNarrativeArc,
-  type ArcSection,
-  type NarrativeRole,
-} from "@/lib/song-overview";
+import { buildSongOverview, type ArcSection, type NarrativeRole } from "@/lib/song-overview";
 import { NarrativeArcPanel } from "@/components/narrative-arc-panel";
 import { RhymeSchemeMapView } from "@/components/rhyme-scheme-map";
 import { cn } from "@/lib/utils";
@@ -60,7 +55,12 @@ function StatTile({ icon, label, value, valueClass }: StatTileProps) {
         {icon}
         {label}
       </div>
-      <span className={cn("text-xl font-black tabular-nums leading-none", valueClass ?? "text-foreground")}>
+      <span
+        className={cn(
+          "text-xl font-black tabular-nums leading-none",
+          valueClass ?? "text-foreground",
+        )}
+      >
         {value}
       </span>
     </div>
@@ -106,9 +106,7 @@ export default function SongOverviewPage() {
 
   const handleRoleChange = useCallback((sectionId: string, role: NarrativeRole) => {
     setArcSections((prev) =>
-      prev.map((s) =>
-        s.sectionId === sectionId ? { ...s, role, source: "user" } : s,
-      ),
+      prev.map((s) => (s.sectionId === sectionId ? { ...s, role, source: "user" } : s)),
     );
   }, []);
 
@@ -129,9 +127,8 @@ export default function SongOverviewPage() {
           sections: arcSections.map((s) => ({
             id: s.sectionId,
             label: s.sectionLabel,
-            lines: parsed.sections
-              .find((ps) => ps.id === s.sectionId)
-              ?.lines.map((l) => l.text) ?? [],
+            lines:
+              parsed.sections.find((ps) => ps.id === s.sectionId)?.lines.map((l) => l.text) ?? [],
           })),
         }),
       });
@@ -149,9 +146,7 @@ export default function SongOverviewPage() {
       setArcSections((prev) =>
         prev.map((s) => {
           const match = data.sections.find((r) => r.id === s.sectionId);
-          return match
-            ? { ...s, role: match.role, rationale: match.rationale, source: "ai" }
-            : s;
+          return match ? { ...s, role: match.role, rationale: match.rationale, source: "ai" } : s;
         }),
       );
     } catch {
@@ -179,13 +174,9 @@ export default function SongOverviewPage() {
 
         <div className="flex items-center gap-2 flex-1 min-w-0">
           <BarChart3 className="w-4 h-4 text-primary shrink-0" />
-          <h1 className="text-sm font-semibold text-foreground truncate">
-            Song Overview
-          </h1>
+          <h1 className="text-sm font-semibold text-foreground truncate">Song Overview</h1>
           {songTitle && (
-            <span className="text-sm text-muted-foreground/60 truncate">
-              — {songTitle}
-            </span>
+            <span className="text-sm text-muted-foreground/60 truncate">— {songTitle}</span>
           )}
         </div>
 
@@ -245,10 +236,8 @@ export default function SongOverviewPage() {
           </div>
         ) : (
           <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-5 max-w-5xl mx-auto">
-
             {/* ── LEFT COLUMN ── */}
             <div className="flex flex-col gap-5">
-
               {/* Narrative Arc */}
               <section className="rounded-xl border border-border/50 bg-card/30 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
@@ -315,7 +304,6 @@ export default function SongOverviewPage() {
 
             {/* ── RIGHT COLUMN ── */}
             <div className="flex flex-col gap-5">
-
               {/* Recurring Motifs */}
               {overview && (
                 <section className="rounded-xl border border-border/50 bg-card/30 p-4 space-y-3">
