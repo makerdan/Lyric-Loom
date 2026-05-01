@@ -97,6 +97,15 @@ The `/__clerk` path proxies Clerk requests through the API server via `clerkProx
 - `PORT` — Server/dev port (set by Replit)
 - `BASE_PATH` — Vite base path (set by Replit)
 
+## Client-Side Analysis Libraries
+
+Pure TypeScript utilities inside `artifacts/lyric-assistant/src/lib/` — no API calls, computed via `useMemo`:
+
+- **`flow-analyzer.ts`** — `lineSyllables(text)`, `analyzeFlow(parsed)`. Computes per-section syllable stats, detects rhythm outliers (>1.3 std dev). Used in Lyric Lens and RhymeSmith suggestion cards.
+- **`singability-engine.ts`** — `analyzeSingability(parsed, rawLyrics): SingabilityReport`. Runs 9 checks (consonant clusters, rhythm variance, rhyme density, long/short lines, breath points, plosive clusters, section symmetry, sibilance). Scores 0–100. Displayed in `singability-panel.tsx` in the RhymeSmith right panel; floating score badge overlaid on the textarea. Clicking a line-level issue highlights that line in the editor.
+- **`lyric-parser.ts`** — `parseLyrics(raw): ParsedLyrics`. Splits `[Section]`-delimited lyrics into typed sections and lines.
+- **`rhyme-engine.ts`** — `RhymeSmithToolkit`. Phoneme dictionary, 6 rhyme categories, suitability scoring.
+
 ## Codegen
 
 Run `pnpm --filter @workspace/api-spec run codegen` to regenerate API client and Zod validators from the OpenAPI spec.

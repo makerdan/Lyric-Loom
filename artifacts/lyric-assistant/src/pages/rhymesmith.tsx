@@ -22,6 +22,12 @@ import {
   type RhymeToolkitResult,
   type RhymeSuggestion,
 } from "@/lib/rhyme-engine";
+import { parseLyrics } from "@/lib/lyric-parser";
+import {
+  analyzeSingability,
+  type SingabilityIssue,
+} from "@/lib/singability-engine";
+import { SingabilityPanel } from "@/components/singability-panel";
 import { cn } from "@/lib/utils";
 
 const RHYMESMITH_LOAD_KEY = "lyric-loom-rhymesmith-load";
@@ -328,6 +334,11 @@ export default function RhymeSmithPage() {
   const [localResult, setLocalResult] = useState<RhymeToolkitResult | null>(null);
   const [aiResult, setAiResult] = useState<AiEnriched | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
+  const [lineHighlight, setLineHighlight] = useState<{
+    top: number;
+    height: number;
+    fading: boolean;
+  } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -453,6 +464,46 @@ export default function RhymeSmithPage() {
     setHistory((h) => h.slice(0, -1));
     setLyrics(prev);
   }, [history]);
+
+  const parsedLyrics = useMemo(
+    () => (lyrics.trim() ? parseLyrics(lyrics) : null),
+    [lyrics],
+  );
+
+  const singabilityReport = useMemo(
+    () => (parsedLyrics ? analyzeSingability(parsedLyrics, lyrics) : null),
+    [parsedLyrics, lyrics],
+  );
+
+  const handleIssueClick = useCallback(
+    (issue: SingabilityIssue) => {
+      if (issue.lineCharOffset === null || issue.lineLength === null) return;
+      const ta = textareaRef.current;
+      if (!ta) return;
+
+      ta.focus();
+      ta.setSelectionRange(issue.lineCharOffset, issue.lineCharOffset + issue.lineLength);
+
+      const style = getComputedStyle(ta);
+      const lineHeight = parseFloat(style.lineHeight) || 22;
+      const paddingTop = parseFloat(style.paddingTop) || 8;
+      const lineIndex = (lyrics.slice(0, issue.lineCharOffset).match(/\n/g) ?? []).length;
+      const top = paddingTop + lineIndex * lineHeight - ta.scrollTop;
+
+      setLineHighlight({ top, height: lineHeight, fading: false });
+
+      const fadeTimer = setTimeout(
+        () => setLineHighlight((p) => (p ? { ...p, fading: true } : null)),
+        1000,
+      );
+      const clearTimer = setTimeout(() => setLineHighlight(null), 1500);
+      return () => {
+        clearTimeout(fadeTimer);
+        clearTimeout(clearTimer);
+      };
+    },
+    [lyrics],
+  );
 
   const aiOverrideMaps = useMemo(() => {
     const maps: Record<
@@ -606,15 +657,50 @@ export default function RhymeSmithPage() {
             </div>
           )}
 
-          <Textarea
-            ref={textareaRef}
-            value={lyrics}
-            onChange={(e) => setLyrics(e.target.value)}
-            onDoubleClick={handleDoubleClick}
-            placeholder={`Paste your lyrics here…\n\nDouble-click any word to open the rhyme toolkit for that word.`}
-            className="flex-1 resize-none font-mono text-sm leading-relaxed min-h-0 bg-card/30 border-border/50 focus:border-primary/40 selection:bg-amber-500/30"
-            spellCheck={false}
-          />
+          <div className="relative flex-1 min-h-0 flex flex-col">
+            <Textarea
+              ref={textareaRef}
+              value={lyrics}
+              onChange={(e) => setLyrics(e.target.value)}
+              onDoubleClick={handleDoubleClick}
+              placeholder={`Paste your lyrics here…\n\nDouble-click any word to open the rhyme toolkit for that word.`}
+              className="h-full resize-none font-mono text-sm leading-relaxed bg-card/30 border-border/50 focus:border-primary/40 selection:bg-amber-500/30"
+              spellCheck={false}
+            />
+
+            {/* Line highlight overlay */}
+            {lineHighlight && (
+              <div
+                className="absolute left-0 right-0 pointer-events-none border-l-2 border-amber-400 bg-amber-400/10"
+                style={{
+                  top: lineHighlight.top,
+                  height: lineHighlight.height,
+                  opacity: lineHighlight.fading ? 0 : 1,
+                  transition: lineHighlight.fading ? "opacity 500ms ease-out" : "none",
+                }}
+                aria-hidden="true"
+              />
+            )}
+
+            {/* Floating singability score badge */}
+            {singabilityReport && (
+              <div
+                className={`absolute bottom-2 right-2 flex items-center gap-1.5 px-2 py-1 rounded-full border text-[11px] font-bold tabular-nums backdrop-blur-sm pointer-events-none select-none ${
+                  singabilityReport.score >= 85
+                    ? "bg-emerald-500/10 text-emerald-400 border-emerald-400/30"
+                    : singabilityReport.score >= 70
+                      ? "bg-amber-500/10 text-amber-400 border-amber-400/30"
+                      : singabilityReport.score >= 50
+                        ? "bg-orange-500/10 text-orange-400 border-orange-400/30"
+                        : "bg-rose-500/10 text-rose-400 border-rose-400/30"
+                }`}
+                title="Singability score — see the panel on the right"
+              >
+                <span>♪</span>
+                <span>{singabilityReport.score}</span>
+              </div>
+            )}
+          </div>
 
           {lyrics.length === 0 && (
             <p className="text-[11px] text-muted-foreground/40 text-center">
@@ -632,39 +718,10 @@ export default function RhymeSmithPage() {
         {/* Right: Suggestion panel */}
         <div className="flex-1 flex flex-col overflow-hidden">
           {!selection ? (
-            <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center px-8">
-              <FlaskConical className="w-10 h-10 text-muted-foreground/20" />
-              <p className="text-sm text-muted-foreground/50 max-w-[280px] leading-relaxed">
-                Double-click any word in your lyrics to see perfect rhymes, slant rhymes, synonyms,
-                and AI-generated sample lines.
-              </p>
-              <div className="flex items-center gap-3 text-[11px] text-muted-foreground/40 mt-2">
-                <span className="flex items-center gap-1">
-                  <span className="inline-flex gap-0.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/20" />
-                  </span>
-                  Syllable match
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="inline-flex gap-0.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/20" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/20" />
-                  </span>
-                  Thematic fit
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="inline-flex gap-0.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
-                  </span>
-                  Emotional tone
-                </span>
-              </div>
-            </div>
+            <SingabilityPanel
+              report={singabilityReport}
+              onIssueClick={handleIssueClick}
+            />
           ) : (
             <div className="flex flex-col h-full overflow-hidden">
               <div className="px-4 pt-4 pb-2 shrink-0">
