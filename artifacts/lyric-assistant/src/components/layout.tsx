@@ -4,6 +4,7 @@ import {
   Settings,
   LogOut,
   ChevronDown,
+  ChevronRight,
   HelpCircle,
   PanelLeftClose,
   PanelLeftOpen,
@@ -19,11 +20,12 @@ import {
 } from "@workspace/api-client-react";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { cn } from "@/lib/utils";
-import { isChildItem } from "@/lib/sidebar-hierarchy";
+import { isChildItem, isParentItem, getParentHref } from "@/lib/sidebar-hierarchy";
 import { navItems } from "@/lib/nav-items";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const SIDEBAR_COLLAPSED_KEY = "lyric-loom-sidebar-collapsed";
+const SIDEBAR_GROUPS_KEY = "lyric-loom-sidebar-groups";
 
 function UserMenu({ collapsed }: { collapsed: boolean }) {
   const { user, isLoaded } = useUser();
@@ -224,6 +226,25 @@ export function Layout({
     }
   });
 
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = localStorage.getItem(SIDEBAR_GROUPS_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const toggleGroup = (href: string) => {
+    setCollapsedGroups((prev) => {
+      const next = { ...prev, [href]: !prev[href] };
+      try {
+        localStorage.setItem(SIDEBAR_GROUPS_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
       const next = !prev;
@@ -293,6 +314,16 @@ export function Layout({
             {navItems.map((item) => {
               const isActive = item.exact ? location === item.href : location.startsWith(item.href);
               const isChild = isChildItem(navItems, item);
+              const isParent = isParentItem(navItems, item);
+              const groupCollapsed = isParent && !!collapsedGroups[item.href];
+
+              if (isChild && !collapsed) {
+                const parentHref = getParentHref(navItems, item);
+                if (parentHref && collapsedGroups[parentHref]) {
+                  return null;
+                }
+              }
+
               return (
                 <div
                   key={item.href}
@@ -300,34 +331,56 @@ export function Layout({
                 >
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Link
-                        href={item.href}
-                        className={cn(
-                          "flex items-center rounded-md transition-colors",
-                          collapsed
-                            ? "justify-center w-10 h-10 mx-auto"
-                            : isChild
-                              ? "gap-3 pl-4 pr-3 py-2 text-[15px] font-bold"
-                              : "gap-3 px-3 py-2 text-[15px] font-bold",
-                          isActive
-                            ? "bg-primary/10 text-primary"
-                            : "text-foreground hover:bg-muted",
-                        )}
-                        data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
-                        aria-label={collapsed ? item.label : undefined}
-                      >
-                        <item.icon className="w-4 h-4 shrink-0" />
-                        <span
+                      <div className="relative">
+                        <Link
+                          href={item.href}
+                          onClick={
+                            isParent && !collapsed ? () => toggleGroup(item.href) : undefined
+                          }
                           className={cn(
-                            "overflow-hidden whitespace-nowrap transition-opacity",
+                            "flex items-center rounded-md transition-colors",
                             collapsed
-                              ? "opacity-0 duration-100 w-0"
-                              : "opacity-100 duration-150 delay-150",
+                              ? "justify-center w-10 h-10 mx-auto"
+                              : isChild
+                                ? "gap-3 pl-4 pr-3 py-2 text-[15px] font-bold"
+                                : isParent
+                                  ? "gap-3 pl-3 pr-8 py-2 text-[15px] font-bold"
+                                  : "gap-3 px-3 py-2 text-[15px] font-bold",
+                            isActive
+                              ? "bg-primary/10 text-primary"
+                              : "text-foreground hover:bg-muted",
                           )}
+                          data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
+                          aria-label={collapsed ? item.label : undefined}
                         >
-                          {item.label}
-                        </span>
-                      </Link>
+                          <item.icon className="w-4 h-4 shrink-0" />
+                          <span
+                            className={cn(
+                              "overflow-hidden whitespace-nowrap transition-opacity",
+                              collapsed
+                                ? "opacity-0 duration-100 w-0"
+                                : "opacity-100 duration-150 delay-150",
+                            )}
+                          >
+                            {item.label}
+                          </span>
+                        </Link>
+                        {isParent && !collapsed && (
+                          <button
+                            onClick={() => toggleGroup(item.href)}
+                            className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-6 h-6 rounded hover:bg-muted/80 transition-colors text-muted-foreground"
+                            aria-label={
+                              groupCollapsed ? `Expand ${item.label}` : `Collapse ${item.label}`
+                            }
+                          >
+                            {groupCollapsed ? (
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            ) : (
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        )}
+                      </div>
                     </TooltipTrigger>
                     {collapsed && <TooltipContent side="right">{item.label}</TooltipContent>}
                   </Tooltip>
