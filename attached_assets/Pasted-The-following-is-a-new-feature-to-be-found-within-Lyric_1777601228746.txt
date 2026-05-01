@@ -1,0 +1,64 @@
+The following is a new feature to be found within Lyric Lens or similar page--I'd like your opinion on where to fold it in; the following code should help jumpstart its creation. Brainstorm first though to help flesh out how best to optimize the feature to help users.
+Description:
+### 📊 Song Overview & Analytics Dashboard
+
+Switch to the Dashboard view for a bird's-eye perspective on your song:
+
+- **Narrative Arc** -- Sections displayed with role descriptions (Setup, Development, Emotional Peak, Perspective Shift, Resolution)
+- **Recurring Motifs** -- Top 8 motifs with frequency counts and section distribution
+- **Rhyme Scheme Map** -- Visual representation of rhyme patterns per section
+- **Song-Wide Cohesion Score** -- Averaged across all lines
+- **Global Stats** -- Line count, word count, section count
+* * *
+
+
+
+Code:
+// song-overview-dashboard.js
+export function buildSongOverview(song) {
+  const lines = song.sections.flatMap(s => s.lines);
+  const totalLines = lines.length;
+  const totalWords = lines.reduce((n, l) => n + (l.text.match(/[a-zA-Z']+/g) || []).length, 0);
+  const totalSyllables = lines.reduce((n, l) => n + lineSyllables(l.text), 0);
+  const avgSyl = totalLines ? +(totalSyllables / totalLines).toFixed(1) : 0;
+  const rhymeDensity = estimateRhymeDensity(lines);
+  const singability = estimateSingability(totalLines, avgSyl, lines);
+  const motifs = detectMotifs(song);
+
+  return {
+    title: song.title,
+    sections: song.sections.length,
+    totalLines,
+    totalWords,
+    avgSyllablesPerLine: avgSyl,
+    rhymeDensity,
+    singability,
+    estimatedDurationSec: Math.round(totalSyllables * 0.28),
+    topMotifs: Object.entries(motifs).sort((a, b) => b[1] - a[1]).slice(0, 8)
+  };
+}
+
+function detectMotifs(song) {
+  const f = {};
+  song.sections.forEach(s => s.lines.forEach(l => {
+    l.text.toLowerCase().replace(/[^a-z\s]/g, "").split(/\s+/).filter(w => w.length > 3).forEach(w => f[w] = (f[w] || 0) + 1);
+  }));
+  Object.keys(f).forEach(k => { if (f[k] < 2) delete f[k]; });
+  return f;
+}
+function estimateRhymeDensity(lines) {
+  const ends = lines.map(l => (l.text.match(/[a-zA-Z']+/g) || []).slice(-1)[0]?.toLowerCase() || "");
+  let hit = 0;
+  for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) if (ends[i].slice(-2) === ends[j].slice(-2)) hit++;
+  return Math.min(100, Math.round((hit / Math.max(1, ends.length)) * 100));
+}
+function estimateSingability(totalLines, avgSyl, lines) {
+  const arr = lines.map(l => lineSyllables(l.text));
+  const sd = stdDev(arr);
+  const sylConsistency = arr.length > 1 ? Math.max(0, 30 - sd * 3) : 15;
+  const sylIdeal = Math.max(0, 25 - Math.abs(avgSyl - 8) * 4);
+  const rhymeScore = Math.min(25, estimateRhymeDensity(lines) * 0.4);
+  return Math.round(Math.min(100, sylConsistency + sylIdeal + rhymeScore + 20));
+}
+function lineSyllables(text) { return (text.match(/[a-zA-Z']+/g) || []).reduce((s, w) => s + Math.max(1, (w.match(/[aeiouy]+/gi) || []).length), 0); }
+function stdDev(arr) { if (arr.length < 2) return 0; const m = arr.reduce((a,b)=>a+b,0)/arr.length; return Math.sqrt(arr.reduce((s,v)=>s+(v-m)**2,0)/arr.length); }
