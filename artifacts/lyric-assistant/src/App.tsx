@@ -18,6 +18,7 @@ const WorkspacePage = lazy(() => import("@/pages/workspace"));
 const LyricLensPage = lazy(() => import("@/pages/lyric-lens"));
 const RhymeSmithPage = lazy(() => import("@/pages/rhymesmith"));
 const VariantForgePage = lazy(() => import("@/pages/lyric-lens/variant-forge"));
+const SongOverviewPage = lazy(() => import("@/pages/song-overview"));
 const CoverArtPage = lazy(() => import("@/pages/cover-art"));
 const LandingPage = lazy(() => import("@/pages/landing"));
 const NotFound = lazy(() => import("@/pages/not-found"));
@@ -221,6 +222,9 @@ function Router() {
         </Route>
         <Route path="/lyric-lens/variant-forge">
           <ProtectedRoute component={VariantForgePage} onHelpOpen={openHelp} />
+        </Route>
+        <Route path="/lyric-lens/overview">
+          <ProtectedRoute component={SongOverviewPage} onHelpOpen={openHelp} />
         </Route>
         <Route path="/lyric-lens">
           <ProtectedRoute component={LyricLensPage} onHelpOpen={openHelp} />

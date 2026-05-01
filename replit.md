@@ -105,6 +105,7 @@ Pure TypeScript utilities inside `artifacts/lyric-assistant/src/lib/` — no API
 - **`singability-engine.ts`** — `analyzeSingability(parsed, rawLyrics): SingabilityReport`. Runs 9 checks (consonant clusters, rhythm variance, rhyme density, long/short lines, breath points, plosive clusters, section symmetry, sibilance). Scores 0–100. Displayed in `singability-panel.tsx` in the RhymeSmith right panel; floating score badge overlaid on the textarea. Clicking a line-level issue highlights that line in the editor.
 - **`lyric-parser.ts`** — `parseLyrics(raw): ParsedLyrics`. Splits `[Section]`-delimited lyrics into typed sections and lines.
 - **`rhyme-engine.ts`** — `RhymeSmithToolkit`. Phoneme dictionary, 6 rhyme categories, suitability scoring.
+- **`song-overview.ts`** — `buildSongOverview(parsed, rawLyrics): SongOverview`. Computes narrative arc (algorithmic role inference), recurring motifs (frequency + section spread), rhyme scheme map (per-section ABAB patterns + density), and global stats (lines, words, syllables, estimated duration, singability score). Used exclusively by `/lyric-lens/overview`.
 
 ## Codegen
 

@@ -17,6 +17,7 @@ import {
   Moon,
   FlaskConical,
   GitBranch,
+  BarChart3,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUser, useClerk } from "@clerk/react";
@@ -246,6 +247,7 @@ export function Layout({
     { href: "/lyric-lens", label: "Lyric Lens", icon: Microscope, exact: true },
     { href: "/lyric-lens/rhymesmith", label: "RhymeSmith Toolkit", icon: FlaskConical },
     { href: "/lyric-lens/variant-forge", label: "Variant Forge", icon: GitBranch },
+    { href: "/lyric-lens/overview", label: "Song Overview", icon: BarChart3 },
     { href: "/cover-art", label: "Cover Art", icon: ImageIcon },
     { href: "/knowledge", label: "Knowledge Base", icon: Library },
     { href: "/terms", label: "Music Terms Database", icon: BookOpen },

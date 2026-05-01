@@ -92,3 +92,6 @@ channel = "stable-25_05"
 
 [userenv.shared]
 VITE_CLERK_PUBLISHABLE_KEY = "pk_test_c2V0dGxlZC1saW9uLTU0LmNsZXJrLmFjY291bnRzLmRldiQ"
+
+[objectStorage]
+defaultBucketID = "replit-objstore-4e5979e6-bf5f-4c8c-9726-3bbe98fce901"

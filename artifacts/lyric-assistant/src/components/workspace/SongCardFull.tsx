@@ -17,6 +17,7 @@ import {
   Download,
   Microscope,
   FlaskConical,
+  BarChart3,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -58,6 +59,7 @@ import { ContextMenu, type ContextMenuEntry, type ContextMenuPosition } from "./
 const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
 const LENS_LOAD_KEY = "lyric-loom-lens-load";
 const RHYMESMITH_LOAD_KEY = "lyric-loom-rhymesmith-load";
+const OVERVIEW_LOAD_KEY = "lyric-loom-overview-load";
 const AUTO_SAVE_KEY = "lyric-loom-autosave";
 
 function hasUnsavedStudioContent(): boolean {
@@ -358,6 +360,19 @@ export function SongCardFull({
     navigate("/lyric-lens/rhymesmith");
   };
 
+  const handleViewOverview = () => {
+    try {
+      sessionStorage.setItem(
+        OVERVIEW_LOAD_KEY,
+        JSON.stringify({
+          lyrics: song.lyrics,
+          songTitle: song.songTitle,
+        }),
+      );
+    } catch {}
+    navigate("/lyric-lens/overview");
+  };
+
   const formattedDate = new Date(song.createdAt).toLocaleDateString(undefined, {
     year: "numeric",
     month: "short",
@@ -372,6 +387,7 @@ export function SongCardFull({
     { label: "Open in Studio", onClick: handleOpenInStudio },
     { label: "Analyze in Lyric Lens", onClick: handleOpenInLyricLens },
     { label: "Open in RhymeSmith →", onClick: handleOpenInRhymeSmith },
+    { label: "View Song Overview →", onClick: handleViewOverview },
     {
       label: "Edit",
       onClick: () => {
@@ -505,6 +521,10 @@ export function SongCardFull({
                 <DropdownMenuItem onClick={handleOpenInRhymeSmith}>
                   <FlaskConical className="h-3.5 w-3.5 mr-2" />
                   Open in RhymeSmith
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleViewOverview}>
+                  <BarChart3 className="h-3.5 w-3.5 mr-2" />
+                  View Song Overview
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={handleDuplicate}>
