@@ -1,0 +1,301 @@
+<h2>Where should the Singability Engine live?</h2>
+<p class="subtitle">RhymeSmith has a fixed two-pane layout: lyrics editor (left) + results panel (right). Pick the placement that feels most natural.</p>
+
+<style>
+  .mock-page {
+    display: flex;
+    gap: 0;
+    border: 1px solid #333;
+    border-radius: 8px;
+    overflow: hidden;
+    height: 220px;
+    font-size: 11px;
+    background: #0f0f12;
+  }
+  .mock-left {
+    width: 45%;
+    border-right: 1px solid #333;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .mock-right {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .mock-pane-label {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #555;
+    padding: 4px 8px;
+    border-bottom: 1px solid #222;
+    background: #0a0a0e;
+  }
+  .mock-lyrics {
+    flex: 1;
+    padding: 8px;
+    color: #888;
+    font-family: monospace;
+    font-size: 10px;
+    line-height: 1.6;
+    overflow: hidden;
+  }
+  .highlight-line {
+    background: rgba(251,191,36,0.12);
+    border-left: 2px solid #f59e0b;
+    padding-left: 4px;
+    margin-left: -4px;
+    color: #fbbf24;
+    border-radius: 1px;
+  }
+  .mock-score-bar {
+    background: #16161e;
+    border-top: 1px solid #2a2a3a;
+    padding: 5px 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .score-pill {
+    background: #1e3a2f;
+    color: #4ade80;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 99px;
+    border: 1px solid #4ade8040;
+    white-space: nowrap;
+  }
+  .score-pill.warn {
+    background: #3a2a0a;
+    color: #fbbf24;
+    border-color: #fbbf2440;
+  }
+  .mock-right-empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #555;
+    font-size: 10px;
+    gap: 4px;
+    padding: 12px;
+  }
+  .sing-panel {
+    flex: 1;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow: hidden;
+  }
+  .sing-score-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .big-score {
+    font-size: 28px;
+    font-weight: 800;
+    color: #4ade80;
+    line-height: 1;
+  }
+  .big-score.mid { color: #fbbf24; }
+  .sing-label { color: #888; font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .progress-bar {
+    height: 4px;
+    background: #1e1e2e;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-fill { height: 100%; border-radius: 2px; }
+  .issue-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    font-size: 9px;
+    color: #aaa;
+    line-height: 1.4;
+  }
+  .sev-dot {
+    width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; margin-top: 3px;
+  }
+  .sev-high { background: #ef4444; }
+  .sev-med  { background: #f59e0b; }
+  .sev-low  { background: #6b7280; }
+  .mock-tabs {
+    display: flex;
+    border-bottom: 1px solid #222;
+    background: #0a0a0e;
+    padding: 0 8px;
+    gap: 0;
+  }
+  .mock-tab {
+    font-size: 9px;
+    padding: 5px 8px;
+    color: #555;
+    border-bottom: 2px solid transparent;
+  }
+  .mock-tab.active {
+    color: #a78bfa;
+    border-color: #a78bfa;
+  }
+  .mock-tab.sing-tab {
+    color: #4ade80;
+    border-color: #4ade80;
+  }
+  .float-badge {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    background: #1e3a2f;
+    border: 1px solid #4ade8050;
+    border-radius: 6px;
+    padding: 3px 7px;
+    font-size: 9px;
+    color: #4ade80;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .float-badge.warn {
+    background: #3a2a0a;
+    border-color: #fbbf2450;
+    color: #fbbf24;
+  }
+  .left-relative { position: relative; }
+  .top-bar {
+    background: #13131e;
+    border-bottom: 1px solid #2a2a3a;
+    padding: 5px 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+</style>
+
+<div class="cards">
+
+  <!-- Option A -->
+  <div class="card" data-choice="a" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mock-page">
+        <div class="mock-left">
+          <div class="mock-pane-label">Lyrics</div>
+          <div class="top-bar">
+            <div class="score-pill warn">Singability 62/100</div>
+            <span style="color:#666;font-size:9px;">2 issues · expand ▾</span>
+          </div>
+          <div class="mock-lyrics">
+            <div>Walk through the fire and the rain</div>
+            <div class="highlight-line">Strengths transcend through darkened lands</div>
+            <div>Feel the rhythm of the beat</div>
+            <div>Dance until we find our way</div>
+          </div>
+        </div>
+        <div class="mock-right">
+          <div class="mock-pane-label">Double-click a word to analyze</div>
+          <div class="mock-right-empty">
+            <div style="font-size:18px;opacity:.2">⌖</div>
+            <div>Double-click any word</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A — Score bar above lyrics</h3>
+      <p>Always-visible score pill sits at the top of the lyrics panel. Expand it to see the issues list. Doesn't interfere with word selection or results panel.</p>
+    </div>
+  </div>
+
+  <!-- Option B -->
+  <div class="card" data-choice="b" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mock-page">
+        <div class="mock-left">
+          <div class="mock-pane-label">Lyrics</div>
+          <div class="mock-lyrics left-relative">
+            <div>Walk through the fire and the rain</div>
+            <div class="highlight-line">Strengths transcend through darkened lands</div>
+            <div>Feel the rhythm of the beat</div>
+            <div>Dance until we find our way</div>
+            <div class="float-badge warn">62 / 100 ▾</div>
+          </div>
+        </div>
+        <div class="mock-right">
+          <div class="mock-pane-label">Singability Engine</div>
+          <div class="sing-panel">
+            <div class="sing-score-row">
+              <div>
+                <div class="big-score mid">62</div>
+                <div class="sing-label">/ 100</div>
+              </div>
+              <div style="flex:1">
+                <div class="progress-bar">
+                  <div class="progress-fill" style="width:62%;background:#fbbf24"></div>
+                </div>
+                <div style="color:#666;font-size:9px;margin-top:3px">Fair — some lines may be difficult to sing</div>
+              </div>
+            </div>
+            <div class="issue-row"><div class="sev-dot sev-high"></div><span><b>Verse · Line 2:</b> Hard cluster "ngths" — may be difficult</span></div>
+            <div class="issue-row"><div class="sev-dot sev-med"></div><span><b>Chorus:</b> Uneven rhythm (std dev 4.2)</span></div>
+            <div class="issue-row"><div class="sev-dot sev-low"></div><span><b>Bridge · Line 1:</b> Very short (2 syl)</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B — Right panel (replaces empty state)</h3>
+      <p>When no word is selected, the right panel shows the full Singability report. A floating score badge in the lyrics corner acts as a quick indicator. Switch to rhymes by double-clicking any word.</p>
+    </div>
+  </div>
+
+  <!-- Option C -->
+  <div class="card" data-choice="c" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mock-page">
+        <div class="mock-left">
+          <div class="mock-pane-label">Lyrics</div>
+          <div class="mock-lyrics">
+            <div>Walk through the fire and the rain</div>
+            <div class="highlight-line">Strengths transcend through darkened lands</div>
+            <div>Feel the rhythm of the beat</div>
+            <div>Dance until we find our way</div>
+          </div>
+        </div>
+        <div class="mock-right" style="flex-direction:column">
+          <div class="mock-tabs">
+            <div class="mock-tab sing-tab">Singability</div>
+            <div class="mock-tab">Perfect</div>
+            <div class="mock-tab">Slant</div>
+            <div class="mock-tab">Multi</div>
+            <div class="mock-tab">···</div>
+          </div>
+          <div class="sing-panel">
+            <div class="sing-score-row">
+              <div>
+                <div class="big-score mid">62</div>
+                <div class="sing-label">/ 100</div>
+              </div>
+              <div style="flex:1">
+                <div class="progress-bar">
+                  <div class="progress-fill" style="width:62%;background:#fbbf24"></div>
+                </div>
+                <div style="color:#666;font-size:9px;margin-top:3px">Fair — some lines need attention</div>
+              </div>
+            </div>
+            <div class="issue-row"><div class="sev-dot sev-high"></div><span><b>Verse · Line 2:</b> Hard cluster "ngths"</span></div>
+            <div class="issue-row"><div class="sev-dot sev-med"></div><span><b>Chorus:</b> Uneven rhythm (std dev 4.2)</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>C — Dedicated tab in results panel</h3>
+      <p>A "Singability" tab is always visible in the results panel header, before the rhyme type tabs. Clicking it shows the full report. Rhyme tabs are still accessible; the Singability tab is just the default view.</p>
+    </div>
+  </div>
+
+</div>
