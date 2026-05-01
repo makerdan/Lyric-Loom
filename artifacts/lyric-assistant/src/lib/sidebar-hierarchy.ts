@@ -1,6 +1,20 @@
 export interface NavItem {
   href: string;
   label: string;
+  exact?: boolean;
+}
+
+/**
+ * Returns true when a nav item should be considered active for the given
+ * location string.
+ *
+ * - When `item.exact` is true the location must match `item.href` exactly.
+ * - Otherwise the location only needs to start with `item.href` (prefix match),
+ *   so a parent route like /lyric-lens is highlighted when viewing any of its
+ *   children, unless it sets exact: true.
+ */
+export function isNavItemActive(item: NavItem, location: string): boolean {
+  return item.exact ? location === item.href : location.startsWith(item.href);
 }
 
 /**

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
 import React from "react";
-import { isChildItem, type NavItem } from "@/lib/sidebar-hierarchy";
+import { isChildItem, isNavItemActive, type NavItem } from "@/lib/sidebar-hierarchy";
 import { navItems } from "@/lib/nav-items";
 import { cn } from "@/lib/utils";
 
@@ -197,5 +197,110 @@ describe("Sidebar rendering — collapsed sidebar", () => {
     const { getByTestId } = render(<SidebarNavFixture items={navItems} collapsed={true} />);
     const variantForgeWrapper = getByTestId("nav-wrapper-lyric-lens-variant-forge");
     expect(variantForgeWrapper.className).not.toContain("border-l");
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Active-state highlight — isNavItemActive (used by layout.tsx)       */
+/* ------------------------------------------------------------------ */
+
+describe("isNavItemActive — exact-match items", () => {
+  const studio = navItems.find((i) => i.href === "/studio")!;
+  const lyricLens = navItems.find((i) => i.href === "/lyric-lens")!;
+
+  it("/studio is active when location is exactly /studio", () => {
+    expect(isNavItemActive(studio, "/studio")).toBe(true);
+  });
+
+  it("/studio is NOT active when location is /studio/session (exact match required)", () => {
+    expect(isNavItemActive(studio, "/studio/session")).toBe(false);
+  });
+
+  it("/lyric-lens is active when location is exactly /lyric-lens", () => {
+    expect(isNavItemActive(lyricLens, "/lyric-lens")).toBe(true);
+  });
+
+  it("/lyric-lens is NOT active when location is /lyric-lens/rhymesmith (exact match required)", () => {
+    expect(isNavItemActive(lyricLens, "/lyric-lens/rhymesmith")).toBe(false);
+  });
+
+  it("/lyric-lens is NOT active when location is an unrelated page", () => {
+    expect(isNavItemActive(lyricLens, "/studio")).toBe(false);
+  });
+});
+
+describe("isNavItemActive — prefix-match items", () => {
+  const rhymesmith = navItems.find((i) => i.href === "/lyric-lens/rhymesmith")!;
+  const workspace = navItems.find((i) => i.href === "/workspace")!;
+  const coverArt = navItems.find((i) => i.href === "/cover-art")!;
+
+  it("/lyric-lens/rhymesmith is active when location matches exactly", () => {
+    expect(isNavItemActive(rhymesmith, "/lyric-lens/rhymesmith")).toBe(true);
+  });
+
+  it("/lyric-lens/rhymesmith is active when location starts with its href (sub-path)", () => {
+    expect(isNavItemActive(rhymesmith, "/lyric-lens/rhymesmith/details")).toBe(true);
+  });
+
+  it("/workspace is active when location starts with /workspace", () => {
+    expect(isNavItemActive(workspace, "/workspace/song-123")).toBe(true);
+  });
+
+  it("/cover-art is active when location starts with /cover-art", () => {
+    expect(isNavItemActive(coverArt, "/cover-art/edit")).toBe(true);
+  });
+});
+
+describe("isNavItemActive — non-matching location", () => {
+  const studio = navItems.find((i) => i.href === "/studio")!;
+  const knowledge = navItems.find((i) => i.href === "/knowledge")!;
+  const coverArt = navItems.find((i) => i.href === "/cover-art")!;
+  const workspace = navItems.find((i) => i.href === "/workspace")!;
+  const lyricLens = navItems.find((i) => i.href === "/lyric-lens")!;
+
+  it("leaves all items inactive when location does not match any href", () => {
+    navItems.forEach((item) => {
+      expect(isNavItemActive(item, "/unknown-page")).toBe(false);
+    });
+  });
+
+  it("/studio is inactive when location is /workspace", () => {
+    expect(isNavItemActive(studio, "/workspace")).toBe(false);
+  });
+
+  it("/knowledge is inactive when location is /terms", () => {
+    expect(isNavItemActive(knowledge, "/terms")).toBe(false);
+  });
+
+  it("only /cover-art is active when location is /cover-art", () => {
+    expect(isNavItemActive(coverArt, "/cover-art")).toBe(true);
+    expect(isNavItemActive(studio, "/cover-art")).toBe(false);
+    expect(isNavItemActive(workspace, "/cover-art")).toBe(false);
+    expect(isNavItemActive(lyricLens, "/cover-art")).toBe(false);
+  });
+});
+
+describe("isNavItemActive — custom NavItem shapes", () => {
+  const exactItem: NavItem = { href: "/exact-item", label: "Exact", exact: true };
+  const prefixItem: NavItem = { href: "/prefix-item", label: "Prefix" };
+
+  it("exact item is active only on exact location match", () => {
+    expect(isNavItemActive(exactItem, "/exact-item")).toBe(true);
+  });
+
+  it("exact item is NOT active when location has a trailing sub-path", () => {
+    expect(isNavItemActive(exactItem, "/exact-item/sub")).toBe(false);
+  });
+
+  it("prefix item is active when location equals href", () => {
+    expect(isNavItemActive(prefixItem, "/prefix-item")).toBe(true);
+  });
+
+  it("prefix item is active when location starts with href", () => {
+    expect(isNavItemActive(prefixItem, "/prefix-item/nested/deep")).toBe(true);
+  });
+
+  it("prefix item is NOT active when location is unrelated", () => {
+    expect(isNavItemActive(prefixItem, "/other-page")).toBe(false);
   });
 });

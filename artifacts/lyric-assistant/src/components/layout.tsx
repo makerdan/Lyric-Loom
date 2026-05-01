@@ -20,7 +20,7 @@ import {
 } from "@workspace/api-client-react";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { cn } from "@/lib/utils";
-import { isChildItem, isParentItem, getParentHref } from "@/lib/sidebar-hierarchy";
+import { isChildItem, isNavItemActive, isParentItem, getParentHref } from "@/lib/sidebar-hierarchy";
 import { navItems } from "@/lib/nav-items";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -312,7 +312,7 @@ export function Layout({
             </div>
 
             {navItems.map((item) => {
-              const isActive = item.exact ? location === item.href : location.startsWith(item.href);
+              const isActive = isNavItemActive(item, location);
               const isChild = isChildItem(navItems, item);
               const isParent = isParentItem(navItems, item);
               const groupCollapsed = isParent && !!collapsedGroups[item.href];

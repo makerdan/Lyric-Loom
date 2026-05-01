@@ -14,7 +14,6 @@ import type { NavItem } from "./sidebar-hierarchy";
 
 export interface AppNavItem extends NavItem {
   icon: ComponentType<{ className?: string }>;
-  exact?: boolean;
 }
 
 export const navItems: AppNavItem[] = [
