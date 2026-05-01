@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
 import React from "react";
 import { isChildItem, type NavItem } from "@/lib/sidebar-hierarchy";
+import { navItems } from "@/lib/nav-items";
 import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------------ */
@@ -9,16 +10,7 @@ import { cn } from "@/lib/utils";
 /* ------------------------------------------------------------------ */
 
 describe("isChildItem — hierarchy detection", () => {
-  const items: NavItem[] = [
-    { href: "/studio", label: "Studio Session" },
-    { href: "/workspace", label: "Song Library" },
-    { href: "/lyric-lens", label: "Lyric Lens" },
-    { href: "/lyric-lens/rhymesmith", label: "RhymeSmith Toolkit" },
-    { href: "/lyric-lens/variant-forge", label: "Variant Forge" },
-    { href: "/cover-art", label: "Cover Art" },
-    { href: "/knowledge", label: "Knowledge Base" },
-    { href: "/terms", label: "Music Terms Database" },
-  ];
+  const items: NavItem[] = navItems;
 
   it("detects /lyric-lens/rhymesmith as a child of /lyric-lens", () => {
     const item = items.find((i) => i.href === "/lyric-lens/rhymesmith")!;
@@ -138,77 +130,71 @@ function SidebarNavFixture({
   );
 }
 
-const FIXTURE_ITEMS: NavItem[] = [
-  { href: "/studio", label: "Studio Session" },
-  { href: "/lyric-lens", label: "Lyric Lens" },
-  { href: "/lyric-lens/rhymesmith", label: "RhymeSmith Toolkit" },
-  { href: "/lyric-lens/variant-forge", label: "Variant Forge" },
-  { href: "/workspace", label: "Song Library" },
-];
-
 describe("Sidebar rendering — expanded sidebar", () => {
   it("child wrapper has ml-3 class when sidebar is expanded", () => {
-    const { getByTestId } = render(<SidebarNavFixture items={FIXTURE_ITEMS} collapsed={false} />);
+    const { getByTestId } = render(<SidebarNavFixture items={navItems} collapsed={false} />);
     const rhymesmithWrapper = getByTestId("nav-wrapper-lyric-lens-rhymesmith");
     expect(rhymesmithWrapper.className).toContain("ml-3");
   });
 
   it("child wrapper has border-l class when sidebar is expanded", () => {
-    const { getByTestId } = render(<SidebarNavFixture items={FIXTURE_ITEMS} collapsed={false} />);
+    const { getByTestId } = render(<SidebarNavFixture items={navItems} collapsed={false} />);
     const variantForgeWrapper = getByTestId("nav-wrapper-lyric-lens-variant-forge");
     expect(variantForgeWrapper.className).toContain("border-l");
   });
 
   it("child link uses pl-4 indentation when sidebar is expanded", () => {
-    const { getByTestId } = render(<SidebarNavFixture items={FIXTURE_ITEMS} collapsed={false} />);
+    const { getByTestId } = render(<SidebarNavFixture items={navItems} collapsed={false} />);
     const rhymesmithLink = getByTestId("nav-link-lyric-lens-rhymesmith");
     expect(rhymesmithLink.className).toContain("pl-4");
   });
 
   it("top-level wrapper does NOT have ml-3 class", () => {
-    const { getByTestId } = render(<SidebarNavFixture items={FIXTURE_ITEMS} collapsed={false} />);
+    const { getByTestId } = render(<SidebarNavFixture items={navItems} collapsed={false} />);
     const studioWrapper = getByTestId("nav-wrapper-studio");
     expect(studioWrapper.className).not.toContain("ml-3");
   });
 
   it("top-level wrapper does NOT have border-l class", () => {
-    const { getByTestId } = render(<SidebarNavFixture items={FIXTURE_ITEMS} collapsed={false} />);
+    const { getByTestId } = render(<SidebarNavFixture items={navItems} collapsed={false} />);
     const workspaceWrapper = getByTestId("nav-wrapper-workspace");
     expect(workspaceWrapper.className).not.toContain("border-l");
   });
 
   it("top-level link uses px-3 (not pl-4) indentation", () => {
-    const { getByTestId } = render(<SidebarNavFixture items={FIXTURE_ITEMS} collapsed={false} />);
+    const { getByTestId } = render(<SidebarNavFixture items={navItems} collapsed={false} />);
     const studioLink = getByTestId("nav-link-studio");
     expect(studioLink.className).toContain("px-3");
     expect(studioLink.className).not.toContain("pl-4");
   });
 
   it("parent item (/lyric-lens) is NOT indented even though it has children", () => {
-    const { getByTestId } = render(<SidebarNavFixture items={FIXTURE_ITEMS} collapsed={false} />);
+    const { getByTestId } = render(<SidebarNavFixture items={navItems} collapsed={false} />);
     const lyricLensWrapper = getByTestId("nav-wrapper-lyric-lens");
     expect(lyricLensWrapper.className).not.toContain("ml-3");
     expect(lyricLensWrapper.className).not.toContain("border-l");
   });
 
-  it("both child items under /lyric-lens are indented", () => {
-    const { getByTestId } = render(<SidebarNavFixture items={FIXTURE_ITEMS} collapsed={false} />);
+  it("all three child items under /lyric-lens are indented", () => {
+    const { getByTestId } = render(<SidebarNavFixture items={navItems} collapsed={false} />);
     const rhymesmithWrapper = getByTestId("nav-wrapper-lyric-lens-rhymesmith");
     const variantForgeWrapper = getByTestId("nav-wrapper-lyric-lens-variant-forge");
+    const overviewWrapper = getByTestId("nav-wrapper-lyric-lens-overview");
     expect(rhymesmithWrapper.className).toContain("ml-3");
     expect(variantForgeWrapper.className).toContain("ml-3");
+    expect(overviewWrapper.className).toContain("ml-3");
   });
 });
 
 describe("Sidebar rendering — collapsed sidebar", () => {
   it("child wrapper does NOT have ml-3 when sidebar is collapsed", () => {
-    const { getByTestId } = render(<SidebarNavFixture items={FIXTURE_ITEMS} collapsed={true} />);
+    const { getByTestId } = render(<SidebarNavFixture items={navItems} collapsed={true} />);
     const rhymesmithWrapper = getByTestId("nav-wrapper-lyric-lens-rhymesmith");
     expect(rhymesmithWrapper.className).not.toContain("ml-3");
   });
 
   it("child wrapper does NOT have border-l when sidebar is collapsed", () => {
-    const { getByTestId } = render(<SidebarNavFixture items={FIXTURE_ITEMS} collapsed={true} />);
+    const { getByTestId } = render(<SidebarNavFixture items={navItems} collapsed={true} />);
     const variantForgeWrapper = getByTestId("nav-wrapper-lyric-lens-variant-forge");
     expect(variantForgeWrapper.className).not.toContain("border-l");
   });

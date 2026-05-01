@@ -1,23 +1,14 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import {
-  MessageSquare,
-  Library,
-  BookOpen,
-  FolderOpen,
   Settings,
   LogOut,
   ChevronDown,
   HelpCircle,
   PanelLeftClose,
   PanelLeftOpen,
-  Microscope,
-  ImageIcon,
   Sun,
   Moon,
-  FlaskConical,
-  GitBranch,
-  BarChart3,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUser, useClerk } from "@clerk/react";
@@ -29,6 +20,7 @@ import {
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { cn } from "@/lib/utils";
 import { isChildItem } from "@/lib/sidebar-hierarchy";
+import { navItems } from "@/lib/nav-items";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const SIDEBAR_COLLAPSED_KEY = "lyric-loom-sidebar-collapsed";
@@ -241,18 +233,6 @@ export function Layout({
       return next;
     });
   };
-
-  const navItems = [
-    { href: "/studio", label: "Studio Session", icon: MessageSquare, exact: true },
-    { href: "/workspace", label: "Song Library", icon: FolderOpen },
-    { href: "/lyric-lens", label: "Lyric Lens", icon: Microscope, exact: true },
-    { href: "/lyric-lens/rhymesmith", label: "RhymeSmith Toolkit", icon: FlaskConical },
-    { href: "/lyric-lens/variant-forge", label: "Variant Forge", icon: GitBranch },
-    { href: "/lyric-lens/overview", label: "Song Overview", icon: BarChart3 },
-    { href: "/cover-art", label: "Cover Art", icon: ImageIcon },
-    { href: "/knowledge", label: "Knowledge Base", icon: Library },
-    { href: "/terms", label: "Music Terms Database", icon: BookOpen },
-  ];
 
   return (
     <div className="flex h-screen w-full bg-background text-foreground overflow-hidden">
