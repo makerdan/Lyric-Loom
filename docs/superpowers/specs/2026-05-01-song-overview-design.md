@@ -16,11 +16,11 @@ Existing Lyric Lens features (Deconstructor, Connection Map, Cohesion Meter, Evo
 
 ## 2. Route & Entry Points
 
-| Entry point | Mechanism |
-|---|---|
-| Sidebar nav | New "Song Overview" link under the Lyric Lens group |
+| Entry point         | Mechanism                                                                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Sidebar nav         | New "Song Overview" link under the Lyric Lens group                                                          |
 | Workspace song card | "View Overview" button → writes `OVERVIEW_LOAD_KEY` to `sessionStorage`, redirects to `/lyric-lens/overview` |
-| Lyric Lens header | "Overview" link visible when a song is loaded (optional, lower priority) |
+| Lyric Lens header   | "Overview" link visible when a song is loaded (optional, lower priority)                                     |
 
 **Session storage key:** `lyric-loom-overview-load`  
 **Payload shape:** `{ lyrics: string, songTitle?: string }`  
@@ -53,7 +53,7 @@ export interface ArcSection {
   sectionLabel: string;
   lineCount: number;
   role: NarrativeRole;
-  rationale: string;           // algorithmic placeholder or AI text
+  rationale: string; // algorithmic placeholder or AI text
   source: "algorithmic" | "ai" | "user";
 }
 
@@ -64,24 +64,24 @@ export interface NarrativeArc {
 export interface MotifEntry {
   word: string;
   count: number;
-  sections: string[];          // section labels where the word appears
+  sections: string[]; // section labels where the word appears
 }
 
 export interface RhymeSchemeSection {
   sectionLabel: string;
   lines: {
     lineText: string;
-    letter: string;            // "A", "B", "C"…
-    colorIndex: number;        // 0–7, maps to palette
+    letter: string; // "A", "B", "C"…
+    colorIndex: number; // 0–7, maps to palette
   }[];
-  pattern: string;             // e.g. "ABAB", "AABB", "free"
+  pattern: string; // e.g. "ABAB", "AABB", "free"
 }
 
 export interface RhymeSchemeMap {
   sections: RhymeSchemeSection[];
-  overallDensity: number;      // 0–100
-  dominantPattern: string;     // "ABAB" | "AABB" | "ABCB" | "free" | "mixed"
-  anomalousSection: string | null;  // label of section that breaks dominant pattern, or null
+  overallDensity: number; // 0–100
+  dominantPattern: string; // "ABAB" | "AABB" | "ABCB" | "free" | "mixed"
+  anomalousSection: string | null; // label of section that breaks dominant pattern, or null
 }
 
 export interface GlobalStats {
@@ -90,13 +90,13 @@ export interface GlobalStats {
   totalWords: number;
   avgSyllablesPerLine: number;
   estimatedDurationSec: number;
-  singabilityScore: number;    // from analyzeSingability()
-  singabilityLabel: string;    // "Excellent" | "Good" | "Fair" | "Needs Work"
+  singabilityScore: number; // from analyzeSingability()
+  singabilityLabel: string; // "Excellent" | "Good" | "Fair" | "Needs Work"
 }
 
 export interface SongOverview {
   globalStats: GlobalStats;
-  motifs: MotifEntry[];        // top 8
+  motifs: MotifEntry[]; // top 8
   rhymeMap: RhymeSchemeMap;
   arc: NarrativeArc;
 }
@@ -105,10 +105,7 @@ export interface SongOverview {
 ### 3.2 `buildSongOverview(parsed, rawLyrics)`
 
 ```ts
-export function buildSongOverview(
-  parsed: ParsedLyrics,
-  rawLyrics: string,
-): SongOverview
+export function buildSongOverview(parsed: ParsedLyrics, rawLyrics: string): SongOverview;
 ```
 
 Calls all four sub-functions and assembles the result. The page calls this inside a single `useMemo`.
@@ -135,6 +132,7 @@ Calls all four sub-functions and assembles the result. The page calls this insid
 **End-rhyme key extraction:** same as Singability Engine — last word of line, extract from last vowel cluster to end. Minimum 2 characters.
 
 **Letter assignment (song-wide, consistent):**
+
 - Maintain a `Map<rhymeKey, letter>` and a letter counter (`A`, `B`, `C`… up to `H`, then `?` for overflow)
 - Process sections in order; within each section process lines in order
 - A rhyme key that has appeared anywhere in the song already gets the same letter
@@ -142,11 +140,13 @@ Calls all four sub-functions and assembles the result. The page calls this insid
 - `colorIndex` = letter char code minus 65 (A=0, B=1, … H=7), capped at 7. Lines whose rhyme key is too short to assign a letter (< 2 chars) get `letter = "?"` and `colorIndex = -1` — rendered as a grey chip.
 
 **Pattern detection per section:**
+
 - 2 lines: `AA` or `AB`
 - 4 lines: detect ABAB, AABB, ABCB, AAAA — if none match, `"free"`
 - Other lengths: scan for any adjacent pair match → `"mixed"` or `"free"`
 
 **Overall density:**
+
 - Count pairs of lines in the whole song whose end-rhyme keys match
 - `density = Math.min(100, Math.round((matchPairs / maxPairs) * 100))`
 - `maxPairs = n * (n-1) / 2` where n = total lines
@@ -173,6 +173,7 @@ Rules (applied in order, first match wins):
   section.type === "verse"                                          → Development
   fallback                                                          → Contrast
 ```
+
 "First/last section of type X" means first/last occurrence of that `section.type` in the `parsed.sections` array. "First/last section overall" means index 0 or `parsed.sections.length - 1`.
 
 Rationale text for algorithmic assignments is a short fixed string per role:  
@@ -183,6 +184,7 @@ e.g. Setup → `"Opens the song, establishes context."`, Emotional Peak → `"Re
 ## 4. Dashboard Page — `song-overview.tsx`
 
 **State:**
+
 - `lyrics: string` — raw lyrics string (from session storage or textarea paste)
 - `songTitle: string | undefined`
 - `arc: ArcSection[]` — starts from `buildSongOverview().arc.sections`, mutated by AI result or user overrides
@@ -190,14 +192,19 @@ e.g. Setup → `"Opens the song, establishes context."`, Emotional Peak → `"Re
 - `arcError: string | null`
 
 **Memos:**
+
 ```ts
-const parsed = useMemo(() => lyrics.trim() ? parseLyrics(lyrics) : null, [lyrics]);
-const overview = useMemo(() => parsed ? buildSongOverview(parsed, lyrics) : null, [parsed, lyrics]);
+const parsed = useMemo(() => (lyrics.trim() ? parseLyrics(lyrics) : null), [lyrics]);
+const overview = useMemo(
+  () => (parsed ? buildSongOverview(parsed, lyrics) : null),
+  [parsed, lyrics],
+);
 ```
 
 Arc is initialised from `overview.arc.sections` in a `useEffect` keyed on `overview`.
 
 **"Analyse Arc" button handler:**
+
 1. Set `arcLoading = true`, `arcError = null`
 2. POST `/api/overview/arc` with `{ sections: arc.map(s => ({ id, label, lines: [...] })) }`
 3. On success: merge returned roles + rationales into `arc` state, set `source = "ai"` for each
@@ -214,6 +221,7 @@ Arc is initialised from `overview.arc.sections` in a `useEffect` keyed on `overv
 Props: `sections: ArcSection[], loading: boolean, error: string | null, onRoleChange: (sectionId, role) => void`
 
 Renders a horizontal scrollable flow:
+
 - Each section is a card: label (bold), role badge (colour-coded), rationale text (italic, muted), line count chip
 - Cards connected by a thin gradient line (left → right, matching arc direction)
 - Role badge colours: Setup=blue, Development=violet, Emotional Peak=rose, Perspective Shift=amber, Resolution=emerald, Outro=muted, Contrast=orange
@@ -226,12 +234,15 @@ Renders a horizontal scrollable flow:
 Props: `rhymeMap: RhymeSchemeMap`
 
 **Letter chip palette** (8 colours, dark-mode tuned):
+
 ```
 A=violet, B=amber, C=teal, D=rose, E=blue, F=orange, G=emerald, H=pink
 ```
+
 Unknown/overflow → grey chip with `?`.
 
 Renders:
+
 - Per section: section label (small, muted) + row of chips. Each chip shows the letter, filled with the colour at 80% opacity.
 - Hovering a chip shows a tooltip: last word of that line
 - Below all sections: three summary stat badges — `Rhyme density: 72%` · `Dominant pattern: ABAB` · `[Section] breaks the pattern` (only if anomalous section detected)
@@ -239,6 +250,7 @@ Renders:
 ### 5.3 Motifs widget (inline in page, not a separate file)
 
 Simple list inside a card. Each row:
+
 - Word (bold)
 - Count badge (`×4`)
 - Frequency bar (relative width, violet fill)
@@ -255,12 +267,13 @@ Simple list inside a card. Each row:
 **File:** `artifacts/api-server/src/routes/overview.ts`
 
 **Request body:**
+
 ```ts
 {
   sections: Array<{
     id: string;
     label: string;
-    lines: string[];   // line texts
+    lines: string[]; // line texts
   }>;
 }
 ```
@@ -281,22 +294,22 @@ Simple list inside a card. Each row:
 
 **New files:**
 
-| Path | Description |
-|---|---|
-| `artifacts/lyric-assistant/src/lib/song-overview.ts` | Analysis library |
-| `artifacts/lyric-assistant/src/pages/song-overview.tsx` | Dashboard page |
-| `artifacts/lyric-assistant/src/components/narrative-arc-panel.tsx` | Arc flow component |
-| `artifacts/lyric-assistant/src/components/rhyme-scheme-map.tsx` | Rhyme map component |
-| `artifacts/api-server/src/routes/overview.ts` | AI arc route |
+| Path                                                               | Description         |
+| ------------------------------------------------------------------ | ------------------- |
+| `artifacts/lyric-assistant/src/lib/song-overview.ts`               | Analysis library    |
+| `artifacts/lyric-assistant/src/pages/song-overview.tsx`            | Dashboard page      |
+| `artifacts/lyric-assistant/src/components/narrative-arc-panel.tsx` | Arc flow component  |
+| `artifacts/lyric-assistant/src/components/rhyme-scheme-map.tsx`    | Rhyme map component |
+| `artifacts/api-server/src/routes/overview.ts`                      | AI arc route        |
 
 **Modified files:**
 
-| Path | Change |
-|---|---|
-| `artifacts/lyric-assistant/src/App.tsx` | Add lazy route `/lyric-lens/overview` |
-| `artifacts/lyric-assistant/src/components/layout.tsx` | Add "Song Overview" sidebar nav link |
-| `artifacts/lyric-assistant/src/components/workspace/SongCardFull.tsx` | Add "View Overview" button |
-| `artifacts/api-server/src/routes/index.ts` | Register `/api/overview` router |
+| Path                                                                  | Change                                |
+| --------------------------------------------------------------------- | ------------------------------------- |
+| `artifacts/lyric-assistant/src/App.tsx`                               | Add lazy route `/lyric-lens/overview` |
+| `artifacts/lyric-assistant/src/components/layout.tsx`                 | Add "Song Overview" sidebar nav link  |
+| `artifacts/lyric-assistant/src/components/workspace/SongCardFull.tsx` | Add "View Overview" button            |
+| `artifacts/api-server/src/routes/index.ts`                            | Register `/api/overview` router       |
 
 ---
 

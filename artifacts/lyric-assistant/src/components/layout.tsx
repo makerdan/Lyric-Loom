@@ -309,36 +309,48 @@ export function Layout({
 
             {navItems.map((item) => {
               const isActive = item.exact ? location === item.href : location.startsWith(item.href);
+              const isChild = navItems.some(
+                (other) => other.href !== item.href && item.href.startsWith(other.href + "/"),
+              );
               return (
-                <Tooltip key={item.href}>
-                  <TooltipTrigger asChild>
-                    <Link
-                      href={item.href}
-                      className={cn(
-                        "flex items-center rounded-md transition-colors",
-                        collapsed
-                          ? "justify-center w-10 h-10 mx-auto"
-                          : "gap-3 px-3 py-2 text-[15px] font-bold",
-                        isActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted",
-                      )}
-                      data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
-                      aria-label={collapsed ? item.label : undefined}
-                    >
-                      <item.icon className="w-4 h-4 shrink-0" />
-                      <span
+                <div
+                  key={item.href}
+                  className={cn(!collapsed && isChild && "ml-3 border-l border-border")}
+                >
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Link
+                        href={item.href}
                         className={cn(
-                          "overflow-hidden whitespace-nowrap transition-opacity",
+                          "flex items-center rounded-md transition-colors",
                           collapsed
-                            ? "opacity-0 duration-100 w-0"
-                            : "opacity-100 duration-150 delay-150",
+                            ? "justify-center w-10 h-10 mx-auto"
+                            : isChild
+                              ? "gap-3 pl-4 pr-3 py-2 text-[15px] font-bold"
+                              : "gap-3 px-3 py-2 text-[15px] font-bold",
+                          isActive
+                            ? "bg-primary/10 text-primary"
+                            : "text-foreground hover:bg-muted",
                         )}
+                        data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
+                        aria-label={collapsed ? item.label : undefined}
                       >
-                        {item.label}
-                      </span>
-                    </Link>
-                  </TooltipTrigger>
-                  {collapsed && <TooltipContent side="right">{item.label}</TooltipContent>}
-                </Tooltip>
+                        <item.icon className="w-4 h-4 shrink-0" />
+                        <span
+                          className={cn(
+                            "overflow-hidden whitespace-nowrap transition-opacity",
+                            collapsed
+                              ? "opacity-0 duration-100 w-0"
+                              : "opacity-100 duration-150 delay-150",
+                          )}
+                        >
+                          {item.label}
+                        </span>
+                      </Link>
+                    </TooltipTrigger>
+                    {collapsed && <TooltipContent side="right">{item.label}</TooltipContent>}
+                  </Tooltip>
+                </div>
               );
             })}
 
