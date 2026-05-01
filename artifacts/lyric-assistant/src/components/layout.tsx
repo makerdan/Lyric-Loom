@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { isChildItem, isNavItemActive, isParentItem, getParentHref } from "@/lib/sidebar-hierarchy";
 import { navItems } from "@/lib/nav-items";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { CommandPalette } from "@/components/command-palette";
 
 const SIDEBAR_COLLAPSED_KEY = "lyric-loom-sidebar-collapsed";
 const SIDEBAR_GROUPS_KEY = "lyric-loom-sidebar-groups";
@@ -218,6 +219,19 @@ export function Layout({
   onHelpOpen?: () => void;
 }) {
   const [location] = useLocation();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
       return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true";
@@ -427,6 +441,8 @@ export function Layout({
       </TooltipProvider>
 
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-background">{children}</main>
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }
