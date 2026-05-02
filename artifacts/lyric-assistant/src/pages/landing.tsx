@@ -17,6 +17,9 @@ export function LandingPage() {
         </div>
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" className="text-[1.125rem] h-auto px-4 py-2" asChild>
+            <Link href="/pricing">Pricing</Link>
+          </Button>
+          <Button variant="ghost" size="sm" className="text-[1.125rem] h-auto px-4 py-2" asChild>
             <Link href="/sign-in">Sign In</Link>
           </Button>
           <Button size="sm" className="text-[1.125rem] h-auto px-4 py-2" asChild>

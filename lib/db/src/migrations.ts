@@ -7668,6 +7668,15 @@ export async function applyCustomMigrations(): Promise<void> {
     CREATE INDEX IF NOT EXISTS add_on_credits_user_type_idx
     ON add_on_credits (user_id, credit_type)
   `);
+  // Partial unique index — guarantees that the same Stripe payment_intent can
+  // never grant credits twice, even under concurrent webhook deliveries from
+  // checkout.session.completed and payment_intent.succeeded racing each other.
+  // Partial (WHERE NOT NULL) so legacy rows with no PI are excluded.
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS add_on_credits_payment_intent_unique
+    ON add_on_credits (stripe_payment_intent_id)
+    WHERE stripe_payment_intent_id IS NOT NULL
+  `);
 
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS byok_keys (

@@ -19,6 +19,7 @@ import {
   fetchBillingMe,
   openBillingPortal,
   startAddOnCheckout,
+  cancelSubscription,
   saveByokKey,
   deleteByokKey,
   BYOK_PROVIDERS,
@@ -88,6 +89,33 @@ export function BillingTab() {
 
   const [byokProvider, setByokProvider] = useState<ByokProvider>("openai");
   const [byokInput, setByokInput] = useState("");
+
+  async function handleCancel() {
+    if (
+      !window.confirm(
+        "Cancel your subscription? You'll keep full access until the end of the current billing period.",
+      )
+    ) {
+      return;
+    }
+    setBusy("cancel");
+    try {
+      await cancelSubscription();
+      await reload();
+      toast({
+        title: "Subscription cancelled",
+        description: "You'll keep your plan until the end of the current period.",
+      });
+    } catch (err) {
+      toast({
+        title: "Couldn't cancel",
+        description: String(err instanceof Error ? err.message : err),
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function handleSaveByok() {
     const trimmed = byokInput.trim();
@@ -228,6 +256,24 @@ export function BillingTab() {
                     </>
                   )}
                 </Button>
+                {!data.cancelAtPeriodEnd ? (
+                  <Button
+                    variant="ghost"
+                    onClick={handleCancel}
+                    disabled={busy === "cancel" || !data.hasStripeCustomer}
+                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                  >
+                    {busy === "cancel" ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      "Cancel subscription"
+                    )}
+                  </Button>
+                ) : (
+                  <span className="text-sm text-amber-400 self-center px-2">
+                    Cancels at period end
+                  </span>
+                )}
               </>
             )}
           </div>

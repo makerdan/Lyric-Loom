@@ -246,6 +246,36 @@ router.post(
 );
 
 /* ------------------------------------------------------------------ */
+/* POST /billing/cancel — cancel at period end (in-app, no portal trip) */
+/* ------------------------------------------------------------------ */
+
+router.post("/billing/cancel", requireAuth, async (req, res) => {
+  const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.userId, req.userId));
+  if (!sub || !sub.stripeSubscriptionId) {
+    res.status(404).json({ error: "No active subscription to cancel." });
+    return;
+  }
+  const stripe = await getStripeClient();
+  if (!stripe) {
+    res.status(503).json({ error: "Stripe is not configured." });
+    return;
+  }
+  try {
+    await stripe.subscriptions.update(sub.stripeSubscriptionId, {
+      cancel_at_period_end: true,
+    });
+    await db
+      .update(subscriptions)
+      .set({ cancelAtPeriodEnd: true, updatedAt: sql`now()` })
+      .where(eq(subscriptions.userId, req.userId));
+    res.json({ ok: true, cancelAtPeriodEnd: true });
+  } catch (err) {
+    logger.warn({ err, userId: req.userId }, "billing/cancel: Stripe update failed");
+    res.status(500).json({ error: "Could not schedule cancellation." });
+  }
+});
+
+/* ------------------------------------------------------------------ */
 /* BYOK endpoints — save / delete an external provider API key         */
 /* ------------------------------------------------------------------ */
 
@@ -301,8 +331,16 @@ router.delete("/billing/byok/:provider", requireAuth, async (req, res) => {
   await db
     .delete(byokKeys)
     .where(and(eq(byokKeys.userId, req.userId), eq(byokKeys.provider, provider)));
-  await applyByokDiscount(req.userId);
-  res.json({ ok: true });
+
+  // Per Task #354: removing a BYOK key must NOT immediately strip the user's
+  // discount mid-cycle (they paid the discounted amount for this period). We
+  // intentionally do NOT call applyByokDiscount here — instead, the next
+  // invoice.paid webhook (which fires at the period boundary) will see that
+  // no validated keys remain and reconcile the Stripe coupon state at the
+  // correct point in the billing cycle. The local subscriptions.byokDiscount
+  // flag is left untouched until that reconciliation happens, so the UI
+  // continues to show "discount active until period end".
+  res.json({ ok: true, discountRemovalScheduled: true });
 });
 
 /**
@@ -478,6 +516,15 @@ export async function processStripeWebhook(payload: Buffer, signature: string): 
           .update(subscriptions)
           .set({ status: "active", updatedAt: sql`now()` })
           .where(eq(subscriptions.stripeCustomerId, customerId));
+        // Period boundary reached — reconcile any pending BYOK discount removal
+        // (key was deleted mid-cycle but discount was kept until period end).
+        const [sub] = await db
+          .select({ userId: subscriptions.userId })
+          .from(subscriptions)
+          .where(eq(subscriptions.stripeCustomerId, customerId));
+        if (sub) {
+          await applyByokDiscount(sub.userId);
+        }
       }
       break;
     }
