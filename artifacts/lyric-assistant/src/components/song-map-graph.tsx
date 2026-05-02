@@ -343,8 +343,14 @@ export function SongMapGraph({
 
   /* ---- Pan/zoom handlers ---- */
 
-  const handleWheel = useCallback(
-    (e: React.WheelEvent<SVGSVGElement>) => {
+  /**
+   * Wheel zoom — registered via useEffect with { passive: false } so that
+   * e.preventDefault() actually works (React synthetic onWheel may be passive
+   * in some React / browser combinations, which lets the page scroll fight
+   * with map zoom).
+   */
+  const handleWheelNative = useCallback(
+    (e: WheelEvent) => {
       e.preventDefault();
       const focal = clientToSvg(e.clientX, e.clientY);
       const delta = e.deltaY < 0 ? 1.12 : 1 / 1.12;
@@ -352,6 +358,13 @@ export function SongMapGraph({
     },
     [clientToSvg, applyZoom],
   );
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    svg.addEventListener("wheel", handleWheelNative, { passive: false });
+    return () => svg.removeEventListener("wheel", handleWheelNative);
+  }, [handleWheelNative]);
 
   const startPinch = useCallback(
     (pointers: Map<number, { x: number; y: number }>, currentTransform: ViewTransform) => {
@@ -528,7 +541,7 @@ export function SongMapGraph({
     gestureRef.current?.type === "pinch";
 
   return (
-    <div className="relative w-full">
+    <div className="relative w-full" style={{ touchAction: "none", userSelect: "none" }}>
       {/* Toolbar */}
       <div className="flex items-center justify-end gap-1.5 mb-2">
         <button
@@ -560,7 +573,6 @@ export function SongMapGraph({
         }}
         aria-label="Song connection map"
         role="img"
-        onWheel={handleWheel}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
