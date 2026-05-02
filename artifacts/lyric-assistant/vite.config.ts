@@ -65,6 +65,15 @@ export default defineConfig({
     emptyOutDir: true,
     chunkSizeWarningLimit: 300,
     rollupOptions: {
+      onwarn(warning, defaultHandler) {
+        if (
+          warning.code === "SOURCEMAP_ERROR" &&
+          warning.message.includes("suppress-ws-disconnect-reload")
+        ) {
+          return;
+        }
+        defaultHandler(warning);
+      },
       output: {
         manualChunks(id) {
           if (!id.includes("node_modules")) return undefined;
