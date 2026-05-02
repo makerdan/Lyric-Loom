@@ -1,9 +1,11 @@
 import { Router } from "express";
+import { z } from "zod";
 import { db } from "@workspace/db";
 import { savedSongs } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { createMoonshotClient } from "@workspace/integrations-openai-ai-server";
 import { requireAuth } from "../middleware/requireAuth";
+import { validateBody } from "../middleware/validate";
 import { logger } from "../lib/logger";
 
 const router = Router();
@@ -20,38 +22,28 @@ const VALID_ROLES = new Set([
   "Contrast",
 ]);
 
-router.post("/overview/arc", async (req, res) => {
-  const body = (req.body ?? {}) as {
-    sections?: unknown;
-  };
+/* ------------------------------------------------------------------ */
+/* POST /overview/arc                                                  */
+/* ------------------------------------------------------------------ */
 
-  const rawSections = body.sections;
+const ArcSectionSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  // Accept any array; coerce non-string items silently by filtering after parse
+  lines: z.array(z.unknown()).transform((items) =>
+    items.filter((l): l is string => typeof l === "string").slice(0, 50),
+  ),
+});
 
-  if (!Array.isArray(rawSections) || rawSections.length === 0) {
-    res.status(400).json({ error: "sections array is required" });
-    return;
-  }
+const ArcBodySchema = z.object({
+  sections: z
+    .array(ArcSectionSchema)
+    .min(1, "sections array is required")
+    .max(30),
+});
 
-  const sections = rawSections
-    .slice(0, 30)
-    .filter(
-      (s): s is { id: string; label: string; lines: string[] } =>
-        s !== null &&
-        typeof s === "object" &&
-        typeof (s as Record<string, unknown>).id === "string" &&
-        typeof (s as Record<string, unknown>).label === "string" &&
-        Array.isArray((s as Record<string, unknown>).lines),
-    )
-    .map((s) => ({
-      id: s.id,
-      label: s.label,
-      lines: (s.lines as unknown[]).filter((l): l is string => typeof l === "string").slice(0, 50),
-    }));
-
-  if (sections.length === 0) {
-    res.status(400).json({ error: "No valid sections provided" });
-    return;
-  }
+router.post("/overview/arc", validateBody(ArcBodySchema), async (req, res) => {
+  const { sections } = req.body as z.infer<typeof ArcBodySchema>;
 
   if (!process.env.MOONSHOT_API_KEY) {
     res.status(500).json({ error: "AI arc analysis is not configured." });
@@ -139,7 +131,11 @@ Return JSON with roles for these section IDs: ${sections.map((s) => s.id).join("
   }
 });
 
-const VALID_SECTION_TYPES = new Set([
+/* ------------------------------------------------------------------ */
+/* POST /overview/suggest-section                                      */
+/* ------------------------------------------------------------------ */
+
+const VALID_SECTION_TYPES = [
   "intro",
   "verse",
   "prechorus",
@@ -147,7 +143,7 @@ const VALID_SECTION_TYPES = new Set([
   "bridge",
   "outro",
   "hook",
-]);
+] as const;
 
 const SECTION_TEMPLATE_LINES: Record<string, string[]> = {
   intro: [
@@ -188,73 +184,66 @@ const SECTION_TEMPLATE_LINES: Record<string, string[]> = {
   hook: ["Catch this melody, let it stay", "Ringing out throughout the day"],
 };
 
-router.post("/overview/suggest-section", async (req, res) => {
-  const body = (req.body ?? {}) as {
-    sectionType?: unknown;
-    songId?: unknown;
-    lyrics?: unknown;
-    keywordStyles?: unknown;
-    styleDescription?: unknown;
-  };
+const SuggestSectionBodySchema = z.object({
+  // Accept any casing and normalise to lowercase before enum validation
+  sectionType: z
+    .string()
+    .transform((s) => s.toLowerCase())
+    .pipe(z.enum(VALID_SECTION_TYPES)),
+  songId: z.number().int().positive().optional().nullable(),
+  lyrics: z.string().max(8000).optional(),
+  keywordStyles: z.string().max(1000).optional(),
+  styleDescription: z.string().max(1000).optional(),
+});
 
-  const sectionType = typeof body.sectionType === "string" ? body.sectionType.toLowerCase() : null;
+router.post(
+  "/overview/suggest-section",
+  validateBody(SuggestSectionBodySchema),
+  async (req, res) => {
+    const { sectionType, songId, lyrics: bodyLyrics, keywordStyles: bodyKeywordStyles, styleDescription: bodyStyleDescription } =
+      req.body as z.infer<typeof SuggestSectionBodySchema>;
 
-  if (!sectionType || !VALID_SECTION_TYPES.has(sectionType)) {
-    res.status(400).json({
-      error: "sectionType must be one of: intro, verse, prechorus, chorus, bridge, outro, hook",
-    });
-    return;
-  }
+    let lyrics: string;
+    let keywordStyles: string;
+    let styleDescription: string;
 
-  let lyrics: string;
-  let keywordStyles: string;
-  let styleDescription: string;
+    if (songId != null) {
+      const rows = await db
+        .select()
+        .from(savedSongs)
+        .where(and(eq(savedSongs.id, songId), eq(savedSongs.userId, req.userId)))
+        .limit(1);
+      if (rows.length === 0) {
+        res.status(404).json({ error: "Song not found" });
+        return;
+      }
+      const song = rows[0]!;
+      lyrics = song.lyrics;
+      keywordStyles = song.keywordStyles;
+      styleDescription = song.styleDescription;
+    } else {
+      lyrics = bodyLyrics ?? "";
+      keywordStyles = bodyKeywordStyles ?? "";
+      styleDescription = bodyStyleDescription ?? "";
+    }
 
-  const rawSongId =
-    typeof body.songId === "number"
-      ? body.songId
-      : typeof body.songId === "string" && body.songId.trim() !== ""
-        ? Number(body.songId)
-        : null;
+    const capitalLabel = sectionType.charAt(0).toUpperCase() + sectionType.slice(1);
+    const templateLines = SECTION_TEMPLATE_LINES[sectionType] ?? ["New lines go here"];
 
-  if (rawSongId !== null && !Number.isNaN(rawSongId)) {
-    const rows = await db
-      .select()
-      .from(savedSongs)
-      .where(and(eq(savedSongs.id, rawSongId), eq(savedSongs.userId, req.userId)))
-      .limit(1);
-    if (rows.length === 0) {
-      res.status(404).json({ error: "Song not found" });
+    if (!process.env.MOONSHOT_API_KEY) {
+      res.json({ label: capitalLabel, lines: templateLines });
       return;
     }
-    const song = rows[0]!;
-    lyrics = song.lyrics;
-    keywordStyles = song.keywordStyles;
-    styleDescription = song.styleDescription;
-  } else {
-    lyrics = typeof body.lyrics === "string" ? body.lyrics.slice(0, 8000) : "";
-    keywordStyles = typeof body.keywordStyles === "string" ? body.keywordStyles.slice(0, 1000) : "";
-    styleDescription =
-      typeof body.styleDescription === "string" ? body.styleDescription.slice(0, 1000) : "";
-  }
 
-  const capitalLabel = sectionType.charAt(0).toUpperCase() + sectionType.slice(1);
-  const templateLines = SECTION_TEMPLATE_LINES[sectionType] ?? ["New lines go here"];
+    const existingSnippet = lyrics.trim().slice(0, 600);
+    const styleContext = [
+      keywordStyles ? `Style keywords: ${keywordStyles.slice(0, 300)}` : null,
+      styleDescription ? `Style description: ${styleDescription.slice(0, 300)}` : null,
+    ]
+      .filter(Boolean)
+      .join("\n");
 
-  if (!process.env.MOONSHOT_API_KEY) {
-    res.json({ label: capitalLabel, lines: templateLines });
-    return;
-  }
-
-  const existingSnippet = lyrics.trim().slice(0, 600);
-  const styleContext = [
-    keywordStyles ? `Style keywords: ${keywordStyles.slice(0, 300)}` : null,
-    styleDescription ? `Style description: ${styleDescription.slice(0, 300)}` : null,
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  const systemPrompt = `You are an expert songwriter. Write exactly one song section to fill a structural gap in the provided lyrics.
+    const systemPrompt = `You are an expert songwriter. Write exactly one song section to fill a structural gap in the provided lyrics.
 
 Rules:
 1. Write 3–6 lines that fit the requested section type (${capitalLabel})
@@ -263,47 +252,48 @@ Rules:
 4. Return ONLY valid JSON: { "lines": ["line 1", "line 2", ...] }
 5. Each line should be singable (7–12 syllables preferred)`;
 
-  const userMessage = `Existing song excerpt:
+    const userMessage = `Existing song excerpt:
 ${existingSnippet || "(no lyrics yet)"}
 
 ${styleContext ? `\n${styleContext}\n` : ""}
 Write a ${capitalLabel} section that fits naturally into this song. Return JSON only.`;
 
-  try {
-    const aiClient = createMoonshotClient();
-    const completion = await aiClient.chat.completions.create({
-      model: "kimi-k2-5",
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userMessage },
-      ],
-      temperature: 0.7,
-      max_tokens: 400,
-    });
-
-    const raw = completion.choices[0]?.message?.content ?? "";
-
-    let parsed: { lines: string[] };
     try {
-      const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) throw new Error("No JSON found");
-      parsed = JSON.parse(jsonMatch[0]) as typeof parsed;
-      if (!Array.isArray(parsed?.lines) || parsed.lines.length === 0) {
-        throw new Error("Invalid lines array");
+      const aiClient = createMoonshotClient();
+      const completion = await aiClient.chat.completions.create({
+        model: "kimi-k2-5",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userMessage },
+        ],
+        temperature: 0.7,
+        max_tokens: 400,
+      });
+
+      const raw = completion.choices[0]?.message?.content ?? "";
+
+      let parsed: { lines: string[] };
+      try {
+        const jsonMatch = raw.match(/\{[\s\S]*\}/);
+        if (!jsonMatch) throw new Error("No JSON found");
+        parsed = JSON.parse(jsonMatch[0]) as typeof parsed;
+        if (!Array.isArray(parsed?.lines) || parsed.lines.length === 0) {
+          throw new Error("Invalid lines array");
+        }
+        const validLines = parsed.lines
+          .filter((l): l is string => typeof l === "string" && l.trim().length > 0)
+          .slice(0, 8);
+        if (validLines.length === 0) throw new Error("No valid lines");
+        res.json({ label: capitalLabel, lines: validLines });
+      } catch {
+        logger.warn({ raw }, "overview/suggest-section: failed to parse AI JSON, using template");
+        res.json({ label: capitalLabel, lines: templateLines });
       }
-      const validLines = parsed.lines
-        .filter((l): l is string => typeof l === "string" && l.trim().length > 0)
-        .slice(0, 8);
-      if (validLines.length === 0) throw new Error("No valid lines");
-      res.json({ label: capitalLabel, lines: validLines });
-    } catch {
-      logger.warn({ raw }, "overview/suggest-section: failed to parse AI JSON, using template");
+    } catch (err) {
+      logger.error({ err }, "overview/suggest-section: AI call failed, using template");
       res.json({ label: capitalLabel, lines: templateLines });
     }
-  } catch (err) {
-    logger.error({ err }, "overview/suggest-section: AI call failed, using template");
-    res.json({ label: capitalLabel, lines: templateLines });
-  }
-});
+  },
+);
 
 export default router;

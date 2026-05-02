@@ -130,11 +130,18 @@ function formatSettings(settings: NonNullable<typeof userSettings.$inferSelect>)
 }
 
 router.get("/settings", async (req, res) => {
-  let [settings] = await db.select().from(userSettings).where(eq(userSettings.userId, req.userId));
-
-  if (!settings) {
-    [settings] = await db.insert(userSettings).values({ userId: req.userId }).returning();
-  }
+  // Atomic upsert: insert defaults on first access, no-op update if row already
+  // exists.  Eliminates the select-then-maybe-insert race condition where two
+  // simultaneous first-time requests could both observe no row and both attempt
+  // an INSERT, causing a unique-constraint violation on userId.
+  const [settings] = await db
+    .insert(userSettings)
+    .values({ userId: req.userId })
+    .onConflictDoUpdate({
+      target: userSettings.userId,
+      set: { updatedAt: userSettings.updatedAt }, // keep existing value — no-op
+    })
+    .returning();
 
   res.json(formatSettings(settings!));
 });
@@ -142,7 +149,7 @@ router.get("/settings", async (req, res) => {
 router.patch("/settings", validateBody(UpdateSettingsBodySchema), async (req, res) => {
   const body = req.body as z.infer<typeof UpdateSettingsBodySchema>;
 
-  const updateData: Record<string, unknown> = {
+  const updateData: Partial<typeof userSettings.$inferInsert> & { updatedAt: Date } = {
     updatedAt: new Date(),
   };
 
@@ -175,7 +182,7 @@ router.patch("/settings", validateBody(UpdateSettingsBodySchema), async (req, re
 
   for (const field of fields) {
     if (body[field] !== undefined) {
-      updateData[field] = body[field];
+      (updateData as Record<string, unknown>)[field] = body[field];
     }
   }
 
@@ -187,20 +194,19 @@ router.patch("/settings", validateBody(UpdateSettingsBodySchema), async (req, re
     updateData.defaultGenre = body.defaultGenre.join(",");
   }
 
-  let [settings] = await db.select().from(userSettings).where(eq(userSettings.userId, req.userId));
-
-  if (!settings) {
-    [settings] = await db
-      .insert(userSettings)
-      .values({ userId: req.userId, ...updateData })
-      .returning();
-  } else {
-    [settings] = await db
-      .update(userSettings)
-      .set(updateData)
-      .where(eq(userSettings.userId, req.userId))
-      .returning();
-  }
+  // Atomic upsert: insert a new row with the requested changes if the user has
+  // no settings yet, or update the existing row — all in a single round-trip.
+  // This eliminates the select-then-insert-or-update race where two concurrent
+  // PATCH requests on a brand-new account could both observe no row and both
+  // attempt an INSERT, causing a unique-constraint violation.
+  const [settings] = await db
+    .insert(userSettings)
+    .values({ userId: req.userId, ...updateData })
+    .onConflictDoUpdate({
+      target: userSettings.userId,
+      set: updateData,
+    })
+    .returning();
 
   res.json(formatSettings(settings!));
 });

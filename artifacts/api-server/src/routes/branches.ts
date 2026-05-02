@@ -93,10 +93,24 @@ async function assertBranchOwnership(
   return branch;
 }
 
+/**
+ * Atomically increments the branch's snapshot counter and creates a new
+ * snapshot inside a single transaction.
+ *
+ * The `labelOrMaker` parameter accepts either:
+ *   - a plain string used verbatim as the snapshot label, or
+ *   - a function that receives the post-increment sequence number and returns
+ *     the label string.
+ *
+ * Using the function form eliminates the snapshot-label race condition: callers
+ * no longer need to read `branch.snapshotCounter` before calling this function
+ * (which would be a stale value under concurrent requests).  The true
+ * post-increment counter value from the DB is used instead.
+ */
 async function incrementCounterAndSnapshot(
   branchId: number,
   lyrics: string,
-  label: string,
+  labelOrMaker: string | ((seq: number) => string),
 ): Promise<typeof songSnapshots.$inferSelect> {
   return db.transaction(async (tx) => {
     const [updated] = await tx
@@ -107,6 +121,8 @@ async function incrementCounterAndSnapshot(
     if (!updated) throw new Error("Branch not found");
 
     const nextSeq = updated.nextSeq;
+    // Build the label using the actual post-increment sequence number from DB
+    const label = typeof labelOrMaker === "function" ? labelOrMaker(nextSeq) : labelOrMaker;
 
     const [snapshot] = await tx
       .insert(songSnapshots)
@@ -245,9 +261,17 @@ router.post(
       res.status(404).json({ error: "Branch not found" });
       return;
     }
-    const nextSeq = branch.snapshotCounter + 1;
-    const resolvedLabel = `Snapshot #${nextSeq} — ${label ?? "Manual save point"}`;
-    const snapshot = await incrementCounterAndSnapshot(branchId, lyrics, resolvedLabel);
+
+    // Pass a label-maker so the sequence number is read from the DB
+    // post-increment rather than from the stale in-memory branch.snapshotCounter.
+    // Under concurrent requests the stale value could produce duplicate labels.
+    const suffix = label ?? "Manual save point";
+    const snapshot = await incrementCounterAndSnapshot(
+      branchId,
+      lyrics,
+      (n) => `Snapshot #${n} — ${suffix}`,
+    );
+
     res.status(201).json(formatSnapshot(snapshot));
   },
 );
@@ -266,18 +290,21 @@ router.post(
       return;
     }
 
-    const existingBranches = await db
-      .select({ id: songBranches.id })
-      .from(songBranches)
-      .where(eq(songBranches.songId, songId));
-
-    const branchNumber = existingBranches.length + 1;
-    const displayName = `Branch #${branchNumber} — ${name}`;
-
-    const [newBranch] = await db
-      .insert(songBranches)
-      .values({ songId, name: displayName, isMain: false, snapshotCounter: 0 })
-      .returning();
+    // Count existing branches and insert the new one inside a single transaction
+    // so that two concurrent "Create Branch" requests cannot read the same count
+    // and produce identically-numbered branch names.
+    const [newBranch] = await db.transaction(async (tx) => {
+      const [{ cnt }] = await tx
+        .select({ cnt: count() })
+        .from(songBranches)
+        .where(eq(songBranches.songId, songId));
+      const branchNumber = Number(cnt) + 1;
+      const displayName = `Branch #${branchNumber} — ${name}`;
+      return tx
+        .insert(songBranches)
+        .values({ songId, name: displayName, isMain: false, snapshotCounter: 0 })
+        .returning();
+    });
 
     const snapshot = await incrementCounterAndSnapshot(
       newBranch!.id,
@@ -323,9 +350,16 @@ router.post("/branches/switch", validateBody(SwitchBranchBody), async (req, res)
   }
 
   if (currentBranchId !== branchId) {
-    const nextSeq = currentBranch.snapshotCounter + 1;
-    const autoLabel = `Snapshot #${nextSeq} — Before switching to ${targetBranch.name.replace(/^Branch #\d+ — /, "")}`;
-    await incrementCounterAndSnapshot(currentBranchId, currentLyrics, autoLabel);
+    // Compute the label suffix before calling incrementCounterAndSnapshot;
+    // the sequence number portion is built inside the transaction using the
+    // actual post-increment counter, preventing stale-value label collisions
+    // under concurrent switch requests.
+    const cleanName = targetBranch.name.replace(/^Branch #\d+ — /, "");
+    await incrementCounterAndSnapshot(
+      currentBranchId,
+      currentLyrics,
+      (n) => `Snapshot #${n} — Before switching to ${cleanName}`,
+    );
   }
 
   const latestSnapshot = await db

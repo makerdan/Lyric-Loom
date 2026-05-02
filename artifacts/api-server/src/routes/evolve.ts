@@ -1,11 +1,13 @@
 import { Router } from "express";
+import { z } from "zod";
 import {
   openai,
   createMoonshotClient,
   createPoeClient,
 } from "@workspace/integrations-openai-ai-server";
-import { KIMI_MODELS, POE_MODELS } from "@workspace/shared-config";
+import { ALLOWED_MODELS, KIMI_MODELS, POE_MODELS } from "@workspace/shared-config";
 import { requireAuth } from "../middleware/requireAuth";
+import { validateBody } from "../middleware/validate";
 import { AI_MODEL, type AllowedModel, getTokenCap } from "../lib/config";
 import { logger } from "../lib/logger";
 
@@ -19,23 +21,82 @@ export interface EvolveSuggestion {
   detail: string;
 }
 
-router.post("/evolve", async (req, res) => {
-  const body = (req.body ?? {}) as {
-    lyrics?: unknown;
-    metadata?: unknown;
-    suggestions?: EvolveSuggestion[];
-    model?: AllowedModel;
-    deepPass?: boolean;
-  };
+const VALID_SUGGESTION_TYPES = ["Structure", "Motif", "Rhyme", "Emotion", "Imagery"] as const;
 
-  const { lyrics, metadata, suggestions, model, deepPass } = body;
+const EvolveBodySchema = z
+  .object({
+    // Use custom error messages so all non-string and empty inputs surface the
+    // same "lyrics is required" message that callers expect.
+    lyrics: z
+      .string({
+        required_error: "lyrics is required",
+        invalid_type_error: "lyrics is required",
+      })
+      .refine((s) => s.trim().length > 0, { message: "lyrics is required" }),
+    metadata: z.unknown().optional(),
+    // Validated conditionally in superRefine depending on deepPass value.
+    suggestions: z.unknown().optional(),
+    model: z.enum(ALLOWED_MODELS).optional(),
+    deepPass: z.boolean().optional(),
+  })
+  .superRefine((data, ctx) => {
+    // Only validate suggestions when deepPass is explicitly true.
+    if (!data.deepPass) return;
 
-  if (!lyrics || typeof lyrics !== "string" || lyrics.trim() === "") {
-    res.status(400).json({ error: "lyrics is required" });
-    return;
-  }
+    const suggestions = data.suggestions;
 
-  const selectedModel = model ?? AI_MODEL;
+    if (suggestions !== undefined && suggestions !== null && !Array.isArray(suggestions)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "suggestions must be an array",
+        path: ["suggestions"],
+      });
+      return;
+    }
+
+    if (!Array.isArray(suggestions) || suggestions.length === 0) return;
+
+    for (let i = 0; i < suggestions.length; i++) {
+      const s = suggestions[i] as Record<string, unknown>;
+      if (!s || typeof s !== "object") {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `suggestions[${i}] is not a valid object`,
+          path: ["suggestions", i],
+        });
+        continue;
+      }
+      if (typeof s.type !== "string" || !VALID_SUGGESTION_TYPES.includes(s.type as never)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `suggestions[${i}].type must be one of: Structure, Motif, Rhyme, Emotion, Imagery`,
+          path: ["suggestions", i, "type"],
+        });
+      }
+      if (typeof s.title !== "string" || s.title.trim() === "") {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `suggestions[${i}].title must be a non-empty string`,
+          path: ["suggestions", i, "title"],
+        });
+      }
+      if (typeof s.detail !== "string" || s.detail.trim() === "") {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `suggestions[${i}].detail must be a non-empty string`,
+          path: ["suggestions", i, "detail"],
+        });
+      }
+    }
+  });
+
+router.post("/evolve", validateBody(EvolveBodySchema), async (req, res) => {
+  const body = req.body as z.infer<typeof EvolveBodySchema>;
+  const { lyrics, model, deepPass } = body;
+  const metadata = body.metadata as Record<string, unknown> | undefined;
+  const suggestions = body.suggestions as EvolveSuggestion[] | undefined;
+
+  const selectedModel = (model ?? AI_MODEL) as AllowedModel;
   const isKimi = KIMI_MODELS.has(selectedModel);
   const isPoe = POE_MODELS.has(selectedModel);
 
@@ -48,48 +109,6 @@ router.post("/evolve", async (req, res) => {
   if (isPoe && !process.env.POE_API_KEY) {
     res.status(400).json({ error: "Poe models require a POE_API_KEY that is not configured." });
     return;
-  }
-
-  const VALID_SUGGESTION_TYPES = new Set<string>([
-    "Structure",
-    "Motif",
-    "Rhyme",
-    "Emotion",
-    "Imagery",
-  ]);
-
-  if (
-    deepPass &&
-    suggestions !== undefined &&
-    suggestions !== null &&
-    !Array.isArray(suggestions)
-  ) {
-    res.status(400).json({ error: "suggestions must be an array" });
-    return;
-  }
-
-  if (deepPass && Array.isArray(suggestions) && suggestions.length > 0) {
-    for (let i = 0; i < suggestions.length; i++) {
-      const s = suggestions[i] as unknown as Record<string, unknown>;
-      if (!s || typeof s !== "object") {
-        res.status(400).json({ error: `suggestions[${i}] is not a valid object` });
-        return;
-      }
-      if (typeof s.type !== "string" || !VALID_SUGGESTION_TYPES.has(s.type)) {
-        res.status(400).json({
-          error: `suggestions[${i}].type must be one of: Structure, Motif, Rhyme, Emotion, Imagery`,
-        });
-        return;
-      }
-      if (typeof s.title !== "string" || s.title.trim() === "") {
-        res.status(400).json({ error: `suggestions[${i}].title must be a non-empty string` });
-        return;
-      }
-      if (typeof s.detail !== "string" || s.detail.trim() === "") {
-        res.status(400).json({ error: `suggestions[${i}].detail must be a non-empty string` });
-        return;
-      }
-    }
   }
 
   const useCompatMode = isKimi || isPoe;
