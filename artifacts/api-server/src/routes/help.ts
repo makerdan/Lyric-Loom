@@ -10,68 +10,12 @@ import { AI_MODEL } from "../lib/config";
 
 const router = Router();
 
-router.use(requireAuth);
-
-router.post("/help", validateBody(SendHelpMessageBody), async (req, res) => {
-  const { question, history } = req.body as {
-    question: string;
-    history: Array<{ role: "user" | "assistant"; content: string }>;
-  };
-
-  const searchQuery = question.trim().slice(0, 500);
-
-  const [allDocs, relevantTerms] = await Promise.all([
-    db
-      .select({ title: knowledgeDocs.title, content: knowledgeDocs.content })
-      .from(knowledgeDocs)
-      .where(
-        and(
-          eq(knowledgeDocs.isActive, true),
-          or(eq(knowledgeDocs.isSystem, true), eq(knowledgeDocs.userId, req.userId)),
-        ),
-      ),
-    searchQuery
-      ? db
-          .execute(
-            sql`
-          SELECT keyword, definition, category FROM terms
-          WHERE to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,''))
-                @@ websearch_to_tsquery('english', ${searchQuery})
-          ORDER BY ts_rank(
-            to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,'')),
-            websearch_to_tsquery('english', ${searchQuery})
-          ) DESC
-          LIMIT 20
-        `,
-          )
-          .then((r) =>
-            r.rows.map((t) => {
-              const row = t as {
-                keyword: string;
-                definition: string;
-                category: string | null;
-              };
-              return row;
-            }),
-          )
-      : Promise.resolve(
-          [] as Array<{ keyword: string; definition: string; category: string | null }>,
-        ),
-  ]);
-
-  const knowledgeContext =
-    allDocs.length > 0
-      ? allDocs.map((d) => `=== ${d.title} ===\n${d.content}`).join("\n\n")
-      : "No Suno knowledge documents have been uploaded yet.";
-
-  const termsContext =
-    relevantTerms.length > 0
-      ? relevantTerms
-          .map((t) => `- ${t.keyword}${t.category ? ` [${t.category}]` : ""}: ${t.definition}`)
-          .join("\n")
-      : "";
-
-  const systemPrompt = `You are a friendly, knowledgeable help assistant for Lyric Loom — an AI-powered music lyric generation app built for Suno AI.
+/**
+ * Static base of the LensGuide system prompt.
+ * Exported so tests can assert that all tool sections and key terms are present
+ * without needing to spin up the full route or mock the DB.
+ */
+export const LENS_GUIDE_BASE_PROMPT = `You are a friendly, knowledgeable help assistant for Lyric Loom — an AI-powered music lyric generation app built for Suno AI.
 
 Your job is to answer users' questions about how to use Lyric Loom and about music/Suno concepts. Be clear, helpful, and concise. Avoid technical jargon.
 
@@ -205,7 +149,70 @@ Settings are organised into four groups:
   - Model not appearing: ensure the API key is saved correctly and the model name matches exactly what Poe displays
   - Timeout errors: Poe bots can be slower than direct OpenAI calls; try a simpler prompt or a different Poe bot
   - Unexpected output format: the Poe bot may not be configured to output Suno section tags; add a Knowledge Base document instructing it to use [Verse], [Chorus], etc.
-  - API key rejected: keys expire or may be revoked if a Poe subscription lapses; generate a new key from poe.com/api_key
+  - API key rejected: keys expire or may be revoked if a Poe subscription lapses; generate a new key from poe.com/api_key`;
+
+router.use(requireAuth);
+
+router.post("/help", validateBody(SendHelpMessageBody), async (req, res) => {
+  const { question, history } = req.body as {
+    question: string;
+    history: Array<{ role: "user" | "assistant"; content: string }>;
+  };
+
+  const searchQuery = question.trim().slice(0, 500);
+
+  const [allDocs, relevantTerms] = await Promise.all([
+    db
+      .select({ title: knowledgeDocs.title, content: knowledgeDocs.content })
+      .from(knowledgeDocs)
+      .where(
+        and(
+          eq(knowledgeDocs.isActive, true),
+          or(eq(knowledgeDocs.isSystem, true), eq(knowledgeDocs.userId, req.userId)),
+        ),
+      ),
+    searchQuery
+      ? db
+          .execute(
+            sql`
+          SELECT keyword, definition, category FROM terms
+          WHERE to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,''))
+                @@ websearch_to_tsquery('english', ${searchQuery})
+          ORDER BY ts_rank(
+            to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,'')),
+            websearch_to_tsquery('english', ${searchQuery})
+          ) DESC
+          LIMIT 20
+        `,
+          )
+          .then((r) =>
+            r.rows.map((t) => {
+              const row = t as {
+                keyword: string;
+                definition: string;
+                category: string | null;
+              };
+              return row;
+            }),
+          )
+      : Promise.resolve(
+          [] as Array<{ keyword: string; definition: string; category: string | null }>,
+        ),
+  ]);
+
+  const knowledgeContext =
+    allDocs.length > 0
+      ? allDocs.map((d) => `=== ${d.title} ===\n${d.content}`).join("\n\n")
+      : "No Suno knowledge documents have been uploaded yet.";
+
+  const termsContext =
+    relevantTerms.length > 0
+      ? relevantTerms
+          .map((t) => `- ${t.keyword}${t.category ? ` [${t.category}]` : ""}: ${t.definition}`)
+          .join("\n")
+      : "";
+
+  const systemPrompt = `${LENS_GUIDE_BASE_PROMPT}
 
 ## Suno Knowledge Base Documents Available:
 ${knowledgeContext}
