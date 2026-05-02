@@ -214,7 +214,7 @@ function Router() {
   const openHelp = () => {
     if (!helpOpen) {
       const section = engineRef.current.searchSection(location);
-      setHelpSectionControl((prev) => ({ section, v: (prev?.v ?? 0) + 1, targeted: false }));
+      setHelpSectionControl((prev) => ({ section, v: (prev?.v ?? 0) + 1, targeted: true }));
     }
     setHelpOpen(true);
     markFirstOpen();
