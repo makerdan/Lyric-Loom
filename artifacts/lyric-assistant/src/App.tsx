@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { AppErrorBoundary } from "@/components/app-error-boundary";
+import { AppErrorBoundary, RouteErrorFallback } from "@/components/app-error-boundary";
 import { Switch, Route, Redirect, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ClerkProvider, SignIn, SignUp, Show, useClerk, useAuth } from "@clerk/react";
@@ -181,7 +181,9 @@ function ProtectedRoute({
           onHelpOpenToSection={onHelpOpenToSection}
           showHelpBadge={showHelpBadge}
         >
-          <Component />
+          <AppErrorBoundary fallback={<RouteErrorFallback />}>
+            <Component />
+          </AppErrorBoundary>
         </Layout>
       </Show>
       <Show when="signed-out">

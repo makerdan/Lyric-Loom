@@ -1,0 +1,57 @@
+The following is a new feature to be found within Lyric Lens or Style Discovery or similar page--I'd like your opinion on where to fold it in; the following code should help jumpstart its creation. Brainstorm first though to help flesh out how best to optimize the feature to help users.
+Description:
+Missing a bridge? Need an outro? The **Suggest Section** engine detects which section type your song is missing and generates contextual content -- either from AI or intelligent templates.
+
+
+Code:
+// suggest-section.js
+export function determineMissingSection(song) {
+  const types = song.sections.map(s => s.type);
+  if (!types.includes("chorus")) return { type: "chorus", label: "Chorus", reason: "No chorus anchor yet." };
+  if (!types.includes("bridge")) return { type: "bridge", label: "Bridge", reason: "No contrast pivot yet." };
+  if (!types.includes("outro")) return { type: "outro", label: "Outro", reason: "No closure section yet." };
+  if (!types.includes("intro")) return { type: "intro", label: "Intro", reason: "No atmospheric setup yet." };
+  const verseCount = types.filter(t => t === "verse").length;
+  return { type: "verse", label: `Verse ${verseCount + 1}`, reason: "Add narrative depth." };
+}
+
+export function generateMockSection(missing) {
+  const templates = {
+    chorus: ["We are the echoes of a forgotten song", "Burning bright through the longest night", "Hold on to what we cannot see", "Let the rhythm carry us home"],
+    bridge: ["But what if the dawn never breaks", "Through every scar there is a map", "We were never meant to stand still", "Turn the page, start the verse again"],
+    outro: ["And the light fades slowly now", "We carry these words like lanterns", "Until the silence speaks again", "One last breath before the end"],
+    intro: ["In the space between heartbeats", "Before the first word was spoken", "Listen to the quiet hum"],
+    verse: ["Walking through the neon haze", "Every shadow tells a story here", "The clock forgets to count these hours", "We built a kingdom out of whispers"]
+  };
+
+  return {
+    id: uid(),
+    type: missing.type,
+    label: missing.label,
+    collapsed: false,
+    lines: (templates[missing.type] || templates.verse).map(t => ({ id: uid(), text: t }))
+  };
+}
+
+export async function suggestSection(song, aiCall = null) {
+  const missing = determineMissingSection(song);
+  if (!aiCall) return generateMockSection(missing);
+
+  const lyrics = song.sections.map(s => `[${s.label}]\n${s.lines.map(l => l.text).join("\n")}`).join("\n\n");
+  const prompt = `Write a ${missing.type} section. Return JSON {"label":"...","lines":["..."]}.\n\n${lyrics}`;
+  const raw = await aiCall(prompt);
+  try {
+    const data = JSON.parse(raw);
+    return {
+      id: uid(),
+      type: missing.type,
+      label: data.label || missing.label,
+      collapsed: false,
+      lines: (data.lines || []).map(t => ({ id: uid(), text: String(t) }))
+    };
+  } catch {
+    return generateMockSection(missing);
+  }
+}
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }

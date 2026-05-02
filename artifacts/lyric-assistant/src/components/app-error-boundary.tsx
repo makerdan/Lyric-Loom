@@ -1,7 +1,11 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { useLocation } from "wouter";
 
 interface Props {
   children: ReactNode;
+  /** When provided, renders this node instead of the full-screen fallback.
+   *  Use for per-route boundaries where an inline error is more appropriate. */
+  fallback?: ReactNode;
 }
 
 interface State {
@@ -27,6 +31,10 @@ export class AppErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
+      if (this.props.fallback !== undefined) {
+        return this.props.fallback;
+      }
+
       return (
         <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background px-4 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
@@ -62,4 +70,50 @@ export class AppErrorBoundary extends Component<Props, State> {
 
     return this.props.children;
   }
+}
+
+/** Inline fallback shown when a single route crashes.
+ *  The rest of the app (sidebar, nav) remains usable — only the page content is replaced. */
+export function RouteErrorFallback() {
+  const [, navigate] = useLocation();
+
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-4 px-4 text-center">
+      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-destructive/10">
+        <svg
+          className="h-5 w-5 text-destructive"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={2}
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
+          />
+        </svg>
+      </div>
+      <div className="max-w-xs">
+        <h2 className="text-base font-semibold text-foreground">This page encountered an error</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Something went wrong loading this page. Try going back or reloading.
+        </p>
+      </div>
+      <div className="flex items-center gap-3">
+        <button
+          onClick={() => navigate("/studio")}
+          className="rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted transition-colors"
+        >
+          Go to Studio
+        </button>
+        <button
+          onClick={() => window.location.reload()}
+          className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+        >
+          Reload page
+        </button>
+      </div>
+    </div>
+  );
 }
