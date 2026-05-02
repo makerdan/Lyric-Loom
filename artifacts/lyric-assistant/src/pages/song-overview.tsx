@@ -26,9 +26,11 @@ import { getAllMissingSections, insertSectionIntoLyrics } from "@/lib/suggest-se
 import { cn } from "@/lib/utils";
 import { useUpdateSong } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import type { SectionType } from "@/lib/lyric-parser";
 
 const OVERVIEW_LOAD_KEY = "lyric-loom-overview-load";
+const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
 
 interface LoadedSong {
   id?: number;
@@ -195,6 +197,22 @@ export default function SongOverviewPage() {
       const newLyrics = insertSectionIntoLyrics(lyrics, sectionType, label, lines);
       setLyrics(newLyrics);
 
+      const openInStudio = () => {
+        sessionStorage.setItem(
+          STUDIO_LOAD_KEY,
+          JSON.stringify({
+            id: songId ?? undefined,
+            songTitle: songTitle ?? "",
+            keywordStyles,
+            styleDescription,
+            lyrics: newLyrics,
+            notes,
+            excludeStyles,
+          }),
+        );
+        navigate("/studio");
+      };
+
       if (songId != null) {
         updateSongMutation.mutate(
           {
@@ -210,7 +228,14 @@ export default function SongOverviewPage() {
           },
           {
             onSuccess: () => {
-              toast({ title: `[${label}] inserted and saved` });
+              toast({
+                title: `[${label}] inserted and saved`,
+                action: (
+                  <ToastAction altText="Open in Studio" onClick={openInStudio}>
+                    Open in Studio
+                  </ToastAction>
+                ),
+              });
             },
             onError: () => {
               toast({
@@ -221,7 +246,14 @@ export default function SongOverviewPage() {
           },
         );
       } else {
-        toast({ title: `[${label}] added to lyrics` });
+        toast({
+          title: `[${label}] added to lyrics`,
+          action: (
+            <ToastAction altText="Open in Studio" onClick={openInStudio}>
+              Open in Studio
+            </ToastAction>
+          ),
+        });
       }
     },
     [
@@ -232,6 +264,7 @@ export default function SongOverviewPage() {
       styleDescription,
       notes,
       excludeStyles,
+      navigate,
       updateSongMutation,
       toast,
     ],
