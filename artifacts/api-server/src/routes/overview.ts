@@ -385,7 +385,25 @@ JSON shape:
   "song": "string (omit when scope is a single section)",
   "sections": [{ "id": "...", "text": "..." }],
   "lines":    [{ "id": "...", "paraphrase": "..." }]
-}`;
+}
+
+Worked examples (study the voice and length, do not copy the words):
+
+Example A — line paraphrase
+  Lyric : "I'm a ghost in my own machine"
+  GOOD  : "I feel disconnected from my own life."
+  BAD   : "I'm a ghost in my own machine." (verbatim)
+  BAD   : "The narrator uses a metaphor of a ghost..." (explains technique)
+
+Example B — section paragraph (Chorus, ≤60 words)
+  Lyrics: "Take me home, take me home / Where the lights are warm / Where my name still means something / Where I belong"
+  GOOD  : "The chorus is a plea to go back somewhere familiar — a place where the singer feels known and welcome, instead of anonymous."
+  BAD   : "The chorus repeats 'take me home' as an anaphora..." (explains device)
+
+Example C — whole-song summary (≤80 words)
+  Song  : a late-night highway drive after a breakup
+  GOOD  : "The narrator is driving alone late at night, replaying a relationship that just ended. They're not ready to be home yet, so they keep moving — half running away, half hoping the road will help them figure out what comes next."
+  BAD   : "This is a song about driving after a breakup that uses car imagery as a metaphor..." (explains, doesn't translate)`;
 
   const titleLine = songTitle?.trim()
     ? `Title: ${sanitizeUserInput(songTitle.slice(0, 200))}\n\n`

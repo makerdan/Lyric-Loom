@@ -10,7 +10,6 @@ import {
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { useUpdateSong } from "@workspace/api-client-react";
 import type { ParsedLyrics } from "@/lib/lyric-parser";
 import { songFingerprint, sectionFingerprint } from "@/lib/explainer-fingerprints";
 
@@ -38,16 +37,6 @@ interface LyricExplainerPanelProps {
   parsed: ParsedLyrics;
   explainer: SongExplainer | null;
   generatedAt: string | null;
-  /**
-   * Persists the song record so the new lastOpenedAt / explainer payload
-   * is picked up by `useListSongs()` in the Lyric Lens after generation.
-   */
-  songFields: {
-    keywordStyles: string;
-    styleDescription: string;
-    notes: string;
-    excludeStyles: string;
-  };
   onExplainerUpdate: (next: SongExplainer | null, generatedAt: string | null) => void;
   getToken: () => Promise<string | null>;
 }
@@ -78,7 +67,6 @@ export function LyricExplainerPanel({
   getToken,
 }: LyricExplainerPanelProps) {
   const { toast } = useToast();
-  const updateSong = useUpdateSong();
   const [, navigate] = useLocation();
 
   const [busy, setBusy] = useState<"all" | string | null>(null);
@@ -211,7 +199,6 @@ export function LyricExplainerPanel({
 
   const generatedRel = useMemo(() => formatRelativeTime(generatedAt), [generatedAt]);
   const allBusy = busy === "all";
-  const isUpdatePending = updateSong.isPending;
 
   /* -------------------- Empty state -------------------- */
   if (!explainer) {
@@ -238,7 +225,7 @@ export function LyricExplainerPanel({
             variant="outline"
             className="gap-1.5 mx-auto"
             onClick={() => void handleGenerateAll()}
-            disabled={allBusy || songId == null || isUpdatePending}
+            disabled={allBusy || songId == null}
           >
             {allBusy ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -255,7 +242,7 @@ export function LyricExplainerPanel({
                 variant="outline"
                 className="h-7 gap-1 text-xs"
                 onClick={() => void handleGenerateAll()}
-                disabled={allBusy || songId == null || isUpdatePending}
+                disabled={allBusy || songId == null}
               >
                 {allBusy ? (
                   <Loader2 className="w-3 h-3 animate-spin" />
@@ -289,7 +276,7 @@ export function LyricExplainerPanel({
           variant="ghost"
           className="ml-auto h-7 gap-1 text-[11px] text-muted-foreground/70 hover:text-foreground"
           onClick={() => void handleGenerateAll()}
-          disabled={allBusy || isUpdatePending}
+          disabled={allBusy}
           title="Regenerate the entire explainer from scratch"
         >
           {allBusy ? (
@@ -456,7 +443,7 @@ export function LyricExplainerPanel({
                     variant="ghost"
                     className="h-7 gap-1 text-[11px] text-muted-foreground/70 hover:text-foreground"
                     onClick={() => void handleRegenerateSection(s.id)}
-                    disabled={sectionBusy || allBusy || isUpdatePending}
+                    disabled={sectionBusy || allBusy}
                   >
                     {sectionBusy ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
@@ -490,7 +477,7 @@ export function LyricExplainerPanel({
             variant="outline"
             className="h-7 gap-1 text-xs"
             onClick={() => void handleGenerateAll()}
-            disabled={allBusy || songId == null || isUpdatePending}
+            disabled={allBusy || songId == null}
           >
             {allBusy ? (
               <Loader2 className="w-3 h-3 animate-spin" />

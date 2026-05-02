@@ -409,7 +409,6 @@ export default function SongOverviewPage() {
                   parsed={parsed}
                   explainer={explainer}
                   generatedAt={explainerGeneratedAt}
-                  songFields={{ keywordStyles, styleDescription, notes, excludeStyles }}
                   onExplainerUpdate={handleExplainerUpdate}
                   getToken={getToken}
                 />
