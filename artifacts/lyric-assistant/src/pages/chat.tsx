@@ -2542,7 +2542,7 @@ export function ChatPage() {
               </div>
 
               {/* Persistent output boxes — single column */}
-              <div className="pt-8 pb-[50vh]">
+              <div className="pt-8 pb-32 md:pb-40">
                 <div className="flex flex-col gap-3">
                   {/* Keyword Styles */}
                   <OutputBox
@@ -2592,7 +2592,7 @@ export function ChatPage() {
                       showLineNumbers={prefs.lineNumbers}
                       spellCheck={prefs.spellcheck}
                       showWordCount={prefs.showWordCount}
-                      textareaClassName="pb-[25vh]"
+                      textareaClassName="pb-16 md:pb-24"
                       disabled={sendMessageMutation.isPending}
                       textareaRef={lyricsTextareaRef}
                       maxChars={LYRICS_CHAR_LIMIT}
