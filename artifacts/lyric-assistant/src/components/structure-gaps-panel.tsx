@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { CheckCircle2, Sparkles, Zap } from "lucide-react";
+import { useState, useEffect } from "react";
+import { CheckCircle2, Sparkles, Zap, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { SectionType } from "@/lib/lyric-parser";
@@ -40,17 +40,75 @@ export function StructureGapsPanel({
   const [activeEntry, setActiveEntry] = useState<MissingSectionEntry | null>(null);
   const [activeMode, setActiveMode] = useState<"quick" | "ai">("quick");
 
+  // Dismissed section types — persisted to localStorage when a songId is known.
+  const storageKey = songId ? `lyric-loom-dismissed-gaps-${songId}` : null;
+  const [dismissedTypes, setDismissedTypes] = useState<Set<string>>(new Set());
+
+  // Load (or reset) dismissed types whenever the song changes.
+  useEffect(() => {
+    if (storageKey) {
+      try {
+        const raw = localStorage.getItem(storageKey);
+        if (raw) {
+          setDismissedTypes(new Set(JSON.parse(raw) as string[]));
+          return;
+        }
+      } catch {}
+    }
+    setDismissedTypes(new Set());
+  }, [storageKey]);
+
+  const handleDismiss = (type: string) => {
+    setDismissedTypes((prev) => {
+      const next = new Set(prev);
+      next.add(type);
+      if (storageKey) {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify([...next]));
+        } catch {}
+      }
+      return next;
+    });
+  };
+
+  const handleRestoreAll = () => {
+    setDismissedTypes(new Set());
+    if (storageKey) {
+      try {
+        localStorage.removeItem(storageKey);
+      } catch {}
+    }
+  };
+
+  const visibleSections = missingSections.filter((e) => !dismissedTypes.has(e.type));
+  const hiddenCount = missingSections.length - visibleSections.length;
+
   const openModal = (entry: MissingSectionEntry, mode: "quick" | "ai") => {
     setActiveEntry(entry);
     setActiveMode(mode);
     setModalOpen(true);
   };
 
-  if (missingSections.length === 0) {
+  if (visibleSections.length === 0) {
     return (
-      <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground/60">
-        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-        Your song structure looks complete!
+      <div className="space-y-2">
+        <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground/60">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          {hiddenCount > 0
+            ? "All gaps marked as intentional."
+            : "Your song structure looks complete!"}
+        </div>
+        {hiddenCount > 0 && (
+          <p className="text-[11px] text-muted-foreground/40">
+            {hiddenCount} hidden —{" "}
+            <button
+              onClick={handleRestoreAll}
+              className="underline underline-offset-2 hover:text-muted-foreground/70 transition-colors"
+            >
+              restore
+            </button>
+          </p>
+        )}
       </div>
     );
   }
@@ -58,7 +116,7 @@ export function StructureGapsPanel({
   return (
     <>
       <div className="space-y-2">
-        {missingSections.map((entry) => {
+        {visibleSections.map((entry) => {
           const colorClass = SECTION_TYPE_COLORS[entry.type] ?? SECTION_TYPE_COLORS["other"]!;
           return (
             <div
@@ -104,11 +162,39 @@ export function StructureGapsPanel({
                     AI writes lines based on your existing lyrics and style
                   </TooltipContent>
                 </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 w-7 p-0 text-muted-foreground/50 hover:text-muted-foreground hover:bg-transparent"
+                      onClick={() => handleDismiss(entry.type)}
+                      aria-label={`Mark ${entry.label} gap as intentional`}
+                    >
+                      <EyeOff className="w-3 h-3" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" className="text-xs">
+                    Mark as intentional — hide this suggestion
+                  </TooltipContent>
+                </Tooltip>
               </div>
             </div>
           );
         })}
       </div>
+
+      {hiddenCount > 0 && (
+        <p className="text-[11px] text-muted-foreground/40 pt-1">
+          {hiddenCount} hidden —{" "}
+          <button
+            onClick={handleRestoreAll}
+            className="underline underline-offset-2 hover:text-muted-foreground/70 transition-colors"
+          >
+            restore
+          </button>
+        </p>
+      )}
 
       <SuggestSectionModal
         open={modalOpen}
