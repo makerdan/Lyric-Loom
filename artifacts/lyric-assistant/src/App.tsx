@@ -10,6 +10,7 @@ import { Layout } from "@/components/layout";
 import { HelpWindow, defaultHelpGeometry, type HelpGeometry } from "@/components/help-window";
 import { UserPreferencesProvider } from "@/contexts/UserPreferencesContext";
 import { PROTECTED_ROUTE_CONFIG } from "@/lib/app-routes";
+import { HelpCenterEngine, type SectionId } from "@/lib/help-center-engine";
 
 const LandingPage = lazy(() => import("@/pages/landing"));
 const NotFound = lazy(() => import("@/pages/not-found"));
@@ -163,14 +164,22 @@ function HomeRedirect() {
 function ProtectedRoute({
   component: Component,
   onHelpOpen,
+  onHelpOpenToSection,
+  showHelpBadge,
 }: {
   component: React.ComponentType;
   onHelpOpen: () => void;
+  onHelpOpenToSection: (section: SectionId) => void;
+  showHelpBadge: boolean;
 }) {
   return (
     <>
       <Show when="signed-in">
-        <Layout onHelpOpen={onHelpOpen}>
+        <Layout
+          onHelpOpen={onHelpOpen}
+          onHelpOpenToSection={onHelpOpenToSection}
+          showHelpBadge={showHelpBadge}
+        >
           <Component />
         </Layout>
       </Show>
@@ -181,11 +190,43 @@ function ProtectedRoute({
   );
 }
 
+type SectionControl = { section: SectionId; v: number };
+
 function Router() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpGeometry, setHelpGeometry] = useState<HelpGeometry>(defaultHelpGeometry);
+  const [helpSectionControl, setHelpSectionControl] = useState<SectionControl | undefined>(
+    undefined,
+  );
+  const [showHelpBadge, setShowHelpBadge] = useState(() => !HelpCenterEngine.hasEverOpened());
+  const [location] = useLocation();
+  const engineRef = useRef(new HelpCenterEngine());
 
-  const openHelp = () => setHelpOpen(true);
+  const markFirstOpen = () => {
+    if (!HelpCenterEngine.hasEverOpened()) {
+      HelpCenterEngine.markOpened();
+      setShowHelpBadge(false);
+    }
+  };
+
+  // Context-aware open: only picks the section when the window is not already open.
+  // Routes to the page's relevant section, or "welcome" as the default.
+  const openHelp = () => {
+    if (!helpOpen) {
+      const section = engineRef.current.searchSection(location);
+      setHelpSectionControl((prev) => ({ section, v: (prev?.v ?? 0) + 1 }));
+    }
+    setHelpOpen(true);
+    markFirstOpen();
+  };
+
+  // Explicit section open (from Command Palette): always switches to the target section,
+  // even if the help window is already open.
+  const openHelpToSection = (section: SectionId) => {
+    setHelpSectionControl((prev) => ({ section, v: (prev?.v ?? 0) + 1 }));
+    setHelpOpen(true);
+    markFirstOpen();
+  };
 
   return (
     <Suspense fallback={<PageLoader />}>
@@ -195,7 +236,12 @@ function Router() {
         <Route path="/sign-up/*?" component={SignUpPage} />
         {PROTECTED_ROUTE_CONFIG.map(({ path, component }) => (
           <Route key={path} path={path}>
-            <ProtectedRoute component={component} onHelpOpen={openHelp} />
+            <ProtectedRoute
+              component={component}
+              onHelpOpen={openHelp}
+              onHelpOpenToSection={openHelpToSection}
+              showHelpBadge={showHelpBadge}
+            />
           </Route>
         ))}
         <Route component={NotFound} />
@@ -205,6 +251,7 @@ function Router() {
           onClose={() => setHelpOpen(false)}
           geometry={helpGeometry}
           onGeometryChange={setHelpGeometry}
+          sectionControl={helpSectionControl}
         />
       )}
     </Suspense>

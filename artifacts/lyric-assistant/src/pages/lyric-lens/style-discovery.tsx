@@ -233,6 +233,10 @@ export default function StyleDiscoveryPage() {
     return () => {
       cancelled = true;
     };
+    // selectedSong is intentionally omitted — only its primitive properties are needed
+    // to control when the fetch fires. Adding the full object would cause refetches on
+    // every identity change even when the underlying data has not changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedSong?.id, selectedSong?.keywordStyles, selectedSong?.lyrics, fetchKey]);
 
   const handleAddTerm = useCallback(

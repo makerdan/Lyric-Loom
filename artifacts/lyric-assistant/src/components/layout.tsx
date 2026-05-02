@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
+import type { SectionId } from "@/lib/help-center-engine";
 import {
   Settings,
   LogOut,
@@ -214,9 +215,13 @@ function ThemeToggle({ collapsed }: { collapsed: boolean }) {
 export function Layout({
   children,
   onHelpOpen,
+  onHelpOpenToSection,
+  showHelpBadge,
 }: {
   children: React.ReactNode;
   onHelpOpen?: () => void;
+  onHelpOpenToSection?: (section: SectionId) => void;
+  showHelpBadge?: boolean;
 }) {
   const [location] = useLocation();
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -227,10 +232,14 @@ export function Layout({
         e.preventDefault();
         setPaletteOpen((prev) => !prev);
       }
+      if (e.key === "h" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        onHelpOpen?.();
+      }
     }
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [onHelpOpen]);
 
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
@@ -405,9 +414,9 @@ export function Layout({
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
-                  onClick={onHelpOpen}
+                  onClick={() => onHelpOpen?.()}
                   className={cn(
-                    "flex items-center rounded-md transition-colors text-foreground hover:bg-muted",
+                    "relative flex items-center rounded-md transition-colors text-foreground hover:bg-muted",
                     collapsed
                       ? "justify-center w-10 h-10 mx-auto mt-1"
                       : "gap-3 px-3 py-2 w-full text-left mt-2 text-[15px] font-bold",
@@ -415,7 +424,12 @@ export function Layout({
                   data-testid="nav-help"
                   aria-label={collapsed ? "Help" : undefined}
                 >
-                  <HelpCircle className="w-4 h-4 shrink-0" />
+                  <span className="relative shrink-0">
+                    <HelpCircle className="w-4 h-4" />
+                    {showHelpBadge && (
+                      <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-primary animate-pulse" />
+                    )}
+                  </span>
                   <span
                     className={cn(
                       "overflow-hidden whitespace-nowrap transition-opacity",
@@ -442,7 +456,11 @@ export function Layout({
 
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-background">{children}</main>
 
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onOpenHelp={onHelpOpenToSection}
+      />
     </div>
   );
 }
