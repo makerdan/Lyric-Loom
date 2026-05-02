@@ -571,11 +571,13 @@ function DebugTermsPanel({
   const [justRemoved, setJustRemoved] = useState<Set<number>>(new Set());
   const [filter, setFilter] = useState<"all" | "matched" | "unmatched">("all");
   const [groupByType, setGroupByType] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
       setFilter("all");
       setGroupByType(false);
+      setCategoryFilter(null);
     }
   }, [open]);
 
@@ -662,45 +664,82 @@ function DebugTermsPanel({
                 : "Terms from your Knowledge Base will appear here after generation."}
             </p>
           ) : (
-            <div className="flex items-center gap-1 flex-wrap">
-              {(["all", "matched", "unmatched"] as const).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => setFilter(f)}
-                  className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider border transition-colors ${
-                    filter === f
-                      ? "bg-foreground/10 border-foreground/20 text-foreground"
-                      : filterCounts[f] === 0
-                        ? "border-transparent text-foreground/20 cursor-default"
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-1 flex-wrap">
+                {(["all", "matched", "unmatched"] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setFilter(f)}
+                    className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider border transition-colors ${
+                      filter === f
+                        ? "bg-foreground/10 border-foreground/20 text-foreground"
+                        : filterCounts[f] === 0
+                          ? "border-transparent text-foreground/20 cursor-default"
+                          : "border-transparent text-foreground/50 hover:text-foreground/80"
+                    }`}
+                  >
+                    {f}{" "}
+                    <span className={filter === f ? "opacity-60" : "opacity-50"}>
+                      {filterCounts[f]}
+                    </span>
+                  </button>
+                ))}
+                <div className="ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => setGroupByType((v) => !v)}
+                    className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider border transition-colors ${
+                      groupByType
+                        ? "bg-foreground/10 border-foreground/20 text-foreground"
                         : "border-transparent text-foreground/50 hover:text-foreground/80"
-                  }`}
-                >
-                  {f}{" "}
-                  <span className={filter === f ? "opacity-60" : "opacity-50"}>
-                    {filterCounts[f]}
-                  </span>
-                </button>
-              ))}
-              <div className="ml-auto">
-                <button
-                  type="button"
-                  onClick={() => setGroupByType((v) => !v)}
-                  className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider border transition-colors ${
-                    groupByType
-                      ? "bg-foreground/10 border-foreground/20 text-foreground"
-                      : "border-transparent text-foreground/50 hover:text-foreground/80"
-                  }`}
-                >
-                  Group
-                </button>
+                    }`}
+                  >
+                    Group
+                  </button>
+                </div>
               </div>
+              {(() => {
+                const categories = [
+                  ...new Set(debugTerms.map((t) => t.elementType ?? "Other")),
+                ].sort();
+                if (categories.length < 2) return null;
+                return (
+                  <div className="flex items-center gap-1 flex-wrap">
+                    {categoryFilter && (
+                      <button
+                        type="button"
+                        onClick={() => setCategoryFilter(null)}
+                        className="px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider border border-transparent text-foreground/50 hover:text-foreground/80 transition-colors"
+                      >
+                        All
+                      </button>
+                    )}
+                    {categories.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setCategoryFilter(cat === categoryFilter ? null : cat)}
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-mono uppercase tracking-wider border transition-colors ${
+                          cat === categoryFilter
+                            ? elementTypeColor(cat === "Other" ? null : cat) +
+                              " ring-1 ring-current/30"
+                            : "border-transparent text-foreground/40 hover:text-foreground/70 hover:border-border"
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                );
+              })()}
             </div>
           )}
           {(() => {
             const visible = debugTerms.filter((term) => {
-              if (filter === "matched") return usedSet.has(term.keyword.toLowerCase());
-              if (filter === "unmatched") return !usedSet.has(term.keyword.toLowerCase());
+              if (filter === "matched" && !usedSet.has(term.keyword.toLowerCase())) return false;
+              if (filter === "unmatched" && usedSet.has(term.keyword.toLowerCase())) return false;
+              if (categoryFilter && (term.elementType ?? "Other") !== categoryFilter) return false;
               return true;
             });
 
@@ -796,11 +835,15 @@ function DebugTermsPanel({
                 {[...groups.entries()].map(([groupName, terms]) => (
                   <div key={groupName}>
                     <div className="flex items-center gap-1.5 mb-1.5">
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[9px] font-mono uppercase tracking-wider border ${elementTypeColor(groupName === "Other" ? null : groupName)}`}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCategoryFilter(groupName === categoryFilter ? null : groupName)
+                        }
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-mono uppercase tracking-wider border transition-colors ${elementTypeColor(groupName === "Other" ? null : groupName)} ${groupName === categoryFilter ? "ring-1 ring-current/30" : "hover:opacity-80"}`}
                       >
                         {groupName}
-                      </span>
+                      </button>
                       <span className="text-[9px] font-mono text-foreground/30">
                         {terms.length}
                       </span>
