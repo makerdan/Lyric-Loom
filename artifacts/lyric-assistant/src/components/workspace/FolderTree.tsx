@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { ChevronRight, ChevronDown, MoreHorizontal, Filter } from "lucide-react";
 import type { Folder, SavedSong } from "@workspace/api-client-react";
 import { ContextMenu, type ContextMenuEntry, type ContextMenuPosition } from "./ContextMenu";
@@ -62,6 +62,17 @@ export function FolderTree({
     items: ContextMenuEntry[];
   } | null>(null);
   const [dragState, setDragState] = useState<DragState | null>(null);
+
+  const [rovingFolderId, setRovingFolderId] = useState<number | null>(null);
+  const treeRef = useRef<HTMLDivElement>(null);
+
+  const effectiveRovingId =
+    rovingFolderId ?? folders.filter((f) => f.parentId === null)[0]?.id ?? null;
+
+  const getAllVisibleTreeItems = (): HTMLElement[] => {
+    if (!treeRef.current) return [];
+    return Array.from(treeRef.current.querySelectorAll<HTMLElement>('[role="treeitem"]'));
+  };
 
   useEffect(() => {
     if (collapseAll > 0) {
@@ -133,7 +144,10 @@ export function FolderTree({
         role="treeitem"
         aria-expanded={hasChildren ? isOpen : undefined}
         aria-selected={false}
-        tabIndex={-1}
+        tabIndex={folder.id === effectiveRovingId ? 0 : -1}
+        onFocus={(e) => {
+          if (e.target === e.currentTarget) setRovingFolderId(folder.id);
+        }}
         onKeyDown={(e) => handleFolderKeyDown(e, folder, hasChildren, isOpen)}
         className={`outline-none ${isCut ? "opacity-50" : ""}`}
         onDragOver={(e) => {
@@ -227,34 +241,56 @@ export function FolderTree({
     isOpen: boolean,
   ) => {
     const el = e.currentTarget as HTMLElement;
+
     if (e.key === "ArrowRight") {
-      if (hasChildren && !isOpen) toggle(folder.id);
       e.preventDefault();
+      if (hasChildren && !isOpen) {
+        toggle(folder.id);
+        announceRef.current?.(`${folder.name} expanded`);
+      } else if (hasChildren && isOpen) {
+        const firstChild = el.querySelector<HTMLElement>('[role="treeitem"]');
+        firstChild?.focus();
+      }
     } else if (e.key === "ArrowLeft") {
-      if (isOpen) toggle(folder.id);
       e.preventDefault();
+      if (isOpen) {
+        toggle(folder.id);
+        announceRef.current?.(`${folder.name} collapsed`);
+      } else {
+        const parent = el.parentElement?.closest<HTMLElement>('[role="treeitem"]');
+        parent?.focus();
+      }
     } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
       toggle(folder.id);
       announceRef.current?.(isOpen ? `${folder.name} collapsed` : `${folder.name} expanded`);
-      e.preventDefault();
     } else if (e.key === "Delete") {
-      onFolderDelete(folder);
       e.preventDefault();
+      onFolderDelete(folder);
     } else if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+      e.preventDefault();
       const rect = el.getBoundingClientRect();
       setContextMenu({
         position: { x: rect.left, y: rect.bottom },
         items: buildFolderMenuItems(folder),
       });
-      e.preventDefault();
     } else if (e.key === "ArrowDown") {
-      const next = el.nextElementSibling as HTMLElement | null;
-      next?.focus();
       e.preventDefault();
+      const all = getAllVisibleTreeItems();
+      const idx = all.indexOf(el);
+      if (idx >= 0 && idx < all.length - 1) all[idx + 1].focus();
     } else if (e.key === "ArrowUp") {
-      const prev = el.previousElementSibling as HTMLElement | null;
-      prev?.focus();
       e.preventDefault();
+      const all = getAllVisibleTreeItems();
+      const idx = all.indexOf(el);
+      if (idx > 0) all[idx - 1].focus();
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      getAllVisibleTreeItems()[0]?.focus();
+    } else if (e.key === "End") {
+      e.preventDefault();
+      const all = getAllVisibleTreeItems();
+      all[all.length - 1]?.focus();
     }
   };
 
@@ -263,6 +299,7 @@ export function FolderTree({
 
   return (
     <div
+      ref={treeRef}
       role="tree"
       aria-label="Song folders"
       className="space-y-0.5"

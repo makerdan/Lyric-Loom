@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, useCallback, useEffect } from "react";
-import { RotateCcw, Shuffle, ZoomIn, ZoomOut } from "lucide-react";
+import { List, RotateCcw, Shuffle, ZoomIn, ZoomOut } from "lucide-react";
 import type { ParsedLyrics, LyricLine, LyricSection, SectionType } from "@/lib/lyric-parser";
 import { buildConnectionsAll } from "@/lib/deconstructor";
 
@@ -184,6 +184,7 @@ export function SongMapGraph({
   onTransformChange,
 }: SongMapGraphProps) {
   const svgRef = useRef<SVGSVGElement>(null);
+  const [showList, setShowList] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [clickedId, setClickedId] = useState<string | null>(null);
   const recentClickRef = useRef(false);
@@ -581,6 +582,19 @@ export function SongMapGraph({
       {/* Toolbar */}
       <div className="flex items-center justify-end gap-1.5 mb-2">
         <button
+          onClick={() => setShowList((v) => !v)}
+          title={showList ? "Show graph view" : "Show accessible list view"}
+          aria-pressed={showList}
+          className={`flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded border transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
+            showList
+              ? "border-primary/50 bg-primary/10 text-primary"
+              : "border-border/50 bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5"
+          }`}
+        >
+          <List className="w-3 h-3" />
+          {showList ? "Graph" : "List"}
+        </button>
+        <button
           onClick={reLayout}
           title="Re-layout — shuffle node positions"
           className="flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded border border-border/50 bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -792,6 +806,64 @@ export function SongMapGraph({
             })()}
         </g>
       </svg>
+
+      {/* Accessible list view */}
+      {showList && (
+        <div className="mt-3 rounded-md border border-border/50 bg-card/40 overflow-auto max-h-72">
+          {edges.length === 0 ? (
+            <p className="text-xs text-muted-foreground px-3 py-2">No connections found.</p>
+          ) : (
+            <table
+              className="w-full text-xs border-collapse"
+              aria-label="Song connections list"
+            >
+              <thead>
+                <tr className="border-b border-border/50">
+                  <th className="text-left px-3 py-1.5 text-muted-foreground font-semibold uppercase tracking-wide">
+                    From
+                  </th>
+                  <th className="text-left px-3 py-1.5 text-muted-foreground font-semibold uppercase tracking-wide">
+                    To
+                  </th>
+                  <th className="text-left px-3 py-1.5 text-muted-foreground font-semibold uppercase tracking-wide">
+                    Type
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {edges.map((edge, i) => {
+                  const src = nodeMap.get(edge.sourceId);
+                  const tgt = nodeMap.get(edge.targetId);
+                  if (!src || !tgt) return null;
+                  return (
+                    <tr
+                      key={i}
+                      className="border-b border-border/30 last:border-0 hover:bg-white/5 transition-colors"
+                    >
+                      <td className="px-3 py-1.5 max-w-[200px]">
+                        <span className="text-muted-foreground mr-1">{src.sectionLabel}:</span>
+                        <span className="truncate">{src.text}</span>
+                      </td>
+                      <td className="px-3 py-1.5 max-w-[200px]">
+                        <span className="text-muted-foreground mr-1">{tgt.sectionLabel}:</span>
+                        <span className="truncate">{tgt.text}</span>
+                      </td>
+                      <td className="px-3 py-1.5 whitespace-nowrap">
+                        <span
+                          className="inline-block w-2 h-2 rounded-full mr-1.5"
+                          style={{ backgroundColor: EDGE_STROKE[edge.type] ?? "#888" }}
+                          aria-hidden="true"
+                        />
+                        {EDGE_LABEL[edge.type] ?? edge.type}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
 
       {/* Legend */}
       <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-3 px-1">

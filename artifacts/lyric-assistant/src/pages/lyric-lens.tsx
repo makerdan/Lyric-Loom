@@ -750,7 +750,7 @@ export function LyricLensPage() {
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
       {/* ---- ARIA live region ---- */}
-      <div id="lyric-lens-live" aria-live="polite" aria-atomic="true" className="sr-only" />
+      <div id="lyric-lens-live" aria-live="polite" aria-atomic="false" className="sr-only" />
 
       {/* ---- Page header ---- */}
       <div className="shrink-0 px-4 pt-5 pb-3 border-b border-border/40">
