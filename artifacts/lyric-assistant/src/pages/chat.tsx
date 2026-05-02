@@ -338,7 +338,7 @@ function LineNumberedTextarea({
         ref={textareaRef}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`font-mono text-sm resize-y bg-transparent border border-white/30 rounded-md px-2 py-1 focus-visible:ring-1 focus-visible:ring-white/50 leading-6 flex-1 ${className ?? ""}`}
+        className={`font-mono text-sm resize-y bg-transparent border border-border rounded-md px-2 py-1 focus-visible:ring-1 focus-visible:ring-border leading-6 flex-1 ${className ?? ""}`}
         spellCheck={spellCheck}
         data-testid={testId}
       />
@@ -501,7 +501,7 @@ function OutputBox({
           ref={textareaRef}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className={`font-mono text-sm resize-y bg-transparent border border-white/30 rounded-md px-2 py-1 focus-visible:ring-1 focus-visible:ring-white/50 ${minHeight ?? "min-h-[80px]"} ${textareaClassName ?? ""}`}
+          className={`font-mono text-sm resize-y bg-transparent border border-border rounded-md px-2 py-1 focus-visible:ring-1 focus-visible:ring-border ${minHeight ?? "min-h-[80px]"} ${textareaClassName ?? ""}`}
           spellCheck={spellCheck}
           data-testid={`input-${testId}`}
         />
@@ -2393,7 +2393,7 @@ export function ChatPage() {
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     placeholder="Describe the vibe, genre, or theme..."
-                    className="min-h-[180px] max-h-[600px] w-full rounded-xl pr-28 py-4 bg-card border-2 border-white/30 shadow-sm focus-visible:ring-primary text-base"
+                    className="min-h-[180px] max-h-[600px] w-full rounded-xl pr-28 py-4 bg-card border-2 border-border shadow-sm focus-visible:ring-primary text-base"
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey) {
                         e.preventDefault();
