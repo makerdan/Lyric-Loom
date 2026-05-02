@@ -43,7 +43,7 @@ pnpm validate:ci
 
 `validate:ci` chains the full quality gate: API patch check → Prettier check → ESLint (zero warnings) → TypeScript → Vitest → production build → `pnpm audit`. A failed run blocks the PR.
 
-A second job in the same workflow runs only on push to `main`. It reads commits made since the last update to the changelog block below, prepends a dated entry inside the `<!-- CHANGELOG:START -->` / `<!-- CHANGELOG:END -->` markers (newest first, capped at 50 entries), and commits the result back to `main` with `[skip ci]` so it does not loop. The auto-commit uses the default `GITHUB_TOKEN` — no extra secrets are required.
+A second job in the same workflow runs only on push to `main`. It looks at the last commit that touched `README.md`, collects every commit since (skipping any with `[skip ci]` in the subject), prepends a dated entry inside the `<!-- CHANGELOG:START -->` / `<!-- CHANGELOG:END -->` markers (newest first, capped at the most recent 50 commit entries), and commits the result back to `main` with `[skip ci]` so it does not loop. The auto-commit uses the default `GITHUB_TOKEN` — no extra secrets are required.
 
 If you see commits showing up in this README that you did not hand-write, that is the auto-changelog job doing its work.
 

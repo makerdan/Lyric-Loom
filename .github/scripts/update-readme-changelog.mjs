@@ -1,30 +1,31 @@
 #!/usr/bin/env node
 /**
- * Update the "Recent Changes" section of README.md with commits introduced
- * by the current push.
+ * Update the "Recent Changes" section of README.md with commits made
+ * since the last changelog update.
  *
- * Behavior:
- *  - Reads commits between PUSH_BEFORE..PUSH_AFTER (falls back to the last
- *    commit when PUSH_BEFORE is missing or all-zeros, e.g. branch creation).
- *  - Skips entirely if the only file changed in the push is README.md, to
- *    avoid feedback loops with the auto-commit job.
- *  - Skips commits whose subject contains "[skip ci]".
- *  - Prepends a single dated entry (YYYY-MM-DD) listing each new commit as
- *    `- <shortSha> <subject>` inside the <!-- CHANGELOG:START --> /
- *    <!-- CHANGELOG:END --> markers.
- *  - Caps the changelog at the most recent 50 dated entries; older ones
- *    roll off.
- *  - Sets the `changed` step output to "true" only when README.md was
- *    actually modified.
+ * Algorithm:
+ *  - Loop guard #1: if the only file changed in the current push
+ *    (PUSH_BEFORE..PUSH_AFTER) is README.md, skip entirely.
+ *  - Anchor: the most recent commit that modified README.md (i.e. the
+ *    last changelog-touching commit). If README.md has no prior history,
+ *    fall back to the full repo history up to HEAD.
+ *  - Collect commits in `<anchor>..HEAD` (or all of HEAD on first run),
+ *    drop any commit whose subject contains "[skip ci]".
+ *  - Prepend a single dated entry (`### YYYY-MM-DD`) listing each new
+ *    commit as `- <shortSha> <subject>` inside the markers, then cap the
+ *    total number of commit bullet lines across all dated sections at 50
+ *    (oldest commits roll off; empty dated sections are pruned).
+ *  - Sets the `changed` step output to "true" only when README.md content
+ *    actually changes.
  */
 
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
 
 const README_PATH = "README.md";
 const START = "<!-- CHANGELOG:START -->";
 const END = "<!-- CHANGELOG:END -->";
-const MAX_ENTRIES = 50;
+const MAX_COMMIT_ENTRIES = 50;
 const ZERO_SHA = "0000000000000000000000000000000000000000";
 
 function setOutput(name, value) {
@@ -32,13 +33,13 @@ function setOutput(name, value) {
   if (file) appendFileSync(file, `${name}=${value}\n`);
 }
 
-function sh(cmd) {
-  return execSync(cmd, { encoding: "utf8" }).trim();
+function git(args) {
+  return execFileSync("git", args, { encoding: "utf8" }).trim();
 }
 
-function shSafe(cmd) {
+function gitSafe(args) {
   try {
-    return sh(cmd);
+    return git(args);
   } catch {
     return "";
   }
@@ -47,25 +48,24 @@ function shSafe(cmd) {
 const before = process.env.PUSH_BEFORE || "";
 const after = process.env.PUSH_AFTER || "HEAD";
 
-let range;
-if (!before || before === ZERO_SHA) {
-  range = `${after}~1..${after}`;
-} else {
-  range = `${before}..${after}`;
+// Loop guard: README-only pushes never trigger another changelog update.
+if (before && before !== ZERO_SHA && after && after !== ZERO_SHA) {
+  const pushChanged = gitSafe(["diff", "--name-only", `${before}..${after}`])
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (pushChanged.length > 0 && pushChanged.every((f) => f === README_PATH)) {
+    console.log("Only README.md changed in this push; skipping changelog update.");
+    setOutput("changed", "false");
+    process.exit(0);
+  }
 }
 
-const changedFiles = shSafe(`git diff --name-only ${range}`)
-  .split("\n")
-  .map((s) => s.trim())
-  .filter(Boolean);
+// Anchor on the last commit that touched README.md.
+const anchor = gitSafe(["log", "-n", "1", "--pretty=%H", "--", README_PATH]);
+const range = anchor ? [`${anchor}..${after}`] : [after];
 
-if (changedFiles.length > 0 && changedFiles.every((f) => f === README_PATH)) {
-  console.log("Only README.md changed in this push; skipping changelog update.");
-  setOutput("changed", "false");
-  process.exit(0);
-}
-
-const log = shSafe(`git log --pretty=format:%h%x09%s ${range}`);
+const log = gitSafe(["log", "--no-merges", "--pretty=format:%h%x09%s", ...range]);
 const commits = log
   .split("\n")
   .map((line) => line.trim())
@@ -77,7 +77,7 @@ const commits = log
   .filter(({ subject }) => !subject.includes("[skip ci]"));
 
 if (commits.length === 0) {
-  console.log("No qualifying commits found; nothing to add.");
+  console.log("No qualifying commits since last changelog update; nothing to add.");
   setOutput("changed", "false");
   process.exit(0);
 }
@@ -99,8 +99,8 @@ if (startIdx === -1 || endIdx === -1 || endIdx < startIdx) {
   process.exit(0);
 }
 
-const before_block = readme.slice(0, startIdx + START.length);
-const after_block = readme.slice(endIdx);
+const headBlock = readme.slice(0, startIdx + START.length);
+const tailBlock = readme.slice(endIdx);
 const inner = readme.slice(startIdx + START.length, endIdx).trim();
 
 const today = new Date().toISOString().slice(0, 10);
@@ -108,10 +108,27 @@ const newEntryLines = [`### ${today}`, "", ...commits.map((c) => `- ${c.sha} ${c
 const newEntry = newEntryLines.join("\n");
 
 const existingEntries = inner.length > 0 ? inner.split(/\n(?=### \d{4}-\d{2}-\d{2})/) : [];
-const allEntries = [newEntry, ...existingEntries].slice(0, MAX_ENTRIES);
-const newInner = allEntries.join("\n\n");
 
-const updated = `${before_block}\n${newInner}\n${after_block}`;
+// Cap on commit bullet lines (not on dated sections).
+const sections = [newEntry, ...existingEntries];
+const kept = [];
+let bulletCount = 0;
+for (const section of sections) {
+  const lines = section.split("\n");
+  const headerIdx = lines.findIndex((l) => /^### \d{4}-\d{2}-\d{2}$/.test(l.trim()));
+  if (headerIdx === -1) continue;
+  const header = lines[headerIdx];
+  const bullets = lines.slice(headerIdx + 1).filter((l) => l.trim().startsWith("- "));
+  const remaining = MAX_COMMIT_ENTRIES - bulletCount;
+  if (remaining <= 0) break;
+  const trimmed = bullets.slice(0, remaining);
+  if (trimmed.length === 0) continue;
+  kept.push([header, "", ...trimmed].join("\n"));
+  bulletCount += trimmed.length;
+}
+
+const newInner = kept.join("\n\n");
+const updated = `${headBlock}\n${newInner}\n${tailBlock}`;
 
 if (updated === readme) {
   console.log("README content unchanged; nothing to commit.");
@@ -120,5 +137,7 @@ if (updated === readme) {
 }
 
 writeFileSync(README_PATH, updated);
-console.log(`Added ${commits.length} commit(s) to README changelog.`);
+console.log(
+  `Added ${commits.length} commit(s) to README changelog (total bullets: ${bulletCount}).`,
+);
 setOutput("changed", "true");
