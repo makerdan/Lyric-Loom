@@ -133,19 +133,21 @@ async function incrementCounterAndSnapshot(
   return snapshot!;
 }
 
-async function ensureMainBranch(songId: number): Promise<typeof songBranches.$inferSelect> {
+async function ensureMainBranch(
+  songId: number,
+): Promise<{ branch: typeof songBranches.$inferSelect; isNew: boolean }> {
   const [existing] = await db
     .select()
     .from(songBranches)
     .where(and(eq(songBranches.songId, songId), eq(songBranches.isMain, true)))
     .limit(1);
-  if (existing) return existing;
+  if (existing) return { branch: existing, isNew: false };
 
   const [created] = await db
     .insert(songBranches)
     .values({ songId, name: "Main", isMain: true, snapshotCounter: 0 })
     .returning();
-  return created!;
+  return { branch: created!, isNew: true };
 }
 
 /* ---- GET /songs/:songId/branches ---- */
@@ -182,12 +184,22 @@ router.post(
   validateParams(SongIdParams),
   async (req, res) => {
     const { songId } = req.params as unknown as { songId: number };
-    const owns = await assertSongOwnership(songId, req.userId);
-    if (!owns) {
+    const [song] = await db
+      .select({ id: savedSongs.id, userId: savedSongs.userId, lyrics: savedSongs.lyrics })
+      .from(savedSongs)
+      .where(eq(savedSongs.id, songId))
+      .limit(1);
+    if (!song || song.userId !== req.userId) {
       res.status(404).json({ error: "Song not found" });
       return;
     }
-    const branch = await ensureMainBranch(songId);
+
+    const { branch, isNew } = await ensureMainBranch(songId);
+
+    if (isNew && song.lyrics.trim()) {
+      await incrementCounterAndSnapshot(branch.id, song.lyrics, "Snapshot #1 — Initial version");
+    }
+
     const [row] = await db
       .select({ cnt: count() })
       .from(songSnapshots)

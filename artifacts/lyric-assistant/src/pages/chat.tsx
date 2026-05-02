@@ -1606,7 +1606,6 @@ export function ChatPage() {
       }
     };
     // Intentionally empty deps — runs only on unmount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const doAutoSave = useCallback(() => {
