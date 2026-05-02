@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { folders, savedSongs } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { folders, savedSongs, songBranches } from "@workspace/db";
+import { eq, and, count, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { validateBody, validateParams } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
@@ -188,7 +188,8 @@ router.get("/folders/:id/songs", validateParams(IdParamsSchema), async (req, res
     if (sf.hasStyle) filtered = filtered.filter((s) => s.styleDescription.trim().length > 0);
     if (sf.hasNotes) filtered = filtered.filter((s) => s.notes.trim().length > 0);
 
-    res.json(filtered.map(formatSong));
+    const filteredCounts = await fetchBranchCounts(filtered.map((s) => s.id));
+    res.json(filtered.map((s) => formatSong(s, filteredCounts.get(s.id))));
     return;
   }
 
@@ -202,7 +203,8 @@ router.get("/folders/:id/songs", validateParams(IdParamsSchema), async (req, res
         eq(savedSongs.isDeleted, false),
       ),
     );
-  res.json(songs.map(formatSong));
+  const branchCounts = await fetchBranchCounts(songs.map((s) => s.id));
+  res.json(songs.map((s) => formatSong(s, branchCounts.get(s.id))));
 });
 
 router.get("/folders/:id/export", validateParams(IdParamsSchema), async (req, res) => {
@@ -314,7 +316,17 @@ router.get("/folders/:id/export", validateParams(IdParamsSchema), async (req, re
   }
 });
 
-function formatSong(song: typeof savedSongs.$inferSelect) {
+async function fetchBranchCounts(songIds: number[]): Promise<Map<number, number>> {
+  if (songIds.length === 0) return new Map();
+  const rows = await db
+    .select({ songId: songBranches.songId, cnt: count() })
+    .from(songBranches)
+    .where(inArray(songBranches.songId, songIds))
+    .groupBy(songBranches.songId);
+  return new Map(rows.map((r) => [r.songId, Number(r.cnt)]));
+}
+
+function formatSong(song: typeof savedSongs.$inferSelect, branchCount = 0) {
   return {
     id: song.id,
     songTitle: song.songTitle,
@@ -330,7 +342,7 @@ function formatSong(song: typeof savedSongs.$inferSelect) {
     isDeleted: song.isDeleted,
     deletedAt: song.deletedAt?.toISOString() ?? null,
     originalFolderId: song.originalFolderId,
-    branchCount: 0,
+    branchCount,
   };
 }
 

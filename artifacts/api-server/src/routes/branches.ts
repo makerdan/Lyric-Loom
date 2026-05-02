@@ -317,6 +317,11 @@ router.post("/branches/switch", validateBody(SwitchBranchBody), async (req, res)
     return;
   }
 
+  if (currentBranch.songId !== targetBranch.songId) {
+    res.status(400).json({ error: "Branches belong to different songs" });
+    return;
+  }
+
   if (currentBranchId !== branchId) {
     const nextSeq = currentBranch.snapshotCounter + 1;
     const autoLabel = `Snapshot #${nextSeq} — Before switching to ${targetBranch.name.replace(/^Branch #\d+ — /, "")}`;

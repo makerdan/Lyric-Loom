@@ -7,7 +7,6 @@ import {
   useUpdateSettings,
   getListSongsQueryKey,
   useEnsureMainBranch,
-  useCreateSnapshot,
   useListBranches,
   createSnapshot,
   listSnapshots,
@@ -1599,7 +1598,6 @@ export function ChatPage() {
     },
   });
 
-  const createSnapshotMutation = useCreateSnapshot();
   const modelInitializedRef = useRef(false);
 
   useEffect(() => {
@@ -1781,94 +1779,101 @@ export function ChatPage() {
       return;
     }
 
-    if (activeBranchId != null && outputs.lyrics.trim()) {
-      createSnapshotMutation.mutate({
-        branchId: activeBranchId,
-        data: { lyrics: outputs.lyrics, label: "Before AI rewrite" },
-      });
-    }
-
-    sendMessageMutation.mutate(
-      {
-        data: {
-          message: newInteraction.prompt,
-          history,
-          model: selectedModel,
-          tone: Array.isArray(prefs.defaultTone)
-            ? prefs.defaultTone.filter((t) => t !== "none").join(",") || undefined
-            : (prefs.defaultTone ?? undefined),
-          genre: Array.isArray(prefs.defaultGenre)
-            ? prefs.defaultGenre.filter((g) => g !== "none").join(",") || undefined
-            : (prefs.defaultGenre ?? undefined),
-          language: prefs.language ?? undefined,
-          attachments: encodedAttachments.length > 0 ? encodedAttachments : undefined,
+    const doSend = () =>
+      sendMessageMutation.mutate(
+        {
+          data: {
+            message: newInteraction.prompt,
+            history,
+            model: selectedModel,
+            tone: Array.isArray(prefs.defaultTone)
+              ? prefs.defaultTone.filter((t) => t !== "none").join(",") || undefined
+              : (prefs.defaultTone ?? undefined),
+            genre: Array.isArray(prefs.defaultGenre)
+              ? prefs.defaultGenre.filter((g) => g !== "none").join(",") || undefined
+              : (prefs.defaultGenre ?? undefined),
+            language: prefs.language ?? undefined,
+            attachments: encodedAttachments.length > 0 ? encodedAttachments : undefined,
+          },
         },
-      },
-      {
-        onSuccess: (response: ChatResponse) => {
-          setAttachments((prev) => {
-            const captured = new Set(capturedAttachments.map((a) => a.id));
-            prev.forEach((a) => {
-              if (captured.has(a.id) && a.previewUrl) URL.revokeObjectURL(a.previewUrl);
+        {
+          onSuccess: (response: ChatResponse) => {
+            setAttachments((prev) => {
+              const captured = new Set(capturedAttachments.map((a) => a.id));
+              prev.forEach((a) => {
+                if (captured.has(a.id) && a.previewUrl) URL.revokeObjectURL(a.previewUrl);
+              });
+              return prev.filter((a) => !captured.has(a.id));
             });
-            return prev.filter((a) => !captured.has(a.id));
-          });
-          const allTitlesArr = [response.songTitle, ...(response.alternativeTitles ?? [])].filter(
-            Boolean,
-          );
-          const primaryTitle = allTitlesArr[0] ?? "";
-          const snapshot: OutputFields = {
-            songTitle: primaryTitle,
-            keywordStyles: response.keywordStyles,
-            lyrics: response.lyrics,
-            styleDescription: response.styleDescription,
-            excludeStyles: response.excludeStyles ?? "",
-          };
-          setInteractions((prev) =>
-            prev.map((ix) =>
-              ix.id === newInteraction.id
-                ? { ...ix, status: "complete", responseSnapshot: snapshot }
-                : ix,
-            ),
-          );
-          const liveToggles = togglesRef.current;
-          if (liveToggles.songTitle) {
-            setTitleOptions(allTitlesArr);
-            setSelectedTitleIndex(0);
-          }
-          setOutputs((prev) => ({
-            songTitle: liveToggles.songTitle ? primaryTitle : prev.songTitle,
-            keywordStyles: liveToggles.keywordStyles ? response.keywordStyles : prev.keywordStyles,
-            lyrics: liveToggles.lyrics ? response.lyrics : prev.lyrics,
-            styleDescription: liveToggles.styleDescription
-              ? response.styleDescription
-              : prev.styleDescription,
-            excludeStyles: liveToggles.excludeStyles
-              ? (response.excludeStyles ?? "")
-              : prev.excludeStyles,
-          }));
-          const incoming = response.debugTerms ?? [];
-          setDebugTerms(incoming);
-          setDebugPanelOpen(incoming.length > 0);
-          if (!hasScrolledRef.current) {
-            hasScrolledRef.current = true;
-            setTimeout(() => {
-              lyricsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-            }, 80);
-          }
+            const allTitlesArr = [response.songTitle, ...(response.alternativeTitles ?? [])].filter(
+              Boolean,
+            );
+            const primaryTitle = allTitlesArr[0] ?? "";
+            const snapshot: OutputFields = {
+              songTitle: primaryTitle,
+              keywordStyles: response.keywordStyles,
+              lyrics: response.lyrics,
+              styleDescription: response.styleDescription,
+              excludeStyles: response.excludeStyles ?? "",
+            };
+            setInteractions((prev) =>
+              prev.map((ix) =>
+                ix.id === newInteraction.id
+                  ? { ...ix, status: "complete", responseSnapshot: snapshot }
+                  : ix,
+              ),
+            );
+            const liveToggles = togglesRef.current;
+            if (liveToggles.songTitle) {
+              setTitleOptions(allTitlesArr);
+              setSelectedTitleIndex(0);
+            }
+            setOutputs((prev) => ({
+              songTitle: liveToggles.songTitle ? primaryTitle : prev.songTitle,
+              keywordStyles: liveToggles.keywordStyles
+                ? response.keywordStyles
+                : prev.keywordStyles,
+              lyrics: liveToggles.lyrics ? response.lyrics : prev.lyrics,
+              styleDescription: liveToggles.styleDescription
+                ? response.styleDescription
+                : prev.styleDescription,
+              excludeStyles: liveToggles.excludeStyles
+                ? (response.excludeStyles ?? "")
+                : prev.excludeStyles,
+            }));
+            const incoming = response.debugTerms ?? [];
+            setDebugTerms(incoming);
+            setDebugPanelOpen(incoming.length > 0);
+            if (!hasScrolledRef.current) {
+              hasScrolledRef.current = true;
+              setTimeout(() => {
+                lyricsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }, 80);
+            }
+          },
+          onError: (error) => {
+            setInteractions((prev) =>
+              prev.map((ix) => (ix.id === newInteraction.id ? { ...ix, status: "error" } : ix)),
+            );
+            toast({
+              title: "Error generating song",
+              description: error.message || "An unexpected error occurred",
+              variant: "destructive",
+            });
+          },
         },
-        onError: (error) => {
-          setInteractions((prev) =>
-            prev.map((ix) => (ix.id === newInteraction.id ? { ...ix, status: "error" } : ix)),
-          );
-          toast({
-            title: "Error generating song",
-            description: error.message || "An unexpected error occurred",
-            variant: "destructive",
-          });
-        },
-      },
-    );
+      );
+
+    if (activeBranchId != null && outputs.lyrics.trim()) {
+      createSnapshot(activeBranchId, {
+        lyrics: outputs.lyrics,
+        label: "Before AI rewrite",
+      })
+        .catch(() => {})
+        .finally(doSend);
+    } else {
+      doSend();
+    }
   };
 
   const setToggle = (field: keyof OutputToggles, val: boolean) => {
