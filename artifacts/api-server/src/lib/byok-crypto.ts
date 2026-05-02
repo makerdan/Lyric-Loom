@@ -4,17 +4,26 @@ const ALGO = "aes-256-gcm";
 const IV_LEN = 12;
 const TAG_LEN = 16;
 
+/**
+ * Returns the AES-256 key used to encrypt BYOK provider keys at rest. We
+ * REQUIRE a dedicated `BYOK_ENCRYPTION_KEY` env var of at least 32 chars and
+ * deliberately have NO fallback — falling back to a hash of e.g.
+ * CLERK_SECRET_KEY would make the encryption key predictable across
+ * environments and weaken protection of stored third-party API keys.
+ */
 function getKey(): Buffer {
   const explicit = process.env.BYOK_ENCRYPTION_KEY;
-  if (explicit && explicit.length >= 32) {
-    return crypto.createHash("sha256").update(explicit).digest();
+  if (!explicit || explicit.length < 32) {
+    throw new Error(
+      "BYOK_ENCRYPTION_KEY env var must be set to a strong random string of at least 32 characters before BYOK keys can be saved.",
+    );
   }
-  const fallback =
-    process.env.CLERK_SECRET_KEY ??
-    process.env.STRIPE_WEBHOOK_SECRET ??
-    process.env.SESSION_SECRET ??
-    "lyric-loom-byok-fallback";
-  return crypto.createHash("sha256").update(fallback).digest();
+  return crypto.createHash("sha256").update(explicit).digest();
+}
+
+export function isByokEncryptionConfigured(): boolean {
+  const key = process.env.BYOK_ENCRYPTION_KEY;
+  return !!key && key.length >= 32;
 }
 
 export function encryptByokKey(plaintext: string): string {
@@ -43,7 +52,9 @@ export function hintFromKey(key: string): string {
   return `${trimmed.slice(0, 4)}…${trimmed.slice(-4)}`;
 }
 
-export const SUPPORTED_BYOK_PROVIDERS = ["openai", "anthropic", "moonshot"] as const;
+// Task #354 explicitly listed OpenAI and Poe; we additionally support
+// Anthropic and Moonshot since the app already ships clients for them.
+export const SUPPORTED_BYOK_PROVIDERS = ["openai", "poe", "anthropic", "moonshot"] as const;
 export type ByokProvider = (typeof SUPPORTED_BYOK_PROVIDERS)[number];
 
 export async function validateByokKey(
@@ -64,6 +75,15 @@ export async function validateByokKey(
       });
       if (resp.ok) return { ok: true };
       return { ok: false, reason: `Moonshot rejected the key (${resp.status}).` };
+    }
+    if (provider === "poe") {
+      // Poe's OpenAI-compatible endpoint accepts the user-issued API key as a
+      // bearer token. A 401 means the key is invalid; any 2xx confirms validity.
+      const resp = await fetch("https://api.poe.com/v1/models", {
+        headers: { authorization: `Bearer ${apiKey}` },
+      });
+      if (resp.ok) return { ok: true };
+      return { ok: false, reason: `Poe rejected the key (${resp.status}).` };
     }
     if (provider === "anthropic") {
       const resp = await fetch("https://api.anthropic.com/v1/models", {

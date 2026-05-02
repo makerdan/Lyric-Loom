@@ -117,7 +117,7 @@ export function openBillingPortal(): Promise<{ url: string }> {
   return jsonFetch<{ url: string }>("/billing/portal", { method: "POST" });
 }
 
-export const BYOK_PROVIDERS = ["openai", "anthropic", "moonshot"] as const;
+export const BYOK_PROVIDERS = ["openai", "poe", "anthropic", "moonshot"] as const;
 export type ByokProvider = (typeof BYOK_PROVIDERS)[number];
 
 export function saveByokKey(args: {

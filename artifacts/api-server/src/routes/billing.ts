@@ -293,7 +293,7 @@ router.post("/billing/byok", requireAuth, validateBody(ByokSaveSchema), async (r
 });
 
 router.delete("/billing/byok/:provider", requireAuth, async (req, res) => {
-  const provider = req.params.provider;
+  const provider = String(req.params.provider ?? "");
   if (!SUPPORTED_BYOK_PROVIDERS.includes(provider as ByokProvider)) {
     res.status(400).json({ error: "Unknown provider." });
     return;
@@ -337,10 +337,13 @@ async function applyByokDiscount(userId: string): Promise<void> {
   try {
     if (shouldDiscount && couponEnv) {
       await stripe.subscriptions.update(sub.stripeSubscriptionId, {
-        coupon: couponEnv,
+        discounts: [{ coupon: couponEnv }],
       });
     } else if (!shouldDiscount) {
-      await stripe.subscriptions.deleteDiscount(sub.stripeSubscriptionId).catch(() => undefined);
+      // Empty discounts array clears any existing coupon on modern Stripe API.
+      await stripe.subscriptions
+        .update(sub.stripeSubscriptionId, { discounts: [] })
+        .catch(() => undefined);
     }
   } catch (err) {
     logger.warn({ err, userId }, "applyByokDiscount: Stripe coupon update failed");
@@ -390,20 +393,32 @@ export async function processStripeWebhook(payload: Buffer, signature: string): 
         if (packId) {
           const pack = getAddOnPack(packId);
           if (pack) {
-            // The unique constraint on stripeCheckoutSessionId guarantees that
-            // re-processing the same session never grants credits twice.
-            await db
-              .insert(addOnCredits)
-              .values({
-                userId,
-                creditType: pack.creditType,
-                remaining: pack.grants,
-                granted: pack.grants,
-                stripeCheckoutSessionId: session.id,
-                stripePaymentIntentId:
-                  typeof session.payment_intent === "string" ? session.payment_intent : null,
-              })
-              .onConflictDoNothing();
+            // Idempotency strategy: stripePaymentIntentId is the canonical key
+            // shared with the payment_intent.succeeded handler. The unique
+            // constraint on stripeCheckoutSessionId catches duplicate session
+            // events, AND we additionally pre-check by payment_intent so the
+            // two webhook code paths can never double-credit.
+            const piId = typeof session.payment_intent === "string" ? session.payment_intent : null;
+            const [existingByPi] = piId
+              ? await db
+                  .select({ id: addOnCredits.id })
+                  .from(addOnCredits)
+                  .where(eq(addOnCredits.stripePaymentIntentId, piId))
+                  .limit(1)
+              : [];
+            if (!existingByPi) {
+              await db
+                .insert(addOnCredits)
+                .values({
+                  userId,
+                  creditType: pack.creditType,
+                  remaining: pack.grants,
+                  granted: pack.grants,
+                  stripeCheckoutSessionId: session.id,
+                  stripePaymentIntentId: piId,
+                })
+                .onConflictDoNothing();
+            }
           }
         }
       }
@@ -422,26 +437,34 @@ export async function processStripeWebhook(payload: Buffer, signature: string): 
     }
     case "payment_intent.succeeded": {
       // Backstop for one-time add-on credits in case checkout.session.completed
-      // didn't fire (e.g. async payment methods). The unique constraint on
-      // stripeCheckoutSessionId or stripePaymentIntentId guarantees that this
-      // can never grant credits twice for the same payment.
+      // didn't fire (e.g. async payment methods). Idempotency: we explicitly
+      // SELECT for an existing row keyed by stripePaymentIntentId before
+      // inserting. The checkout-session handler also stores payment_intent.id
+      // in the SAME column, so the SELECT catches both code paths.
       const pi = event.data.object as import("stripe").Stripe.PaymentIntent;
       const userId = pi.metadata?.userId ?? null;
       const packId = pi.metadata?.packId ?? null;
       if (userId && packId) {
         const pack = getAddOnPack(packId);
         if (pack) {
-          await db
-            .insert(addOnCredits)
-            .values({
-              userId,
-              creditType: pack.creditType,
-              remaining: pack.grants,
-              granted: pack.grants,
-              stripePaymentIntentId: pi.id,
-              stripeCheckoutSessionId: `pi_${pi.id}`,
-            })
-            .onConflictDoNothing();
+          const [existing] = await db
+            .select({ id: addOnCredits.id })
+            .from(addOnCredits)
+            .where(eq(addOnCredits.stripePaymentIntentId, pi.id))
+            .limit(1);
+          if (!existing) {
+            await db
+              .insert(addOnCredits)
+              .values({
+                userId,
+                creditType: pack.creditType,
+                remaining: pack.grants,
+                granted: pack.grants,
+                stripePaymentIntentId: pi.id,
+                stripeCheckoutSessionId: null,
+              })
+              .onConflictDoNothing();
+          }
         }
       }
       break;

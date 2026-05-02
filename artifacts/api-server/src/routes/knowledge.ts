@@ -6,7 +6,6 @@ import { eq, or } from "drizzle-orm";
 import { z } from "zod";
 import { validateFile, validateParams } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
-import { planGate } from "../middleware/planGate";
 import { checkAndConsume } from "../lib/billing-service";
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -33,11 +32,12 @@ router.post(
     allowedMimeTypes: ["text/plain", "text/markdown", "text/x-markdown"],
     maxBytes: MAX_UPLOAD_BYTES,
   }),
-  planGate({ feature: "knowledge_upload" }),
   async (req, res) => {
-    // Meter KB storage in MB (rounded up). The boolean `knowledge_upload` gate
-    // above only checks tier-eligibility; this consumes the actual MB quota
-    // and returns 402 with a structured QuotaErrorBody when the user is out.
+    // checkAndConsume runs the tier-allowed check (returns feature_locked 402
+    // for free tier) AND meters MB usage in a single atomic operation. We
+    // intentionally do NOT mount planGate here because that would double-charge
+    // the kb_storage_mb counter (planGate would consume +1, then this would
+    // consume +sizeMb on top).
     const sizeBytes = req.file!.size;
     const sizeMb = Math.max(1, Math.ceil(sizeBytes / (1024 * 1024)));
     const result = await checkAndConsume({
