@@ -23,6 +23,21 @@ export const openai = new OpenAI({
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
 });
 
+interface AudioResponseMessage {
+  audio?: {
+    transcript?: string;
+    data?: string;
+  };
+  content?: string;
+}
+
+interface AudioStreamDelta {
+  audio?: {
+    transcript?: string;
+    data?: string;
+  };
+}
+
 export type AudioFormat = "wav" | "mp3" | "webm" | "mp4" | "ogg" | "unknown";
 
 /**
@@ -132,7 +147,7 @@ export async function voiceChat(
       },
     ],
   });
-  const message = response.choices[0]?.message as any;
+  const message = response.choices[0]?.message as AudioResponseMessage;
   const transcript = message?.audio?.transcript || message?.content || "";
   const audioData = message?.audio?.data ?? "";
   return {
@@ -163,12 +178,12 @@ export async function voiceChatStream(
 
   return (async function* () {
     for await (const chunk of stream) {
-      const delta = chunk.choices?.[0]?.delta as any;
+      const delta = chunk.choices?.[0]?.delta as AudioStreamDelta | undefined;
       if (!delta) continue;
-      if (delta?.audio?.transcript) {
+      if (delta.audio?.transcript) {
         yield { type: "transcript", data: delta.audio.transcript };
       }
-      if (delta?.audio?.data) {
+      if (delta.audio?.data) {
         yield { type: "audio", data: delta.audio.data };
       }
     }
@@ -190,7 +205,7 @@ export async function textToSpeech(
       { role: "user", content: `Repeat the following text verbatim: ${text}` },
     ],
   });
-  const audioData = (response.choices[0]?.message as any)?.audio?.data ?? "";
+  const audioData = (response.choices[0]?.message as AudioResponseMessage)?.audio?.data ?? "";
   return Buffer.from(audioData, "base64");
 }
 
@@ -212,9 +227,9 @@ export async function textToSpeechStream(
 
   return (async function* () {
     for await (const chunk of stream) {
-      const delta = chunk.choices?.[0]?.delta as any;
+      const delta = chunk.choices?.[0]?.delta as AudioStreamDelta | undefined;
       if (!delta) continue;
-      if (delta?.audio?.data) {
+      if (delta.audio?.data) {
         yield delta.audio.data;
       }
     }

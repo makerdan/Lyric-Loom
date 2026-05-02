@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect } from "react";
+import React, { createContext, useContext, useEffect, useMemo } from "react";
 import { useGetSettings } from "@workspace/api-client-react";
 import type { UserSettings } from "@workspace/api-client-react";
 
@@ -133,30 +133,34 @@ function applyPreferences(prefs: UserPreferences) {
 export function UserPreferencesProvider({ children }: { children: React.ReactNode }) {
   const { data: settings } = useGetSettings();
 
-  const prefs: UserPreferences = settings
-    ? {
-        fontSize: settings.fontSize,
-        theme: settings.theme,
-        colorAccent: settings.colorAccent,
-        customAccentHex: settings.customAccentHex,
-        compactMode: settings.compactMode,
-        defaultTone: settings.defaultTone,
-        defaultGenre: settings.defaultGenre,
-        defaultModel: settings.defaultModel,
-        responseLength: settings.responseLength,
-        language: settings.language,
-        emojiInLyrics: settings.emojiInLyrics,
-        autoSave: settings.autoSave,
-        showWordCount: settings.showWordCount,
-        lineNumbers: settings.lineNumbers,
-        spellcheck: settings.spellcheck,
-        showExcludeStyles: settings.showExcludeStyles,
-        reduceMotion: settings.reduceMotion,
-        highContrast: settings.highContrast,
-        dyslexiaFont: settings.dyslexiaFont,
-        profileImage: settings.profileImage,
-      }
-    : defaults;
+  const prefs: UserPreferences = useMemo(
+    () =>
+      settings
+        ? {
+            fontSize: settings.fontSize,
+            theme: settings.theme,
+            colorAccent: settings.colorAccent,
+            customAccentHex: settings.customAccentHex,
+            compactMode: settings.compactMode,
+            defaultTone: settings.defaultTone,
+            defaultGenre: settings.defaultGenre,
+            defaultModel: settings.defaultModel,
+            responseLength: settings.responseLength,
+            language: settings.language,
+            emojiInLyrics: settings.emojiInLyrics,
+            autoSave: settings.autoSave,
+            showWordCount: settings.showWordCount,
+            lineNumbers: settings.lineNumbers,
+            spellcheck: settings.spellcheck,
+            showExcludeStyles: settings.showExcludeStyles,
+            reduceMotion: settings.reduceMotion,
+            highContrast: settings.highContrast,
+            dyslexiaFont: settings.dyslexiaFont,
+            profileImage: settings.profileImage,
+          }
+        : defaults,
+    [settings],
+  );
 
   useEffect(() => {
     applyPreferences(prefs);

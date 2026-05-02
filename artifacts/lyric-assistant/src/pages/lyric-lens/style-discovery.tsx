@@ -3,6 +3,7 @@ import { useListSongs, useListRecentSongs, useUpdateSong } from "@workspace/api-
 import type { SavedSong } from "@workspace/api-client-react";
 import { Sparkles, Check, ChevronDown, ChevronRight, X, Undo2, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
 
 interface ScoredTerm {
   id: number;
@@ -128,6 +129,7 @@ export default function StyleDiscoveryPage() {
   const { data: recentSongs } = useListRecentSongs();
   const { data: allSongs } = useListSongs();
   const { mutate: updateSong } = useUpdateSong();
+  const { toast } = useToast();
 
   const [selectedSong, setSelectedSong] = useState<SavedSong | null>(null);
   const [suggestions, setSuggestions] = useState<ScoredTerm[]>([]);
@@ -224,7 +226,14 @@ export default function StyleDiscoveryPage() {
         if (!cancelled) setSuggestions(data.terms ?? []);
       })
       .catch(() => {
-        if (!cancelled) setSuggestions([]);
+        if (!cancelled) {
+          setSuggestions([]);
+          toast({
+            title: "Couldn't load suggestions",
+            description: "Something went wrong fetching style suggestions. Please try again.",
+            variant: "destructive",
+          });
+        }
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -237,7 +246,7 @@ export default function StyleDiscoveryPage() {
     // to control when the fetch fires. Adding the full object would cause refetches on
     // every identity change even when the underlying data has not changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedSong?.id, selectedSong?.keywordStyles, selectedSong?.lyrics, fetchKey]);
+  }, [selectedSong?.id, selectedSong?.keywordStyles, selectedSong?.lyrics, fetchKey, toast]);
 
   const handleAddTerm = useCallback(
     (term: ScoredTerm) => {
