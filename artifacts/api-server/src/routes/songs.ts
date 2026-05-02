@@ -40,6 +40,8 @@ export function formatSong(song: typeof savedSongs.$inferSelect, branchCount?: n
     deletedAt: song.deletedAt?.toISOString() ?? null,
     originalFolderId: song.originalFolderId,
     branchCount: branchCount ?? 0,
+    explainer: song.explainer ?? null,
+    explainerGeneratedAt: song.explainerGeneratedAt?.toISOString() ?? null,
   };
 }
 
@@ -238,6 +240,8 @@ router.post("/songs/:id/duplicate", validateParams(IdParamsSchema), async (req, 
         notes: orig.notes,
         excludeStyles: orig.excludeStyles,
         folderId: orig.folderId,
+        explainer: orig.explainer ?? null,
+        explainerGeneratedAt: orig.explainerGeneratedAt,
       })
       .returning();
     if (!row) return null;

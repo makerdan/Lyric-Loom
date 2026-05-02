@@ -1667,6 +1667,52 @@ components:
         - emojiInLyrics
         - defaultModel
 
+    SongExplainer:
+      type: object
+      description: Plain-English explanation of a song at three zoom levels.
+      properties:
+        songSummary:
+          type: string
+          description: A 2-3 sentence songwriter-voice summary of what the whole song is about.
+        songFingerprint:
+          type: string
+          description: Stable hash of the section-label sequence used to detect structural staleness.
+        sections:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              text:
+                type: string
+                description: ≤60 word paragraph describing what this section is about.
+              fingerprint:
+                type: string
+                description: Hash of the section's lines used to detect line-level staleness.
+            required:
+              - text
+              - fingerprint
+        lines:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              paraphrase:
+                type: string
+                description: ≤20 word plain-English paraphrase of the line.
+              quote:
+                type: string
+                description: The line text at the time the paraphrase was generated.
+            required:
+              - paraphrase
+              - quote
+        modelUsed:
+          type: string
+      required:
+        - songSummary
+        - songFingerprint
+        - sections
+        - lines
+
     SavedSong:
       type: object
       properties:
@@ -1704,6 +1750,13 @@ components:
         branchCount:
           type: integer
           minimum: 0
+        explainer:
+          oneOf:
+            - $ref: "#/components/schemas/SongExplainer"
+            - type: "null"
+        explainerGeneratedAt:
+          type: ["string", "null"]
+          format: date-time
       required:
         - id
         - songTitle
@@ -1720,6 +1773,8 @@ components:
         - deletedAt
         - originalFolderId
         - branchCount
+        - explainer
+        - explainerGeneratedAt
 
     SaveSongRequest:
       type: object

@@ -76,6 +76,8 @@ The `/__clerk` path proxies Clerk requests through the API server via `clerkProx
 - `POST /api/chat` — Send message, receive AI-generated song output (auth required)
 - `POST /api/overview/arc` — AI-assigned narrative roles for each section (auth required)
 - `POST /api/overview/suggest-section` — AI-generated or template lines for a missing section type; accepts `{ sectionType, songId?, lyrics?, keywordStyles?, styleDescription? }`; returns `{ label, lines[] }`; falls back to template if AI unavailable (auth required)
+- `POST /api/overview/explainer` — Generates a plain-English Lyric Explainer at three zoom levels (whole-song summary ≤80 words, per-section paragraph ≤60 words, per-line paraphrase ≤20 words) in a single AI pass and persists the payload on `saved_songs.explainer` + `saved_songs.explainer_generated_at`. Body: `{ songId, songTitle?, sections: [{ id, label, lines: [{ id, text }] }], model? }`. Returns `{ explainer, generatedAt }`. Quota-gated by `song_explainer` Feature/Counter (auth required).
+- `POST /api/overview/explainer/section` — Regenerates only the requested section paragraph + every line paraphrase inside it; merges into the persisted explainer. Same body as above plus required `sectionId`. Whole-song summary is preserved unchanged (auth required).
 - `GET /api/settings` — Get user settings (auth required, creates on first access)
 - `PATCH /api/settings` — Update user settings (auth required)
 
@@ -109,6 +111,19 @@ Pure TypeScript utilities inside `artifacts/lyric-assistant/src/lib/` — no API
 - **`rhyme-engine.ts`** — `RhymeSmithToolkit`. Phoneme dictionary, 6 rhyme categories, suitability scoring.
 - **`song-overview.ts`** — `buildSongOverview(parsed, rawLyrics): SongOverview`. Computes narrative arc (algorithmic role inference), recurring motifs (frequency + section spread), rhyme scheme map (per-section ABAB patterns + density), and global stats (lines, words, syllables, estimated duration, singability score). Used exclusively by `/lyric-lens/overview`.
 - **`suggest-section.ts`** — `getAllMissingSections(presentTypes, keywordStyles?)`, `determineMissingSection(...)`, `getInsertionPoint(lyrics, sectionType)`, `insertSectionIntoLyrics(...)`. Detects structural gaps (missing chorus, bridge, intro, etc.) and computes correct insertion positions. Priority order adapts for ambient/classical genres. Used by the Structure Gaps panel in Song Overview and the "Fill a gap" shortcut in Studio Session.
+- **`explainer-fingerprints.ts`** — `songFingerprint(sections)`, `sectionFingerprint(section)` (djb2 hash). Identical implementations on the backend (`overview.ts`) so the client can detect when the saved-song explainer is stale (lyrics or section structure changed) without round-tripping. The Lyric Explainer panel uses these to mark the whole-song summary or individual section paragraphs as stale; the Lens flags per-line paraphrases stale by comparing the stored quote against the current line text.
+
+## Lyric Explainer (plain English)
+
+The **Lyric Explainer** turns lyrics into plain English at three zoom levels and persists the result alongside the saved song so it does not need to be regenerated on every page load.
+
+- **Storage**: `saved_songs.explainer` (jsonb) holds `{ songSummary, songFingerprint, sections: { [sectionId]: { text, fingerprint } }, lines: { [lineId]: { paraphrase, quote } }, modelUsed }`. `saved_songs.explainer_generated_at` records the latest update time.
+- **Generation**: `POST /api/overview/explainer` produces all three zoom levels in a single AI pass (Moonshot kimi-k2-5, temp 0.4, system prompt enforces present-tense, no verbatim quoting, ≤80/60/20 word limits). `POST /api/overview/explainer/section` regenerates one section + its line paraphrases. The merge step prunes deleted sections/lines and refreshes fingerprints.
+- **Stale detection**: a section is stale when its current djb2 fingerprint diverges from the stored one; a line is stale when the stored `quote` no longer matches the live line text; the whole-song summary is stale when section count/labels change.
+- **UI surfaces**:
+  - `LyricExplainerPanel` on `/lyric-lens/overview` (below the Narrative Arc) — empty state with a single "Generate explainer" CTA, then renders the whole-song summary and a collapsible accordion for every section, with per-section "Refresh this section" + global "Regenerate" controls and amber stale banners.
+  - "In Plain English" row in the Lyric Lens Deconstructor (above Literal Meaning) — reads `explainer.lines[lineId].paraphrase` from the saved song record (library mode only, since paste mode has no saved song to attach the payload to). Inline Refresh re-uses the per-section endpoint.
+- **Quota**: gated by the `song_explainer` Feature + CounterType in `lib/shared-config/src/billing.ts` (free 10 / creator 500 / pro 5000 per period).
 
 ## Codegen
 

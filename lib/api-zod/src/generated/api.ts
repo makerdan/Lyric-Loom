@@ -458,6 +458,41 @@ export const ListSongsResponseItem = zod.object({
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(listSongsResponseBranchCountMin),
+  explainer: zod.union([
+    zod
+      .object({
+        songSummary: zod
+          .string()
+          .describe("A 2-3 sentence songwriter-voice summary of what the whole song is about."),
+        songFingerprint: zod
+          .string()
+          .describe(
+            "Stable hash of the section-label sequence used to detect structural staleness.",
+          ),
+        sections: zod.record(
+          zod.string(),
+          zod.object({
+            text: zod
+              .string()
+              .describe("≤60 word paragraph describing what this section is about."),
+            fingerprint: zod
+              .string()
+              .describe("Hash of the section's lines used to detect line-level staleness."),
+          }),
+        ),
+        lines: zod.record(
+          zod.string(),
+          zod.object({
+            paraphrase: zod.string().describe("≤20 word plain-English paraphrase of the line."),
+            quote: zod.string().describe("The line text at the time the paraphrase was generated."),
+          }),
+        ),
+        modelUsed: zod.string().optional(),
+      })
+      .describe("Plain-English explanation of a song at three zoom levels."),
+    zod.null(),
+  ]),
+  explainerGeneratedAt: zod.coerce.date().nullable(),
 });
 export const ListSongsResponse = zod.array(ListSongsResponseItem);
 
@@ -509,6 +544,41 @@ export const UpdateSongResponse = zod.object({
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(updateSongResponseBranchCountMin),
+  explainer: zod.union([
+    zod
+      .object({
+        songSummary: zod
+          .string()
+          .describe("A 2-3 sentence songwriter-voice summary of what the whole song is about."),
+        songFingerprint: zod
+          .string()
+          .describe(
+            "Stable hash of the section-label sequence used to detect structural staleness.",
+          ),
+        sections: zod.record(
+          zod.string(),
+          zod.object({
+            text: zod
+              .string()
+              .describe("≤60 word paragraph describing what this section is about."),
+            fingerprint: zod
+              .string()
+              .describe("Hash of the section's lines used to detect line-level staleness."),
+          }),
+        ),
+        lines: zod.record(
+          zod.string(),
+          zod.object({
+            paraphrase: zod.string().describe("≤20 word plain-English paraphrase of the line."),
+            quote: zod.string().describe("The line text at the time the paraphrase was generated."),
+          }),
+        ),
+        modelUsed: zod.string().optional(),
+      })
+      .describe("Plain-English explanation of a song at three zoom levels."),
+    zod.null(),
+  ]),
+  explainerGeneratedAt: zod.coerce.date().nullable(),
 });
 
 /**
@@ -539,6 +609,41 @@ export const ListStarredSongsResponseItem = zod.object({
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(listStarredSongsResponseBranchCountMin),
+  explainer: zod.union([
+    zod
+      .object({
+        songSummary: zod
+          .string()
+          .describe("A 2-3 sentence songwriter-voice summary of what the whole song is about."),
+        songFingerprint: zod
+          .string()
+          .describe(
+            "Stable hash of the section-label sequence used to detect structural staleness.",
+          ),
+        sections: zod.record(
+          zod.string(),
+          zod.object({
+            text: zod
+              .string()
+              .describe("≤60 word paragraph describing what this section is about."),
+            fingerprint: zod
+              .string()
+              .describe("Hash of the section's lines used to detect line-level staleness."),
+          }),
+        ),
+        lines: zod.record(
+          zod.string(),
+          zod.object({
+            paraphrase: zod.string().describe("≤20 word plain-English paraphrase of the line."),
+            quote: zod.string().describe("The line text at the time the paraphrase was generated."),
+          }),
+        ),
+        modelUsed: zod.string().optional(),
+      })
+      .describe("Plain-English explanation of a song at three zoom levels."),
+    zod.null(),
+  ]),
+  explainerGeneratedAt: zod.coerce.date().nullable(),
 });
 export const ListStarredSongsResponse = zod.array(ListStarredSongsResponseItem);
 
@@ -563,6 +668,41 @@ export const ListRecentSongsResponseItem = zod.object({
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(listRecentSongsResponseBranchCountMin),
+  explainer: zod.union([
+    zod
+      .object({
+        songSummary: zod
+          .string()
+          .describe("A 2-3 sentence songwriter-voice summary of what the whole song is about."),
+        songFingerprint: zod
+          .string()
+          .describe(
+            "Stable hash of the section-label sequence used to detect structural staleness.",
+          ),
+        sections: zod.record(
+          zod.string(),
+          zod.object({
+            text: zod
+              .string()
+              .describe("≤60 word paragraph describing what this section is about."),
+            fingerprint: zod
+              .string()
+              .describe("Hash of the section's lines used to detect line-level staleness."),
+          }),
+        ),
+        lines: zod.record(
+          zod.string(),
+          zod.object({
+            paraphrase: zod.string().describe("≤20 word plain-English paraphrase of the line."),
+            quote: zod.string().describe("The line text at the time the paraphrase was generated."),
+          }),
+        ),
+        modelUsed: zod.string().optional(),
+      })
+      .describe("Plain-English explanation of a song at three zoom levels."),
+    zod.null(),
+  ]),
+  explainerGeneratedAt: zod.coerce.date().nullable(),
 });
 export const ListRecentSongsResponse = zod.array(ListRecentSongsResponseItem);
 
@@ -602,6 +742,41 @@ export const MoveSongResponse = zod.object({
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(moveSongResponseBranchCountMin),
+  explainer: zod.union([
+    zod
+      .object({
+        songSummary: zod
+          .string()
+          .describe("A 2-3 sentence songwriter-voice summary of what the whole song is about."),
+        songFingerprint: zod
+          .string()
+          .describe(
+            "Stable hash of the section-label sequence used to detect structural staleness.",
+          ),
+        sections: zod.record(
+          zod.string(),
+          zod.object({
+            text: zod
+              .string()
+              .describe("≤60 word paragraph describing what this section is about."),
+            fingerprint: zod
+              .string()
+              .describe("Hash of the section's lines used to detect line-level staleness."),
+          }),
+        ),
+        lines: zod.record(
+          zod.string(),
+          zod.object({
+            paraphrase: zod.string().describe("≤20 word plain-English paraphrase of the line."),
+            quote: zod.string().describe("The line text at the time the paraphrase was generated."),
+          }),
+        ),
+        modelUsed: zod.string().optional(),
+      })
+      .describe("Plain-English explanation of a song at three zoom levels."),
+    zod.null(),
+  ]),
+  explainerGeneratedAt: zod.coerce.date().nullable(),
 });
 
 /**
@@ -629,6 +804,41 @@ export const StarSongResponse = zod.object({
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(starSongResponseBranchCountMin),
+  explainer: zod.union([
+    zod
+      .object({
+        songSummary: zod
+          .string()
+          .describe("A 2-3 sentence songwriter-voice summary of what the whole song is about."),
+        songFingerprint: zod
+          .string()
+          .describe(
+            "Stable hash of the section-label sequence used to detect structural staleness.",
+          ),
+        sections: zod.record(
+          zod.string(),
+          zod.object({
+            text: zod
+              .string()
+              .describe("≤60 word paragraph describing what this section is about."),
+            fingerprint: zod
+              .string()
+              .describe("Hash of the section's lines used to detect line-level staleness."),
+          }),
+        ),
+        lines: zod.record(
+          zod.string(),
+          zod.object({
+            paraphrase: zod.string().describe("≤20 word plain-English paraphrase of the line."),
+            quote: zod.string().describe("The line text at the time the paraphrase was generated."),
+          }),
+        ),
+        modelUsed: zod.string().optional(),
+      })
+      .describe("Plain-English explanation of a song at three zoom levels."),
+    zod.null(),
+  ]),
+  explainerGeneratedAt: zod.coerce.date().nullable(),
 });
 
 /**
@@ -656,6 +866,41 @@ export const TouchSongResponse = zod.object({
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(touchSongResponseBranchCountMin),
+  explainer: zod.union([
+    zod
+      .object({
+        songSummary: zod
+          .string()
+          .describe("A 2-3 sentence songwriter-voice summary of what the whole song is about."),
+        songFingerprint: zod
+          .string()
+          .describe(
+            "Stable hash of the section-label sequence used to detect structural staleness.",
+          ),
+        sections: zod.record(
+          zod.string(),
+          zod.object({
+            text: zod
+              .string()
+              .describe("≤60 word paragraph describing what this section is about."),
+            fingerprint: zod
+              .string()
+              .describe("Hash of the section's lines used to detect line-level staleness."),
+          }),
+        ),
+        lines: zod.record(
+          zod.string(),
+          zod.object({
+            paraphrase: zod.string().describe("≤20 word plain-English paraphrase of the line."),
+            quote: zod.string().describe("The line text at the time the paraphrase was generated."),
+          }),
+        ),
+        modelUsed: zod.string().optional(),
+      })
+      .describe("Plain-English explanation of a song at three zoom levels."),
+    zod.null(),
+  ]),
+  explainerGeneratedAt: zod.coerce.date().nullable(),
 });
 
 /**
@@ -758,6 +1003,41 @@ export const ListFolderSongsResponseItem = zod.object({
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(listFolderSongsResponseBranchCountMin),
+  explainer: zod.union([
+    zod
+      .object({
+        songSummary: zod
+          .string()
+          .describe("A 2-3 sentence songwriter-voice summary of what the whole song is about."),
+        songFingerprint: zod
+          .string()
+          .describe(
+            "Stable hash of the section-label sequence used to detect structural staleness.",
+          ),
+        sections: zod.record(
+          zod.string(),
+          zod.object({
+            text: zod
+              .string()
+              .describe("≤60 word paragraph describing what this section is about."),
+            fingerprint: zod
+              .string()
+              .describe("Hash of the section's lines used to detect line-level staleness."),
+          }),
+        ),
+        lines: zod.record(
+          zod.string(),
+          zod.object({
+            paraphrase: zod.string().describe("≤20 word plain-English paraphrase of the line."),
+            quote: zod.string().describe("The line text at the time the paraphrase was generated."),
+          }),
+        ),
+        modelUsed: zod.string().optional(),
+      })
+      .describe("Plain-English explanation of a song at three zoom levels."),
+    zod.null(),
+  ]),
+  explainerGeneratedAt: zod.coerce.date().nullable(),
 });
 export const ListFolderSongsResponse = zod.array(ListFolderSongsResponseItem);
 
@@ -918,6 +1198,43 @@ export const GetTrashResponse = zod.object({
       deletedAt: zod.coerce.date().nullable(),
       originalFolderId: zod.number().nullable(),
       branchCount: zod.number().min(getTrashResponseSongsItemBranchCountMin),
+      explainer: zod.union([
+        zod
+          .object({
+            songSummary: zod
+              .string()
+              .describe("A 2-3 sentence songwriter-voice summary of what the whole song is about."),
+            songFingerprint: zod
+              .string()
+              .describe(
+                "Stable hash of the section-label sequence used to detect structural staleness.",
+              ),
+            sections: zod.record(
+              zod.string(),
+              zod.object({
+                text: zod
+                  .string()
+                  .describe("≤60 word paragraph describing what this section is about."),
+                fingerprint: zod
+                  .string()
+                  .describe("Hash of the section's lines used to detect line-level staleness."),
+              }),
+            ),
+            lines: zod.record(
+              zod.string(),
+              zod.object({
+                paraphrase: zod.string().describe("≤20 word plain-English paraphrase of the line."),
+                quote: zod
+                  .string()
+                  .describe("The line text at the time the paraphrase was generated."),
+              }),
+            ),
+            modelUsed: zod.string().optional(),
+          })
+          .describe("Plain-English explanation of a song at three zoom levels."),
+        zod.null(),
+      ]),
+      explainerGeneratedAt: zod.coerce.date().nullable(),
     }),
   ),
 });
@@ -948,6 +1265,41 @@ export const RestoreFromTrashResponse = zod.object({
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(restoreFromTrashResponseBranchCountMin),
+  explainer: zod.union([
+    zod
+      .object({
+        songSummary: zod
+          .string()
+          .describe("A 2-3 sentence songwriter-voice summary of what the whole song is about."),
+        songFingerprint: zod
+          .string()
+          .describe(
+            "Stable hash of the section-label sequence used to detect structural staleness.",
+          ),
+        sections: zod.record(
+          zod.string(),
+          zod.object({
+            text: zod
+              .string()
+              .describe("≤60 word paragraph describing what this section is about."),
+            fingerprint: zod
+              .string()
+              .describe("Hash of the section's lines used to detect line-level staleness."),
+          }),
+        ),
+        lines: zod.record(
+          zod.string(),
+          zod.object({
+            paraphrase: zod.string().describe("≤20 word plain-English paraphrase of the line."),
+            quote: zod.string().describe("The line text at the time the paraphrase was generated."),
+          }),
+        ),
+        modelUsed: zod.string().optional(),
+      })
+      .describe("Plain-English explanation of a song at three zoom levels."),
+    zod.null(),
+  ]),
+  explainerGeneratedAt: zod.coerce.date().nullable(),
 });
 
 /**

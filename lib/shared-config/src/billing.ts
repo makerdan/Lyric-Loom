@@ -11,6 +11,7 @@ export const COUNTER_TYPES = [
   "deconstructor",
   "style_discovery",
   "help",
+  "song_explainer",
 ] as const;
 export type CounterType = (typeof COUNTER_TYPES)[number];
 
@@ -29,6 +30,7 @@ export const FEATURES = [
   "byok",
   "song_branches",
   "song_overview",
+  "song_explainer",
 ] as const;
 export type Feature = (typeof FEATURES)[number];
 
@@ -93,6 +95,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
       deconstructor: 20,
       style_discovery: 20,
       help: 30,
+      song_explainer: 10,
     },
     features: {
       chat: { allowed: true, counter: "lyric_generation", weight: 1 },
@@ -109,6 +112,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
       byok: { allowed: false },
       song_branches: { allowed: false },
       song_overview: { allowed: true },
+      song_explainer: { allowed: true, counter: "song_explainer", weight: 1 },
     },
     allowedModels: FREE_MODELS,
     maxKnowledgeDocs: 5,
@@ -142,6 +146,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
       deconstructor: 1000,
       style_discovery: 1000,
       help: 500,
+      song_explainer: 500,
     },
     features: {
       chat: { allowed: true, counter: "lyric_generation", weight: 1 },
@@ -158,6 +163,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
       byok: { allowed: true },
       song_branches: { allowed: true },
       song_overview: { allowed: true },
+      song_explainer: { allowed: true, counter: "song_explainer", weight: 1 },
     },
     allowedModels: CREATOR_MODELS,
     maxKnowledgeDocs: 50,
@@ -190,6 +196,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
       deconstructor: 10000,
       style_discovery: 10000,
       help: 5000,
+      song_explainer: 5000,
     },
     features: {
       chat: { allowed: true, counter: "lyric_generation", weight: 1 },
@@ -206,6 +213,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
       byok: { allowed: true },
       song_branches: { allowed: true },
       song_overview: { allowed: true },
+      song_explainer: { allowed: true, counter: "song_explainer", weight: 1 },
     },
     allowedModels: "all",
     maxKnowledgeDocs: 500,

@@ -22,9 +22,10 @@ import { buildSongOverview, type ArcSection, type NarrativeRole } from "@/lib/so
 import { NarrativeArcPanel } from "@/components/narrative-arc-panel";
 import { RhymeSchemeMapView } from "@/components/rhyme-scheme-map";
 import { StructureGapsPanel } from "@/components/structure-gaps-panel";
+import { LyricExplainerPanel, type SongExplainer } from "@/components/lyric-explainer-panel";
 import { getAllMissingSections, insertSectionIntoLyrics } from "@/lib/suggest-section";
 import { cn } from "@/lib/utils";
-import { useUpdateSong } from "@workspace/api-client-react";
+import { useListSongs, useUpdateSong } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import type { SectionType } from "@/lib/lyric-parser";
@@ -97,7 +98,37 @@ export default function SongOverviewPage() {
   const [arcLoading, setArcLoading] = useState(false);
   const [arcError, setArcError] = useState<string | null>(null);
 
+  /**
+   * Local mirror of the saved-song explainer payload so updates from the
+   * panel (which round-trips through the API) appear immediately without
+   * needing to wait for `useListSongs` to refetch.
+   */
+  const [explainer, setExplainer] = useState<SongExplainer | null>(null);
+  const [explainerGeneratedAt, setExplainerGeneratedAt] = useState<string | null>(null);
+
   const updateSongMutation = useUpdateSong();
+  const { data: savedSongs = [] } = useListSongs();
+
+  /** Hydrate explainer state from the saved-song record once it loads. */
+  useEffect(() => {
+    if (songId == null) {
+      setExplainer(null);
+      setExplainerGeneratedAt(null);
+      return;
+    }
+    const match = savedSongs.find((s) => s.id === songId);
+    if (!match) return;
+    setExplainer((match.explainer as SongExplainer | null | undefined) ?? null);
+    setExplainerGeneratedAt(match.explainerGeneratedAt ?? null);
+  }, [songId, savedSongs]);
+
+  const handleExplainerUpdate = useCallback(
+    (next: SongExplainer | null, generatedAt: string | null) => {
+      setExplainer(next);
+      setExplainerGeneratedAt(generatedAt);
+    },
+    [],
+  );
 
   useEffect(() => {
     try {
@@ -369,6 +400,20 @@ export default function SongOverviewPage() {
                   onRoleChange={handleRoleChange}
                 />
               </section>
+
+              {/* Lyric Explainer (plain English) */}
+              {parsed && (
+                <LyricExplainerPanel
+                  songId={songId}
+                  songTitle={songTitle ?? ""}
+                  parsed={parsed}
+                  explainer={explainer}
+                  generatedAt={explainerGeneratedAt}
+                  songFields={{ keywordStyles, styleDescription, notes, excludeStyles }}
+                  onExplainerUpdate={handleExplainerUpdate}
+                  getToken={getToken}
+                />
+              )}
 
               {/* Structure Gaps */}
               <section className="rounded-xl border border-border/50 bg-card/30 p-4 space-y-3">

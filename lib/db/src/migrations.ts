@@ -7719,4 +7719,14 @@ export async function applyCustomMigrations(): Promise<void> {
     WHERE user_id NOT IN (SELECT user_id FROM subscriptions)
     ON CONFLICT (user_id) DO NOTHING
   `);
+
+  // ───────────────────── Lyric Explainer (Task #356) ─────────────────────
+  // Persist plain-English explainers (whole song / per-section / per-line)
+  // alongside the saved song record so the Lyric Lens and Song Overview
+  // pages can read the same data without re-running the AI on every load.
+  await db.execute(sql`
+    ALTER TABLE saved_songs
+    ADD COLUMN IF NOT EXISTS explainer jsonb,
+    ADD COLUMN IF NOT EXISTS explainer_generated_at timestamp with time zone
+  `);
 }

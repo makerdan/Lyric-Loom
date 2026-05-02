@@ -1,8 +1,35 @@
-import { pgTable, serial, text, timestamp, integer, boolean, index } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  integer,
+  boolean,
+  index,
+  jsonb,
+} from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
 import { folders } from "./folders";
+
+export interface ExplainerSectionEntry {
+  text: string;
+  fingerprint: string;
+}
+
+export interface ExplainerLineEntry {
+  paraphrase: string;
+  quote: string;
+}
+
+export interface SongExplainer {
+  songSummary: string;
+  songFingerprint: string;
+  sections: Record<string, ExplainerSectionEntry>;
+  lines: Record<string, ExplainerLineEntry>;
+  modelUsed?: string;
+}
 
 export const savedSongs = pgTable(
   "saved_songs",
@@ -22,6 +49,8 @@ export const savedSongs = pgTable(
     isDeleted: boolean("is_deleted").notNull().default(false),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     originalFolderId: integer("original_folder_id"),
+    explainer: jsonb("explainer").$type<SongExplainer>(),
+    explainerGeneratedAt: timestamp("explainer_generated_at", { withTimezone: true }),
   },
   (table) => [
     index("saved_songs_user_id_idx").on(table.userId),

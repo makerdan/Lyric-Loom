@@ -264,6 +264,37 @@ export interface UserSettings {
   defaultInstrumental?: boolean;
 }
 
+export type SongExplainerSections = {
+  [key: string]: {
+    /** ≤60 word paragraph describing what this section is about. */
+    text: string;
+    /** Hash of the section's lines used to detect line-level staleness. */
+    fingerprint: string;
+  };
+};
+
+export type SongExplainerLines = {
+  [key: string]: {
+    /** ≤20 word plain-English paraphrase of the line. */
+    paraphrase: string;
+    /** The line text at the time the paraphrase was generated. */
+    quote: string;
+  };
+};
+
+/**
+ * Plain-English explanation of a song at three zoom levels.
+ */
+export interface SongExplainer {
+  /** A 2-3 sentence songwriter-voice summary of what the whole song is about. */
+  songSummary: string;
+  /** Stable hash of the section-label sequence used to detect structural staleness. */
+  songFingerprint: string;
+  sections: SongExplainerSections;
+  lines: SongExplainerLines;
+  modelUsed?: string;
+}
+
 export interface SavedSong {
   id: number;
   songTitle: string;
@@ -285,6 +316,9 @@ export interface SavedSong {
   originalFolderId: number | null;
   /** @minimum 0 */
   branchCount: number;
+  explainer: SongExplainer | null;
+  /** @nullable */
+  explainerGeneratedAt: string | null;
 }
 
 export interface SaveSongRequest {

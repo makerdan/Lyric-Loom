@@ -54,6 +54,7 @@ import { ConnectionMapView } from "@/components/connection-map-view";
 import { EvolvePanel } from "@/components/evolve-panel";
 import { buildSongMetadata } from "@/lib/evolve-utils";
 import { analyzeFlow, lineSyllables } from "@/lib/flow-analyzer";
+import type { SongExplainer } from "@/components/lyric-explainer-panel";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                                */
@@ -61,6 +62,10 @@ import { analyzeFlow, lineSyllables } from "@/lib/flow-analyzer";
 
 interface AIEnrichment {
   literalMeaning?: string;
+  /** Songwriter-voice paraphrase from the saved song's explainer (≤20 words). */
+  plainEnglish?: string;
+  /** True when the explainer's stored quote no longer matches the current line text. */
+  plainEnglishStale?: boolean;
   metaphorEngine?: { deviceType: string; explanation: string };
   literaryDevices?: string[];
   emotionalContribution?: { mood: string; intensity: number; role: string };
@@ -162,6 +167,9 @@ function DeconstructorContent({
   isRhythmOutlier,
   sectionAvgSyllables,
   onForge,
+  onRefreshPlainEnglish,
+  refreshingPlainEnglish,
+  canGeneratePlainEnglish,
 }: {
   result: FiveDResult;
   ai: AIEnrichment;
@@ -171,6 +179,9 @@ function DeconstructorContent({
   isRhythmOutlier?: boolean;
   sectionAvgSyllables?: number;
   onForge?: () => void;
+  onRefreshPlainEnglish?: () => void;
+  refreshingPlainEnglish?: boolean;
+  canGeneratePlainEnglish?: boolean;
 }) {
   const em = ai.emotionalContribution ?? result.dimensions.emotionalContribution;
   const cohScore = ai.cohesion?.score ?? result.cohesion.score;
@@ -191,6 +202,53 @@ function DeconstructorContent({
           — {result.sectionLabel}
         </span>
       </blockquote>
+
+      {/* In Plain English (from saved-song explainer) */}
+      {(ai.plainEnglish || canGeneratePlainEnglish) && (
+        <div
+          className={`rounded-lg border p-3 space-y-1.5 ${
+            ai.plainEnglishStale
+              ? "border-amber-500/40 bg-amber-500/5"
+              : "border-border/60 bg-card/50"
+          }`}
+        >
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            <BookOpen className="w-3.5 h-3.5" />
+            In Plain English
+            {ai.plainEnglishStale && (
+              <span
+                className="ml-1 text-[10px] normal-case tracking-normal text-amber-300/80"
+                title="The lyric changed since this paraphrase was generated"
+              >
+                stale
+              </span>
+            )}
+            {onRefreshPlainEnglish && canGeneratePlainEnglish && (
+              <button
+                type="button"
+                onClick={onRefreshPlainEnglish}
+                disabled={refreshingPlainEnglish}
+                className="ml-auto text-[10px] normal-case tracking-normal text-muted-foreground/70 hover:text-foreground inline-flex items-center gap-1 disabled:opacity-50"
+                title="Regenerate the explainer for this section"
+              >
+                {refreshingPlainEnglish ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Sparkles className="w-3 h-3" />
+                )}
+                {ai.plainEnglish ? "Refresh" : "Generate"}
+              </button>
+            )}
+          </div>
+          {ai.plainEnglish ? (
+            <p className="text-sm leading-relaxed">{ai.plainEnglish}</p>
+          ) : (
+            <p className="text-xs text-muted-foreground/70 italic">
+              No paraphrase yet for this line. Generate the explainer to see it.
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Literal Meaning */}
       <div className="rounded-lg border border-border/60 bg-card/50 p-3 space-y-1.5">
@@ -393,6 +451,16 @@ export function LyricLensPage() {
   const [selectedLine, setSelectedLine] = useState<SelectedLine | null>(null);
   const [heuristicResult, setHeuristicResult] = useState<FiveDResult | null>(null);
   const [aiEnrichment, setAiEnrichment] = useState<AIEnrichment>({ loading: false });
+  /**
+   * Local mirror of the saved-song explainer payload (mutated when the user
+   * triggers a per-section refresh from the Lens). Falls back to the value
+   * stored on the saved song record from `useListSongs`.
+   */
+  const [explainerOverride, setExplainerOverride] = useState<{
+    songId: number;
+    explainer: SongExplainer;
+  } | null>(null);
+  const [refreshingPlainEnglish, setRefreshingPlainEnglish] = useState(false);
   const [highlightedLineId, setHighlightedLineId] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mapActiveTypes, setMapActiveTypes] = useState<Set<string>>(
@@ -437,6 +505,31 @@ export function LyricLensPage() {
     }
     return pastedLyrics;
   }, [inputMode, selectedSongId, pastedLyrics, songs]);
+
+  /**
+   * Numeric saved-song id for the currently-displayed song (library mode only).
+   * When the user is in paste mode there is no saved record and per-line
+   * explainer paraphrases are unavailable.
+   */
+  const currentSongNumericId = useMemo<number | null>(() => {
+    if (inputMode !== "library" || !selectedSongId) return null;
+    const n = Number(selectedSongId);
+    return Number.isFinite(n) ? n : null;
+  }, [inputMode, selectedSongId]);
+
+  /**
+   * Resolved explainer payload — uses an in-memory override after a per-section
+   * refresh (so the user sees the new paraphrase immediately) and otherwise
+   * falls back to the value stored on the saved song record.
+   */
+  const currentExplainer = useMemo<SongExplainer | null>(() => {
+    if (currentSongNumericId == null) return null;
+    if (explainerOverride && explainerOverride.songId === currentSongNumericId) {
+      return explainerOverride.explainer;
+    }
+    const song = songs.find((s) => s.id === currentSongNumericId);
+    return (song?.explainer as SongExplainer | null | undefined) ?? null;
+  }, [currentSongNumericId, songs, explainerOverride]);
 
   const parsed = useMemo(
     () => (activeLyrics.trim() ? parseLyrics(activeLyrics) : null),
@@ -525,9 +618,95 @@ export function LyricLensPage() {
       setAiEnrichment({ loading: false });
       setSavedFromCache(false);
       setLiveAnalyzedLineIds(new Set());
+      setExplainerOverride(null);
     },
     [songs],
   );
+
+  /**
+   * Derived "In plain English" paraphrase for the currently-selected line.
+   * Returns the paraphrase plus a `stale` flag when the stored quote no
+   * longer matches the current line text (i.e. lyric edited after the
+   * explainer was generated).
+   */
+  const selectedLinePlainEnglish = useMemo<{
+    paraphrase: string | undefined;
+    stale: boolean;
+  } | null>(() => {
+    if (!selectedLine) return null;
+    if (currentSongNumericId == null) return null;
+    const entry = currentExplainer?.lines[selectedLine.line.id];
+    if (!entry) return { paraphrase: undefined, stale: false };
+    return {
+      paraphrase: entry.paraphrase,
+      stale: entry.quote !== selectedLine.line.text,
+    };
+  }, [selectedLine, currentExplainer, currentSongNumericId]);
+
+  /**
+   * Per-section refresh — regenerates the section paragraph and every line
+   * paraphrase inside it, then mirrors the result into `explainerOverride`
+   * so the panel updates without waiting for `useListSongs` to refetch.
+   */
+  const handleRefreshPlainEnglish = useCallback(async () => {
+    if (!selectedLine || !parsed || currentSongNumericId == null) return;
+    setRefreshingPlainEnglish(true);
+    try {
+      const token = await getToken();
+      const resp = await fetch("/api/overview/explainer/section", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          songId: currentSongNumericId,
+          songTitle,
+          sectionId: selectedLine.section.id,
+          sections: parsed.sections.map((s) => ({
+            id: s.id,
+            label: s.label,
+            lines: s.lines.map((l) => ({ id: l.id, text: l.text })),
+          })),
+        }),
+      });
+      if (!resp.ok) {
+        const err = (await resp.json().catch(() => ({}))) as { error?: string };
+        throw new Error(err.error ?? `Request failed (${resp.status})`);
+      }
+      const data = (await resp.json()) as {
+        explainer: SongExplainer;
+        generatedAt: string;
+      };
+      setExplainerOverride({
+        songId: currentSongNumericId,
+        explainer: data.explainer,
+      });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Unknown error";
+      toast({
+        title: "Plain-English refresh failed",
+        description: message,
+        variant: "destructive",
+      });
+    } finally {
+      setRefreshingPlainEnglish(false);
+    }
+  }, [selectedLine, parsed, currentSongNumericId, songTitle, getToken, toast]);
+
+  /**
+   * Merge the live AI enrichment with the persisted plain-English paraphrase
+   * so DeconstructorContent renders both without us having to mutate
+   * `aiEnrichment` state on every explainer change.
+   */
+  const mergedAiEnrichment = useMemo<AIEnrichment>(() => {
+    if (!selectedLinePlainEnglish) return aiEnrichment;
+    return {
+      ...aiEnrichment,
+      plainEnglish: selectedLinePlainEnglish.paraphrase,
+      plainEnglishStale: selectedLinePlainEnglish.stale,
+    };
+  }, [aiEnrichment, selectedLinePlainEnglish]);
 
   /* Analyze a clicked line */
   const handleLineClick = useCallback(
@@ -1193,7 +1372,7 @@ export function LyricLensPage() {
               {deconstructorTab === "analysis" ? (
                 <DeconstructorContent
                   result={heuristicResult}
-                  ai={aiEnrichment}
+                  ai={mergedAiEnrichment}
                   highlightedLineId={highlightedLineId}
                   onHoverConnection={setHighlightedLineId}
                   onLeaveConnection={() => setHighlightedLineId(null)}
@@ -1204,6 +1383,9 @@ export function LyricLensPage() {
                   }
                   sectionAvgSyllables={flowData.get(selectedLine.section.id)?.avgSyllables}
                   onForge={handleForgeLine}
+                  onRefreshPlainEnglish={handleRefreshPlainEnglish}
+                  refreshingPlainEnglish={refreshingPlainEnglish}
+                  canGeneratePlainEnglish={currentSongNumericId != null}
                 />
               ) : (
                 <ConnectionMapView
@@ -1272,7 +1454,7 @@ export function LyricLensPage() {
               (deconstructorTab === "analysis" ? (
                 <DeconstructorContent
                   result={heuristicResult}
-                  ai={aiEnrichment}
+                  ai={mergedAiEnrichment}
                   highlightedLineId={highlightedLineId}
                   onHoverConnection={setHighlightedLineId}
                   onLeaveConnection={() => setHighlightedLineId(null)}
@@ -1283,6 +1465,9 @@ export function LyricLensPage() {
                   }
                   sectionAvgSyllables={flowData.get(selectedLine.section.id)?.avgSyllables}
                   onForge={handleForgeLine}
+                  onRefreshPlainEnglish={handleRefreshPlainEnglish}
+                  refreshingPlainEnglish={refreshingPlainEnglish}
+                  canGeneratePlainEnglish={currentSongNumericId != null}
                 />
               ) : (
                 <ConnectionMapView

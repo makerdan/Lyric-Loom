@@ -1,12 +1,13 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { db } from "@workspace/db";
-import { savedSongs } from "@workspace/db";
+import { savedSongs, type SongExplainer } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { createMoonshotClient } from "@workspace/integrations-openai-ai-server";
 import { requireAuth } from "../middleware/requireAuth";
 import { validateBody } from "../middleware/validate";
 import { aiRateLimit } from "../middleware/aiRateLimit";
+import { planGate } from "../middleware/planGate";
 import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
 
@@ -301,6 +302,387 @@ Write a ${capitalLabel} section that fits naturally into this song. Return JSON 
       logger.error({ err }, "overview/suggest-section: AI call failed, using template");
       res.json({ label: capitalLabel, lines: templateLines });
     }
+  },
+);
+
+/* ------------------------------------------------------------------ */
+/* POST /overview/explainer                                            */
+/* POST /overview/explainer/section                                    */
+/*                                                                    */
+/* Generates plain-English explainers at three zoom levels (whole     */
+/* song, per-section, per-line) in a single AI pass and persists them */
+/* on the saved_songs row so the Lyric Lens and Song Overview pages    */
+/* can read the same data without re-running the AI on every load.    */
+/* ------------------------------------------------------------------ */
+
+const ExplainerLineSchema = z.object({
+  id: z.string().min(1),
+  text: z.string(),
+});
+
+const ExplainerSectionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string(),
+  lines: z.array(ExplainerLineSchema).max(50),
+});
+
+const ExplainerBodySchema = z.object({
+  songId: z.number().int().positive(),
+  songTitle: z.string().max(300).optional(),
+  sections: z.array(ExplainerSectionSchema).min(1).max(30),
+  /** When set, the AI only regenerates this single section + its line paraphrases. */
+  sectionId: z.string().min(1).optional(),
+  model: z.string().optional(),
+});
+
+type ExplainerBody = z.infer<typeof ExplainerBodySchema>;
+
+function djb2Hash(s: string): string {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) {
+    h = ((h << 5) + h) ^ s.charCodeAt(i);
+    h = h >>> 0;
+  }
+  return h.toString(36);
+}
+
+function songFingerprint(sections: ExplainerBody["sections"]): string {
+  return djb2Hash(sections.map((s) => `${s.label}#${s.lines.length}`).join("|"));
+}
+
+function sectionFingerprint(section: ExplainerBody["sections"][number]): string {
+  return djb2Hash(`${section.label}|${section.lines.map((l) => l.text).join("|")}`);
+}
+
+function buildExplainerPrompt(
+  songTitle: string,
+  sections: ExplainerBody["sections"],
+  scope: { mode: "full" } | { mode: "section"; sectionId: string },
+): { system: string; user: string } {
+  const system = `You are a thoughtful, working songwriter. You translate lyrics into plain English a non-musician could understand, in your own voice.
+
+Rules — follow exactly:
+1. Use present tense and active voice.
+2. Whole-song summary: 2-3 sentences (≤80 words). What is this song actually about?
+3. Per-section paragraph: ≤60 words, plain spoken English. Describe what is happening in this part of the song.
+4. Per-line paraphrase: ≤20 words. Convey the meaning, not the surface words.
+5. Never quote the lyrics verbatim. Restate everything in your own words.
+6. Do NOT explain literary devices, rhymes, or technique. Just plain meaning.
+7. Return ONLY valid JSON — no markdown fences, no commentary outside the JSON.
+
+JSON shape:
+{
+  "song": "string (omit when scope is a single section)",
+  "sections": [{ "id": "...", "text": "..." }],
+  "lines":    [{ "id": "...", "paraphrase": "..." }]
+}`;
+
+  const titleLine = songTitle?.trim()
+    ? `Title: ${sanitizeUserInput(songTitle.slice(0, 200))}\n\n`
+    : "";
+  const blocks = sections
+    .map((s) => {
+      const lineList = s.lines
+        .map((l) => `${l.id}\t${sanitizeUserInput(l.text).slice(0, 200)}`)
+        .join("\n");
+      return `[${sanitizeUserInput(s.label)}] (id=${s.id})\n${lineList || "(empty)"}`;
+    })
+    .join("\n\n");
+
+  const scopeLine =
+    scope.mode === "section"
+      ? `Regenerate ONLY the section with id="${scope.sectionId}" and the line paraphrases for every line inside that section. Omit "song" from the output. Do not include other sections.`
+      : `Generate the whole-song summary, every section paragraph, and a paraphrase for every line. Use the exact id values shown.`;
+
+  const user = `${titleLine}Lyrics, structured by section:\n\n${blocks}\n\n${scopeLine}\n\nReturn JSON only.`;
+  return { system, user };
+}
+
+interface RawExplainerResponse {
+  song?: string;
+  sections?: Array<{ id?: unknown; text?: unknown }>;
+  lines?: Array<{ id?: unknown; paraphrase?: unknown }>;
+}
+
+function clampWords(s: string, maxWords: number): string {
+  const words = s.trim().split(/\s+/);
+  if (words.length <= maxWords) return s.trim();
+  return words.slice(0, maxWords).join(" ") + "…";
+}
+
+async function callExplainerAI(
+  body: ExplainerBody,
+  scope: { mode: "full" } | { mode: "section"; sectionId: string },
+): Promise<{ raw: RawExplainerResponse; modelUsed: string }> {
+  if (!process.env.MOONSHOT_API_KEY) {
+    throw new Error("AI explainer is not configured.");
+  }
+  const aiClient = createMoonshotClient();
+  const modelUsed = "kimi-k2-5";
+  const { system, user } = buildExplainerPrompt(body.songTitle ?? "", body.sections, scope);
+
+  const completion = await aiClient.chat.completions.create({
+    model: modelUsed,
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: user },
+    ],
+    temperature: 0.4,
+    max_tokens: scope.mode === "full" ? 1800 : 600,
+  });
+
+  const text = completion.choices[0]?.message?.content ?? "";
+  const jsonMatch = text.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) {
+    logger.error({ text }, "overview/explainer: no JSON object in AI response");
+    throw new Error("The AI returned a response that could not be parsed.");
+  }
+  let parsed: RawExplainerResponse;
+  try {
+    parsed = JSON.parse(jsonMatch[0]) as RawExplainerResponse;
+  } catch {
+    logger.error({ text }, "overview/explainer: invalid JSON in AI response");
+    throw new Error("The AI returned a response that could not be parsed.");
+  }
+  return { raw: parsed, modelUsed };
+}
+
+function checkExplainerCoverage(
+  body: ExplainerBody,
+  scope: { mode: "full" } | { mode: "section"; sectionId: string },
+  raw: RawExplainerResponse,
+): { ok: true } | { ok: false; missing: string } {
+  const rawSectionIds = new Set<string>(
+    Array.isArray(raw.sections)
+      ? raw.sections
+          .filter(
+            (s): s is { id: string; text: string } =>
+              typeof s?.id === "string" && typeof s?.text === "string" && s.text.trim() !== "",
+          )
+          .map((s) => s.id)
+      : [],
+  );
+  const rawLineIds = new Set<string>(
+    Array.isArray(raw.lines)
+      ? raw.lines
+          .filter(
+            (l): l is { id: string; paraphrase: string } =>
+              typeof l?.id === "string" &&
+              typeof l?.paraphrase === "string" &&
+              l.paraphrase.trim() !== "",
+          )
+          .map((l) => l.id)
+      : [],
+  );
+  if (scope.mode === "full") {
+    if (typeof raw.song !== "string" || raw.song.trim() === "") {
+      return { ok: false, missing: "the whole-song summary" };
+    }
+    const missingSections = body.sections.filter((s) => !rawSectionIds.has(s.id));
+    if (missingSections.length > 0) {
+      return {
+        ok: false,
+        missing: `${missingSections.length} section paragraph(s)`,
+      };
+    }
+    const allLines = body.sections.flatMap((s) => s.lines);
+    const missingLines = allLines.filter((l) => !rawLineIds.has(l.id));
+    if (missingLines.length > 0) {
+      return {
+        ok: false,
+        missing: `${missingLines.length} line paraphrase(s)`,
+      };
+    }
+  } else {
+    if (!rawSectionIds.has(scope.sectionId)) {
+      return { ok: false, missing: "the target section paragraph" };
+    }
+    const targetSection = body.sections.find((s) => s.id === scope.sectionId);
+    const targetLines = targetSection?.lines ?? [];
+    const missingLines = targetLines.filter((l) => !rawLineIds.has(l.id));
+    if (missingLines.length > 0) {
+      return {
+        ok: false,
+        missing: `${missingLines.length} line paraphrase(s) in this section`,
+      };
+    }
+  }
+  return { ok: true };
+}
+
+function mergeExplainer(
+  existing: SongExplainer | null,
+  body: ExplainerBody,
+  scope: { mode: "full" } | { mode: "section"; sectionId: string },
+  raw: RawExplainerResponse,
+  modelUsed: string,
+): SongExplainer {
+  const lineTextById = new Map<string, string>();
+  for (const s of body.sections) {
+    for (const l of s.lines) lineTextById.set(l.id, l.text);
+  }
+  const sectionById = new Map(body.sections.map((s) => [s.id, s] as const));
+
+  const next: SongExplainer = existing
+    ? {
+        songSummary: existing.songSummary,
+        songFingerprint: existing.songFingerprint,
+        sections: { ...existing.sections },
+        lines: { ...existing.lines },
+        modelUsed,
+      }
+    : {
+        songSummary: "",
+        songFingerprint: "",
+        sections: {},
+        lines: {},
+        modelUsed,
+      };
+
+  if (scope.mode === "full") {
+    next.songSummary = clampWords(typeof raw.song === "string" ? raw.song : "", 80);
+    next.songFingerprint = songFingerprint(body.sections);
+    // Drop any stored sections / lines that no longer exist in the current structure.
+    const validSectionIds = new Set(body.sections.map((s) => s.id));
+    const validLineIds = new Set(Array.from(lineTextById.keys()));
+    next.sections = {};
+    next.lines = {};
+    for (const [k, v] of Object.entries(existing?.sections ?? {})) {
+      if (validSectionIds.has(k)) next.sections[k] = v;
+    }
+    for (const [k, v] of Object.entries(existing?.lines ?? {})) {
+      if (validLineIds.has(k)) next.lines[k] = v;
+    }
+  }
+
+  if (Array.isArray(raw.sections)) {
+    for (const entry of raw.sections) {
+      if (typeof entry?.id !== "string" || typeof entry?.text !== "string") continue;
+      const sec = sectionById.get(entry.id);
+      if (!sec) continue;
+      next.sections[entry.id] = {
+        text: clampWords(entry.text, 60),
+        fingerprint: sectionFingerprint(sec),
+      };
+    }
+  }
+
+  if (Array.isArray(raw.lines)) {
+    for (const entry of raw.lines) {
+      if (typeof entry?.id !== "string" || typeof entry?.paraphrase !== "string") continue;
+      const quote = lineTextById.get(entry.id);
+      if (quote === undefined) continue;
+      next.lines[entry.id] = {
+        paraphrase: clampWords(entry.paraphrase, 20),
+        quote,
+      };
+    }
+  }
+
+  // After a section regenerate, refresh that section's fingerprint even if the
+  // AI omitted it from its output (e.g. reused the existing paragraph text).
+  if (scope.mode === "section") {
+    const sec = sectionById.get(scope.sectionId);
+    if (sec && next.sections[scope.sectionId]) {
+      next.sections[scope.sectionId] = {
+        ...next.sections[scope.sectionId],
+        fingerprint: sectionFingerprint(sec),
+      };
+    }
+  }
+
+  return next;
+}
+
+async function handleExplainer(
+  req: Request,
+  res: Response,
+  scope: { mode: "full" } | { mode: "section"; sectionId: string },
+): Promise<void> {
+  const body = req.body as ExplainerBody;
+
+  const songRows = await db
+    .select()
+    .from(savedSongs)
+    .where(and(eq(savedSongs.id, body.songId), eq(savedSongs.userId, req.userId)))
+    .limit(1);
+  if (songRows.length === 0) {
+    res.status(404).json({ error: "Song not found" });
+    return;
+  }
+  const existing = (songRows[0]!.explainer ?? null) as SongExplainer | null;
+
+  if (scope.mode === "section" && !body.sections.some((s) => s.id === scope.sectionId)) {
+    res.status(400).json({ error: "sectionId not present in sections array" });
+    return;
+  }
+
+  let raw: RawExplainerResponse;
+  let modelUsed: string;
+  try {
+    ({ raw, modelUsed } = await callExplainerAI(body, scope));
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "AI explainer failed";
+    logger.error({ err, scope }, "overview/explainer: AI call failed");
+    if (message.includes("could not be parsed")) {
+      res.status(422).json({ error: message });
+      return;
+    }
+    res.status(500).json({ error: "Explainer generation failed. Please try again." });
+    return;
+  }
+
+  const coverage = checkExplainerCoverage(body, scope, raw);
+  if (!coverage.ok) {
+    logger.warn(
+      { scope, missing: coverage.missing },
+      "overview/explainer: AI response missing required coverage",
+    );
+    res.status(422).json({
+      error: `The AI response was incomplete (missing ${coverage.missing}). Please try again.`,
+    });
+    return;
+  }
+  const merged = mergeExplainer(existing, body, scope, raw, modelUsed);
+  if (!merged.songFingerprint) {
+    merged.songFingerprint = songFingerprint(body.sections);
+  }
+
+  const generatedAt = new Date();
+  await db
+    .update(savedSongs)
+    .set({ explainer: merged, explainerGeneratedAt: generatedAt })
+    .where(and(eq(savedSongs.id, body.songId), eq(savedSongs.userId, req.userId)));
+
+  res.json({
+    explainer: merged,
+    generatedAt: generatedAt.toISOString(),
+  });
+}
+
+router.post(
+  "/overview/explainer",
+  aiRateLimit,
+  validateBody(ExplainerBodySchema),
+  planGate({ feature: "song_explainer", modelField: "model" }),
+  async (req, res) => {
+    await handleExplainer(req, res, { mode: "full" });
+  },
+);
+
+router.post(
+  "/overview/explainer/section",
+  aiRateLimit,
+  validateBody(
+    ExplainerBodySchema.refine((b) => typeof b.sectionId === "string", {
+      message: "sectionId is required",
+      path: ["sectionId"],
+    }),
+  ),
+  planGate({ feature: "song_explainer", modelField: "model" }),
+  async (req, res) => {
+    const body = req.body as ExplainerBody;
+    await handleExplainer(req, res, { mode: "section", sectionId: body.sectionId! });
   },
 );
 
