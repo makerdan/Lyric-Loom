@@ -159,14 +159,39 @@ export function UserPreferencesProvider({ children }: { children: React.ReactNod
             profileImage: settings.profileImage,
           }
         : defaults,
-    [settings],
+    // Explicit field deps so the prefs reference only changes when a value
+    // actually changes. Array fields (defaultTone, defaultGenre) rely on
+    // React Query's structural sharing for reference stability.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      settings?.fontSize,
+      settings?.theme,
+      settings?.colorAccent,
+      settings?.customAccentHex,
+      settings?.compactMode,
+      settings?.defaultTone,
+      settings?.defaultGenre,
+      settings?.defaultModel,
+      settings?.responseLength,
+      settings?.language,
+      settings?.emojiInLyrics,
+      settings?.autoSave,
+      settings?.showWordCount,
+      settings?.lineNumbers,
+      settings?.spellcheck,
+      settings?.showExcludeStyles,
+      settings?.reduceMotion,
+      settings?.highContrast,
+      settings?.dyslexiaFont,
+      settings?.profileImage,
+    ],
   );
 
   useEffect(() => {
     applyPreferences(prefs);
-    // Individual preference fields are listed instead of `prefs` to avoid
-    // re-running on every render — the `prefs` object reference changes each
-    // render because it is constructed inline from the settings query result.
+    // Individual primitive fields are listed (not `prefs`) so the effect only
+    // re-runs when a visually relevant setting actually changes. Array fields
+    // and non-visual settings are intentionally omitted.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     prefs.fontSize,
@@ -185,9 +210,8 @@ export function UserPreferencesProvider({ children }: { children: React.ReactNod
     const handler = () => applyPreferences(prefs);
     mq.addEventListener("change", handler);
     return () => mq.removeEventListener("change", handler);
-    // Only `prefs.theme` is listed — the full `prefs` object is intentionally
-    // omitted because its reference changes every render (constructed inline),
-    // and we only need to re-subscribe when the theme mode itself changes.
+    // Only `prefs.theme` is listed — we only need to re-subscribe the media
+    // query listener when the theme mode itself changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefs.theme]);
 
