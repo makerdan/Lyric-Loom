@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { AppErrorBoundary, RouteErrorFallback } from "@/components/app-error-boundary";
 import { Switch, Route, Redirect, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -17,13 +17,84 @@ import { HelpCenterEngine, type SectionId } from "@/lib/help-center-engine";
 const LandingPage = lazy(() => import("@/pages/landing"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
-function PageLoader() {
+/* ------------------------------------------------------------------ */
+/* Route progress bar                                                   */
+/* ------------------------------------------------------------------ */
+
+function RouteProgressBar({ active }: { active: boolean }) {
+  const [width, setWidth] = useState(0);
+  const [visible, setVisible] = useState(false);
+  const ticksRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const clearTicks = () => {
+    ticksRef.current.forEach(clearTimeout);
+    ticksRef.current = [];
+  };
+
+  const tick = (delay: number, cb: () => void) => {
+    const id = setTimeout(cb, delay);
+    ticksRef.current.push(id);
+  };
+
+  useEffect(() => {
+    clearTicks();
+    if (active) {
+      setVisible(true);
+      setWidth(0);
+      tick(20, () => setWidth(25));
+      tick(200, () => setWidth(50));
+      tick(600, () => setWidth(72));
+      tick(1400, () => setWidth(85));
+    } else {
+      setWidth(100);
+      tick(300, () => {
+        setVisible(false);
+        setWidth(0);
+      });
+    }
+    return clearTicks;
+  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!visible) return null;
+
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-background">
-      <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-    </div>
+    <div
+      aria-hidden
+      style={{
+        position: "fixed",
+        top: 0,
+        left: 0,
+        width: `${width}%`,
+        height: "2px",
+        background: "hsl(250 100% 65%)",
+        transition: active ? "width 0.4s ease-out" : "width 0.2s ease-out",
+        zIndex: 9999,
+        boxShadow: "0 0 8px hsl(250 100% 65% / 0.7)",
+        borderRadius: "0 1px 1px 0",
+        pointerEvents: "none",
+      }}
+    />
   );
 }
+
+/**
+ * Placed inside the Suspense tree. Fires `onResolved` after every mount
+ * (i.e. after the Suspense boundary resolves). Keyed by location in the
+ * parent so it remounts on every navigation, even for already-cached routes.
+ */
+function SuspenseResolved({ onResolved }: { onResolved: () => void }) {
+  useEffect(() => {
+    onResolved();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
+/** Minimal blank-screen placeholder shown during Suspense fallback. */
+function SuspensePlaceholder() {
+  return <div className="min-h-[100dvh] bg-background" />;
+}
+
+/* ------------------------------------------------------------------ */
 
 const queryClient = new QueryClient();
 
@@ -206,6 +277,27 @@ function Router() {
   const [location] = useLocation();
   const engineRef = useRef(new HelpCenterEngine());
 
+  /* ---- Route progress bar ---- */
+  const [isNavigating, setIsNavigating] = useState(false);
+  const prevLocationRef = useRef(location);
+  const isInitialMount = useRef(true);
+
+  useEffect(() => {
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      return;
+    }
+    if (prevLocationRef.current !== location) {
+      prevLocationRef.current = location;
+      setIsNavigating(true);
+    }
+  }, [location]);
+
+  const handleSuspenseResolved = useCallback(() => {
+    setIsNavigating(false);
+  }, []);
+  /* ---------------------------- */
+
   const markFirstOpen = () => {
     if (!HelpCenterEngine.hasEverOpened()) {
       HelpCenterEngine.markOpened();
@@ -213,8 +305,6 @@ function Router() {
     }
   };
 
-  // Context-aware open: only picks the section when the window is not already open.
-  // Routes to the page's relevant section, or "welcome" as the default.
   const openHelp = () => {
     if (!helpOpen) {
       const section = engineRef.current.searchSection(location);
@@ -224,8 +314,6 @@ function Router() {
     markFirstOpen();
   };
 
-  // Explicit section open (from Command Palette): always switches to the target section,
-  // even if the help window is already open.
   const openHelpToSection = (section: SectionId) => {
     setHelpSectionControl((prev) => ({ section, v: (prev?.v ?? 0) + 1, targeted: true }));
     setHelpOpen(true);
@@ -233,32 +321,36 @@ function Router() {
   };
 
   return (
-    <Suspense fallback={<PageLoader />}>
-      <Switch>
-        <Route path="/" component={HomeRedirect} />
-        <Route path="/sign-in/*?" component={SignInPage} />
-        <Route path="/sign-up/*?" component={SignUpPage} />
-        {PROTECTED_ROUTE_CONFIG.map(({ path, component }) => (
-          <Route key={path} path={path}>
-            <ProtectedRoute
-              component={component}
-              onHelpOpen={openHelp}
-              onHelpOpenToSection={openHelpToSection}
-              showHelpBadge={showHelpBadge}
-            />
-          </Route>
-        ))}
-        <Route component={NotFound} />
-      </Switch>
-      {helpOpen && (
-        <HelpWindow
-          onClose={() => setHelpOpen(false)}
-          geometry={helpGeometry}
-          onGeometryChange={setHelpGeometry}
-          sectionControl={helpSectionControl}
-        />
-      )}
-    </Suspense>
+    <>
+      <RouteProgressBar active={isNavigating} />
+      <Suspense fallback={<SuspensePlaceholder />}>
+        <SuspenseResolved key={location} onResolved={handleSuspenseResolved} />
+        <Switch>
+          <Route path="/" component={HomeRedirect} />
+          <Route path="/sign-in/*?" component={SignInPage} />
+          <Route path="/sign-up/*?" component={SignUpPage} />
+          {PROTECTED_ROUTE_CONFIG.map(({ path, component }) => (
+            <Route key={path} path={path}>
+              <ProtectedRoute
+                component={component}
+                onHelpOpen={openHelp}
+                onHelpOpenToSection={openHelpToSection}
+                showHelpBadge={showHelpBadge}
+              />
+            </Route>
+          ))}
+          <Route component={NotFound} />
+        </Switch>
+        {helpOpen && (
+          <HelpWindow
+            onClose={() => setHelpOpen(false)}
+            geometry={helpGeometry}
+            onGeometryChange={setHelpGeometry}
+            sectionControl={helpSectionControl}
+          />
+        )}
+      </Suspense>
+    </>
   );
 }
 
