@@ -54,7 +54,9 @@ router.get("/terms", validateQuery(GetTermsQueryParams), async (req, res) => {
     if (hasSubElement) parts.push(sql`t.sub_element = ${subElement.trim()}`);
     if (hasSource) parts.push(sql`t.source = ${source.trim()}`);
     if (hasVerified) {
-      if (verified.trim() === "Yes") {
+      if (verified.trim() === "Mine") {
+        parts.push(sql`uvt.user_id IS NOT NULL`);
+      } else if (verified.trim() === "Yes") {
         parts.push(sql`(t.verified = 'Yes' OR uvt.user_id IS NOT NULL)`);
       } else {
         parts.push(sql`t.verified = ${verified.trim()} AND uvt.user_id IS NULL`);

@@ -128,7 +128,7 @@ paths:
           required: false
           schema:
             type: string
-          description: Filter by verified status ("Yes" or "No")
+          description: Filter by verified status ("Yes", "No", or "Mine" to show only personally-verified terms)
         - name: genreBoost
           in: query
           required: false

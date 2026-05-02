@@ -209,6 +209,13 @@ export function TermsPage() {
     limit: 50,
   };
 
+  const myVerificationsCountParams = { verified: "Mine" as const, limit: 1 };
+  const myVerificationsCountKey = getGetTermsQueryKey(myVerificationsCountParams);
+  const { data: myVerificationsData } = useGetTerms(myVerificationsCountParams, {
+    query: { enabled: isSignedIn, queryKey: myVerificationsCountKey },
+  });
+  const myVerificationsCount = myVerificationsData?.total ?? 0;
+
   const queryKey = getGetTermsQueryKey(queryParams);
 
   const {
@@ -267,7 +274,23 @@ export function TermsPage() {
     <div className="flex flex-col h-full overflow-y-auto p-8 pb-[50vh] bg-background">
       <div className="max-w-6xl mx-auto w-full space-y-6">
         <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-bold tracking-tight">Music Terms Database</h1>
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <h1 className="text-3xl font-bold tracking-tight">Music Terms Database</h1>
+            {isSignedIn && myVerificationsCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setVerifiedFilter("Mine")}
+                className="flex items-center gap-2 text-sm text-teal-400 hover:text-teal-300 bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/20 rounded-lg px-3 py-1.5 transition-colors shrink-0"
+                data-testid="btn-my-verifications-count"
+              >
+                <BadgeCheck className="w-4 h-4" />
+                <span>
+                  <span className="font-semibold">{myVerificationsCount}</span>{" "}
+                  {myVerificationsCount === 1 ? "term" : "terms"} you've verified
+                </span>
+              </button>
+            )}
+          </div>
           <p className="text-foreground text-lg max-w-2xl">
             Browse 5,000+ musical keywords and styles the AI uses to construct precise Suno prompts.
           </p>
@@ -368,7 +391,7 @@ export function TermsPage() {
 
             <Select value={verifiedFilter} onValueChange={setVerifiedFilter}>
               <SelectTrigger
-                className="h-10 w-[160px] bg-card border border-white/20 rounded-xl text-sm"
+                className="h-10 w-[180px] bg-card border border-white/20 rounded-xl text-sm"
                 data-testid="select-verified-filter"
               >
                 <SelectValue placeholder="Any Status" />
@@ -377,6 +400,7 @@ export function TermsPage() {
                 <SelectItem value="all">Any Status</SelectItem>
                 <SelectItem value="Yes">Verified</SelectItem>
                 <SelectItem value="No">Unverified</SelectItem>
+                {isSignedIn && <SelectItem value="Mine">My Verifications</SelectItem>}
               </SelectContent>
             </Select>
           </div>
@@ -434,7 +458,12 @@ export function TermsPage() {
                 className="bg-teal-500/10 text-teal-400 border-teal-500/20 cursor-pointer"
                 onClick={() => setVerifiedFilter("all")}
               >
-                {verifiedFilter === "Yes" ? "Verified" : "Unverified"} ×
+                {verifiedFilter === "Yes"
+                  ? "Verified"
+                  : verifiedFilter === "Mine"
+                    ? "My Verifications"
+                    : "Unverified"}{" "}
+                ×
               </Badge>
             )}
             <button
