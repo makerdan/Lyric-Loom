@@ -207,11 +207,13 @@ export interface KeyboardShortcut {
 export const KEYBOARD_SHORTCUTS: KeyboardShortcut[] = [
   { category: "Global", label: "Open Command Palette", keys: ["Ctrl", "K"] },
   { category: "Global", label: "Open / Close Help", keys: ["Ctrl", "H"] },
+  { category: "Global", label: "Toggle Sidebar", keys: ["Ctrl", "B"] },
   { category: "Studio Session", label: "Send message / Generate", keys: ["Enter"] },
   { category: "Studio Session", label: "Insert new line in prompt", keys: ["Shift", "Enter"] },
   { category: "Studio Session", label: "Copy lyrics", keys: ["Ctrl", "Shift", "C"] },
   { category: "RhymeSmith", label: "Search rhymes", keys: ["Enter"] },
   { category: "Music Terms", label: "Focus search", keys: ["/"] },
+  { category: "Song Map", label: "Deselect node", keys: ["Escape"] },
   { category: "Help Window", label: "Close Help window", keys: ["Escape"] },
 ];
 
@@ -245,7 +247,15 @@ export interface OutputField {
 export const WELCOME_FEATURES: { name: string; desc: string }[] = [
   {
     name: "Studio Session",
-    desc: "Your main workspace. Describe a vibe and generate Suno-ready song packages with AI assistance.",
+    desc: "Your main workspace. Describe a vibe and generate Suno-ready song packages with AI assistance, save versions as branches, and send straight to Suno.",
+  },
+  {
+    name: "Song Library",
+    desc: "Folder-based storage for every song you save. Organise with smart folders, move, duplicate, restore from trash, and re-open any song in Studio.",
+  },
+  {
+    name: "Lyric Lens — Song Overview",
+    desc: "High-level metrics, structural gaps, and craft insights for the active song, with one-click jumps into deeper tools.",
   },
   {
     name: "Lyric Lens — Deconstructor",
@@ -264,6 +274,18 @@ export const WELCOME_FEATURES: { name: string; desc: string }[] = [
     desc: "Visualise how every line connects to every other through rhyme, echo, motif, theme, and structure.",
   },
   {
+    name: "Lyric Lens — Style Discovery",
+    desc: "Reverse-engineer the genre, mood, and production palette of any lyrics so you can match (or remix) the style on purpose.",
+  },
+  {
+    name: "Cover Art",
+    desc: "Generate AI cover art that matches the mood and style of your saved song, ready to attach when you publish on Suno.",
+  },
+  {
+    name: "Suno Send",
+    desc: "Send any saved song straight to Suno with the right Style Keywords, Lyrics, and instrumental toggle pre-filled — no copy-pasting.",
+  },
+  {
     name: "Knowledge Base",
     desc: "Upload reference documents that the AI reads every time it generates — teach it your Suno style and preferences.",
   },
@@ -277,7 +299,7 @@ export const WELCOME_QUICK_START: string[] = [
   "Go to Studio Session in the sidebar",
   "Type a vibe — genre, mood, instruments, theme",
   "Press Enter and review the four generated fields",
-  "Copy Style Keywords and Lyrics into Suno and generate!",
+  "Save the song to your library, then click Send to Suno (or copy the Style Keywords and Lyrics) to generate audio",
 ];
 
 // Deconstructor section
@@ -457,7 +479,7 @@ export const MUSIC_TERMS_SOURCES: TermDef[] = [
     desc: "1,146 terms confirmed to work well in Suno prompts",
     color: "text-sky-400",
   },
-  { term: "User Contribution", desc: "4,239 community-submitted terms" },
+  { term: "User Contribution", desc: "4,240 community-submitted terms" },
 ];
 
 // Poe Integration section
@@ -572,16 +594,22 @@ export const GENRE_GUIDES: GenreGuide[] = [
 
 // Settings section
 export const SETTINGS_AI_OPTIONS: string[] = [
-  "Default tone(s) and genre(s) applied to every generation",
-  "Default AI model pre-selected in Studio Session",
+  "Default tone(s) — 16 presets like Neutral, Poetic, Melancholic, Cinematic, Nostalgic",
+  "Default genre(s) — 18 presets plus a free-text custom field",
+  "Default AI model pre-selected in Studio Session (OpenAI, Moonshot, or any Poe model you've configured)",
   "Response length: Short, Medium, or Detailed",
-  "Language / dialect for generated lyrics",
+  "Language / dialect for generated lyrics — 20+ presets including AAVE",
   "Emoji usage: Off, Title only, Section headers, Title + headers, or Anywhere",
+  "Cliché filter toggle (AI post-processing) to remove tired phrasing",
 ];
 
 export const SETTINGS_STUDIO_OPTIONS: string[] = [
   "Auto-save generated songs to the library",
   "Show live word count below each output box",
   "Line numbers in the lyrics editor",
-  "Toggle the cliché filter on or off",
+  "Spellcheck on/off in the lyrics editor",
+  "Show the Exclude Styles field for fine-grained Suno control",
+  "Default Suno profile URL and default instrumental toggle for Send to Suno",
+  "13 themes (Dark, Midnight, Sunset, Forest, Ocean, Arctic, Rose Gold, Neon, Solarized, Mocha, Ash, plus light and system) and 16 accent colors",
+  "Compact mode, dyslexia-friendly font, reduce motion, and font-size controls",
 ];
