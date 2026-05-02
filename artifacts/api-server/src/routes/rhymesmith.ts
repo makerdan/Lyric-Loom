@@ -2,8 +2,10 @@ import { Router } from "express";
 import { z } from "zod";
 import { createMoonshotClient } from "@workspace/integrations-openai-ai-server";
 import { requireAuth } from "../middleware/requireAuth";
+import { aiRateLimit } from "../middleware/aiRateLimit";
 import { validateBody } from "../middleware/validate";
 import { logger } from "../lib/logger";
+import { sanitizeUserInput } from "../lib/sanitize-input";
 
 const router = Router();
 
@@ -33,15 +35,21 @@ const RhymesmithBodySchema = z.object({
     .optional(),
 });
 
-router.post("/rhymesmith", validateBody(RhymesmithBodySchema), async (req, res) => {
-  const { word, lineText, songContext, localSuggestions } = req.body as z.infer<
-    typeof RhymesmithBodySchema
-  >;
+router.post("/rhymesmith", aiRateLimit, validateBody(RhymesmithBodySchema), async (req, res) => {
+  const {
+    word: rawWord,
+    lineText: rawLineText,
+    songContext,
+    localSuggestions,
+  } = req.body as z.infer<typeof RhymesmithBodySchema>;
 
   if (!process.env.MOONSHOT_API_KEY) {
     res.status(500).json({ error: "AI enrichment is not configured." });
     return;
   }
+
+  const word = sanitizeUserInput(rawWord);
+  const lineText = sanitizeUserInput(rawLineText);
 
   const aiClient = createMoonshotClient();
 

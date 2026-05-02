@@ -12,17 +12,19 @@ import { sql, eq, or, and } from "drizzle-orm";
 import { validateBody } from "../middleware/validate";
 import { parseAiResponse, AiParseError } from "../lib/parse-ai-response";
 import { requireAuth } from "../middleware/requireAuth";
+import { aiRateLimit } from "../middleware/aiRateLimit";
 import { AI_MODEL, AllowedModel, getTokenCap } from "../lib/config";
 import { refineLyrics } from "../lib/refine-lyrics";
 import { logger } from "../lib/logger";
+import { sanitizeUserInput } from "../lib/sanitize-input";
 
 const router = Router();
 
 router.use(requireAuth);
 
-router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
+router.post("/chat", aiRateLimit, validateBody(SendChatMessageBody), async (req, res) => {
   const {
-    message,
+    message: rawMessage,
     history,
     model,
     tone: bodyTone,
@@ -39,6 +41,7 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
     attachments?: Array<{ name: string; mimeType: string; dataBase64: string }>;
   };
 
+  const message = sanitizeUserInput(rawMessage);
   const searchQuery = message.trim().slice(0, 500);
 
   // Build an OR-semantics tsquery: split on whitespace, strip non-alphanumeric

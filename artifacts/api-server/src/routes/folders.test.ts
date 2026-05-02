@@ -22,12 +22,10 @@ import express from "express";
 /* ------------------------------------------------------------------ */
 
 vi.mock("../middleware/requireAuth", () => ({
-  requireAuth: vi.fn(
-    (req: express.Request, _res: express.Response, next: express.NextFunction) => {
-      (req as express.Request & { userId: string }).userId = "test-user-123";
-      next();
-    },
-  ),
+  requireAuth: vi.fn((req: express.Request, _res: express.Response, next: express.NextFunction) => {
+    (req as express.Request & { userId: string }).userId = "test-user-123";
+    next();
+  }),
 }));
 
 /* ------------------------------------------------------------------ */
@@ -63,8 +61,7 @@ function makeQueryChain(value: unknown = []) {
     onFulfilled: ((v: unknown) => unknown) | null,
     onRejected?: ((e: unknown) => unknown) | null,
   ) => Promise.resolve(value).then(onFulfilled, onRejected ?? undefined);
-  chain.catch = (onRejected: (e: unknown) => unknown) =>
-    Promise.resolve(value).catch(onRejected);
+  chain.catch = (onRejected: (e: unknown) => unknown) => Promise.resolve(value).catch(onRejected);
 
   // All builder methods return `chain` to keep the chain going
   for (const method of [
@@ -217,7 +214,13 @@ describe("DELETE /api/folders/:id — folder deletion safety", () => {
 
       let capturedSetArg: Record<string, unknown> = {};
       mockDbTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<void>) =>
-        cb(makeSuccessTx({ onUpdate: (arg) => { capturedSetArg = arg; } })),
+        cb(
+          makeSuccessTx({
+            onUpdate: (arg) => {
+              capturedSetArg = arg;
+            },
+          }),
+        ),
       );
 
       await supertest(app).delete(`/api/folders/${FOLDER_ID}`);
@@ -234,7 +237,13 @@ describe("DELETE /api/folders/:id — folder deletion safety", () => {
 
       let folderDeleteCalled = false;
       mockDbTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<void>) =>
-        cb(makeSuccessTx({ onDelete: () => { folderDeleteCalled = true; } })),
+        cb(
+          makeSuccessTx({
+            onDelete: () => {
+              folderDeleteCalled = true;
+            },
+          }),
+        ),
       );
 
       const res = await supertest(app).delete(`/api/folders/${FOLDER_ID}`);
@@ -248,7 +257,13 @@ describe("DELETE /api/folders/:id — folder deletion safety", () => {
 
       let capturedSetArg: Record<string, unknown> = {};
       mockDbTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<void>) =>
-        cb(makeSuccessTx({ onUpdate: (arg) => { capturedSetArg = arg; } })),
+        cb(
+          makeSuccessTx({
+            onUpdate: (arg) => {
+              capturedSetArg = arg;
+            },
+          }),
+        ),
       );
 
       await supertest(app).delete(`/api/folders/${FOLDER_ID}`);

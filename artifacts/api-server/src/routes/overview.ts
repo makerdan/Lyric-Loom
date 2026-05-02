@@ -6,7 +6,9 @@ import { eq, and } from "drizzle-orm";
 import { createMoonshotClient } from "@workspace/integrations-openai-ai-server";
 import { requireAuth } from "../middleware/requireAuth";
 import { validateBody } from "../middleware/validate";
+import { aiRateLimit } from "../middleware/aiRateLimit";
 import { logger } from "../lib/logger";
+import { sanitizeUserInput } from "../lib/sanitize-input";
 
 const router = Router();
 
@@ -42,7 +44,7 @@ const ArcBodySchema = z.object({
     .max(30),
 });
 
-router.post("/overview/arc", validateBody(ArcBodySchema), async (req, res) => {
+router.post("/overview/arc", aiRateLimit, validateBody(ArcBodySchema), async (req, res) => {
   const { sections } = req.body as z.infer<typeof ArcBodySchema>;
 
   if (!process.env.MOONSHOT_API_KEY) {
@@ -53,7 +55,10 @@ router.post("/overview/arc", validateBody(ArcBodySchema), async (req, res) => {
   const aiClient = createMoonshotClient();
 
   const sectionBlocks = sections
-    .map((s) => `[${s.label}]\n${s.lines.slice(0, 8).join("\n")}${s.lines.length > 8 ? "\n…" : ""}`)
+    .map(
+      (s) =>
+        `[${s.label}]\n${s.lines.slice(0, 8).map(sanitizeUserInput).join("\n")}${s.lines.length > 8 ? "\n…" : ""}`,
+    )
     .join("\n\n");
 
   const systemPrompt = `You are a professional songwriting analyst. Your task is to assign a narrative role to each section of a song and provide a short rationale.
@@ -198,6 +203,7 @@ const SuggestSectionBodySchema = z.object({
 
 router.post(
   "/overview/suggest-section",
+  aiRateLimit,
   validateBody(SuggestSectionBodySchema),
   async (req, res) => {
     const { sectionType, songId, lyrics: bodyLyrics, keywordStyles: bodyKeywordStyles, styleDescription: bodyStyleDescription } =
@@ -235,7 +241,7 @@ router.post(
       return;
     }
 
-    const existingSnippet = lyrics.trim().slice(0, 600);
+    const existingSnippet = sanitizeUserInput(lyrics.trim()).slice(0, 600);
     const styleContext = [
       keywordStyles ? `Style keywords: ${keywordStyles.slice(0, 300)}` : null,
       styleDescription ? `Style description: ${styleDescription.slice(0, 300)}` : null,

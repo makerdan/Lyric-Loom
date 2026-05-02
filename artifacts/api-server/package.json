@@ -20,6 +20,7 @@
     "cors": "^2",
     "drizzle-orm": "catalog:",
     "express": "^5",
+    "express-rate-limit": "^8.4.1",
     "http-proxy-middleware": "^3.0.5",
     "multer": "^2.0.1",
     "pino": "^9",

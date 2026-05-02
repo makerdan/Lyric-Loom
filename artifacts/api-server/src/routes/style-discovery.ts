@@ -4,6 +4,7 @@ import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import { validateBody } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
+import { aiRateLimit } from "../middleware/aiRateLimit";
 import { logger } from "../lib/logger";
 
 const router = Router();
@@ -46,82 +47,87 @@ function isActiveKeyword(termKeyword: string, keywordStyles: string): boolean {
   return re.test(haystack);
 }
 
-router.post("/style-discovery/suggest", validateBody(SuggestBodySchema), async (req, res) => {
-  const { songId, keywordStyles, lyrics } = req.body as z.infer<typeof SuggestBodySchema>;
+router.post(
+  "/style-discovery/suggest",
+  aiRateLimit,
+  validateBody(SuggestBodySchema),
+  async (req, res) => {
+    const { songId, keywordStyles, lyrics } = req.body as z.infer<typeof SuggestBodySchema>;
 
-  const [song] = await db
-    .select({ id: savedSongs.id })
-    .from(savedSongs)
-    .where(and(eq(savedSongs.id, songId), eq(savedSongs.userId, req.userId)));
+    const [song] = await db
+      .select({ id: savedSongs.id })
+      .from(savedSongs)
+      .where(and(eq(savedSongs.id, songId), eq(savedSongs.userId, req.userId)));
 
-  if (!song) {
-    res.status(404).json({ error: "Song not found" });
-    return;
-  }
-
-  let genreList: string[] = [];
-  try {
-    const [settings] = await db
-      .select({ defaultGenre: userSettings.defaultGenre })
-      .from(userSettings)
-      .where(eq(userSettings.userId, req.userId));
-    if (settings?.defaultGenre) {
-      genreList = settings.defaultGenre.split(",").map((g) => g.trim().toLowerCase());
+    if (!song) {
+      res.status(404).json({ error: "Song not found" });
+      return;
     }
-  } catch (err) {
-    logger.error({ err }, "style-discovery: failed to read user settings");
-  }
 
-  let allTerms: Array<{
-    id: number;
-    keyword: string;
-    tier: number | null;
-    elementType: string | null;
-    subElement: string | null;
-  }> = [];
+    let genreList: string[] = [];
+    try {
+      const [settings] = await db
+        .select({ defaultGenre: userSettings.defaultGenre })
+        .from(userSettings)
+        .where(eq(userSettings.userId, req.userId));
+      if (settings?.defaultGenre) {
+        genreList = settings.defaultGenre.split(",").map((g) => g.trim().toLowerCase());
+      }
+    } catch (err) {
+      logger.error({ err }, "style-discovery: failed to read user settings");
+    }
 
-  try {
-    allTerms = await db
-      .select({
-        id: terms.id,
-        keyword: terms.keyword,
-        tier: terms.tier,
-        elementType: terms.elementType,
-        subElement: terms.subElement,
-      })
-      .from(terms);
-  } catch (err) {
-    logger.error({ err }, "style-discovery: failed to load terms");
-    res.status(500).json({ error: "Failed to load terms" });
-    return;
-  }
+    let allTerms: Array<{
+      id: number;
+      keyword: string;
+      tier: number | null;
+      elementType: string | null;
+      subElement: string | null;
+    }> = [];
 
-  const styleTokens = tokenize(keywordStyles);
-  const lyricTokens = tokenize(lyrics);
+    try {
+      allTerms = await db
+        .select({
+          id: terms.id,
+          keyword: terms.keyword,
+          tier: terms.tier,
+          elementType: terms.elementType,
+          subElement: terms.subElement,
+        })
+        .from(terms);
+    } catch (err) {
+      logger.error({ err }, "style-discovery: failed to load terms");
+      res.status(500).json({ error: "Failed to load terms" });
+      return;
+    }
 
-  const scored = allTerms.map((t) => {
-    const termTokens = tokenize(t.keyword);
-    const styleScore = overlapScore(termTokens, styleTokens);
-    const lyricScore = overlapScore(termTokens, lyricTokens);
-    const genreBoosted = hasGenreMatch(t.keyword, genreList);
-    const base = 0.6 * styleScore + 0.4 * lyricScore;
-    const score = genreBoosted ? Math.min(1, base + 0.15) : base;
+    const styleTokens = tokenize(keywordStyles);
+    const lyricTokens = tokenize(lyrics);
 
-    return {
-      id: t.id,
-      keyword: t.keyword,
-      tier: t.tier,
-      elementType: t.elementType,
-      subElement: t.subElement,
-      score,
-      active: isActiveKeyword(t.keyword, keywordStyles),
-      genreBoosted,
-    };
-  });
+    const scored = allTerms.map((t) => {
+      const termTokens = tokenize(t.keyword);
+      const styleScore = overlapScore(termTokens, styleTokens);
+      const lyricScore = overlapScore(termTokens, lyricTokens);
+      const genreBoosted = hasGenreMatch(t.keyword, genreList);
+      const base = 0.6 * styleScore + 0.4 * lyricScore;
+      const score = genreBoosted ? Math.min(1, base + 0.15) : base;
 
-  scored.sort((a, b) => b.score - a.score);
+      return {
+        id: t.id,
+        keyword: t.keyword,
+        tier: t.tier,
+        elementType: t.elementType,
+        subElement: t.subElement,
+        score,
+        active: isActiveKeyword(t.keyword, keywordStyles),
+        genreBoosted,
+      };
+    });
 
-  res.json({ terms: scored });
-});
+    scored.sort((a, b) => b.score - a.score);
+
+    res.json({ terms: scored });
+  },
+);
 
 export default router;

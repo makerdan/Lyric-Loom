@@ -1,7 +1,9 @@
 import { Router } from "express";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { requireAuth } from "../middleware/requireAuth";
+import { aiRateLimit } from "../middleware/aiRateLimit";
 import { logger } from "../lib/logger";
+import { sanitizeUserInput } from "../lib/sanitize-input";
 import { computeSyllableConsistency, computeRhymeStrength } from "../lib/variant-metrics";
 
 const router = Router();
@@ -46,7 +48,7 @@ const FLAVORS = [
   },
 ];
 
-router.post("/variant-forge", async (req, res) => {
+router.post("/variant-forge", aiRateLimit, async (req, res) => {
   const body = (req.body ?? {}) as {
     lines?: unknown;
     songTitle?: unknown;
@@ -58,7 +60,9 @@ router.post("/variant-forge", async (req, res) => {
     res.status(400).json({ error: "lines array is required and must not be empty" });
     return;
   }
-  const lines = rawLines.filter((l) => typeof l === "string") as string[];
+  const lines = rawLines
+    .filter((l) => typeof l === "string")
+    .map((l) => sanitizeUserInput(l as string)) as string[];
   if (lines.length === 0) {
     res.status(400).json({ error: "lines must contain at least one non-empty string" });
     return;

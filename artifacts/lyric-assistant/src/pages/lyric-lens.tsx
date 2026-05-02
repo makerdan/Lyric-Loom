@@ -1297,8 +1297,8 @@ export function LyricLensPage() {
                 Leave this analysis?
               </h3>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                You'll navigate to Variant Forge. Your current Lyric Lens analysis will stay
-                cached and can be resumed when you return.
+                You'll navigate to Variant Forge. Your current Lyric Lens analysis will stay cached
+                and can be resumed when you return.
               </p>
             </div>
             <div className="flex justify-end gap-2">

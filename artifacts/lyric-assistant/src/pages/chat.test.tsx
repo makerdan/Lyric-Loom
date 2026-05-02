@@ -170,10 +170,14 @@ describe("ChatPage — auto-save interval", () => {
     // No auto-save calls before the first tick
     expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(0);
 
-    act(() => { vi.advanceTimersByTime(30_000); });
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
     expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(1);
 
-    act(() => { vi.advanceTimersByTime(30_000); });
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
     expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(2);
   });
 
@@ -183,7 +187,9 @@ describe("ChatPage — auto-save interval", () => {
 
     render(<ChatPage />);
 
-    act(() => { vi.advanceTimersByTime(60_000); });
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
     expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(0);
   });
 
@@ -192,13 +198,17 @@ describe("ChatPage — auto-save interval", () => {
     const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
     const { unmount } = render(<ChatPage />);
 
-    act(() => { vi.advanceTimersByTime(30_000); });
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
     expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(1);
 
     unmount();
     setItemSpy.mockClear(); // only count calls that happen after unmount
 
-    act(() => { vi.advanceTimersByTime(30_000); });
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
     expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(0);
   });
 });
@@ -230,9 +240,7 @@ describe("SendToSunoModal — field limit enforcement", () => {
     openSunoModal();
 
     // The over-limit warning for the style field
-    expect(
-      screen.getByText(/suno caps style at 120 characters/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/suno caps style at 120 characters/i)).toBeInTheDocument();
 
     // The character counter should show the source length (121) vs the limit
     expect(screen.getByText(/121.*120 chars/)).toBeInTheDocument();

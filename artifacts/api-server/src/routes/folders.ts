@@ -68,6 +68,23 @@ router.get("/folders", async (req, res) => {
 
 router.post("/folders", validateBody(CreateFolderSchema), async (req, res) => {
   const body = req.body as z.infer<typeof CreateFolderSchema>;
+
+  if (body.parentId != null) {
+    const [parent] = await db
+      .select({ userId: folders.userId })
+      .from(folders)
+      .where(eq(folders.id, body.parentId))
+      .limit(1);
+    if (!parent) {
+      res.status(404).json({ error: "Parent folder not found" });
+      return;
+    }
+    if (parent.userId !== req.userId) {
+      res.status(403).json({ error: "You do not have permission to use this parent folder" });
+      return;
+    }
+  }
+
   const [row] = await db
     .insert(folders)
     .values({
@@ -91,6 +108,22 @@ router.patch(
   async (req, res) => {
     const id = (req.params as unknown as { id: number }).id;
     const body = req.body as z.infer<typeof UpdateFolderSchema>;
+
+    if (body.parentId != null) {
+      const [parent] = await db
+        .select({ userId: folders.userId })
+        .from(folders)
+        .where(eq(folders.id, body.parentId))
+        .limit(1);
+      if (!parent) {
+        res.status(404).json({ error: "Parent folder not found" });
+        return;
+      }
+      if (parent.userId !== req.userId) {
+        res.status(403).json({ error: "You do not have permission to use this parent folder" });
+        return;
+      }
+    }
 
     // Cycle detection: if parentId is being changed, walk the ancestor chain
     // upward from the proposed parent. If we reach the folder being updated,

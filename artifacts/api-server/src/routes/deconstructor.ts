@@ -7,9 +7,11 @@ import {
 } from "@workspace/integrations-openai-ai-server";
 import { KIMI_MODELS, POE_MODELS } from "@workspace/shared-config";
 import { requireAuth } from "../middleware/requireAuth";
+import { aiRateLimit } from "../middleware/aiRateLimit";
 import { validateBody } from "../middleware/validate";
 import { AI_MODEL, type AllowedModel, getTokenCap } from "../lib/config";
 import { logger } from "../lib/logger";
+import { sanitizeUserInput } from "../lib/sanitize-input";
 
 const router = Router();
 
@@ -28,41 +30,58 @@ const DeconstructorBodySchema = z.object({
   model: z.string().optional(),
 });
 
-router.post("/deconstructor", validateBody(DeconstructorBodySchema), async (req, res) => {
-  const { line, lineIndex, sectionType, surroundingLines, fullLyrics, songTitle, model } =
-    req.body as z.infer<typeof DeconstructorBodySchema>;
+router.post(
+  "/deconstructor",
+  aiRateLimit,
+  validateBody(DeconstructorBodySchema),
+  async (req, res) => {
+    const {
+      line: rawLine,
+      lineIndex,
+      sectionType,
+      surroundingLines,
+      fullLyrics,
+      songTitle,
+      model,
+    } = req.body as z.infer<typeof DeconstructorBodySchema>;
+    const line = sanitizeUserInput(rawLine);
+    const sanitizedSongTitle = songTitle ? sanitizeUserInput(songTitle) : undefined;
+    const sanitizedSurroundingLines = surroundingLines?.map(sanitizeUserInput);
+    const sanitizedFullLyrics = fullLyrics ? sanitizeUserInput(fullLyrics) : undefined;
 
-  const selectedModel = (model as AllowedModel | undefined) ?? AI_MODEL;
-  const isKimi = KIMI_MODELS.has(selectedModel);
-  const isPoe = POE_MODELS.has(selectedModel);
+    const selectedModel = (model as AllowedModel | undefined) ?? AI_MODEL;
+    const isKimi = KIMI_MODELS.has(selectedModel);
+    const isPoe = POE_MODELS.has(selectedModel);
 
-  if (isKimi && !process.env.MOONSHOT_API_KEY) {
-    res
-      .status(500)
-      .json({ error: "Kimi models require a Moonshot API key that is not configured." });
-    return;
-  }
-  if (isPoe && !process.env.POE_API_KEY) {
-    res.status(400).json({ error: "Poe models require a POE_API_KEY that is not configured." });
-    return;
-  }
+    if (isKimi && !process.env.MOONSHOT_API_KEY) {
+      res
+        .status(500)
+        .json({ error: "Kimi models require a Moonshot API key that is not configured." });
+      return;
+    }
+    if (isPoe && !process.env.POE_API_KEY) {
+      res.status(400).json({ error: "Poe models require a POE_API_KEY that is not configured." });
+      return;
+    }
 
-  const useCompatMode = isKimi || isPoe;
-  const aiClient = isPoe ? createPoeClient() : isKimi ? createMoonshotClient() : openai;
+    const useCompatMode = isKimi || isPoe;
+    const aiClient = isPoe ? createPoeClient() : isKimi ? createMoonshotClient() : openai;
 
-  const contextBlock = [
-    songTitle ? `Song Title: ${songTitle}` : null,
-    sectionType ? `Section: ${sectionType}` : null,
-    lineIndex != null ? `Line position: ${lineIndex + 1}` : null,
-    surroundingLines?.length
-      ? `Surrounding lines:\n${surroundingLines.map((l, i) => `  ${i + 1}. ${l}`).join("\n")}`
-      : null,
-    fullLyrics ? `Full lyrics (for context):\n${fullLyrics.slice(0, 3000)}` : null,
-  ]
-    .filter(Boolean)
-    .join("\n");
+    const contextBlock = [
+      sanitizedSongTitle ? `Song Title: ${sanitizedSongTitle}` : null,
+      sectionType ? `Section: ${sectionType}` : null,
+      lineIndex != null ? `Line position: ${lineIndex + 1}` : null,
+      sanitizedSurroundingLines?.length
+        ? `Surrounding lines:\n${sanitizedSurroundingLines.map((l, i) => `  ${i + 1}. ${l}`).join("\n")}`
+        : null,
+      sanitizedFullLyrics
+        ? `Full lyrics (for context):\n${sanitizedFullLyrics.slice(0, 3000)}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join("\n");
 
-  const systemPrompt = `You are an expert literary analyst specializing in song lyrics. Your task is to perform a five-dimensional analysis of a single lyric line with precision and depth.
+    const systemPrompt = `You are an expert literary analyst specializing in song lyrics. Your task is to perform a five-dimensional analysis of a single lyric line with precision and depth.
 
 Analyze the line with awareness of its context (section type, position, surrounding lines, full song) but focus your analysis on the specific line provided.
 
@@ -98,89 +117,93 @@ Field rules:
 
 Return ONLY the JSON object. No markdown. No preamble.`;
 
-  const userMessage = `Analyze this lyric line:\n"${line}"\n\nContext:\n${contextBlock}`;
+    const userMessage = `Analyze this lyric line:\n"${line}"\n\nContext:\n${contextBlock}`;
 
-  logger.info({ line: line.slice(0, 80), sectionType }, "deconstructor analysis requested");
+    logger.info({ lineLength: line.length, sectionType }, "deconstructor analysis requested");
 
-  try {
-    const completion = await aiClient.chat.completions.create({
-      model: selectedModel,
-      max_completion_tokens: getTokenCap(selectedModel, "refine"),
-      ...(useCompatMode
-        ? { response_format: { type: "json_object" } }
-        : {
-            response_format: {
-              type: "json_schema",
-              json_schema: {
-                name: "deconstructor_response",
-                strict: true,
-                schema: {
-                  type: "object",
-                  properties: {
-                    literalMeaning: { type: "string" },
-                    metaphorEngine: {
-                      type: "object",
-                      properties: {
-                        deviceType: { type: "string" },
-                        explanation: { type: "string" },
+    try {
+      const completion = await aiClient.chat.completions.create({
+        model: selectedModel,
+        max_completion_tokens: getTokenCap(selectedModel, "refine"),
+        ...(useCompatMode
+          ? { response_format: { type: "json_object" } }
+          : {
+              response_format: {
+                type: "json_schema",
+                json_schema: {
+                  name: "deconstructor_response",
+                  strict: true,
+                  schema: {
+                    type: "object",
+                    properties: {
+                      literalMeaning: { type: "string" },
+                      metaphorEngine: {
+                        type: "object",
+                        properties: {
+                          deviceType: { type: "string" },
+                          explanation: { type: "string" },
+                        },
+                        required: ["deviceType", "explanation"],
+                        additionalProperties: false,
                       },
-                      required: ["deviceType", "explanation"],
-                      additionalProperties: false,
-                    },
-                    literaryDevices: { type: "array", items: { type: "string" } },
-                    emotionalContribution: {
-                      type: "object",
-                      properties: {
-                        mood: { type: "string" },
-                        intensity: { type: "number" },
-                        role: { type: "string", enum: ["Anchor", "Pivot", "Builder", "Release"] },
+                      literaryDevices: { type: "array", items: { type: "string" } },
+                      emotionalContribution: {
+                        type: "object",
+                        properties: {
+                          mood: { type: "string" },
+                          intensity: { type: "number" },
+                          role: { type: "string", enum: ["Anchor", "Pivot", "Builder", "Release"] },
+                        },
+                        required: ["mood", "intensity", "role"],
+                        additionalProperties: false,
                       },
-                      required: ["mood", "intensity", "role"],
-                      additionalProperties: false,
-                    },
-                    cohesion: {
-                      type: "object",
-                      properties: {
-                        score: { type: "number" },
-                        summary: { type: "string" },
+                      cohesion: {
+                        type: "object",
+                        properties: {
+                          score: { type: "number" },
+                          summary: { type: "string" },
+                        },
+                        required: ["score", "summary"],
+                        additionalProperties: false,
                       },
-                      required: ["score", "summary"],
-                      additionalProperties: false,
                     },
+                    required: [
+                      "literalMeaning",
+                      "metaphorEngine",
+                      "literaryDevices",
+                      "emotionalContribution",
+                      "cohesion",
+                    ],
+                    additionalProperties: false,
                   },
-                  required: [
-                    "literalMeaning",
-                    "metaphorEngine",
-                    "literaryDevices",
-                    "emotionalContribution",
-                    "cohesion",
-                  ],
-                  additionalProperties: false,
                 },
               },
-            },
-          }),
-      messages: [
-        { role: useCompatMode ? "system" : "developer", content: systemPrompt },
-        { role: "user", content: userMessage },
-      ],
-    });
+            }),
+        messages: [
+          { role: useCompatMode ? "system" : "developer", content: systemPrompt },
+          { role: "user", content: userMessage },
+        ],
+      });
 
-    const raw = completion.choices[0]?.message?.content ?? "";
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      logger.warn({ raw: raw.slice(0, 200) }, "Failed to parse deconstructor AI response as JSON");
-      res.status(500).json({ error: "AI returned an invalid response format." });
-      return;
+      const raw = completion.choices[0]?.message?.content ?? "";
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        logger.warn(
+          { raw: raw.slice(0, 200) },
+          "Failed to parse deconstructor AI response as JSON",
+        );
+        res.status(500).json({ error: "AI returned an invalid response format." });
+        return;
+      }
+
+      res.json(parsed);
+    } catch (err) {
+      logger.error({ err }, "deconstructor AI call failed");
+      res.status(500).json({ error: "Analysis request failed. Please try again." });
     }
-
-    res.json(parsed);
-  } catch (err) {
-    logger.error({ err }, "deconstructor AI call failed");
-    res.status(500).json({ error: "Analysis request failed. Please try again." });
-  }
-});
+  },
+);
 
 export default router;

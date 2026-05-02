@@ -8,8 +8,10 @@ import {
 import { ALLOWED_MODELS, KIMI_MODELS, POE_MODELS } from "@workspace/shared-config";
 import { requireAuth } from "../middleware/requireAuth";
 import { validateBody } from "../middleware/validate";
+import { aiRateLimit } from "../middleware/aiRateLimit";
 import { AI_MODEL, type AllowedModel, getTokenCap } from "../lib/config";
 import { logger } from "../lib/logger";
+import { sanitizeUserInput } from "../lib/sanitize-input";
 
 const router = Router();
 
@@ -90,9 +92,10 @@ const EvolveBodySchema = z
     }
   });
 
-router.post("/evolve", validateBody(EvolveBodySchema), async (req, res) => {
+router.post("/evolve", aiRateLimit, validateBody(EvolveBodySchema), async (req, res) => {
   const body = req.body as z.infer<typeof EvolveBodySchema>;
-  const { lyrics, model, deepPass } = body;
+  const { model, deepPass } = body;
+  const lyrics = sanitizeUserInput(body.lyrics);
   const metadata = body.metadata as Record<string, unknown> | undefined;
   const suggestions = body.suggestions as EvolveSuggestion[] | undefined;
 
