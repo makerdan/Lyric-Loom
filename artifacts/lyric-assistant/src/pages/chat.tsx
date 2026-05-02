@@ -9,6 +9,7 @@ import {
   useEnsureMainBranch,
   useCreateSnapshot,
   createSnapshot,
+  listSnapshots,
   getListBranchesQueryKey,
   type SongBranch,
 } from "@workspace/api-client-react";
@@ -246,6 +247,7 @@ const DEFAULT_MODEL = "o4-mini";
 const AUTO_SAVE_KEY = "lyric-loom-autosave";
 const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
 const STUDIO_BRANCH_KEY = "lyric-loom-studio-branch";
+const LENS_LOAD_KEY = "lyric-loom-lens-load";
 const VARIANT_FORGE_LOAD_KEY = "lyric-loom-variant-forge-load";
 
 type StudioLoadPayload = {
@@ -1572,8 +1574,16 @@ export function ChatPage() {
           if (stored) {
             sessionStorage.removeItem(STUDIO_BRANCH_KEY);
             const requested = parseInt(stored, 10);
-            if (!isNaN(requested)) {
+            if (!isNaN(requested) && requested !== branch.id) {
               setActiveBranchId(requested);
+              listSnapshots(requested)
+                .then((snaps) => {
+                  const latest = snaps.at(-1);
+                  if (latest) {
+                    setOutputs((prev) => ({ ...prev, lyrics: latest.lyrics }));
+                  }
+                })
+                .catch(() => {});
               return;
             }
           }
@@ -1995,6 +2005,19 @@ export function ChatPage() {
     }
     try {
       sessionStorage.setItem(VARIANT_FORGE_LOAD_KEY, outputs.lyrics);
+      if (loadedSongId != null) {
+        sessionStorage.setItem(
+          LENS_LOAD_KEY,
+          JSON.stringify({
+            id: loadedSongId,
+            songTitle: outputs.songTitle,
+            lyrics: outputs.lyrics,
+            keywordStyles: outputs.keywordStyles,
+            styleDescription: outputs.styleDescription,
+            excludeStyles: outputs.excludeStyles,
+          }),
+        );
+      }
     } catch {}
     navigate("/lyric-lens/variant-forge");
   };
