@@ -2168,6 +2168,9 @@ components:
           type: integer
         snapshotCount:
           type: integer
+        parentSnapshotId:
+          type: ["integer", "null"]
+          description: ID of the snapshot this branch was forked from. NULL for the Main branch and for legacy branches whose fork point could not be determined.
         createdAt:
           type: string
           format: date-time
@@ -2181,6 +2184,7 @@ components:
         - isMain
         - snapshotCounter
         - snapshotCount
+        - parentSnapshotId
         - createdAt
         - updatedAt
 
@@ -2223,6 +2227,12 @@ components:
         parentRecordId:
           type: ["integer", "null"]
           description: Optional ID of the generation_record to link the new branch's initial snapshot to (records the fork ancestry).
+        parentSnapshotId:
+          type: ["integer", "null"]
+          description: Optional ID of the snapshot this branch is being forked from. Persisted on the branch row for exact lineage. Must belong to a branch on the same song.
+        currentBranchId:
+          type: ["integer", "null"]
+          description: Optional ID of the branch the user is currently on. When parentSnapshotId is omitted, the server falls back to the latest snapshot of this branch.
       required:
         - name
         - lyrics
@@ -2397,6 +2407,9 @@ components:
           type: ["integer", "null"]
         recordId:
           type: ["integer", "null"]
+        parentSnapshotId:
+          type: ["integer", "null"]
+          description: For branch nodes, the snapshot this branch was forked from. NULL for non-branch nodes and for branches with no recorded fork point.
         createdAt:
           type: string
           format: date-time

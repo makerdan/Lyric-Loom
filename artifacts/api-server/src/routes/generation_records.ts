@@ -136,6 +136,7 @@ router.get("/songs/:songId/lineage", validateParams(SongIdParams), async (req, r
       branchId: b.id,
       snapshotId: null,
       recordId: null,
+      parentSnapshotId: b.parentSnapshotId ?? null,
       createdAt: b.createdAt.toISOString(),
     })),
     ...snapshots.map((s) => ({

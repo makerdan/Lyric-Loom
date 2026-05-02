@@ -36,6 +36,8 @@ const CreateBranchBody = z.object({
   fromBranchId: z.number().int().positive().optional(),
   lyrics: z.string(),
   parentRecordId: z.number().int().positive().nullable().optional(),
+  parentSnapshotId: z.number().int().positive().nullable().optional(),
+  currentBranchId: z.number().int().positive().nullable().optional(),
 });
 
 const SwitchBranchBody = z.object({
@@ -57,6 +59,7 @@ function formatBranch(b: typeof songBranches.$inferSelect, snapshotCount?: numbe
     isMain: b.isMain,
     snapshotCounter: b.snapshotCounter,
     snapshotCount: snapshotCount ?? 0,
+    parentSnapshotId: b.parentSnapshotId ?? null,
     createdAt: b.createdAt.toISOString(),
     updatedAt: b.updatedAt.toISOString(),
   };
@@ -306,15 +309,73 @@ router.post(
   validateBody(CreateBranchBody.omit({ songId: true })),
   async (req, res) => {
     const { songId } = req.params as unknown as { songId: number };
-    const { name, lyrics, parentRecordId } = req.body as {
+    const { name, lyrics, parentRecordId, parentSnapshotId, currentBranchId } = req.body as {
       name: string;
       lyrics: string;
       parentRecordId?: number | null;
+      parentSnapshotId?: number | null;
+      currentBranchId?: number | null;
     };
     const owns = await assertSongOwnership(songId, req.userId);
     if (!owns) {
       res.status(404).json({ error: "Song not found" });
       return;
+    }
+
+    // Resolve the explicit parent snapshot the new branch should fork from.
+    // 1. Use the explicit parentSnapshotId from the body, validating it
+    //    belongs to a branch on this same song (and therefore owned by this
+    //    user, since we already checked song ownership above).
+    // 2. Otherwise fall back to the snapshot linked to parentRecordId (if any).
+    // 3. Otherwise fall back to the latest snapshot on currentBranchId.
+    let resolvedParentSnapshotId: number | null = null;
+    if (parentSnapshotId != null) {
+      const [snapRow] = await db
+        .select({
+          snapId: songSnapshots.id,
+          branchSongId: songBranches.songId,
+        })
+        .from(songSnapshots)
+        .innerJoin(songBranches, eq(songSnapshots.branchId, songBranches.id))
+        .where(eq(songSnapshots.id, parentSnapshotId))
+        .limit(1);
+      if (!snapRow || snapRow.branchSongId !== songId) {
+        res.status(400).json({ error: "parentSnapshotId does not belong to this song" });
+        return;
+      }
+      resolvedParentSnapshotId = snapRow.snapId;
+    } else if (parentRecordId != null) {
+      const [recRow] = await db
+        .select({ snapshotId: generationRecords.snapshotId })
+        .from(generationRecords)
+        .where(
+          and(eq(generationRecords.id, parentRecordId), eq(generationRecords.userId, req.userId)),
+        )
+        .limit(1);
+      if (recRow?.snapshotId != null) {
+        // Confirm it belongs to this song before recording it.
+        const [snapRow] = await db
+          .select({ branchSongId: songBranches.songId })
+          .from(songSnapshots)
+          .innerJoin(songBranches, eq(songSnapshots.branchId, songBranches.id))
+          .where(eq(songSnapshots.id, recRow.snapshotId))
+          .limit(1);
+        if (snapRow?.branchSongId === songId) {
+          resolvedParentSnapshotId = recRow.snapshotId;
+        }
+      }
+    }
+    if (resolvedParentSnapshotId == null && currentBranchId != null) {
+      const currentBranch = await assertBranchOwnership(currentBranchId, req.userId);
+      if (currentBranch && currentBranch.songId === songId) {
+        const [latest] = await db
+          .select({ id: songSnapshots.id })
+          .from(songSnapshots)
+          .where(eq(songSnapshots.branchId, currentBranchId))
+          .orderBy(desc(songSnapshots.sequenceNumber))
+          .limit(1);
+        if (latest) resolvedParentSnapshotId = latest.id;
+      }
     }
 
     const [newBranch] = await db.transaction(async (tx) => {
@@ -326,7 +387,13 @@ router.post(
       const displayName = `Branch #${branchNumber} — ${name}`;
       return tx
         .insert(songBranches)
-        .values({ songId, name: displayName, isMain: false, snapshotCounter: 0 })
+        .values({
+          songId,
+          name: displayName,
+          isMain: false,
+          snapshotCounter: 0,
+          parentSnapshotId: resolvedParentSnapshotId,
+        })
         .returning();
     });
 

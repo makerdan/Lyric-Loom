@@ -601,6 +601,11 @@ export interface SongBranch {
   isMain: boolean;
   snapshotCounter: number;
   snapshotCount: number;
+  /**
+   * ID of the snapshot this branch was forked from. NULL for the Main branch and for legacy branches whose fork point could not be determined.
+   * @nullable
+   */
+  parentSnapshotId: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -629,6 +634,16 @@ export interface CreateBranchRequest {
    * @nullable
    */
   parentRecordId?: number | null;
+  /**
+   * Optional ID of the snapshot this branch is being forked from. Persisted on the branch row for exact lineage. Must belong to a branch on the same song.
+   * @nullable
+   */
+  parentSnapshotId?: number | null;
+  /**
+   * Optional ID of the branch the user is currently on. When parentSnapshotId is omitted, the server falls back to the latest snapshot of this branch.
+   * @nullable
+   */
+  currentBranchId?: number | null;
 }
 
 export interface CreateBranchResponse {
@@ -738,6 +753,11 @@ export interface SongLineageNode {
   snapshotId?: number | null;
   /** @nullable */
   recordId?: number | null;
+  /**
+   * For branch nodes, the snapshot this branch was forked from. NULL for non-branch nodes and for branches with no recorded fork point.
+   * @nullable
+   */
+  parentSnapshotId?: number | null;
   createdAt: string;
 }
 

@@ -151,6 +151,7 @@ export function VersionHistoryPanel({
         name: newBranchName.trim(),
         lyrics: branchFromSnapshot.lyrics,
         parentRecordId: branchFromSnapshot.generationRecordId ?? null,
+        parentSnapshotId: branchFromSnapshot.id,
       },
     });
   };

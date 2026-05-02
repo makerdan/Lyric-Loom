@@ -7740,4 +7740,47 @@ export async function applyCustomMigrations(): Promise<void> {
     ADD COLUMN IF NOT EXISTS explainer jsonb,
     ADD COLUMN IF NOT EXISTS explainer_generated_at timestamp with time zone
   `);
+
+  // ───────── Explicit parent snapshot on branches (Task #377) ─────────
+  // Records the exact snapshot a non-main branch was forked from, so the
+  // lineage view does not need to infer the fork point from timestamps.
+  // Main branches stay NULL.
+  await db.execute(sql`
+    ALTER TABLE song_branches
+    ADD COLUMN IF NOT EXISTS parent_snapshot_id integer
+  `);
+  await db.execute(sql`
+    DO $$ BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'song_branches_parent_snapshot_id_song_snapshots_id_fk'
+      ) THEN
+        ALTER TABLE song_branches
+        ADD CONSTRAINT song_branches_parent_snapshot_id_song_snapshots_id_fk
+        FOREIGN KEY (parent_snapshot_id)
+        REFERENCES song_snapshots(id) ON DELETE SET NULL;
+      END IF;
+    END $$
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS song_branches_parent_snapshot_id_idx
+    ON song_branches (parent_snapshot_id)
+  `);
+  // Backfill: for legacy non-main branches with no recorded parent, pick the
+  // most recent snapshot of any other branch of the same song whose
+  // created_at is at or before the branch's created_at. Idempotent — only
+  // touches rows where parent_snapshot_id is still NULL.
+  await db.execute(sql`
+    UPDATE song_branches b
+    SET parent_snapshot_id = (
+      SELECT s.id FROM song_snapshots s
+      JOIN song_branches b2 ON s.branch_id = b2.id
+      WHERE b2.song_id = b.song_id
+        AND b2.id <> b.id
+        AND s.created_at <= b.created_at
+      ORDER BY s.created_at DESC
+      LIMIT 1
+    )
+    WHERE b.is_main = false AND b.parent_snapshot_id IS NULL
+  `);
 }

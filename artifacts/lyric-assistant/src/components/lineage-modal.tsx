@@ -66,9 +66,20 @@ interface SimEdge {
 function buildEdges(nodes: SongLineageNode[]): SimEdge[] {
   const edges: SimEdge[] = [];
   const songNode = nodes.find((n) => n.kind === "song");
+  const snapshotIds = new Set(
+    nodes.filter((n) => n.kind === "snapshot").map((n) => `snapshot:${n.id}`),
+  );
   for (const n of nodes) {
-    if (n.kind === "branch" && songNode) {
-      edges.push({ source: `song:${songNode.id}`, target: `branch:${n.id}` });
+    if (n.kind === "branch") {
+      // Prefer the explicit fork-point snapshot recorded on the branch row
+      // (Task #377). Fall back to attaching the branch to the song node only
+      // when no parent snapshot is known (Main branch or un-backfillable
+      // legacy rows).
+      if (n.parentSnapshotId != null && snapshotIds.has(`snapshot:${n.parentSnapshotId}`)) {
+        edges.push({ source: `snapshot:${n.parentSnapshotId}`, target: `branch:${n.id}` });
+      } else if (songNode) {
+        edges.push({ source: `song:${songNode.id}`, target: `branch:${n.id}` });
+      }
     } else if (n.kind === "snapshot" && n.branchId != null) {
       edges.push({ source: `branch:${n.branchId}`, target: `snapshot:${n.id}` });
     } else if (n.kind === "record") {

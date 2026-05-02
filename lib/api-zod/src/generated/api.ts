@@ -1149,6 +1149,12 @@ export const ListBranchesResponseItem = zod.object({
   isMain: zod.boolean(),
   snapshotCounter: zod.number(),
   snapshotCount: zod.number(),
+  parentSnapshotId: zod
+    .number()
+    .nullable()
+    .describe(
+      "ID of the snapshot this branch was forked from. NULL for the Main branch and for legacy branches whose fork point could not be determined.",
+    ),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -1170,6 +1176,18 @@ export const CreateBranchBody = zod.object({
     .describe(
       "Optional ID of the generation_record to link the new branch's initial snapshot to (records the fork ancestry).",
     ),
+  parentSnapshotId: zod
+    .number()
+    .nullish()
+    .describe(
+      "Optional ID of the snapshot this branch is being forked from. Persisted on the branch row for exact lineage. Must belong to a branch on the same song.",
+    ),
+  currentBranchId: zod
+    .number()
+    .nullish()
+    .describe(
+      "Optional ID of the branch the user is currently on. When parentSnapshotId is omitted, the server falls back to the latest snapshot of this branch.",
+    ),
 });
 
 /**
@@ -1186,6 +1204,12 @@ export const EnsureMainBranchResponse = zod.object({
   isMain: zod.boolean(),
   snapshotCounter: zod.number(),
   snapshotCount: zod.number(),
+  parentSnapshotId: zod
+    .number()
+    .nullable()
+    .describe(
+      "ID of the snapshot this branch was forked from. NULL for the Main branch and for legacy branches whose fork point could not be determined.",
+    ),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -1248,6 +1272,12 @@ export const SwitchBranchResponse = zod.object({
     isMain: zod.boolean(),
     snapshotCounter: zod.number(),
     snapshotCount: zod.number(),
+    parentSnapshotId: zod
+      .number()
+      .nullable()
+      .describe(
+        "ID of the snapshot this branch was forked from. NULL for the Main branch and for legacy branches whose fork point could not be determined.",
+      ),
     createdAt: zod.coerce.date(),
     updatedAt: zod.coerce.date(),
   }),
@@ -1399,6 +1429,12 @@ export const GetSongLineageResponse = zod.object({
       branchId: zod.number().nullish(),
       snapshotId: zod.number().nullish(),
       recordId: zod.number().nullish(),
+      parentSnapshotId: zod
+        .number()
+        .nullish()
+        .describe(
+          "For branch nodes, the snapshot this branch was forked from. NULL for non-branch nodes and for branches with no recorded fork point.",
+        ),
       createdAt: zod.coerce.date(),
     }),
   ),

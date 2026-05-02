@@ -107,6 +107,7 @@ export function BranchSelector({
         name: newBranchName.trim(),
         lyrics: currentLyrics,
         parentRecordId: currentGenerationRecordId ?? null,
+        currentBranchId: activeBranchId ?? null,
       },
     });
   };

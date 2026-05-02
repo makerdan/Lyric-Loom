@@ -1,4 +1,13 @@
-import { pgTable, serial, text, integer, boolean, timestamp, index } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  serial,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  index,
+  type AnyPgColumn,
+} from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -14,10 +23,17 @@ export const songBranches = pgTable(
     name: text("name").notNull(),
     isMain: boolean("is_main").notNull().default(false),
     snapshotCounter: integer("snapshot_counter").notNull().default(0),
+    parentSnapshotId: integer("parent_snapshot_id").references(
+      (): AnyPgColumn => songSnapshots.id,
+      { onDelete: "set null" },
+    ),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [index("song_branches_song_id_idx").on(table.songId)],
+  (table) => [
+    index("song_branches_song_id_idx").on(table.songId),
+    index("song_branches_parent_snapshot_id_idx").on(table.parentSnapshotId),
+  ],
 );
 
 export const songSnapshots = pgTable(
