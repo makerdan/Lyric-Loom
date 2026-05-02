@@ -25,6 +25,7 @@ import {
   X,
   Music2,
 } from "lucide-react";
+import { Link } from "wouter";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,6 +38,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useDebounce } from "@/hooks/use-debounce";
 
 const TIER_LABELS: Record<number, string> = {
@@ -98,6 +100,7 @@ const ALL_TIERS = [1, 2, 3, 4];
 function VerifyButton({ term, isSignedIn }: { term: Term; isSignedIn: boolean }) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
+  const [signInPromptOpen, setSignInPromptOpen] = useState(false);
 
   const { mutate: verify } = useVerifyTerm({
     mutation: {
@@ -119,8 +122,39 @@ function VerifyButton({ term, isSignedIn }: { term: Term; isSignedIn: boolean })
     },
   });
 
-  if (!isSignedIn) return null;
   if (term.globallyVerified) return null;
+
+  if (!isSignedIn) {
+    return (
+      <Popover open={signInPromptOpen} onOpenChange={setSignInPromptOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6 shrink-0 text-foreground/25 hover:text-foreground/40 hover:bg-muted/30 transition-colors"
+            onClick={(e) => {
+              e.stopPropagation();
+              setSignInPromptOpen(true);
+            }}
+            data-testid={`btn-verify-term-${term.id}`}
+            aria-label="Sign in to verify this term"
+          >
+            <CircleDashed className="w-4 h-4" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          side="top"
+          className="w-52 p-3 text-sm"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <p className="text-foreground/80 mb-2">Sign in to verify this term.</p>
+          <Link href="/sign-in" className="text-primary hover:underline font-medium">
+            Sign in →
+          </Link>
+        </PopoverContent>
+      </Popover>
+    );
+  }
 
   const isUserVerified = term.userVerified;
 
