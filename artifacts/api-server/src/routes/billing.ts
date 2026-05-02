@@ -2,18 +2,21 @@ import { Router } from "express";
 import { z } from "zod";
 import { db } from "@workspace/db";
 import { subscriptions, addOnCredits, billingEvents } from "@workspace/db";
-import { eq, sql } from "drizzle-orm";
-import {
-  TIER_CONFIG,
-  ADD_ON_PACKS,
-  type Tier,
-  type AddOnPackId,
-} from "@workspace/shared-config";
+import { eq, and, sql } from "drizzle-orm";
+import { TIER_CONFIG, ADD_ON_PACKS, type Tier } from "@workspace/shared-config";
 import { requireAuth } from "../middleware/requireAuth";
 import { validateBody } from "../middleware/validate";
+import { byokKeys } from "@workspace/db";
 import { getBillingSnapshot, getAddOnPack } from "../lib/billing-service";
 import { getStripeClient, isStripeConfigured, getWebhookSecret } from "../lib/stripe-client";
 import { logger } from "../lib/logger";
+import {
+  encryptByokKey,
+  hintFromKey,
+  validateByokKey,
+  SUPPORTED_BYOK_PROVIDERS,
+  type ByokProvider,
+} from "../lib/byok-crypto";
 
 const router = Router();
 
@@ -93,9 +96,9 @@ router.post(
     const priceEnvKey = `STRIPE_PRICE_${tier.toUpperCase()}_${interval.toUpperCase()}LY`;
     const priceId = process.env[priceEnvKey];
     if (!priceId) {
-      res
-        .status(503)
-        .json({ error: `Stripe price for ${tier}/${interval} is not configured (${priceEnvKey}).` });
+      res.status(503).json({
+        error: `Stripe price for ${tier}/${interval} is not configured (${priceEnvKey}).`,
+      });
       return;
     }
 
@@ -127,8 +130,7 @@ router.post(
         line_items: [{ price: priceId, quantity: 1 }],
         client_reference_id: req.userId,
         metadata: { userId: req.userId, tier, interval },
-        success_url:
-          successUrl ?? `${origin}/settings?tab=billing&checkout=success`,
+        success_url: successUrl ?? `${origin}/settings?tab=billing&checkout=success`,
         cancel_url: cancelUrl ?? `${origin}/pricing?checkout=cancel`,
         allow_promotion_codes: true,
       });
@@ -153,10 +155,7 @@ router.post("/billing/portal", requireAuth, async (req, res) => {
     return;
   }
   try {
-    const [sub] = await db
-      .select()
-      .from(subscriptions)
-      .where(eq(subscriptions.userId, req.userId));
+    const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.userId, req.userId));
     if (!sub?.stripeCustomerId) {
       res
         .status(400)
@@ -235,8 +234,7 @@ router.post(
         line_items: [{ price: priceId, quantity: 1 }],
         client_reference_id: req.userId,
         metadata: { userId: req.userId, packId: pack.id },
-        success_url:
-          successUrl ?? `${origin}/settings?tab=billing&addon=success`,
+        success_url: successUrl ?? `${origin}/settings?tab=billing&addon=success`,
         cancel_url: cancelUrl ?? `${origin}/settings?tab=billing&addon=cancel`,
       });
       res.json({ url: session.url });
@@ -246,6 +244,108 @@ router.post(
     }
   },
 );
+
+/* ------------------------------------------------------------------ */
+/* BYOK endpoints — save / delete an external provider API key         */
+/* ------------------------------------------------------------------ */
+
+const ByokSaveSchema = z.object({
+  provider: z.enum(SUPPORTED_BYOK_PROVIDERS),
+  apiKey: z.string().min(8).max(500),
+});
+
+router.post("/billing/byok", requireAuth, validateBody(ByokSaveSchema), async (req, res) => {
+  const { provider, apiKey } = req.body as z.infer<typeof ByokSaveSchema>;
+  const trimmed = apiKey.trim();
+
+  const validation = await validateByokKey(provider as ByokProvider, trimmed);
+  if (!validation.ok) {
+    res.status(400).json({ error: `Could not validate the ${provider} key: ${validation.reason}` });
+    return;
+  }
+
+  const encrypted = encryptByokKey(trimmed);
+  const hint = hintFromKey(trimmed);
+  const now = new Date();
+
+  await db
+    .insert(byokKeys)
+    .values({
+      userId: req.userId,
+      provider,
+      encryptedKey: encrypted,
+      keyHint: hint,
+      validatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: [byokKeys.userId, byokKeys.provider],
+      set: {
+        encryptedKey: encrypted,
+        keyHint: hint,
+        validatedAt: now,
+        updatedAt: sql`now()`,
+      },
+    });
+
+  await applyByokDiscount(req.userId);
+
+  res.json({ ok: true, provider, keyHint: hint, validated: true });
+});
+
+router.delete("/billing/byok/:provider", requireAuth, async (req, res) => {
+  const provider = req.params.provider;
+  if (!SUPPORTED_BYOK_PROVIDERS.includes(provider as ByokProvider)) {
+    res.status(400).json({ error: "Unknown provider." });
+    return;
+  }
+  await db
+    .delete(byokKeys)
+    .where(and(eq(byokKeys.userId, req.userId), eq(byokKeys.provider, provider)));
+  await applyByokDiscount(req.userId);
+  res.json({ ok: true });
+});
+
+/**
+ * Recomputes whether the user should have the BYOK discount and applies/removes
+ * the appropriate Stripe coupon on their active subscription. Discount is on
+ * iff the user has at least one validated key AND a Stripe-managed sub.
+ */
+async function applyByokDiscount(userId: string): Promise<void> {
+  const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.userId, userId));
+  if (!sub) return;
+
+  const keys = await db.select().from(byokKeys).where(eq(byokKeys.userId, userId));
+  const shouldDiscount = keys.some((k) => k.validatedAt !== null);
+
+  await db
+    .update(subscriptions)
+    .set({ byokDiscount: shouldDiscount, updatedAt: sql`now()` })
+    .where(eq(subscriptions.userId, userId));
+
+  if (!sub.stripeSubscriptionId) return;
+
+  const stripe = await getStripeClient();
+  if (!stripe) return;
+
+  const couponEnv =
+    sub.tier === "pro"
+      ? process.env.STRIPE_COUPON_BYOK_PRO
+      : sub.tier === "creator"
+        ? process.env.STRIPE_COUPON_BYOK_CREATOR
+        : null;
+
+  try {
+    if (shouldDiscount && couponEnv) {
+      await stripe.subscriptions.update(sub.stripeSubscriptionId, {
+        coupon: couponEnv,
+      });
+    } else if (!shouldDiscount) {
+      await stripe.subscriptions.deleteDiscount(sub.stripeSubscriptionId).catch(() => undefined);
+    }
+  } catch (err) {
+    logger.warn({ err, userId }, "applyByokDiscount: Stripe coupon update failed");
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* POST /billing/webhook — Stripe webhook handler                       */
@@ -318,6 +418,44 @@ export async function processStripeWebhook(payload: Buffer, signature: string): 
       const userId =
         !("deleted" in customer) && customer.metadata?.userId ? customer.metadata.userId : null;
       if (userId) await upsertSubscription(userId, sub);
+      break;
+    }
+    case "payment_intent.succeeded": {
+      // Backstop for one-time add-on credits in case checkout.session.completed
+      // didn't fire (e.g. async payment methods). The unique constraint on
+      // stripeCheckoutSessionId or stripePaymentIntentId guarantees that this
+      // can never grant credits twice for the same payment.
+      const pi = event.data.object as import("stripe").Stripe.PaymentIntent;
+      const userId = pi.metadata?.userId ?? null;
+      const packId = pi.metadata?.packId ?? null;
+      if (userId && packId) {
+        const pack = getAddOnPack(packId);
+        if (pack) {
+          await db
+            .insert(addOnCredits)
+            .values({
+              userId,
+              creditType: pack.creditType,
+              remaining: pack.grants,
+              granted: pack.grants,
+              stripePaymentIntentId: pi.id,
+              stripeCheckoutSessionId: `pi_${pi.id}`,
+            })
+            .onConflictDoNothing();
+        }
+      }
+      break;
+    }
+    case "invoice.paid": {
+      const invoice = event.data.object as import("stripe").Stripe.Invoice;
+      const customerId =
+        typeof invoice.customer === "string" ? invoice.customer : invoice.customer?.id;
+      if (customerId) {
+        await db
+          .update(subscriptions)
+          .set({ status: "active", updatedAt: sql`now()` })
+          .where(eq(subscriptions.stripeCustomerId, customerId));
+      }
       break;
     }
     case "invoice.payment_failed": {

@@ -100,11 +100,6 @@ export async function getActiveAddOnCredits(
   }));
 }
 
-async function totalAddOnRemaining(userId: string, type: CounterType): Promise<number> {
-  const credits = await getActiveAddOnCredits(userId);
-  return credits.filter((c) => c.creditType === type).reduce((s, c) => s + c.remaining, 0);
-}
-
 /**
  * Atomically increments the usage counter for `userId / periodKey / type` by `weight`.
  * Returns the new count.

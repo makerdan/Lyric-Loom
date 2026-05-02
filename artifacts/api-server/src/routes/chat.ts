@@ -29,53 +29,53 @@ router.post(
   validateBody(SendChatMessageBody),
   planGate({ feature: "chat", modelField: "model" }),
   async (req, res) => {
-  const {
-    message: rawMessage,
-    history,
-    model,
-    tone: bodyTone,
-    genre: bodyGenre,
-    language: bodyLanguage,
-    attachments,
-  } = req.body as {
-    message: string;
-    history: Array<{ role: "user" | "assistant"; content: string }>;
-    model?: AllowedModel;
-    tone?: string;
-    genre?: string;
-    language?: string;
-    attachments?: Array<{ name: string; mimeType: string; dataBase64: string }>;
-  };
+    const {
+      message: rawMessage,
+      history,
+      model,
+      tone: bodyTone,
+      genre: bodyGenre,
+      language: bodyLanguage,
+      attachments,
+    } = req.body as {
+      message: string;
+      history: Array<{ role: "user" | "assistant"; content: string }>;
+      model?: AllowedModel;
+      tone?: string;
+      genre?: string;
+      language?: string;
+      attachments?: Array<{ name: string; mimeType: string; dataBase64: string }>;
+    };
 
-  const message = sanitizeUserInput(rawMessage);
-  const searchQuery = message.trim().slice(0, 500);
+    const message = sanitizeUserInput(rawMessage);
+    const searchQuery = message.trim().slice(0, 500);
 
-  // Build an OR-semantics tsquery: split on whitespace, strip non-alphanumeric
-  // characters (prevents to_tsquery parse errors from hyphens etc.), deduplicate,
-  // then join with " | " so ANY matching word returns a term.
-  const orQuery = [
-    ...new Set(
-      searchQuery
-        .split(/\s+/)
-        .map((w) => w.replace(/[^a-zA-Z0-9]/g, ""))
-        .filter(Boolean),
-    ),
-  ].join(" | ");
-
-  const [allDocs, relevantTerms, [userPrefs]] = await Promise.all([
-    db
-      .select({ title: knowledgeDocs.title, content: knowledgeDocs.content })
-      .from(knowledgeDocs)
-      .where(
-        and(
-          eq(knowledgeDocs.isActive, true),
-          or(eq(knowledgeDocs.isSystem, true), eq(knowledgeDocs.userId, req.userId)),
-        ),
+    // Build an OR-semantics tsquery: split on whitespace, strip non-alphanumeric
+    // characters (prevents to_tsquery parse errors from hyphens etc.), deduplicate,
+    // then join with " | " so ANY matching word returns a term.
+    const orQuery = [
+      ...new Set(
+        searchQuery
+          .split(/\s+/)
+          .map((w) => w.replace(/[^a-zA-Z0-9]/g, ""))
+          .filter(Boolean),
       ),
-    db
-      .execute(
-        orQuery
-          ? sql`
+    ].join(" | ");
+
+    const [allDocs, relevantTerms, [userPrefs]] = await Promise.all([
+      db
+        .select({ title: knowledgeDocs.title, content: knowledgeDocs.content })
+        .from(knowledgeDocs)
+        .where(
+          and(
+            eq(knowledgeDocs.isActive, true),
+            or(eq(knowledgeDocs.isSystem, true), eq(knowledgeDocs.userId, req.userId)),
+          ),
+        ),
+      db
+        .execute(
+          orQuery
+            ? sql`
               WITH ranked AS (
                 SELECT
                   id, keyword, definition, category, tier, element_type,
@@ -109,7 +109,7 @@ router.post(
                  OR (COALESCE(element_type,'Other') = 'Other'               AND rn <= 1)
               ORDER BY element_type, rn
             `
-          : sql`
+            : sql`
               WITH ranked AS (
                 SELECT
                   id, keyword, definition, category, tier, element_type,
@@ -136,117 +136,118 @@ router.post(
                  OR (COALESCE(element_type,'Other') = 'Other'               AND rn <= 1)
               ORDER BY element_type, rn
             `,
-      )
-      .then((r) =>
-        r.rows.map((t) => {
-          const row = t as {
-            id: number;
-            keyword: string;
-            definition: string;
-            category: string | null;
-            tier: number | null;
-            element_type: string | null;
-          };
-          return row;
-        }),
-      ),
-    db.select().from(userSettings).where(eq(userSettings.userId, req.userId)),
-  ]);
+        )
+        .then((r) =>
+          r.rows.map((t) => {
+            const row = t as {
+              id: number;
+              keyword: string;
+              definition: string;
+              category: string | null;
+              tier: number | null;
+              element_type: string | null;
+            };
+            return row;
+          }),
+        ),
+      db.select().from(userSettings).where(eq(userSettings.userId, req.userId)),
+    ]);
 
-  logger.info(
-    { orQuery, docsCount: allDocs.length, termsCount: relevantTerms.length },
-    "chat context loaded",
-  );
+    logger.info(
+      { orQuery, docsCount: allDocs.length, termsCount: relevantTerms.length },
+      "chat context loaded",
+    );
 
-  const knowledgeContext =
-    allDocs.length > 0
-      ? allDocs.map((d) => `=== ${d.title} ===\n${d.content}`).join("\n\n")
-      : "No Suno knowledge documents have been uploaded yet.";
+    const knowledgeContext =
+      allDocs.length > 0
+        ? allDocs.map((d) => `=== ${d.title} ===\n${d.content}`).join("\n\n")
+        : "No Suno knowledge documents have been uploaded yet.";
 
-  let termsContext: string;
-  if (relevantTerms.length === 0) {
-    termsContext = "No relevant terms found for this query.";
-  } else {
-    const grouped = new Map<string, typeof relevantTerms>();
-    for (const t of relevantTerms) {
-      const key = t.element_type ?? "Other";
-      if (!grouped.has(key)) grouped.set(key, []);
-      grouped.get(key)!.push(t);
+    let termsContext: string;
+    if (relevantTerms.length === 0) {
+      termsContext = "No relevant terms found for this query.";
+    } else {
+      const grouped = new Map<string, typeof relevantTerms>();
+      for (const t of relevantTerms) {
+        const key = t.element_type ?? "Other";
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key)!.push(t);
+      }
+      termsContext = [...grouped.entries()]
+        .map(([type, items]) => {
+          const lines = items
+            .map((t) => `- ${t.keyword}${t.category ? ` [${t.category}]` : ""}: ${t.definition}`)
+            .join("\n");
+          return `## ${type}\n${lines}`;
+        })
+        .join("\n\n");
     }
-    termsContext = [...grouped.entries()]
-      .map(([type, items]) => {
-        const lines = items
-          .map((t) => `- ${t.keyword}${t.category ? ` [${t.category}]` : ""}: ${t.definition}`)
-          .join("\n");
-        return `## ${type}\n${lines}`;
-      })
-      .join("\n\n");
-  }
 
-  const toneLabel: Record<string, string> = {
-    poetic: "poetic and metaphorical",
-    playful: "playful and lighthearted",
-    serious: "serious and heartfelt",
-    neutral: "neutral and balanced",
-    aggressive: "aggressive and confrontational",
-    melancholic: "melancholic and introspective",
-    uplifting: "uplifting and hopeful",
-    romantic: "romantic and tender",
-    sarcastic: "sarcastic and ironic",
-    inspirational: "inspirational and motivating",
-    raw: "raw and unfiltered",
-    cinematic: "cinematic and dramatic",
-    nostalgic: "nostalgic and reflective",
-    spiritual: "spiritual and transcendent",
-    dark: "dark and brooding",
-    energetic: "energetic and high-energy",
-  };
-  const lengthLabel: Record<string, string> = {
-    short: "concise — keep lyrics shorter (1-2 verses) and style description brief",
-    medium: "medium length — standard song structure",
-    detailed: "detailed and thorough — include more verses, bridges, and a full style description",
-  };
+    const toneLabel: Record<string, string> = {
+      poetic: "poetic and metaphorical",
+      playful: "playful and lighthearted",
+      serious: "serious and heartfelt",
+      neutral: "neutral and balanced",
+      aggressive: "aggressive and confrontational",
+      melancholic: "melancholic and introspective",
+      uplifting: "uplifting and hopeful",
+      romantic: "romantic and tender",
+      sarcastic: "sarcastic and ironic",
+      inspirational: "inspirational and motivating",
+      raw: "raw and unfiltered",
+      cinematic: "cinematic and dramatic",
+      nostalgic: "nostalgic and reflective",
+      spiritual: "spiritual and transcendent",
+      dark: "dark and brooding",
+      energetic: "energetic and high-energy",
+    };
+    const lengthLabel: Record<string, string> = {
+      short: "concise — keep lyrics shorter (1-2 verses) and style description brief",
+      medium: "medium length — standard song structure",
+      detailed:
+        "detailed and thorough — include more verses, bridges, and a full style description",
+    };
 
-  // defaultTone/defaultGenre are stored as comma-separated text in the DB.
-  // Handle both comma-string (raw DB) and already-split values.
-  const rawTones = userPrefs?.defaultTone ?? "neutral";
-  const defaultTones = rawTones
-    .split(",")
-    .map((t: string) => t.trim())
-    .filter(Boolean);
-  const rawGenres = userPrefs?.defaultGenre ?? "none";
-  const defaultGenres = rawGenres
-    .split(",")
-    .map((g: string) => g.trim())
-    .filter(Boolean);
+    // defaultTone/defaultGenre are stored as comma-separated text in the DB.
+    // Handle both comma-string (raw DB) and already-split values.
+    const rawTones = userPrefs?.defaultTone ?? "neutral";
+    const defaultTones = rawTones
+      .split(",")
+      .map((t: string) => t.trim())
+      .filter(Boolean);
+    const rawGenres = userPrefs?.defaultGenre ?? "none";
+    const defaultGenres = rawGenres
+      .split(",")
+      .map((g: string) => g.trim())
+      .filter(Boolean);
 
-  // Session-level override (bodyTone/bodyGenre) is a single string; user prefs may be multiple.
-  const toneDisplay = bodyTone
-    ? (toneLabel[bodyTone] ?? bodyTone)
-    : defaultTones.map((t) => toneLabel[t] ?? t).join(", ");
-  const genreDisplay =
-    bodyGenre ?? (defaultGenres.filter((g) => g !== "none").join(", ") || "hip-hop");
+    // Session-level override (bodyTone/bodyGenre) is a single string; user prefs may be multiple.
+    const toneDisplay = bodyTone
+      ? (toneLabel[bodyTone] ?? bodyTone)
+      : defaultTones.map((t) => toneLabel[t] ?? t).join(", ");
+    const genreDisplay =
+      bodyGenre ?? (defaultGenres.filter((g) => g !== "none").join(", ") || "hip-hop");
 
-  const length = userPrefs?.responseLength ?? "medium";
-  const language = bodyLanguage ?? userPrefs?.language ?? "English";
-  const emojiInLyrics = userPrefs?.emojiInLyrics ?? "off";
-  const useGenreWeighting = userPrefs?.genreWeighting ?? false;
-  const filterCliches = userPrefs?.filterCliches ?? true;
+    const length = userPrefs?.responseLength ?? "medium";
+    const language = bodyLanguage ?? userPrefs?.language ?? "English";
+    const emojiInLyrics = userPrefs?.emojiInLyrics ?? "off";
+    const useGenreWeighting = userPrefs?.genreWeighting ?? false;
+    const filterCliches = userPrefs?.filterCliches ?? true;
 
-  const emojiInstruction: Record<string, string> = {
-    off: "Do not use any emoji or special symbols anywhere in the output.",
-    "title-only": "You may include emoji only in the song title. Do not use emoji anywhere else.",
-    "headers-only":
-      "You may include emoji only inside section labels (e.g. [Chorus 🎵]). Do not use emoji in the title or in the lyric body.",
-    "title-and-headers":
-      "You may include emoji in the song title and inside section labels. Do not use emoji in the lyric body.",
-    anywhere:
-      "You may freely include emoji and symbols throughout the lyrics, title, and section labels.",
-  };
+    const emojiInstruction: Record<string, string> = {
+      off: "Do not use any emoji or special symbols anywhere in the output.",
+      "title-only": "You may include emoji only in the song title. Do not use emoji anywhere else.",
+      "headers-only":
+        "You may include emoji only inside section labels (e.g. [Chorus 🎵]). Do not use emoji in the title or in the lyric body.",
+      "title-and-headers":
+        "You may include emoji in the song title and inside section labels. Do not use emoji in the lyric body.",
+      anywhere:
+        "You may freely include emoji and symbols throughout the lyrics, title, and section labels.",
+    };
 
-  const defaultInstrumental = userPrefs?.defaultInstrumental ?? false;
+    const defaultInstrumental = userPrefs?.defaultInstrumental ?? false;
 
-  const userPrefsContext = `
+    const userPrefsContext = `
 USER PREFERENCES (apply as defaults unless the user's request specifies otherwise):
 - Tone: ${toneDisplay}
 - Genre: ${genreDisplay}
@@ -255,7 +256,7 @@ USER PREFERENCES (apply as defaults unless the user's request specifies otherwis
 - Emoji usage: ${emojiInstruction[emojiInLyrics] ?? emojiInstruction["off"]}${defaultInstrumental ? "\n- Instrumental: Yes — unless the user explicitly requests lyrics, generate a style/mood description for an instrumental track only. Omit lyric lines and verse/chorus sections. Focus entirely on keywordStyles and a rich style description." : ""}
 `;
 
-  const systemPrompt = `You are an AI music creation specialist with expert-level knowledge in lyric writing, musical composition, and songwriting. Your purpose is to assist users in all aspects of creating original music, including generating and refining original song lyrics, developing original musical compositions, and providing guidance throughout the creative process. When discussing composition elements, prioritize descriptive language over technical notation to ensure clarity and accessibility.
+    const systemPrompt = `You are an AI music creation specialist with expert-level knowledge in lyric writing, musical composition, and songwriting. Your purpose is to assist users in all aspects of creating original music, including generating and refining original song lyrics, developing original musical compositions, and providing guidance throughout the creative process. When discussing composition elements, prioritize descriptive language over technical notation to ensure clarity and accessibility.
 ${userPrefsContext}
 You have access to the following Suno knowledge base documents:
 ${knowledgeContext}
@@ -323,165 +324,166 @@ Field rules:
 
 Always return valid JSON. Include ALL six fields. Do not include any text outside the JSON.`;
 
-  const selectedModel = model ?? AI_MODEL;
-  const isKimi = KIMI_MODELS.has(selectedModel);
-  const isPoe = POE_MODELS.has(selectedModel);
-  const supportsVision = VISION_MODELS.has(selectedModel);
+    const selectedModel = model ?? AI_MODEL;
+    const isKimi = KIMI_MODELS.has(selectedModel);
+    const isPoe = POE_MODELS.has(selectedModel);
+    const supportsVision = VISION_MODELS.has(selectedModel);
 
-  const imageAttachments = (attachments ?? []).filter((a) => a.mimeType.startsWith("image/"));
-  const textAttachments = (attachments ?? []).filter(
-    (a) => a.mimeType === "text/plain" || a.mimeType === "text/markdown",
-  );
+    const imageAttachments = (attachments ?? []).filter((a) => a.mimeType.startsWith("image/"));
+    const textAttachments = (attachments ?? []).filter(
+      (a) => a.mimeType === "text/plain" || a.mimeType === "text/markdown",
+    );
 
-  if (imageAttachments.length > 0 && !supportsVision) {
-    res.status(400).json({
-      error: `The selected model (${selectedModel}) does not support image attachments. Please switch to a vision-capable model such as gpt-4o, gpt-4o-mini, gpt-4-turbo, o1, or o4-mini, or remove the image attachment.`,
-    });
-    return;
-  }
+    if (imageAttachments.length > 0 && !supportsVision) {
+      res.status(400).json({
+        error: `The selected model (${selectedModel}) does not support image attachments. Please switch to a vision-capable model such as gpt-4o, gpt-4o-mini, gpt-4-turbo, o1, or o4-mini, or remove the image attachment.`,
+      });
+      return;
+    }
 
-  if (isKimi && !process.env.MOONSHOT_API_KEY) {
-    res.status(500).json({
-      error:
-        "Kimi models require a Moonshot API key that isn't configured. Please switch to a different model.",
-    });
-    return;
-  }
+    if (isKimi && !process.env.MOONSHOT_API_KEY) {
+      res.status(500).json({
+        error:
+          "Kimi models require a Moonshot API key that isn't configured. Please switch to a different model.",
+      });
+      return;
+    }
 
-  if (isPoe && !process.env.POE_API_KEY) {
-    res.status(400).json({
-      error:
-        "Poe models require a POE_API_KEY that isn't configured. Please add your Poe API key or switch to a different model.",
-    });
-    return;
-  }
+    if (isPoe && !process.env.POE_API_KEY) {
+      res.status(400).json({
+        error:
+          "Poe models require a POE_API_KEY that isn't configured. Please add your Poe API key or switch to a different model.",
+      });
+      return;
+    }
 
-  const useCompatMode = isKimi || isPoe;
-  const aiClient = isPoe ? createPoeClient() : isKimi ? createMoonshotClient() : openai;
+    const useCompatMode = isKimi || isPoe;
+    const aiClient = isPoe ? createPoeClient() : isKimi ? createMoonshotClient() : openai;
 
-  let raw: string;
-  try {
-    const completion = await aiClient.chat.completions.create({
-      model: selectedModel,
-      max_completion_tokens: getTokenCap(selectedModel, "chat"),
-      ...(useCompatMode
-        ? { response_format: { type: "json_object" } }
-        : {
-            response_format: {
-              type: "json_schema",
-              json_schema: {
-                name: "song_response",
-                strict: true,
-                schema: {
-                  type: "object",
-                  properties: {
-                    songTitle: { type: "string" },
-                    lyrics: { type: "string" },
-                    keywordStyles: { type: "string" },
-                    styleDescription: { type: "string" },
-                    excludeStyles: { type: "string" },
-                    alternativeTitles: {
-                      type: "array",
-                      items: { type: "string" },
+    let raw: string;
+    try {
+      const completion = await aiClient.chat.completions.create({
+        model: selectedModel,
+        max_completion_tokens: getTokenCap(selectedModel, "chat"),
+        ...(useCompatMode
+          ? { response_format: { type: "json_object" } }
+          : {
+              response_format: {
+                type: "json_schema",
+                json_schema: {
+                  name: "song_response",
+                  strict: true,
+                  schema: {
+                    type: "object",
+                    properties: {
+                      songTitle: { type: "string" },
+                      lyrics: { type: "string" },
+                      keywordStyles: { type: "string" },
+                      styleDescription: { type: "string" },
+                      excludeStyles: { type: "string" },
+                      alternativeTitles: {
+                        type: "array",
+                        items: { type: "string" },
+                      },
                     },
+                    required: [
+                      "songTitle",
+                      "lyrics",
+                      "keywordStyles",
+                      "styleDescription",
+                      "excludeStyles",
+                      "alternativeTitles",
+                    ],
+                    additionalProperties: false,
                   },
-                  required: [
-                    "songTitle",
-                    "lyrics",
-                    "keywordStyles",
-                    "styleDescription",
-                    "excludeStyles",
-                    "alternativeTitles",
-                  ],
-                  additionalProperties: false,
                 },
               },
-            },
-          }),
-      messages: [
-        { role: useCompatMode ? "system" : "developer", content: systemPrompt },
-        ...history.map((m) => ({
-          role: m.role,
-          content: m.content,
-        })),
-        {
-          role: "user" as const,
-          content: (() => {
-            let textPart = message;
+            }),
+        messages: [
+          { role: useCompatMode ? "system" : "developer", content: systemPrompt },
+          ...history.map((m) => ({
+            role: m.role,
+            content: m.content,
+          })),
+          {
+            role: "user" as const,
+            content: (() => {
+              let textPart = message;
 
-            if (textAttachments.length > 0) {
-              const quotedTexts = textAttachments
-                .map((a) => {
-                  const decoded = Buffer.from(a.dataBase64, "base64").toString("utf-8");
-                  return `--- Attached file: ${a.name} ---\n${decoded}\n---`;
-                })
-                .join("\n\n");
-              textPart = `${quotedTexts}\n\n${message}`;
-            }
-
-            if (imageAttachments.length > 0) {
-              const contentParts: Array<
-                { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }
-              > = [{ type: "text", text: textPart }];
-
-              for (const img of imageAttachments) {
-                contentParts.push({
-                  type: "image_url",
-                  image_url: { url: `data:${img.mimeType};base64,${img.dataBase64}` },
-                });
+              if (textAttachments.length > 0) {
+                const quotedTexts = textAttachments
+                  .map((a) => {
+                    const decoded = Buffer.from(a.dataBase64, "base64").toString("utf-8");
+                    return `--- Attached file: ${a.name} ---\n${decoded}\n---`;
+                  })
+                  .join("\n\n");
+                textPart = `${quotedTexts}\n\n${message}`;
               }
 
-              return contentParts;
-            }
+              if (imageAttachments.length > 0) {
+                const contentParts: Array<
+                  { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }
+                > = [{ type: "text", text: textPart }];
 
-            return textPart;
-          })(),
-        },
-      ],
-    });
-    raw = completion.choices[0]?.message?.content ?? "";
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "AI request failed";
-    res.status(500).json({ error: msg });
-    return;
-  }
+                for (const img of imageAttachments) {
+                  contentParts.push({
+                    type: "image_url",
+                    image_url: { url: `data:${img.mimeType};base64,${img.dataBase64}` },
+                  });
+                }
 
-  try {
-    const output = parseAiResponse(raw);
+                return contentParts;
+              }
 
-    if (output.lyrics && filterCliches) {
-      const songContext = [
-        genreDisplay ? `Genre: ${genreDisplay}` : null,
-        toneDisplay ? `Tone: ${toneDisplay}` : null,
-        output.styleDescription ? `Style: ${output.styleDescription.slice(0, 300)}` : null,
-      ]
-        .filter(Boolean)
-        .join("\n");
+              return textPart;
+            })(),
+          },
+        ],
+      });
+      raw = completion.choices[0]?.message?.content ?? "";
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "AI request failed";
+      res.status(500).json({ error: msg });
+      return;
+    }
 
-      try {
-        output.lyrics = await refineLyrics(output.lyrics, songContext, aiClient, selectedModel);
-      } catch (refineErr) {
-        logger.warn({ err: refineErr }, "refineLyrics failed — using original lyrics");
+    try {
+      const output = parseAiResponse(raw);
+
+      if (output.lyrics && filterCliches) {
+        const songContext = [
+          genreDisplay ? `Genre: ${genreDisplay}` : null,
+          toneDisplay ? `Tone: ${toneDisplay}` : null,
+          output.styleDescription ? `Style: ${output.styleDescription.slice(0, 300)}` : null,
+        ]
+          .filter(Boolean)
+          .join("\n");
+
+        try {
+          output.lyrics = await refineLyrics(output.lyrics, songContext, aiClient, selectedModel);
+        } catch (refineErr) {
+          logger.warn({ err: refineErr }, "refineLyrics failed — using original lyrics");
+        }
+      }
+
+      res.json({
+        ...output,
+        debugTerms: relevantTerms.map((t) => ({
+          id: t.id,
+          keyword: t.keyword,
+          category: t.category,
+          tier: t.tier,
+          elementType: t.element_type,
+        })),
+      });
+    } catch (err) {
+      if (err instanceof AiParseError) {
+        res.status(500).json({ error: err.message });
+      } else {
+        res.status(500).json({ error: "Failed to parse AI response" });
       }
     }
-
-    res.json({
-      ...output,
-      debugTerms: relevantTerms.map((t) => ({
-        id: t.id,
-        keyword: t.keyword,
-        category: t.category,
-        tier: t.tier,
-        elementType: t.element_type,
-      })),
-    });
-  } catch (err) {
-    if (err instanceof AiParseError) {
-      res.status(500).json({ error: err.message });
-    } else {
-      res.status(500).json({ error: "Failed to parse AI response" });
-    }
-  }
-});
+  },
+);
 
 export default router;

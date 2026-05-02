@@ -206,6 +206,30 @@ Three-tier subscription model: **Free** (10 lyric gens/mo), **Creator $9/mo** ($
 - `artifacts/lyric-assistant/src/components/billing-tab.tsx` — Settings tab showing plan, usage progress bars, add-on packs, Manage Billing portal link.
 - `lib/api-client-react/src/custom-fetch.ts` — Detects 402 responses and invokes `setQuotaErrorHandler` (set by `PaywallRegistrar`).
 
+### BYOK lifecycle
+
+- `artifacts/api-server/src/lib/byok-crypto.ts` — AES-256-GCM encryption (key derived from `BYOK_ENCRYPTION_KEY` or fallback hash of `CLERK_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET`), `validateByokKey` makes a tiny live request to OpenAI/Anthropic/Moonshot to confirm the key works, `hintFromKey` produces the 4-char prefix/suffix shown in the UI.
+- `POST /billing/byok` validates → encrypts → upserts → calls `applyByokDiscount`. `DELETE /billing/byok/:provider` removes a key and re-runs discount logic.
+- `applyByokDiscount` flips `subscriptions.byokDiscount` based on whether ≥1 validated key exists, and on a Stripe-managed sub it attaches `STRIPE_COUPON_BYOK_CREATOR` / `STRIPE_COUPON_BYOK_PRO` (or removes the discount when keys go to 0).
+- BillingTab shows a BYOK card with provider dropdown, password input, validated/unvalidated badge, and trash button per saved key.
+
+### Knowledge Base storage metering
+
+- `lib/shared-config/src/billing.ts` `knowledge_upload` feature now points at the `kb_storage_mb` counter (was a boolean-only gate).
+- `routes/knowledge.ts` `/knowledge/import` calls `checkAndConsume({ feature: 'knowledge_upload', weightOverride: ceil(file.size / 1MB) })` AFTER `planGate` runs the boolean tier check, so MB-based quota exhaustion now produces a structured 402 with `counter: 'kb_storage_mb'` and the BillingTab progress bar reflects real usage.
+
+### Webhook coverage
+
+- `checkout.session.completed` — primary path for both subscription and add-on payment sessions.
+- `payment_intent.succeeded` — backstop for one-time add-on credits when the checkout-session event doesn't fire (e.g. async payment methods); idempotent via `stripeCheckoutSessionId='pi_<intent_id>'` unique constraint.
+- `customer.subscription.{created,updated,deleted}` — keeps the `subscriptions` row in sync.
+- `invoice.paid` / `invoice.payment_failed` — flip `status` between `active` and `past_due`.
+- All cases: idempotency via SELECT pre-check on `billing_events.stripeEventId` then INSERT-after-success so transient failures let Stripe retry.
+
+### Migration backfill
+
+The billing migration block also runs an idempotent INSERT … SELECT that creates a synthetic `tier='free'` subscription row for every distinct `user_id` already present in `user_settings`, `knowledge_docs`, or `saved_songs` so `/billing/me` works on the first request after sign-in without depending on lazy `ensureSubscriptionRow`.
+
 ### Routing Order Bug (Fixed)
 
 `billingRouter` MUST be mounted in `routes/index.ts` BEFORE any router that calls `router.use(requireAuth)` (chat, songs, settings, etc.). Express runs sub-router middlewares for any unmatched path that reaches them, so a router-level `requireAuth` was 401-ing the public `/billing/plans` endpoint until the order was fixed.

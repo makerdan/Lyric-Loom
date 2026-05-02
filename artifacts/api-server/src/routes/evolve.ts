@@ -104,42 +104,43 @@ router.post(
     // feature (which Free does not have) so that a free user trying to run
     // a deep-pass receives a `feature_locked` error instead of a stealth
     // double-deduction from the lyric_generation counter.
-    feature: (req) => ((req.body as { deepPass?: boolean })?.deepPass ? "evolve_deep_pass" : "evolve"),
+    feature: (req) =>
+      (req.body as { deepPass?: boolean })?.deepPass ? "evolve_deep_pass" : "evolve",
     modelField: "model",
   }),
   async (req, res) => {
-  const body = req.body as z.infer<typeof EvolveBodySchema>;
-  const { model, deepPass } = body;
-  const lyrics = sanitizeUserInput(body.lyrics);
-  const metadata = body.metadata as Record<string, unknown> | undefined;
-  const suggestions = body.suggestions as EvolveSuggestion[] | undefined;
+    const body = req.body as z.infer<typeof EvolveBodySchema>;
+    const { model, deepPass } = body;
+    const lyrics = sanitizeUserInput(body.lyrics);
+    const metadata = body.metadata as Record<string, unknown> | undefined;
+    const suggestions = body.suggestions as EvolveSuggestion[] | undefined;
 
-  const selectedModel = (model ?? AI_MODEL) as AllowedModel;
-  const isKimi = KIMI_MODELS.has(selectedModel);
-  const isPoe = POE_MODELS.has(selectedModel);
+    const selectedModel = (model ?? AI_MODEL) as AllowedModel;
+    const isKimi = KIMI_MODELS.has(selectedModel);
+    const isPoe = POE_MODELS.has(selectedModel);
 
-  if (isKimi && !process.env.MOONSHOT_API_KEY) {
-    res
-      .status(500)
-      .json({ error: "Kimi models require a Moonshot API key that is not configured." });
-    return;
-  }
-  if (isPoe && !process.env.POE_API_KEY) {
-    res.status(400).json({ error: "Poe models require a POE_API_KEY that is not configured." });
-    return;
-  }
+    if (isKimi && !process.env.MOONSHOT_API_KEY) {
+      res
+        .status(500)
+        .json({ error: "Kimi models require a Moonshot API key that is not configured." });
+      return;
+    }
+    if (isPoe && !process.env.POE_API_KEY) {
+      res.status(400).json({ error: "Poe models require a POE_API_KEY that is not configured." });
+      return;
+    }
 
-  const useCompatMode = isKimi || isPoe;
-  const aiClient = isPoe ? createPoeClient() : isKimi ? createMoonshotClient() : openai;
+    const useCompatMode = isKimi || isPoe;
+    const aiClient = isPoe ? createPoeClient() : isKimi ? createMoonshotClient() : openai;
 
-  const metaStr = metadata ? JSON.stringify(metadata) : "{}";
-  const lyricsSnippet = lyrics.slice(0, 4000);
+    const metaStr = metadata ? JSON.stringify(metadata) : "{}";
+    const lyricsSnippet = lyrics.slice(0, 4000);
 
-  let systemPrompt: string;
-  let userMessage: string;
+    let systemPrompt: string;
+    let userMessage: string;
 
-  if (deepPass && Array.isArray(suggestions) && suggestions.length > 0) {
-    systemPrompt = `You are an expert songwriting strategist. You have already provided initial improvement suggestions for a song. Now, revise and expand each suggestion with richer detail and a concrete actionable approach the songwriter can apply immediately.
+    if (deepPass && Array.isArray(suggestions) && suggestions.length > 0) {
+      systemPrompt = `You are an expert songwriting strategist. You have already provided initial improvement suggestions for a song. Now, revise and expand each suggestion with richer detail and a concrete actionable approach the songwriter can apply immediately.
 
 Return a valid JSON object with EXACTLY this structure:
 {
@@ -160,13 +161,13 @@ Rules:
 - Do NOT mention AI or analysis tools. Write as a songwriting collaborator.
 - Return ONLY the JSON object. No markdown. No preamble.`;
 
-    const suggestionList = suggestions
-      .map((s, i) => `${i + 1}. [${s.type}] "${s.title}": ${s.detail}`)
-      .join("\n");
+      const suggestionList = suggestions
+        .map((s, i) => `${i + 1}. [${s.type}] "${s.title}": ${s.detail}`)
+        .join("\n");
 
-    userMessage = `Revise and expand these suggestions for the following song.\n\nSong Metadata: ${metaStr}\n\nLyrics:\n${lyricsSnippet}\n\nCurrent suggestions to expand:\n${suggestionList}`;
-  } else {
-    systemPrompt = `You are an expert songwriting strategist. Analyze the full song provided and return 5–7 strategic, high-level improvement suggestions across these dimensions: Structure, Motif, Rhyme, Emotion, and Imagery.
+      userMessage = `Revise and expand these suggestions for the following song.\n\nSong Metadata: ${metaStr}\n\nLyrics:\n${lyricsSnippet}\n\nCurrent suggestions to expand:\n${suggestionList}`;
+    } else {
+      systemPrompt = `You are an expert songwriting strategist. Analyze the full song provided and return 5–7 strategic, high-level improvement suggestions across these dimensions: Structure, Motif, Rhyme, Emotion, and Imagery.
 
 Return a valid JSON object with EXACTLY this structure:
 {
@@ -188,70 +189,71 @@ Rules:
 - Do NOT mention AI or analysis tools. Write as a strategic songwriting partner.
 - Return ONLY the JSON object. No markdown. No preamble.`;
 
-    userMessage = `Analyze this song and return strategic improvement suggestions.\n\nSong Metadata: ${metaStr}\n\nLyrics:\n${lyricsSnippet}`;
-  }
-
-  logger.info({ deepPass: !!deepPass, model: selectedModel }, "evolve song analysis requested");
-
-  try {
-    const completion = await aiClient.chat.completions.create({
-      model: selectedModel,
-      max_completion_tokens: getTokenCap(selectedModel, "refine"),
-      ...(useCompatMode
-        ? { response_format: { type: "json_object" } }
-        : {
-            response_format: {
-              type: "json_schema",
-              json_schema: {
-                name: "evolve_response",
-                strict: true,
-                schema: {
-                  type: "object",
-                  properties: {
-                    suggestions: {
-                      type: "array",
-                      items: {
-                        type: "object",
-                        properties: {
-                          type: {
-                            type: "string",
-                            enum: ["Structure", "Motif", "Rhyme", "Emotion", "Imagery"],
-                          },
-                          title: { type: "string" },
-                          detail: { type: "string" },
-                        },
-                        required: ["type", "title", "detail"],
-                        additionalProperties: false,
-                      },
-                    },
-                  },
-                  required: ["suggestions"],
-                  additionalProperties: false,
-                },
-              },
-            },
-          }),
-      messages: [
-        { role: useCompatMode ? "system" : "developer", content: systemPrompt },
-        { role: "user", content: userMessage },
-      ],
-    });
-
-    const raw = completion.choices[0]?.message?.content ?? "";
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      logger.warn({ raw: raw.slice(0, 200) }, "Failed to parse evolve AI response as JSON");
-      res.status(500).json({ error: "AI returned an invalid response format." });
-      return;
+      userMessage = `Analyze this song and return strategic improvement suggestions.\n\nSong Metadata: ${metaStr}\n\nLyrics:\n${lyricsSnippet}`;
     }
 
-    res.json(parsed);
-  } catch (err) {
-    logger.error({ err }, "evolve AI call failed");
-    res.status(500).json({ error: "Evolve request failed. Please try again." });
-  }
-});
+    logger.info({ deepPass: !!deepPass, model: selectedModel }, "evolve song analysis requested");
+
+    try {
+      const completion = await aiClient.chat.completions.create({
+        model: selectedModel,
+        max_completion_tokens: getTokenCap(selectedModel, "refine"),
+        ...(useCompatMode
+          ? { response_format: { type: "json_object" } }
+          : {
+              response_format: {
+                type: "json_schema",
+                json_schema: {
+                  name: "evolve_response",
+                  strict: true,
+                  schema: {
+                    type: "object",
+                    properties: {
+                      suggestions: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            type: {
+                              type: "string",
+                              enum: ["Structure", "Motif", "Rhyme", "Emotion", "Imagery"],
+                            },
+                            title: { type: "string" },
+                            detail: { type: "string" },
+                          },
+                          required: ["type", "title", "detail"],
+                          additionalProperties: false,
+                        },
+                      },
+                    },
+                    required: ["suggestions"],
+                    additionalProperties: false,
+                  },
+                },
+              },
+            }),
+        messages: [
+          { role: useCompatMode ? "system" : "developer", content: systemPrompt },
+          { role: "user", content: userMessage },
+        ],
+      });
+
+      const raw = completion.choices[0]?.message?.content ?? "";
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        logger.warn({ raw: raw.slice(0, 200) }, "Failed to parse evolve AI response as JSON");
+        res.status(500).json({ error: "AI returned an invalid response format." });
+        return;
+      }
+
+      res.json(parsed);
+    } catch (err) {
+      logger.error({ err }, "evolve AI call failed");
+      res.status(500).json({ error: "Evolve request failed. Please try again." });
+    }
+  },
+);
 
 export default router;

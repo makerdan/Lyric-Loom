@@ -182,9 +182,7 @@ function PlanCard({
       ? Math.round((tier.annualPriceUsd / 12) * 100) / 100
       : tier.monthlyPriceUsd;
   const billedAnnually =
-    interval === "year" && tier.annualPriceUsd > 0
-      ? `Billed $${tier.annualPriceUsd}/year`
-      : null;
+    interval === "year" && tier.annualPriceUsd > 0 ? `Billed $${tier.annualPriceUsd}/year` : null;
 
   const isHighlight = !!tier.badge;
 

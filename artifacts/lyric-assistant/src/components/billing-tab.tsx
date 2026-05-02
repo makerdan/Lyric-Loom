@@ -1,8 +1,17 @@
 import { useEffect, useState, useCallback } from "react";
 import { Link } from "wouter";
-import { Loader2, Sparkles, ExternalLink, CreditCard, Package } from "lucide-react";
+import { Loader2, Sparkles, ExternalLink, CreditCard, Package, Key, Trash2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
@@ -10,6 +19,10 @@ import {
   fetchBillingMe,
   openBillingPortal,
   startAddOnCheckout,
+  saveByokKey,
+  deleteByokKey,
+  BYOK_PROVIDERS,
+  type ByokProvider,
   type BillingMe,
 } from "@/lib/billing-client";
 import { cn } from "@/lib/utils";
@@ -69,6 +82,56 @@ export function BillingTab() {
         description: String(err instanceof Error ? err.message : err),
         variant: "destructive",
       });
+      setBusy(null);
+    }
+  }
+
+  const [byokProvider, setByokProvider] = useState<ByokProvider>("openai");
+  const [byokInput, setByokInput] = useState("");
+
+  async function handleSaveByok() {
+    const trimmed = byokInput.trim();
+    if (trimmed.length < 8) {
+      toast({
+        title: "Key looks too short",
+        description: "Paste the full API key from your provider.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setBusy("byok-save");
+    try {
+      await saveByokKey({ provider: byokProvider, apiKey: trimmed });
+      setByokInput("");
+      await reload();
+      toast({
+        title: "API key saved",
+        description: "BYOK discount applied where eligible.",
+      });
+    } catch (err) {
+      toast({
+        title: "Couldn't save key",
+        description: String(err instanceof Error ? err.message : err),
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleDeleteByok(provider: string) {
+    setBusy(`byok-${provider}`);
+    try {
+      await deleteByokKey(provider as ByokProvider);
+      await reload();
+      toast({ title: "Key removed" });
+    } catch (err) {
+      toast({
+        title: "Couldn't remove key",
+        description: String(err instanceof Error ? err.message : err),
+        variant: "destructive",
+      });
+    } finally {
       setBusy(null);
     }
   }
@@ -239,17 +302,109 @@ export function BillingTab() {
                 onClick={() => handleAddon(pack.id)}
                 disabled={busy === pack.id || data.tier === "free"}
                 title={
-                  data.tier === "free"
-                    ? "Upgrade to Creator or Pro to buy add-on packs"
-                    : undefined
+                  data.tier === "free" ? "Upgrade to Creator or Pro to buy add-on packs" : undefined
                 }
               >
-                {busy === pack.id ? (
-                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                ) : null}
+                {busy === pack.id ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                 {pack.label} — ${pack.price}
               </Button>
             ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="bg-card border-t-2 border-t-primary/60">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Key className="w-5 h-5 text-primary" /> Bring your own API key
+          </CardTitle>
+          <CardDescription>
+            Save your own provider key to get the BYOK discount on Creator (−$3/mo) or Pro (−$8/mo).
+            Keys are validated, then stored encrypted at rest.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {data.byok.length > 0 ? (
+            <ul className="space-y-2">
+              {data.byok.map((k) => (
+                <li
+                  key={k.provider}
+                  className="flex items-center justify-between rounded-md border border-border/40 px-3 py-2"
+                >
+                  <div className="flex items-center gap-3 text-sm">
+                    <Badge variant="outline" className="capitalize">
+                      {k.provider}
+                    </Badge>
+                    <span className="font-mono text-muted-foreground">{k.keyHint}</span>
+                    {k.validated ? (
+                      <span className="text-xs text-emerald-400">validated</span>
+                    ) : (
+                      <span className="text-xs text-amber-400">unvalidated</span>
+                    )}
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => handleDeleteByok(k.provider)}
+                    disabled={busy === `byok-${k.provider}`}
+                  >
+                    {busy === `byok-${k.provider}` ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Trash2 className="w-4 h-4" />
+                    )}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">No keys saved.</p>
+          )}
+
+          <div className="grid sm:grid-cols-[140px_1fr_auto] gap-2 items-end pt-2 border-t border-border/40">
+            <div className="space-y-1">
+              <Label htmlFor="byok-provider" className="text-xs">
+                Provider
+              </Label>
+              <Select
+                value={byokProvider}
+                onValueChange={(v) => setByokProvider(v as ByokProvider)}
+              >
+                <SelectTrigger id="byok-provider">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {BYOK_PROVIDERS.map((p) => (
+                    <SelectItem key={p} value={p} className="capitalize">
+                      {p}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="byok-key" className="text-xs">
+                API key
+              </Label>
+              <Input
+                id="byok-key"
+                type="password"
+                value={byokInput}
+                onChange={(e) => setByokInput(e.target.value)}
+                placeholder="sk-…"
+                autoComplete="off"
+              />
+            </div>
+            <Button
+              onClick={handleSaveByok}
+              disabled={busy === "byok-save" || byokInput.trim().length < 8}
+            >
+              {busy === "byok-save" ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                "Save & validate"
+              )}
+            </Button>
           </div>
         </CardContent>
       </Card>

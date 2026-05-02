@@ -7692,4 +7692,22 @@ export async function applyCustomMigrations(): Promise<void> {
       CONSTRAINT billing_events_stripe_event_unique UNIQUE (stripe_event_id)
     )
   `);
+
+  // Backfill: every existing user who has touched the app (and therefore has a
+  // user_settings row, knowledge doc, song, etc.) gets a synthetic 'free'
+  // subscription row. This means /billing/me works immediately after sign-in
+  // without relying on lazy ensureSubscriptionRow.
+  await db.execute(sql`
+    INSERT INTO subscriptions (user_id, tier, status)
+    SELECT DISTINCT user_id, 'free', 'active'
+    FROM (
+      SELECT user_id FROM user_settings WHERE user_id IS NOT NULL
+      UNION
+      SELECT user_id FROM knowledge_docs WHERE user_id IS NOT NULL
+      UNION
+      SELECT user_id FROM saved_songs WHERE user_id IS NOT NULL
+    ) u
+    WHERE user_id NOT IN (SELECT user_id FROM subscriptions)
+    ON CONFLICT (user_id) DO NOTHING
+  `);
 }

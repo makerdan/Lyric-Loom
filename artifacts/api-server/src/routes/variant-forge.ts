@@ -9,7 +9,14 @@ import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
 import { computeSyllableConsistency, computeRhymeStrength } from "../lib/variant-metrics";
 
-const FLAVOR_IDS = ["metaphorical", "catchier", "darker", "vulnerable", "anthemic", "concise"] as const;
+const FLAVOR_IDS = [
+  "metaphorical",
+  "catchier",
+  "darker",
+  "vulnerable",
+  "anthemic",
+  "concise",
+] as const;
 
 const VariantForgeBodySchema = z.object({
   lines: z
@@ -82,26 +89,26 @@ router.post(
     },
   }),
   async (req, res) => {
-  const body = req.body as z.infer<typeof VariantForgeBodySchema>;
+    const body = req.body as z.infer<typeof VariantForgeBodySchema>;
 
-  const lines = body.lines.map((l) => sanitizeUserInput(l)).filter((l) => l.length > 0);
-  if (lines.length === 0) {
-    res.status(400).json({ error: "lines must contain at least one non-empty string" });
-    return;
-  }
+    const lines = body.lines.map((l) => sanitizeUserInput(l)).filter((l) => l.length > 0);
+    if (lines.length === 0) {
+      res.status(400).json({ error: "lines must contain at least one non-empty string" });
+      return;
+    }
 
-  const songTitle = body.songTitle?.trim() || "Untitled";
+    const songTitle = body.songTitle?.trim() || "Untitled";
 
-  const requestedFlavorIds: readonly string[] =
-    body.flavorIds && body.flavorIds.length > 0 ? body.flavorIds : FLAVORS.map((f) => f.id);
+    const requestedFlavorIds: readonly string[] =
+      body.flavorIds && body.flavorIds.length > 0 ? body.flavorIds : FLAVORS.map((f) => f.id);
 
-  // Membership is enforced by the zod enum above, so this filter is a safety
-  // net rather than a validation step.
-  const flavors = FLAVORS.filter((f) => requestedFlavorIds.includes(f.id));
+    // Membership is enforced by the zod enum above, so this filter is a safety
+    // net rather than a validation step.
+    const flavors = FLAVORS.filter((f) => requestedFlavorIds.includes(f.id));
 
-  const originalText = lines.join("\n");
+    const originalText = lines.join("\n");
 
-  const systemPrompt = `You are an expert lyricist and songwriter. You will receive lyrics and a transformation instruction. Your job is to rewrite the lyrics according to that instruction, preserving the number of lines, the structure labels (e.g. [Verse 1], [Chorus]), and the rhyme scheme as closely as possible.
+    const systemPrompt = `You are an expert lyricist and songwriter. You will receive lyrics and a transformation instruction. Your job is to rewrite the lyrics according to that instruction, preserving the number of lines, the structure labels (e.g. [Verse 1], [Chorus]), and the rhyme scheme as closely as possible.
 
 Return ONLY a valid JSON object with this structure:
 {
@@ -115,20 +122,20 @@ Rules:
 - "thematicAlignment" is your self-assessment of how well the rewrite aligns thematically with the original (0=poor, 100=perfect)
 - Return ONLY valid JSON, no commentary`;
 
-  const variants: Array<{
-    flavorId: string;
-    flavorName: string;
-    lines: string[];
-    failed: boolean;
-    metrics: {
-      syllableConsistency: number;
-      rhymeStrength: number;
-      thematicAlignment: number;
-    };
-  }> = [];
+    const variants: Array<{
+      flavorId: string;
+      flavorName: string;
+      lines: string[];
+      failed: boolean;
+      metrics: {
+        syllableConsistency: number;
+        rhymeStrength: number;
+        thematicAlignment: number;
+      };
+    }> = [];
 
-  const requests = flavors.map(async (flavor) => {
-    const userMessage = `TRANSFORMATION: ${flavor.instruction}
+    const requests = flavors.map(async (flavor) => {
+      const userMessage = `TRANSFORMATION: ${flavor.instruction}
 
 ORIGINAL LYRICS (${lines.length} lines):
 ${originalText}
@@ -137,78 +144,79 @@ Song title: ${songTitle}
 
 Return the rewritten lines as a JSON array with the same number of entries (${lines.length}) plus your thematicAlignment score.`;
 
-    try {
-      const completion = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
-        messages: [
-          { role: "developer", content: systemPrompt },
-          { role: "user", content: userMessage },
-        ],
-        response_format: { type: "json_object" },
-        max_completion_tokens: 2048,
-      });
-
-      const raw = completion.choices[0]?.message?.content ?? "{}";
-      let parsed: { lines?: unknown; thematicAlignment?: unknown };
-      let parseFailed = false;
       try {
-        parsed = JSON.parse(raw) as { lines?: unknown; thematicAlignment?: unknown };
-      } catch {
-        logger.warn({ flavorId: flavor.id }, "variant-forge: failed to parse AI JSON");
-        parsed = {};
-        parseFailed = true;
+        const completion = await openai.chat.completions.create({
+          model: "gpt-4o-mini",
+          messages: [
+            { role: "developer", content: systemPrompt },
+            { role: "user", content: userMessage },
+          ],
+          response_format: { type: "json_object" },
+          max_completion_tokens: 2048,
+        });
+
+        const raw = completion.choices[0]?.message?.content ?? "{}";
+        let parsed: { lines?: unknown; thematicAlignment?: unknown };
+        let parseFailed = false;
+        try {
+          parsed = JSON.parse(raw) as { lines?: unknown; thematicAlignment?: unknown };
+        } catch {
+          logger.warn({ flavorId: flavor.id }, "variant-forge: failed to parse AI JSON");
+          parsed = {};
+          parseFailed = true;
+        }
+
+        const variantLines: string[] = Array.isArray(parsed.lines)
+          ? (parsed.lines as unknown[])
+              .map((l) => (typeof l === "string" ? l : String(l)))
+              .slice(0, lines.length)
+          : [...lines];
+
+        if (!Array.isArray(parsed.lines)) {
+          parseFailed = true;
+        }
+
+        while (variantLines.length < lines.length) {
+          variantLines.push(lines[variantLines.length] ?? "");
+        }
+
+        const thematicAlignment =
+          typeof parsed.thematicAlignment === "number"
+            ? Math.round(Math.max(0, Math.min(100, parsed.thematicAlignment)))
+            : 70;
+
+        const syllableConsistency = computeSyllableConsistency(lines, variantLines);
+        const rhymeStrength = computeRhymeStrength(variantLines);
+
+        return {
+          flavorId: flavor.id,
+          flavorName: flavor.name,
+          lines: variantLines,
+          failed: parseFailed,
+          metrics: { syllableConsistency, rhymeStrength, thematicAlignment },
+        };
+      } catch (err) {
+        logger.error({ err, flavorId: flavor.id }, "variant-forge: AI call failed for flavor");
+        return {
+          flavorId: flavor.id,
+          flavorName: flavor.name,
+          lines: [...lines],
+          failed: true,
+          metrics: { syllableConsistency: 100, rhymeStrength: 50, thematicAlignment: 50 },
+        };
       }
+    });
 
-      const variantLines: string[] = Array.isArray(parsed.lines)
-        ? (parsed.lines as unknown[])
-            .map((l) => (typeof l === "string" ? l : String(l)))
-            .slice(0, lines.length)
-        : [...lines];
-
-      if (!Array.isArray(parsed.lines)) {
-        parseFailed = true;
-      }
-
-      while (variantLines.length < lines.length) {
-        variantLines.push(lines[variantLines.length] ?? "");
-      }
-
-      const thematicAlignment =
-        typeof parsed.thematicAlignment === "number"
-          ? Math.round(Math.max(0, Math.min(100, parsed.thematicAlignment)))
-          : 70;
-
-      const syllableConsistency = computeSyllableConsistency(lines, variantLines);
-      const rhymeStrength = computeRhymeStrength(variantLines);
-
-      return {
-        flavorId: flavor.id,
-        flavorName: flavor.name,
-        lines: variantLines,
-        failed: parseFailed,
-        metrics: { syllableConsistency, rhymeStrength, thematicAlignment },
-      };
+    try {
+      const results = await Promise.all(requests);
+      variants.push(...results);
+      const partialFailure = results.some((r) => r.failed);
+      res.json({ variants, partialFailure });
     } catch (err) {
-      logger.error({ err, flavorId: flavor.id }, "variant-forge: AI call failed for flavor");
-      return {
-        flavorId: flavor.id,
-        flavorName: flavor.name,
-        lines: [...lines],
-        failed: true,
-        metrics: { syllableConsistency: 100, rhymeStrength: 50, thematicAlignment: 50 },
-      };
+      logger.error({ err }, "variant-forge: unexpected error");
+      res.status(500).json({ error: "Variant generation failed. Please try again." });
     }
-  });
-
-  try {
-    const results = await Promise.all(requests);
-    variants.push(...results);
-    const partialFailure = results.some((r) => r.failed);
-    res.json({ variants, partialFailure });
-  } catch (err) {
-    logger.error({ err }, "variant-forge: unexpected error");
-    res.status(500).json({ error: "Variant generation failed. Please try again." });
-  }
-});
+  },
+);
 
 export default router;

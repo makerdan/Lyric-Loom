@@ -43,8 +43,7 @@ export function planGate(options: PlanGateOptions) {
         : undefined;
     const weight =
       typeof options.weight === "function" ? options.weight(req) : (options.weight ?? undefined);
-    const feature =
-      typeof options.feature === "function" ? options.feature(req) : options.feature;
+    const feature = typeof options.feature === "function" ? options.feature(req) : options.feature;
 
     try {
       const result = await checkAndConsume({

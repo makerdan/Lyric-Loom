@@ -42,30 +42,30 @@ router.post(
   validateBody(RhymesmithBodySchema),
   planGate({ feature: "rhymesmith" }),
   async (req, res) => {
-  const {
-    word: rawWord,
-    lineText: rawLineText,
-    songContext,
-    localSuggestions,
-  } = req.body as z.infer<typeof RhymesmithBodySchema>;
+    const {
+      word: rawWord,
+      lineText: rawLineText,
+      songContext,
+      localSuggestions,
+    } = req.body as z.infer<typeof RhymesmithBodySchema>;
 
-  if (!process.env.MOONSHOT_API_KEY) {
-    res.status(500).json({ error: "AI enrichment is not configured." });
-    return;
-  }
+    if (!process.env.MOONSHOT_API_KEY) {
+      res.status(500).json({ error: "AI enrichment is not configured." });
+      return;
+    }
 
-  const word = sanitizeUserInput(rawWord);
-  const lineText = sanitizeUserInput(rawLineText);
+    const word = sanitizeUserInput(rawWord);
+    const lineText = sanitizeUserInput(rawLineText);
 
-  const aiClient = createMoonshotClient();
+    const aiClient = createMoonshotClient();
 
-  const styleText = (songContext?.styleKeywords ?? []).join(", ");
-  const perfList = (localSuggestions?.perfect ?? []).slice(0, 10).join(", ");
-  const slantList = (localSuggestions?.slant ?? []).slice(0, 10).join(", ");
-  const multiList = (localSuggestions?.multisyllabic ?? []).slice(0, 8).join(", ");
-  const internalList = (localSuggestions?.internal ?? []).slice(0, 8).join(", ");
+    const styleText = (songContext?.styleKeywords ?? []).join(", ");
+    const perfList = (localSuggestions?.perfect ?? []).slice(0, 10).join(", ");
+    const slantList = (localSuggestions?.slant ?? []).slice(0, 10).join(", ");
+    const multiList = (localSuggestions?.multisyllabic ?? []).slice(0, 8).join(", ");
+    const internalList = (localSuggestions?.internal ?? []).slice(0, 8).join(", ");
 
-  const systemPrompt = `You are an expert lyricist and lexicographer specializing in songwriting rhyme schemes. Your task is to enrich rhyme suggestions for a target word within a specific line and song context.
+    const systemPrompt = `You are an expert lyricist and lexicographer specializing in songwriting rhyme schemes. Your task is to enrich rhyme suggestions for a target word within a specific line and song context.
 
 Return a valid JSON object with EXACTLY this structure:
 {
@@ -98,7 +98,7 @@ For sampleLines: generate one creative sample lyric line for each of the top 4 p
 
 Re-score the provided local suggestions with your thematic knowledge of the song context.`;
 
-  const userMessage = `Target word: "${word}"
+    const userMessage = `Target word: "${word}"
 Current line: "${lineText}"
 Song style: ${styleText || "not specified"}${songContext?.title ? `\nSong title: "${songContext.title}"` : ""}
 
@@ -109,34 +109,35 @@ Local internal rhymes to re-score: ${internalList || "none"}
 
 Please enrich these suggestions and provide rhymingSynonyms, plainSynonyms, and sampleLines.`;
 
-  try {
-    const response = await aiClient.chat.completions.create({
-      model: "kimi-k2-5",
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userMessage },
-      ],
-      response_format: { type: "json_object" },
-      max_tokens: 2048,
-      temperature: 0.7,
-    });
-
-    const raw = response.choices[0]?.message?.content ?? "{}";
-
-    let parsed: Record<string, unknown>;
     try {
-      parsed = JSON.parse(raw) as Record<string, unknown>;
-    } catch {
-      logger.error("RhymeSmith: failed to parse AI JSON response");
-      res.status(500).json({ error: "AI returned malformed response." });
-      return;
-    }
+      const response = await aiClient.chat.completions.create({
+        model: "kimi-k2-5",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userMessage },
+        ],
+        response_format: { type: "json_object" },
+        max_tokens: 2048,
+        temperature: 0.7,
+      });
 
-    res.json(parsed);
-  } catch (err) {
-    logger.error({ err }, "rhymesmith AI call failed");
-    res.status(500).json({ error: "AI enrichment failed. Please try again." });
-  }
-});
+      const raw = response.choices[0]?.message?.content ?? "{}";
+
+      let parsed: Record<string, unknown>;
+      try {
+        parsed = JSON.parse(raw) as Record<string, unknown>;
+      } catch {
+        logger.error("RhymeSmith: failed to parse AI JSON response");
+        res.status(500).json({ error: "AI returned malformed response." });
+        return;
+      }
+
+      res.json(parsed);
+    } catch (err) {
+      logger.error({ err }, "rhymesmith AI call failed");
+      res.status(500).json({ error: "AI enrichment failed. Please try again." });
+    }
+  },
+);
 
 export default router;

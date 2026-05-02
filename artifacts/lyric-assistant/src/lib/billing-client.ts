@@ -116,3 +116,20 @@ export function startAddOnCheckout(packId: string): Promise<{ url: string }> {
 export function openBillingPortal(): Promise<{ url: string }> {
   return jsonFetch<{ url: string }>("/billing/portal", { method: "POST" });
 }
+
+export const BYOK_PROVIDERS = ["openai", "anthropic", "moonshot"] as const;
+export type ByokProvider = (typeof BYOK_PROVIDERS)[number];
+
+export function saveByokKey(args: {
+  provider: ByokProvider;
+  apiKey: string;
+}): Promise<{ ok: true; provider: string; keyHint: string; validated: boolean }> {
+  return jsonFetch("/billing/byok", {
+    method: "POST",
+    body: JSON.stringify(args),
+  });
+}
+
+export function deleteByokKey(provider: ByokProvider): Promise<{ ok: true }> {
+  return jsonFetch(`/billing/byok/${provider}`, { method: "DELETE" });
+}

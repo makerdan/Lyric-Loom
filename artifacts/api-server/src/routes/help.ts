@@ -209,27 +209,27 @@ router.post(
   validateBody(SendHelpMessageBody),
   planGate({ feature: "help" }),
   async (req, res) => {
-  const { question, history } = req.body as {
-    question: string;
-    history: Array<{ role: "user" | "assistant"; content: string }>;
-  };
+    const { question, history } = req.body as {
+      question: string;
+      history: Array<{ role: "user" | "assistant"; content: string }>;
+    };
 
-  const searchQuery = question.trim().slice(0, 500);
+    const searchQuery = question.trim().slice(0, 500);
 
-  const [allDocs, relevantTerms] = await Promise.all([
-    db
-      .select({ title: knowledgeDocs.title, content: knowledgeDocs.content })
-      .from(knowledgeDocs)
-      .where(
-        and(
-          eq(knowledgeDocs.isActive, true),
-          or(eq(knowledgeDocs.isSystem, true), eq(knowledgeDocs.userId, req.userId)),
+    const [allDocs, relevantTerms] = await Promise.all([
+      db
+        .select({ title: knowledgeDocs.title, content: knowledgeDocs.content })
+        .from(knowledgeDocs)
+        .where(
+          and(
+            eq(knowledgeDocs.isActive, true),
+            or(eq(knowledgeDocs.isSystem, true), eq(knowledgeDocs.userId, req.userId)),
+          ),
         ),
-      ),
-    searchQuery
-      ? db
-          .execute(
-            sql`
+      searchQuery
+        ? db
+            .execute(
+              sql`
           SELECT keyword, definition, category FROM terms
           WHERE to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,''))
                 @@ websearch_to_tsquery('english', ${searchQuery})
@@ -239,35 +239,35 @@ router.post(
           ) DESC
           LIMIT 20
         `,
-          )
-          .then((r) =>
-            r.rows.map((t) => {
-              const row = t as {
-                keyword: string;
-                definition: string;
-                category: string | null;
-              };
-              return row;
-            }),
-          )
-      : Promise.resolve(
-          [] as Array<{ keyword: string; definition: string; category: string | null }>,
-        ),
-  ]);
+            )
+            .then((r) =>
+              r.rows.map((t) => {
+                const row = t as {
+                  keyword: string;
+                  definition: string;
+                  category: string | null;
+                };
+                return row;
+              }),
+            )
+        : Promise.resolve(
+            [] as Array<{ keyword: string; definition: string; category: string | null }>,
+          ),
+    ]);
 
-  const knowledgeContext =
-    allDocs.length > 0
-      ? allDocs.map((d) => `=== ${d.title} ===\n${d.content}`).join("\n\n")
-      : "No Suno knowledge documents have been uploaded yet.";
+    const knowledgeContext =
+      allDocs.length > 0
+        ? allDocs.map((d) => `=== ${d.title} ===\n${d.content}`).join("\n\n")
+        : "No Suno knowledge documents have been uploaded yet.";
 
-  const termsContext =
-    relevantTerms.length > 0
-      ? relevantTerms
-          .map((t) => `- ${t.keyword}${t.category ? ` [${t.category}]` : ""}: ${t.definition}`)
-          .join("\n")
-      : "";
+    const termsContext =
+      relevantTerms.length > 0
+        ? relevantTerms
+            .map((t) => `- ${t.keyword}${t.category ? ` [${t.category}]` : ""}: ${t.definition}`)
+            .join("\n")
+        : "";
 
-  const systemPrompt = `${LENS_GUIDE_BASE_PROMPT}
+    const systemPrompt = `${LENS_GUIDE_BASE_PROMPT}
 
 ## Suno Knowledge Base Documents Available:
 ${knowledgeContext}
@@ -276,24 +276,25 @@ ${termsContext ? `## Relevant Music Terms:\n${termsContext}` : ""}
 
 Answer in plain, friendly language. Keep responses concise — 2-5 sentences for simple questions, a numbered list for multi-step how-tos. If you don't know something, say so honestly.`;
 
-  try {
-    const completion = await openai.chat.completions.create({
-      model: AI_MODEL,
-      messages: [
-        { role: "developer", content: systemPrompt },
-        ...history.map((m) => ({ role: m.role, content: m.content })),
-        { role: "user", content: question },
-      ],
-      max_completion_tokens: 2000,
-    });
+    try {
+      const completion = await openai.chat.completions.create({
+        model: AI_MODEL,
+        messages: [
+          { role: "developer", content: systemPrompt },
+          ...history.map((m) => ({ role: m.role, content: m.content })),
+          { role: "user", content: question },
+        ],
+        max_completion_tokens: 2000,
+      });
 
-    const answer =
-      completion.choices[0]?.message?.content ?? "Sorry, I couldn't generate a response.";
-    res.json({ answer });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "AI request failed";
-    res.status(500).json({ error: msg });
-  }
-});
+      const answer =
+        completion.choices[0]?.message?.content ?? "Sorry, I couldn't generate a response.";
+      res.json({ answer });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "AI request failed";
+      res.status(500).json({ error: msg });
+    }
+  },
+);
 
 export default router;

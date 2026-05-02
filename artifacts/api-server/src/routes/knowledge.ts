@@ -7,6 +7,7 @@ import { z } from "zod";
 import { validateFile, validateParams } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
 import { planGate } from "../middleware/planGate";
+import { checkAndConsume } from "../lib/billing-service";
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
@@ -34,6 +35,21 @@ router.post(
   }),
   planGate({ feature: "knowledge_upload" }),
   async (req, res) => {
+    // Meter KB storage in MB (rounded up). The boolean `knowledge_upload` gate
+    // above only checks tier-eligibility; this consumes the actual MB quota
+    // and returns 402 with a structured QuotaErrorBody when the user is out.
+    const sizeBytes = req.file!.size;
+    const sizeMb = Math.max(1, Math.ceil(sizeBytes / (1024 * 1024)));
+    const result = await checkAndConsume({
+      userId: req.userId,
+      feature: "knowledge_upload",
+      weightOverride: sizeMb,
+    });
+    if (!result.allowed) {
+      res.status(402).json(result.error);
+      return;
+    }
+
     const content = req.file!.buffer.toString("utf-8");
     const title =
       typeof req.body?.title === "string" && req.body.title.trim()

@@ -10,30 +10,26 @@ import { logger } from "./lib/logger";
 const app: Express = express();
 
 // Stripe webhook MUST be registered with raw body BEFORE express.json() runs.
-app.post(
-  "/api/billing/webhook",
-  express.raw({ type: "application/json" }),
-  async (req, res) => {
-    const signature = req.headers["stripe-signature"];
-    if (!signature) {
-      res.status(400).json({ error: "Missing stripe-signature header" });
-      return;
-    }
-    const sig = Array.isArray(signature) ? signature[0] : signature;
-    if (!Buffer.isBuffer(req.body)) {
-      logger.error("Stripe webhook body is not a Buffer (express.json ran first?)");
-      res.status(500).json({ error: "Webhook payload misconfigured" });
-      return;
-    }
-    try {
-      await processStripeWebhook(req.body, sig!);
-      res.status(200).json({ received: true });
-    } catch (err) {
-      logger.error({ err }, "Stripe webhook processing failed");
-      res.status(400).json({ error: "Webhook error" });
-    }
-  },
-);
+app.post("/api/billing/webhook", express.raw({ type: "application/json" }), async (req, res) => {
+  const signature = req.headers["stripe-signature"];
+  if (!signature) {
+    res.status(400).json({ error: "Missing stripe-signature header" });
+    return;
+  }
+  const sig = Array.isArray(signature) ? signature[0] : signature;
+  if (!Buffer.isBuffer(req.body)) {
+    logger.error("Stripe webhook body is not a Buffer (express.json ran first?)");
+    res.status(500).json({ error: "Webhook payload misconfigured" });
+    return;
+  }
+  try {
+    await processStripeWebhook(req.body, sig!);
+    res.status(200).json({ received: true });
+  } catch (err) {
+    logger.error({ err }, "Stripe webhook processing failed");
+    res.status(400).json({ error: "Webhook error" });
+  }
+});
 
 app.use(
   pinoHttp({
