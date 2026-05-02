@@ -1147,6 +1147,23 @@ const SUNO_MODE_LABELS: Record<SunoMode, string> = {
   cover: "Cover",
 };
 
+const SUNO_SETTINGS_LS_KEY = "lyric-loom-suno-settings";
+
+function readSunoSettings(): Partial<{
+  mode: SunoMode;
+  vocalGender: VocalGender | null;
+  weirdness: number;
+  styleInfluence: number;
+  audioInfluence: number;
+}> {
+  try {
+    const raw = localStorage.getItem(SUNO_SETTINGS_LS_KEY);
+    return raw ? (JSON.parse(raw) as ReturnType<typeof readSunoSettings>) : {};
+  } catch {
+    return {};
+  }
+}
+
 function SunoSliderRow({
   label,
   hint,
@@ -1207,12 +1224,18 @@ function SendToSunoModal({
   lyrics: string;
   lyricsCharLimit: number;
 }) {
-  const [mode, setMode] = useState<SunoMode>("create");
-  const [vocalGender, setVocalGender] = useState<VocalGender | null>(null);
-  const [weirdness, setWeirdness] = useState(20);
-  const [styleInfluence, setStyleInfluence] = useState(80);
-  const [audioInfluence, setAudioInfluence] = useState(50);
-  const prevMode = useRef<SunoMode>("create");
+  const [mode, setMode] = useState<SunoMode>(() => readSunoSettings().mode ?? "create");
+  const [vocalGender, setVocalGender] = useState<VocalGender | null>(
+    () => readSunoSettings().vocalGender ?? null,
+  );
+  const [weirdness, setWeirdness] = useState(() => readSunoSettings().weirdness ?? 20);
+  const [styleInfluence, setStyleInfluence] = useState(
+    () => readSunoSettings().styleInfluence ?? 80,
+  );
+  const [audioInfluence, setAudioInfluence] = useState(
+    () => readSunoSettings().audioInfluence ?? 50,
+  );
+  const prevMode = useRef<SunoMode>(mode);
 
   useEffect(() => {
     if (mode === "cover" && prevMode.current !== "cover") {
@@ -1222,6 +1245,13 @@ function SendToSunoModal({
     }
     prevMode.current = mode;
   }, [mode]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      SUNO_SETTINGS_LS_KEY,
+      JSON.stringify({ mode, vocalGender, weirdness, styleInfluence, audioInfluence }),
+    );
+  }, [mode, vocalGender, weirdness, styleInfluence, audioInfluence]);
 
   const sunoStyle = keywordStyles.slice(0, SUNO_STYLE_LIMIT);
   const styleOverLimit = keywordStyles.length > SUNO_STYLE_LIMIT;
