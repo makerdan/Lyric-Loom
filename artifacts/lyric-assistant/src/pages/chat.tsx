@@ -387,6 +387,24 @@ function OutputBox({
   const { toast } = useToast();
   const { words, syllables } = getWordSyllableCount(value);
 
+  const liveRegionRef = useRef<HTMLDivElement | null>(null);
+  const prevValueRef = useRef(value);
+  const announceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (value === prevValueRef.current) return;
+    prevValueRef.current = value;
+    if (announceTimerRef.current) clearTimeout(announceTimerRef.current);
+    announceTimerRef.current = setTimeout(() => {
+      if (liveRegionRef.current) {
+        liveRegionRef.current.textContent = value ? `${label} updated` : `${label} cleared`;
+      }
+    }, 500);
+    return () => {
+      if (announceTimerRef.current) clearTimeout(announceTimerRef.current);
+    };
+  }, [value, label]);
+
   const handleCopy = () => {
     navigator.clipboard.writeText(value);
     setCopied(true);
@@ -502,6 +520,7 @@ function OutputBox({
           {value.length.toLocaleString()} / {maxChars.toLocaleString()} chars
         </div>
       )}
+      <div ref={liveRegionRef} aria-live="polite" aria-atomic="true" className="sr-only" />
     </div>
   );
 }
@@ -821,6 +840,23 @@ function TitleOptionsBox({
   const lastFocusedIndex = useRef<number | null>(null);
   const [copiedTitleIndex, setCopiedTitleIndex] = useState<number | null>(null);
 
+  const titleLiveRegionRef = useRef<HTMLDivElement | null>(null);
+  const prevTitleOptionsLengthRef = useRef(titleOptions.length);
+  const prevSelectedIndexRef = useRef(selectedIndex);
+
+  useEffect(() => {
+    const prevLen = prevTitleOptionsLengthRef.current;
+    const prevSel = prevSelectedIndexRef.current;
+    prevTitleOptionsLengthRef.current = titleOptions.length;
+    prevSelectedIndexRef.current = selectedIndex;
+    if (!titleLiveRegionRef.current) return;
+    if (titleOptions.length > 0 && titleOptions.length !== prevLen) {
+      titleLiveRegionRef.current.textContent = `Song title options updated, ${titleOptions.length} options available`;
+    } else if (selectedIndex !== null && selectedIndex !== prevSel) {
+      titleLiveRegionRef.current.textContent = `Selected title: ${titleOptions[selectedIndex] ?? ""}`;
+    }
+  }, [titleOptions, selectedIndex]);
+
   const handlePickerInsert = (char: string) => {
     const idx = lastFocusedIndex.current;
     const el = idx !== null ? (inputRefsMap.current.get(idx) ?? null) : null;
@@ -946,6 +982,7 @@ function TitleOptionsBox({
           ))}
         </div>
       )}
+      <div ref={titleLiveRegionRef} aria-live="polite" aria-atomic="true" className="sr-only" />
     </div>
   );
 }
@@ -2234,7 +2271,12 @@ export function ChatPage() {
           <div ref={scrollRef} className="flex-1 overflow-y-auto">
             <div className="max-w-4xl mx-auto px-4 sm:px-6 md:px-8">
               {/* Chat history */}
-              <div className="py-6 space-y-6 rounded-xl border-2 border-white/10 px-4 mt-4">
+              <div
+                className="py-6 space-y-6 rounded-xl border-2 border-white/10 px-4 mt-4"
+                aria-live="polite"
+                aria-relevant="additions"
+                aria-label="Chat history"
+              >
                 {interactions.length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-[30vh] text-center space-y-4 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in duration-500">
                     <div className="w-36 h-36 rounded-2xl overflow-hidden">
@@ -2274,8 +2316,15 @@ export function ChatPage() {
 
                       {interaction.status === "loading" && (
                         <div className="flex justify-start">
-                          <div className="bg-card border border-border px-5 py-4 rounded-2xl rounded-tl-sm flex items-center gap-3 text-muted-foreground text-sm">
-                            <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                          <div
+                            role="status"
+                            aria-label="Producing tracks, please wait"
+                            className="bg-card border border-border px-5 py-4 rounded-2xl rounded-tl-sm flex items-center gap-3 text-muted-foreground text-sm"
+                          >
+                            <Loader2
+                              className="w-4 h-4 animate-spin text-primary"
+                              aria-hidden="true"
+                            />
                             Producing tracks...
                           </div>
                         </div>
@@ -2283,7 +2332,10 @@ export function ChatPage() {
 
                       {interaction.status === "error" && (
                         <div className="flex justify-start">
-                          <div className="bg-destructive/10 border border-destructive/20 text-destructive px-5 py-4 rounded-2xl rounded-tl-sm text-sm">
+                          <div
+                            role="alert"
+                            className="bg-destructive/10 border border-destructive/20 text-destructive px-5 py-4 rounded-2xl rounded-tl-sm text-sm"
+                          >
                             Failed to generate response. Please try again.
                           </div>
                         </div>
