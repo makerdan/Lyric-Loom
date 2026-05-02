@@ -404,6 +404,9 @@ export function LyricLensPage() {
   const [deconstructorTab, setDeconstructorTab] = useState<"analysis" | "map">("analysis");
   const [confirmClear, setConfirmClear] = useState(false);
   const [cacheVersion, setCacheVersion] = useState(0);
+  // Pending Forge action — set when a Forge button is clicked while analysis is visible.
+  // Stored as `() => action` to avoid React mistaking it for an updater function.
+  const [pendingForgeAction, setPendingForgeAction] = useState<(() => void) | null>(null);
   const confirmClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -681,14 +684,31 @@ export function LyricLensPage() {
     setMapActiveTypes(new Set(["rhyme", "echo", "motif", "theme", "structure"]));
   }, []);
 
+  /** If analysis is visible, gate the forge action behind a confirmation dialog.
+   *  Otherwise execute it immediately. */
+  const requestForge = useCallback(
+    (action: () => void) => {
+      if (selectedLine && heuristicResult) {
+        // Wrap in arrow so React doesn't treat the stored function as an updater.
+        setPendingForgeAction(() => action);
+      } else {
+        action();
+      }
+    },
+    [selectedLine, heuristicResult],
+  );
+
   const handleForgeLine = useCallback(() => {
     if (!selectedLine) return;
-    try {
-      sessionStorage.setItem("lyric-loom-variant-forge-load", selectedLine.line.text);
-      sessionStorage.setItem("lyric-loom-variant-forge-section", selectedLine.section.label);
-    } catch {}
-    navigate("/lyric-lens/variant-forge");
-  }, [selectedLine, navigate]);
+    const line = selectedLine;
+    requestForge(() => {
+      try {
+        sessionStorage.setItem("lyric-loom-variant-forge-load", line.line.text);
+        sessionStorage.setItem("lyric-loom-variant-forge-section", line.section.label);
+      } catch {}
+      navigate("/lyric-lens/variant-forge");
+    });
+  }, [selectedLine, navigate, requestForge]);
 
   const handleClearSavedAnalyses = useCallback(() => {
     if (!confirmClear) {
@@ -967,14 +987,20 @@ export function LyricLensPage() {
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   const lines = section.lines.map((l) => l.text).join("\n");
-                                  try {
-                                    sessionStorage.setItem("lyric-loom-variant-forge-load", lines);
-                                    sessionStorage.setItem(
-                                      "lyric-loom-variant-forge-section",
-                                      section.label,
-                                    );
-                                  } catch {}
-                                  navigate("/lyric-lens/variant-forge");
+                                  const label = section.label;
+                                  requestForge(() => {
+                                    try {
+                                      sessionStorage.setItem(
+                                        "lyric-loom-variant-forge-load",
+                                        lines,
+                                      );
+                                      sessionStorage.setItem(
+                                        "lyric-loom-variant-forge-section",
+                                        label,
+                                      );
+                                    } catch {}
+                                    navigate("/lyric-lens/variant-forge");
+                                  });
                                 }}
                                 className={`flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded border transition-colors ${colors.text} border-current opacity-60 hover:opacity-100`}
                                 title={`Send "${section.label}" to Variant Forge`}
@@ -1257,6 +1283,47 @@ export function LyricLensPage() {
           </div>
         </DrawerContent>
       </Drawer>
+      {/* Forge confirmation dialog */}
+      {pendingForgeAction && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/70 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="forge-confirm-title"
+        >
+          <div className="bg-card border border-border rounded-xl shadow-2xl p-6 max-w-sm w-full mx-4 space-y-4">
+            <div className="space-y-1.5">
+              <h3 id="forge-confirm-title" className="text-sm font-semibold text-foreground">
+                Leave this analysis?
+              </h3>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                You'll navigate to Variant Forge. Your current Lyric Lens analysis will stay
+                cached and can be resumed when you return.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPendingForgeAction(null)}
+                autoFocus
+              >
+                Stay here
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  const action = pendingForgeAction;
+                  setPendingForgeAction(null);
+                  action();
+                }}
+              >
+                Continue to Variant Forge
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
