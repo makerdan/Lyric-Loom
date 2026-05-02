@@ -1,0 +1,250 @@
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "wouter";
+import { useUser } from "@clerk/react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useToast } from "@/hooks/use-toast";
+import { Check, Sparkles, ArrowRight, Loader2 } from "lucide-react";
+import {
+  fetchBillingPlans,
+  startSubscriptionCheckout,
+  type BillingPlans,
+  type TierConfig,
+} from "@/lib/billing-client";
+import { cn } from "@/lib/utils";
+
+type Interval = "month" | "year";
+type TierId = "free" | "creator" | "pro";
+
+const TIER_ORDER: TierId[] = ["free", "creator", "pro"];
+
+export default function PricingPage() {
+  const { isSignedIn } = useUser();
+  const [, navigate] = useLocation();
+  const { toast } = useToast();
+  const [interval, setInterval] = useState<Interval>("year");
+  const [plans, setPlans] = useState<BillingPlans | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [checkoutFor, setCheckoutFor] = useState<TierId | null>(null);
+
+  useEffect(() => {
+    fetchBillingPlans()
+      .then(setPlans)
+      .catch((err) => {
+        toast({ title: "Couldn't load pricing", description: String(err), variant: "destructive" });
+      })
+      .finally(() => setLoading(false));
+  }, [toast]);
+
+  async function handleSubscribe(tier: TierId) {
+    if (tier === "free") {
+      navigate(isSignedIn ? "/studio" : "/sign-up");
+      return;
+    }
+    if (!isSignedIn) {
+      navigate(`/sign-up?intent=upgrade&plan=${tier}&interval=${interval}`);
+      return;
+    }
+    setCheckoutFor(tier);
+    try {
+      const { url } = await startSubscriptionCheckout({ tier, interval });
+      window.location.href = url;
+    } catch (err) {
+      toast({
+        title: "Checkout unavailable",
+        description: String(err instanceof Error ? err.message : err),
+        variant: "destructive",
+      });
+      setCheckoutFor(null);
+    }
+  }
+
+  return (
+    <div className="min-h-[100dvh] bg-background text-foreground">
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-primary/5 rounded-full blur-[150px] pointer-events-none" />
+
+      <header className="relative z-10 flex items-center justify-between px-8 py-5 border-b border-border/50">
+        <Link href={isSignedIn ? "/studio" : "/"} className="flex items-center gap-2 text-primary">
+          <img src="/lyre-icon.png" alt="Lyric Loom" className="w-9 h-9 object-contain" />
+          <span className="font-bold tracking-tight text-2xl text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent">
+            Lyric Loom
+          </span>
+        </Link>
+        <div className="flex items-center gap-3">
+          {isSignedIn ? (
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/studio">Open app</Link>
+            </Button>
+          ) : (
+            <>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/sign-in">Sign in</Link>
+              </Button>
+              <Button size="sm" asChild>
+                <Link href="/sign-up">Sign up</Link>
+              </Button>
+            </>
+          )}
+        </div>
+      </header>
+
+      <main className="relative z-10 max-w-6xl mx-auto px-6 py-16">
+        <div className="text-center max-w-2xl mx-auto space-y-4">
+          <h1 className="text-4xl md:text-5xl font-bold tracking-tight">
+            Pricing built for{" "}
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent">
+              songwriters
+            </span>
+          </h1>
+          <p className="text-lg text-muted-foreground">
+            Start free. Upgrade only when you need more horsepower. Cancel any time, no contracts.
+          </p>
+
+          <div className="inline-flex items-center gap-1 p-1 rounded-full border border-border/60 bg-card/60 text-sm">
+            <button
+              onClick={() => setInterval("month")}
+              className={cn(
+                "px-4 py-1.5 rounded-full transition-colors",
+                interval === "month"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+              data-testid="pricing-monthly-toggle"
+            >
+              Monthly
+            </button>
+            <button
+              onClick={() => setInterval("year")}
+              className={cn(
+                "px-4 py-1.5 rounded-full transition-colors flex items-center gap-2",
+                interval === "year"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+              data-testid="pricing-yearly-toggle"
+            >
+              Annual{" "}
+              <span className="text-[10px] uppercase tracking-wider rounded-full bg-emerald-500/20 text-emerald-400 px-2 py-0.5 font-semibold">
+                Save 17%
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {loading || !plans ? (
+          <div className="flex items-center justify-center py-24 text-muted-foreground">
+            <Loader2 className="w-5 h-5 animate-spin mr-2" /> Loading plans…
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-12">
+            {TIER_ORDER.map((tierId) => (
+              <PlanCard
+                key={tierId}
+                tier={plans.tiers[tierId]}
+                interval={interval}
+                isCheckingOut={checkoutFor === tierId}
+                onSubscribe={() => handleSubscribe(tierId)}
+              />
+            ))}
+          </div>
+        )}
+
+        <div className="mt-16 max-w-3xl mx-auto text-center text-sm text-muted-foreground space-y-2">
+          <p>
+            Bring your own OpenAI or Poe API key on Creator/Pro and we&apos;ll automatically apply a
+            discount —{" "}
+            <span className="font-medium text-foreground">−$3/mo on Creator, −$8/mo on Pro</span>.
+          </p>
+          <p>
+            All plans are billed in USD via Stripe. Cancel any time and keep access through the end
+            of your current period.
+          </p>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function PlanCard({
+  tier,
+  interval,
+  isCheckingOut,
+  onSubscribe,
+}: {
+  tier: TierConfig;
+  interval: Interval;
+  isCheckingOut: boolean;
+  onSubscribe: () => void;
+}) {
+  const isFree = tier.id === "free";
+  const monthlyDisplay =
+    interval === "year" && tier.annualPriceUsd > 0
+      ? Math.round((tier.annualPriceUsd / 12) * 100) / 100
+      : tier.monthlyPriceUsd;
+  const billedAnnually =
+    interval === "year" && tier.annualPriceUsd > 0
+      ? `Billed $${tier.annualPriceUsd}/year`
+      : null;
+
+  const isHighlight = !!tier.badge;
+
+  return (
+    <Card
+      className={cn(
+        "relative flex flex-col bg-card border-t-2",
+        isHighlight ? "border-t-primary shadow-lg shadow-primary/10" : "border-t-primary/40",
+      )}
+    >
+      {tier.badge ? (
+        <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-primary text-primary-foreground text-xs font-semibold px-3 py-1 shadow">
+          {tier.badge}
+        </div>
+      ) : null}
+      <CardHeader>
+        <CardTitle className="text-2xl">{tier.name}</CardTitle>
+        <CardDescription>{tier.tagline}</CardDescription>
+        <div className="pt-4 flex items-baseline gap-1">
+          <span className="text-4xl font-bold">${monthlyDisplay}</span>
+          <span className="text-muted-foreground text-sm">/mo</span>
+        </div>
+        {billedAnnually ? (
+          <div className="text-xs text-muted-foreground">{billedAnnually}</div>
+        ) : isFree ? (
+          <div className="text-xs text-muted-foreground">Free forever — no card required</div>
+        ) : (
+          <div className="text-xs text-muted-foreground">Billed monthly</div>
+        )}
+      </CardHeader>
+      <CardContent className="flex flex-col flex-1 gap-4">
+        <ul className="space-y-2 text-sm flex-1">
+          {tier.highlights.map((h, i) => (
+            <li key={i} className="flex items-start gap-2">
+              <Check className="w-4 h-4 mt-0.5 text-primary shrink-0" />
+              <span>{h}</span>
+            </li>
+          ))}
+        </ul>
+        <Button
+          onClick={onSubscribe}
+          disabled={isCheckingOut}
+          variant={isHighlight ? "default" : isFree ? "outline" : "default"}
+          className="w-full"
+          data-testid={`pricing-cta-${tier.id}`}
+        >
+          {isCheckingOut ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : isFree ? (
+            <>
+              Get started <ArrowRight className="w-4 h-4 ml-1" />
+            </>
+          ) : (
+            <>
+              <Sparkles className="w-4 h-4 mr-1" />
+              Upgrade to {tier.name}
+            </>
+          )}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}

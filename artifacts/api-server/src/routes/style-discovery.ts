@@ -5,6 +5,7 @@ import { z } from "zod";
 import { validateBody } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
 import { aiRateLimit } from "../middleware/aiRateLimit";
+import { planGate } from "../middleware/planGate";
 import { logger } from "../lib/logger";
 
 const router = Router();
@@ -51,6 +52,7 @@ router.post(
   "/style-discovery/suggest",
   aiRateLimit,
   validateBody(SuggestBodySchema),
+  planGate({ feature: "style_discovery" }),
   async (req, res) => {
     const { songId, keywordStyles, lyrics } = req.body as z.infer<typeof SuggestBodySchema>;
 

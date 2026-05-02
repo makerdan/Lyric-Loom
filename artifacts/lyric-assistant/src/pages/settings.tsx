@@ -48,6 +48,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { BillingTab } from "@/components/billing-tab";
 
 /* ------------------------------------------------------------------ */
 /* Constants                                                            */
@@ -512,6 +513,9 @@ export function SettingsPage() {
             <X className="w-5 h-5" />
           </Button>
         </div>
+
+        {/* ---- Billing & Plan ---- */}
+        <BillingTab />
 
         {/* ---- Profile Card ---- */}
         <Card className="border-border bg-card/50">

@@ -16,11 +16,18 @@ import evolveRouter from "./evolve";
 import overviewRouter from "./overview";
 import styleDiscoveryRouter from "./style-discovery";
 import branchesRouter from "./branches";
+import billingRouter from "./billing";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(termsRouter);
+// IMPORTANT: billingRouter must be mounted BEFORE any router that calls
+// `router.use(requireAuth)` at the router level (e.g. chat, songs, settings,
+// etc.). Otherwise Express will run those router-level middlewares for ANY
+// unmatched path that reaches them — including the public `/billing/plans`
+// endpoint — and reject the request with 401 before billingRouter is reached.
+router.use(billingRouter);
 router.use(userTermsRouter);
 router.use(knowledgeRouter);
 router.use(chatRouter);

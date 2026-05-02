@@ -13,6 +13,7 @@ import { validateBody } from "../middleware/validate";
 import { parseAiResponse, AiParseError } from "../lib/parse-ai-response";
 import { requireAuth } from "../middleware/requireAuth";
 import { aiRateLimit } from "../middleware/aiRateLimit";
+import { planGate } from "../middleware/planGate";
 import { AI_MODEL, AllowedModel, getTokenCap } from "../lib/config";
 import { refineLyrics } from "../lib/refine-lyrics";
 import { logger } from "../lib/logger";
@@ -22,7 +23,12 @@ const router = Router();
 
 router.use(requireAuth);
 
-router.post("/chat", aiRateLimit, validateBody(SendChatMessageBody), async (req, res) => {
+router.post(
+  "/chat",
+  aiRateLimit,
+  validateBody(SendChatMessageBody),
+  planGate({ feature: "chat", modelField: "model" }),
+  async (req, res) => {
   const {
     message: rawMessage,
     history,

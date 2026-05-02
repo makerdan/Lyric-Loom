@@ -188,6 +188,35 @@ The `terms` table has multiple indexes (applied via migrations.ts idempotent SQL
 - **B-tree indexes** on `tier` and `element_type` — powers `?tier=` and `?elementType=` filter params
 - `pg_trgm` extension required (enabled in migrations)
 
+## Tiered Pricing & Stripe Subscriptions
+
+Three-tier subscription model: **Free** (10 lyric gens/mo), **Creator $9/mo** ($90/yr), **Pro $24/mo** ($240/yr). Studio tier deferred. BYOK users get a $4/mo discount when they bring their own AI key.
+
+### Architecture
+
+- `lib/shared-config/src/billing.ts` — `TIER_CONFIG` (single source of truth for limits, features, allowed models, prices), `ADD_ON_PACKS` (top-up credit packs), `currentPeriodKey()`, `QuotaErrorBody` type. Each feature has an explicit `{ allowed, counter, weight }` gate. Free tier sets `allowed: false` on Pro-only features (`evolve_deep_pass`, `cover_art`, etc).
+- `lib/db/src/schema/billing.ts` — `subscriptions` (per-user, unique), `usage_counters` (user/period/counter unique), `add_on_credits` (unique on `stripe_checkout_session_id`), `byok_keys`, `billing_events` (unique on `stripe_event_id`).
+- `artifacts/api-server/src/lib/billing-service.ts` — `resolvePlan(userId)`, `checkAndConsume(...)`. **The whole counter+credit accounting runs in a single `db.transaction` with row-level `FOR UPDATE` locks** — concurrent requests cannot overshoot quota or double-spend add-on credits. Overage is capped at the request weight (`Math.min(weight, max(0, used+weight-limit))`); add-ons are decremented by exactly the overage portion, never the full weight.
+- `artifacts/api-server/src/middleware/planGate.ts` — Express middleware. `feature` accepts a function so routes can pick a different feature based on body (e.g. `/evolve` gates `evolve_deep_pass` when `deepPass=true`). Returns HTTP 402 + `QuotaErrorBody` when blocked. **Always placed AFTER `validateBody`** so invalid payloads don't consume quota.
+- `artifacts/api-server/src/routes/billing.ts` — `GET /billing/plans` (public), `GET /billing/me` (snapshot), `POST /billing/checkout` (subscription Stripe Checkout), `POST /billing/portal`, `POST /billing/addon-checkout`, `POST /billing/webhook`. Webhook does signature verification + raw-body, idempotency via SELECT pre-check on `billing_events.stripeEventId` then INSERT-after-success so transient failures let Stripe retry.
+- `artifacts/api-server/src/lib/stripe-client.ts` — Lazy Stripe SDK v22 client (Stripe SDK moved `current_period_start/end` from Subscription to `subscription.items[0]`).
+- `artifacts/lyric-assistant/src/pages/pricing.tsx` — Public pricing page with annual/monthly toggle (default annual, "Save 17%"), three tier cards.
+- `artifacts/lyric-assistant/src/contexts/PaywallContext.tsx` + `paywall-registrar.tsx` — Bridges `customFetch` → module-level `triggerPaywall(error)` → React modal.
+- `artifacts/lyric-assistant/src/components/upgrade-required-modal.tsx` — Shows feature_locked / quota_exceeded / model_not_allowed errors with CTA to /pricing or Customer Portal.
+- `artifacts/lyric-assistant/src/components/billing-tab.tsx` — Settings tab showing plan, usage progress bars, add-on packs, Manage Billing portal link.
+- `lib/api-client-react/src/custom-fetch.ts` — Detects 402 responses and invokes `setQuotaErrorHandler` (set by `PaywallRegistrar`).
+
+### Routing Order Bug (Fixed)
+
+`billingRouter` MUST be mounted in `routes/index.ts` BEFORE any router that calls `router.use(requireAuth)` (chat, songs, settings, etc.). Express runs sub-router middlewares for any unmatched path that reaches them, so a router-level `requireAuth` was 401-ing the public `/billing/plans` endpoint until the order was fixed.
+
+### Stripe Env Vars
+
+- `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`
+- `STRIPE_PRICE_CREATOR_MONTHLY`, `STRIPE_PRICE_CREATOR_YEARLY`
+- `STRIPE_PRICE_PRO_MONTHLY`, `STRIPE_PRICE_PRO_YEARLY`
+- Add-on packs: `STRIPE_PRICE_ADDON_LYRIC_GEN_50`, `STRIPE_PRICE_ADDON_DEEP_PASS_25`, etc.
+
 ## Seeded Data
 
 **5,386 music terms** seeded from Excel file (`artifacts/api-server/scripts/generate-seed-sql.mjs`) — distributed T1=1647, T2=1105, T3=2628, T4=6.

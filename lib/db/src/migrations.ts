@@ -7603,4 +7603,93 @@ export async function applyCustomMigrations(): Promise<void> {
     CREATE INDEX IF NOT EXISTS user_verified_terms_user_id_idx
     ON user_verified_terms (user_id)
   `);
+
+  // ───────────────────── Billing tables (Task #354) ─────────────────────
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS subscriptions (
+      id serial PRIMARY KEY,
+      user_id text NOT NULL,
+      tier text NOT NULL DEFAULT 'free',
+      status text NOT NULL DEFAULT 'active',
+      interval text,
+      stripe_customer_id text,
+      stripe_subscription_id text,
+      stripe_price_id text,
+      current_period_start timestamp with time zone,
+      current_period_end timestamp with time zone,
+      cancel_at_period_end boolean NOT NULL DEFAULT false,
+      canceled_at timestamp with time zone,
+      byok_discount boolean NOT NULL DEFAULT false,
+      created_at timestamp with time zone DEFAULT now() NOT NULL,
+      updated_at timestamp with time zone DEFAULT now() NOT NULL,
+      CONSTRAINT subscriptions_user_id_unique UNIQUE (user_id)
+    )
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS subscriptions_stripe_customer_idx
+    ON subscriptions (stripe_customer_id)
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS subscriptions_stripe_subscription_idx
+    ON subscriptions (stripe_subscription_id)
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS usage_counters (
+      id serial PRIMARY KEY,
+      user_id text NOT NULL,
+      period_key text NOT NULL,
+      counter_type text NOT NULL,
+      count integer NOT NULL DEFAULT 0,
+      updated_at timestamp with time zone DEFAULT now() NOT NULL,
+      CONSTRAINT usage_counters_user_period_type_unique UNIQUE (user_id, period_key, counter_type)
+    )
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS usage_counters_user_period_idx
+    ON usage_counters (user_id, period_key)
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS add_on_credits (
+      id serial PRIMARY KEY,
+      user_id text NOT NULL,
+      credit_type text NOT NULL,
+      remaining integer NOT NULL DEFAULT 0,
+      granted integer NOT NULL DEFAULT 0,
+      expires_at timestamp with time zone,
+      stripe_payment_intent_id text,
+      stripe_checkout_session_id text,
+      created_at timestamp with time zone DEFAULT now() NOT NULL,
+      CONSTRAINT add_on_credits_session_unique UNIQUE (stripe_checkout_session_id)
+    )
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS add_on_credits_user_type_idx
+    ON add_on_credits (user_id, credit_type)
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS byok_keys (
+      id serial PRIMARY KEY,
+      user_id text NOT NULL,
+      provider text NOT NULL,
+      encrypted_key text NOT NULL,
+      key_hint text NOT NULL,
+      validated_at timestamp with time zone,
+      created_at timestamp with time zone DEFAULT now() NOT NULL,
+      updated_at timestamp with time zone DEFAULT now() NOT NULL,
+      CONSTRAINT byok_keys_user_provider_unique UNIQUE (user_id, provider)
+    )
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS billing_events (
+      id serial PRIMARY KEY,
+      stripe_event_id text NOT NULL,
+      event_type text NOT NULL,
+      processed_at timestamp with time zone DEFAULT now() NOT NULL,
+      CONSTRAINT billing_events_stripe_event_unique UNIQUE (stripe_event_id)
+    )
+  `);
 }

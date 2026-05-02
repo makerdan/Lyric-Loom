@@ -8,6 +8,7 @@ import {
 import { KIMI_MODELS, POE_MODELS } from "@workspace/shared-config";
 import { requireAuth } from "../middleware/requireAuth";
 import { aiRateLimit } from "../middleware/aiRateLimit";
+import { planGate } from "../middleware/planGate";
 import { validateBody } from "../middleware/validate";
 import { AI_MODEL, type AllowedModel, getTokenCap } from "../lib/config";
 import { logger } from "../lib/logger";
@@ -34,6 +35,7 @@ router.post(
   "/deconstructor",
   aiRateLimit,
   validateBody(DeconstructorBodySchema),
+  planGate({ feature: "deconstructor", modelField: "model" }),
   async (req, res) => {
     const {
       line: rawLine,

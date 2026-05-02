@@ -6,6 +6,7 @@ import { SendHelpMessageBody } from "@workspace/api-zod";
 import { sql, eq, or, and } from "drizzle-orm";
 import { validateBody } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
+import { planGate } from "../middleware/planGate";
 import { AI_MODEL } from "../lib/config";
 
 const router = Router();
@@ -203,7 +204,11 @@ When users are stuck, suggest these approaches:
 
 router.use(requireAuth);
 
-router.post("/help", validateBody(SendHelpMessageBody), async (req, res) => {
+router.post(
+  "/help",
+  validateBody(SendHelpMessageBody),
+  planGate({ feature: "help" }),
+  async (req, res) => {
   const { question, history } = req.body as {
     question: string;
     history: Array<{ role: "user" | "assistant"; content: string }>;

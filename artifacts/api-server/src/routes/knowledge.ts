@@ -6,6 +6,7 @@ import { eq, or } from "drizzle-orm";
 import { z } from "zod";
 import { validateFile, validateParams } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
+import { planGate } from "../middleware/planGate";
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
@@ -24,12 +25,14 @@ router.use(requireAuth);
 
 router.post(
   "/knowledge/import",
+  // upload + validateFile run FIRST so invalid uploads do not consume quota.
   upload.single("file"),
   validateFile({
     allowedExtensions: [".txt", ".md", ".text"],
     allowedMimeTypes: ["text/plain", "text/markdown", "text/x-markdown"],
     maxBytes: MAX_UPLOAD_BYTES,
   }),
+  planGate({ feature: "knowledge_upload" }),
   async (req, res) => {
     const content = req.file!.buffer.toString("utf-8");
     const title =

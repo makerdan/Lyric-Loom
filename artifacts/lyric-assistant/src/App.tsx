@@ -20,12 +20,16 @@ import { Layout } from "@/components/layout";
 import { HelpWindow, defaultHelpGeometry, type HelpGeometry } from "@/components/help-window";
 import { UserPreferencesProvider } from "@/contexts/UserPreferencesContext";
 import { NavigationGuardProvider } from "@/contexts/NavigationGuardContext";
+import { PaywallProvider } from "@/contexts/PaywallContext";
+import { PaywallRegistrar } from "@/components/paywall-registrar";
+import { UpgradeRequiredModal } from "@/components/upgrade-required-modal";
 import { PROTECTED_ROUTE_CONFIG } from "@/lib/app-routes";
 import { HelpCenterEngine, type SectionId } from "@/lib/help-center-engine";
 import { SplashScreen, AuthErrorScreen } from "@/components/auth-screens";
 
 const LandingPage = lazy(() => import("@/pages/landing"));
 const NotFound = lazy(() => import("@/pages/not-found"));
+const PricingPage = lazy(() => import("@/pages/pricing"));
 
 /* ------------------------------------------------------------------ */
 /* Route progress bar                                                   */
@@ -337,6 +341,7 @@ function Router() {
         <SuspenseResolved key={location} onResolved={handleSuspenseResolved} />
         <Switch>
           <Route path="/" component={HomeRedirect} />
+          <Route path="/pricing" component={PricingPage} />
           <Route path="/sign-in/*?" component={SignInPage} />
           <Route path="/sign-up/*?" component={SignUpPage} />
           {PROTECTED_ROUTE_CONFIG.map(({ path, component }) => (
@@ -400,10 +405,14 @@ function ClerkProviderWithRoutes() {
           <ClerkQueryClientCacheInvalidator />
           <UserPreferencesProvider>
             <NavigationGuardProvider>
-              <TooltipProvider>
-                <Router />
-                <Toaster />
-              </TooltipProvider>
+              <PaywallProvider>
+                <PaywallRegistrar />
+                <TooltipProvider>
+                  <Router />
+                  <UpgradeRequiredModal />
+                  <Toaster />
+                </TooltipProvider>
+              </PaywallProvider>
             </NavigationGuardProvider>
           </UserPreferencesProvider>
         </QueryClientProvider>

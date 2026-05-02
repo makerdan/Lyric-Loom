@@ -1,0 +1,412 @@
+import { Router } from "express";
+import { z } from "zod";
+import { db } from "@workspace/db";
+import { subscriptions, addOnCredits, billingEvents } from "@workspace/db";
+import { eq, sql } from "drizzle-orm";
+import {
+  TIER_CONFIG,
+  ADD_ON_PACKS,
+  type Tier,
+  type AddOnPackId,
+} from "@workspace/shared-config";
+import { requireAuth } from "../middleware/requireAuth";
+import { validateBody } from "../middleware/validate";
+import { getBillingSnapshot, getAddOnPack } from "../lib/billing-service";
+import { getStripeClient, isStripeConfigured, getWebhookSecret } from "../lib/stripe-client";
+import { logger } from "../lib/logger";
+
+const router = Router();
+
+/* ------------------------------------------------------------------ */
+/* GET /billing/me — current plan + usage snapshot (auth required)     */
+/* ------------------------------------------------------------------ */
+
+router.get("/billing/me", requireAuth, async (req, res) => {
+  try {
+    const snapshot = await getBillingSnapshot(req.userId);
+    res.json({
+      tier: snapshot.plan.tier,
+      status: snapshot.plan.status,
+      cancelAtPeriodEnd: snapshot.plan.cancelAtPeriodEnd,
+      currentPeriodEnd: snapshot.plan.currentPeriodEnd?.toISOString() ?? null,
+      byokDiscount: snapshot.plan.byokDiscount,
+      hasStripeCustomer: !!snapshot.plan.stripeCustomerId,
+      tierConfig: snapshot.plan.config,
+      usage: snapshot.usage,
+      addOns: snapshot.addOns,
+      byok: snapshot.byok.map((k) => ({
+        provider: k.provider,
+        keyHint: k.keyHint,
+        validated: !!k.validatedAt,
+      })),
+      periodKey: snapshot.periodKey,
+      stripeConfigured: await isStripeConfigured(),
+    });
+  } catch (err) {
+    logger.error({ err }, "GET /billing/me failed");
+    res.status(500).json({ error: "Failed to load billing snapshot." });
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* GET /billing/plans — public tier matrix (no auth)                   */
+/* ------------------------------------------------------------------ */
+
+router.get("/billing/plans", async (_req, res) => {
+  res.json({
+    tiers: TIER_CONFIG,
+    addOns: ADD_ON_PACKS,
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* POST /billing/checkout — create a Stripe Checkout Session           */
+/* ------------------------------------------------------------------ */
+
+const CheckoutBodySchema = z.object({
+  tier: z.enum(["creator", "pro"]),
+  interval: z.enum(["month", "year"]),
+  successUrl: z.string().url().optional(),
+  cancelUrl: z.string().url().optional(),
+});
+
+function getOriginFromReq(req: import("express").Request): string {
+  return `${req.protocol}://${req.get("host")}`;
+}
+
+router.post(
+  "/billing/checkout",
+  requireAuth,
+  validateBody(CheckoutBodySchema),
+  async (req, res) => {
+    const { tier, interval, successUrl, cancelUrl } = req.body as z.infer<
+      typeof CheckoutBodySchema
+    >;
+    const stripe = await getStripeClient();
+    if (!stripe) {
+      res.status(503).json({
+        error: "Billing isn't fully configured yet. Please connect Stripe in the workspace.",
+      });
+      return;
+    }
+
+    const priceEnvKey = `STRIPE_PRICE_${tier.toUpperCase()}_${interval.toUpperCase()}LY`;
+    const priceId = process.env[priceEnvKey];
+    if (!priceId) {
+      res
+        .status(503)
+        .json({ error: `Stripe price for ${tier}/${interval} is not configured (${priceEnvKey}).` });
+      return;
+    }
+
+    const origin = getOriginFromReq(req);
+    try {
+      const [existing] = await db
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.userId, req.userId));
+
+      let customerId = existing?.stripeCustomerId ?? undefined;
+      if (!customerId) {
+        const customer = await stripe.customers.create({
+          metadata: { userId: req.userId },
+        });
+        customerId = customer.id;
+        await db
+          .insert(subscriptions)
+          .values({ userId: req.userId, tier: "free", stripeCustomerId: customerId })
+          .onConflictDoUpdate({
+            target: subscriptions.userId,
+            set: { stripeCustomerId: customerId, updatedAt: sql`now()` },
+          });
+      }
+
+      const session = await stripe.checkout.sessions.create({
+        mode: "subscription",
+        customer: customerId,
+        line_items: [{ price: priceId, quantity: 1 }],
+        client_reference_id: req.userId,
+        metadata: { userId: req.userId, tier, interval },
+        success_url:
+          successUrl ?? `${origin}/settings?tab=billing&checkout=success`,
+        cancel_url: cancelUrl ?? `${origin}/pricing?checkout=cancel`,
+        allow_promotion_codes: true,
+      });
+      res.json({ url: session.url });
+    } catch (err) {
+      logger.error({ err }, "POST /billing/checkout failed");
+      res.status(500).json({ error: "Failed to start checkout." });
+    }
+  },
+);
+
+/* ------------------------------------------------------------------ */
+/* POST /billing/portal — Stripe customer portal session               */
+/* ------------------------------------------------------------------ */
+
+router.post("/billing/portal", requireAuth, async (req, res) => {
+  const stripe = await getStripeClient();
+  if (!stripe) {
+    res.status(503).json({
+      error: "Billing isn't fully configured yet. Please connect Stripe in the workspace.",
+    });
+    return;
+  }
+  try {
+    const [sub] = await db
+      .select()
+      .from(subscriptions)
+      .where(eq(subscriptions.userId, req.userId));
+    if (!sub?.stripeCustomerId) {
+      res
+        .status(400)
+        .json({ error: "No Stripe customer on file. Subscribe first to manage billing." });
+      return;
+    }
+    const origin = getOriginFromReq(req);
+    const session = await stripe.billingPortal.sessions.create({
+      customer: sub.stripeCustomerId,
+      return_url: `${origin}/settings?tab=billing`,
+    });
+    res.json({ url: session.url });
+  } catch (err) {
+    logger.error({ err }, "POST /billing/portal failed");
+    res.status(500).json({ error: "Failed to open billing portal." });
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* POST /billing/addon-checkout — buy a one-time pack                  */
+/* ------------------------------------------------------------------ */
+
+const AddonCheckoutSchema = z.object({
+  packId: z.string(),
+  successUrl: z.string().url().optional(),
+  cancelUrl: z.string().url().optional(),
+});
+
+router.post(
+  "/billing/addon-checkout",
+  requireAuth,
+  validateBody(AddonCheckoutSchema),
+  async (req, res) => {
+    const { packId, successUrl, cancelUrl } = req.body as z.infer<typeof AddonCheckoutSchema>;
+    const pack = getAddOnPack(packId);
+    if (!pack) {
+      res.status(400).json({ error: "Unknown add-on pack." });
+      return;
+    }
+    const stripe = await getStripeClient();
+    if (!stripe) {
+      res.status(503).json({
+        error: "Billing isn't fully configured yet. Please connect Stripe in the workspace.",
+      });
+      return;
+    }
+    const priceEnvKey = `STRIPE_PRICE_${pack.id.toUpperCase()}`;
+    const priceId = process.env[priceEnvKey];
+    if (!priceId) {
+      res
+        .status(503)
+        .json({ error: `Stripe price for ${pack.id} is not configured (${priceEnvKey}).` });
+      return;
+    }
+    const origin = getOriginFromReq(req);
+    try {
+      const [existing] = await db
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.userId, req.userId));
+      let customerId = existing?.stripeCustomerId ?? undefined;
+      if (!customerId) {
+        const customer = await stripe.customers.create({ metadata: { userId: req.userId } });
+        customerId = customer.id;
+        await db
+          .insert(subscriptions)
+          .values({ userId: req.userId, tier: "free", stripeCustomerId: customerId })
+          .onConflictDoUpdate({
+            target: subscriptions.userId,
+            set: { stripeCustomerId: customerId, updatedAt: sql`now()` },
+          });
+      }
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        customer: customerId,
+        line_items: [{ price: priceId, quantity: 1 }],
+        client_reference_id: req.userId,
+        metadata: { userId: req.userId, packId: pack.id },
+        success_url:
+          successUrl ?? `${origin}/settings?tab=billing&addon=success`,
+        cancel_url: cancelUrl ?? `${origin}/settings?tab=billing&addon=cancel`,
+      });
+      res.json({ url: session.url });
+    } catch (err) {
+      logger.error({ err }, "POST /billing/addon-checkout failed");
+      res.status(500).json({ error: "Failed to start add-on checkout." });
+    }
+  },
+);
+
+/* ------------------------------------------------------------------ */
+/* POST /billing/webhook — Stripe webhook handler                       */
+/*                                                                      */
+/* IMPORTANT: this route is mounted with raw-body middleware in app.ts  */
+/* BEFORE express.json(). Do not move it.                              */
+/* ------------------------------------------------------------------ */
+
+export async function processStripeWebhook(payload: Buffer, signature: string): Promise<void> {
+  const stripe = await getStripeClient();
+  const webhookSecret = await getWebhookSecret();
+  if (!stripe || !webhookSecret) {
+    throw new Error("Stripe webhook is not configured");
+  }
+  const event = stripe.webhooks.constructEvent(payload, signature, webhookSecret);
+
+  // Idempotency pre-check: if the event id already exists, skip. We do NOT
+  // insert the row here — a row is inserted ONLY after business logic
+  // succeeds, so a transient failure (DB error, Stripe API timeout) lets
+  // Stripe retry the webhook and re-attempt the work.
+  const existing = await db
+    .select({ id: billingEvents.id })
+    .from(billingEvents)
+    .where(eq(billingEvents.stripeEventId, event.id))
+    .limit(1);
+  if (existing.length > 0) {
+    logger.info({ eventId: event.id, type: event.type }, "stripe webhook duplicate, skipping");
+    return;
+  }
+
+  switch (event.type) {
+    case "checkout.session.completed": {
+      const session = event.data.object as import("stripe").Stripe.Checkout.Session;
+      const userId = session.metadata?.userId ?? session.client_reference_id ?? null;
+      if (!userId) break;
+
+      if (session.mode === "subscription" && typeof session.subscription === "string") {
+        const sub = await stripe.subscriptions.retrieve(session.subscription);
+        await upsertSubscription(userId, sub);
+      } else if (session.mode === "payment") {
+        const packId = session.metadata?.packId;
+        if (packId) {
+          const pack = getAddOnPack(packId);
+          if (pack) {
+            // The unique constraint on stripeCheckoutSessionId guarantees that
+            // re-processing the same session never grants credits twice.
+            await db
+              .insert(addOnCredits)
+              .values({
+                userId,
+                creditType: pack.creditType,
+                remaining: pack.grants,
+                granted: pack.grants,
+                stripeCheckoutSessionId: session.id,
+                stripePaymentIntentId:
+                  typeof session.payment_intent === "string" ? session.payment_intent : null,
+              })
+              .onConflictDoNothing();
+          }
+        }
+      }
+      break;
+    }
+    case "customer.subscription.created":
+    case "customer.subscription.updated":
+    case "customer.subscription.deleted": {
+      const sub = event.data.object as import("stripe").Stripe.Subscription;
+      const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
+      const customer = await stripe.customers.retrieve(customerId);
+      const userId =
+        !("deleted" in customer) && customer.metadata?.userId ? customer.metadata.userId : null;
+      if (userId) await upsertSubscription(userId, sub);
+      break;
+    }
+    case "invoice.payment_failed": {
+      const invoice = event.data.object as import("stripe").Stripe.Invoice;
+      const customerId =
+        typeof invoice.customer === "string" ? invoice.customer : invoice.customer?.id;
+      if (customerId) {
+        await db
+          .update(subscriptions)
+          .set({ status: "past_due", updatedAt: sql`now()` })
+          .where(eq(subscriptions.stripeCustomerId, customerId));
+      }
+      break;
+    }
+    default:
+      logger.info({ type: event.type }, "stripe webhook event ignored");
+  }
+
+  // Mark the event as processed ONLY after business logic succeeded. If
+  // anything above threw, this insert never runs and Stripe's retry will
+  // re-execute the (idempotent) handlers.
+  await db
+    .insert(billingEvents)
+    .values({ stripeEventId: event.id, eventType: event.type })
+    .onConflictDoNothing();
+}
+
+async function upsertSubscription(
+  userId: string,
+  sub: import("stripe").Stripe.Subscription,
+): Promise<void> {
+  const firstItem = sub.items.data[0];
+  const priceId = firstItem?.price.id ?? null;
+  const tier = tierFromPriceId(priceId);
+  const interval = firstItem?.price.recurring?.interval ?? null;
+  const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
+  const status = sub.status;
+  const cancelAtPeriodEnd = sub.cancel_at_period_end;
+  // Stripe SDK v22 moved current_period_* onto subscription items.
+  const currentPeriodStart = firstItem?.current_period_start
+    ? new Date(firstItem.current_period_start * 1000)
+    : null;
+  const currentPeriodEnd = firstItem?.current_period_end
+    ? new Date(firstItem.current_period_end * 1000)
+    : null;
+  const canceledAt = sub.canceled_at ? new Date(sub.canceled_at * 1000) : null;
+
+  await db
+    .insert(subscriptions)
+    .values({
+      userId,
+      tier,
+      status,
+      interval,
+      stripeCustomerId: customerId,
+      stripeSubscriptionId: sub.id,
+      stripePriceId: priceId,
+      currentPeriodStart,
+      currentPeriodEnd,
+      cancelAtPeriodEnd,
+      canceledAt,
+    })
+    .onConflictDoUpdate({
+      target: subscriptions.userId,
+      set: {
+        tier,
+        status,
+        interval,
+        stripeCustomerId: customerId,
+        stripeSubscriptionId: sub.id,
+        stripePriceId: priceId,
+        currentPeriodStart,
+        currentPeriodEnd,
+        cancelAtPeriodEnd,
+        canceledAt,
+        updatedAt: sql`now()`,
+      },
+    });
+}
+
+function tierFromPriceId(priceId: string | null): Tier {
+  if (!priceId) return "free";
+  const map: Record<string, Tier> = {
+    [process.env.STRIPE_PRICE_CREATOR_MONTHLY ?? ""]: "creator",
+    [process.env.STRIPE_PRICE_CREATOR_YEARLY ?? ""]: "creator",
+    [process.env.STRIPE_PRICE_PRO_MONTHLY ?? ""]: "pro",
+    [process.env.STRIPE_PRICE_PRO_YEARLY ?? ""]: "pro",
+  };
+  return map[priceId] ?? "free";
+}
+
+export default router;

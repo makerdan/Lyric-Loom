@@ -29,6 +29,7 @@ export const ROUTES = {
   KNOWLEDGE: "/knowledge",
   TERMS: "/terms",
   SETTINGS: "/settings",
+  PRICING: "/pricing",
 } as const;
 
 export interface ProtectedRouteConfig {

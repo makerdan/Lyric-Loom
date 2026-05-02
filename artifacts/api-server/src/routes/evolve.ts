@@ -9,6 +9,7 @@ import { ALLOWED_MODELS, KIMI_MODELS, POE_MODELS } from "@workspace/shared-confi
 import { requireAuth } from "../middleware/requireAuth";
 import { validateBody } from "../middleware/validate";
 import { aiRateLimit } from "../middleware/aiRateLimit";
+import { planGate } from "../middleware/planGate";
 import { AI_MODEL, type AllowedModel, getTokenCap } from "../lib/config";
 import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
@@ -92,7 +93,21 @@ const EvolveBodySchema = z
     }
   });
 
-router.post("/evolve", aiRateLimit, validateBody(EvolveBodySchema), async (req, res) => {
+router.post(
+  "/evolve",
+  aiRateLimit,
+  // validateBody runs FIRST so invalid payloads do not consume quota or
+  // add-on credits before being rejected with 400.
+  validateBody(EvolveBodySchema),
+  planGate({
+    // Deep-pass evolves are gated against the separate `evolve_deep_pass`
+    // feature (which Free does not have) so that a free user trying to run
+    // a deep-pass receives a `feature_locked` error instead of a stealth
+    // double-deduction from the lyric_generation counter.
+    feature: (req) => ((req.body as { deepPass?: boolean })?.deepPass ? "evolve_deep_pass" : "evolve"),
+    modelField: "model",
+  }),
+  async (req, res) => {
   const body = req.body as z.infer<typeof EvolveBodySchema>;
   const { model, deepPass } = body;
   const lyrics = sanitizeUserInput(body.lyrics);

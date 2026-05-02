@@ -18,6 +18,22 @@ const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
 let _baseUrl: string | null = null;
 let _authTokenGetter: AuthTokenGetter | null = null;
 
+type QuotaErrorHandler = (body: unknown, status: number) => void;
+let _quotaErrorHandler: QuotaErrorHandler | null = null;
+
+/**
+ * Register a global handler invoked when the API responds 402 Payment
+ * Required. The handler receives the parsed response body (typically a
+ * `QuotaErrorBody`) and the HTTP status. Use this from the web app to open a
+ * paywall modal; the underlying ApiError is still thrown so callers can
+ * surface their own error UI (e.g. toast suppressed for 402 if desired).
+ *
+ * Pass `null` to unregister.
+ */
+export function setQuotaErrorHandler(handler: QuotaErrorHandler | null): void {
+  _quotaErrorHandler = handler;
+}
+
 /**
  * Set a base URL that is prepended to every relative request URL
  * (i.e. paths that start with `/`).
@@ -355,6 +371,13 @@ export async function customFetch<T = unknown>(
 
   if (!response.ok) {
     const errorData = await parseErrorBody(response, method);
+    if (response.status === 402 && _quotaErrorHandler) {
+      try {
+        _quotaErrorHandler(errorData, response.status);
+      } catch {
+        // never let the handler crash the request
+      }
+    }
     throw new ApiError(response, errorData, requestInfo);
   }
 

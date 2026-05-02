@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createMoonshotClient } from "@workspace/integrations-openai-ai-server";
 import { requireAuth } from "../middleware/requireAuth";
 import { aiRateLimit } from "../middleware/aiRateLimit";
+import { planGate } from "../middleware/planGate";
 import { validateBody } from "../middleware/validate";
 import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
@@ -35,7 +36,12 @@ const RhymesmithBodySchema = z.object({
     .optional(),
 });
 
-router.post("/rhymesmith", aiRateLimit, validateBody(RhymesmithBodySchema), async (req, res) => {
+router.post(
+  "/rhymesmith",
+  aiRateLimit,
+  validateBody(RhymesmithBodySchema),
+  planGate({ feature: "rhymesmith" }),
+  async (req, res) => {
   const {
     word: rawWord,
     lineText: rawLineText,

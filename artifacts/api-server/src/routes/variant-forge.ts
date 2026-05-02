@@ -1,10 +1,31 @@
 import { Router } from "express";
+import { z } from "zod";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { requireAuth } from "../middleware/requireAuth";
 import { aiRateLimit } from "../middleware/aiRateLimit";
+import { planGate } from "../middleware/planGate";
+import { validateBody } from "../middleware/validate";
 import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
 import { computeSyllableConsistency, computeRhymeStrength } from "../lib/variant-metrics";
+
+const FLAVOR_IDS = ["metaphorical", "catchier", "darker", "vulnerable", "anthemic", "concise"] as const;
+
+const VariantForgeBodySchema = z.object({
+  lines: z
+    .array(z.string())
+    .min(1, "lines array is required and must not be empty")
+    .refine((arr) => arr.some((l) => l.trim().length > 0), {
+      message: "lines must contain at least one non-empty string",
+    }),
+  songTitle: z.string().optional(),
+  // Validate flavor membership at the schema layer so invalid IDs return 400
+  // BEFORE planGate consumes any quota.
+  flavorIds: z
+    .array(z.enum(FLAVOR_IDS))
+    .min(1, "flavorIds must contain at least one valid flavor")
+    .optional(),
+});
 
 const router = Router();
 router.use(requireAuth);
@@ -48,41 +69,35 @@ const FLAVORS = [
   },
 ];
 
-router.post("/variant-forge", aiRateLimit, async (req, res) => {
-  const body = (req.body ?? {}) as {
-    lines?: unknown;
-    songTitle?: unknown;
-    flavorIds?: unknown;
-  };
+router.post(
+  "/variant-forge",
+  aiRateLimit,
+  // validateBody runs FIRST so invalid payloads do not consume quota.
+  validateBody(VariantForgeBodySchema),
+  planGate({
+    feature: "variant_forge",
+    weight: (req) => {
+      const flavorIds = (req.body as { flavorIds?: unknown })?.flavorIds;
+      return Array.isArray(flavorIds) && flavorIds.length > 0 ? flavorIds.length : 6;
+    },
+  }),
+  async (req, res) => {
+  const body = req.body as z.infer<typeof VariantForgeBodySchema>;
 
-  const rawLines = body.lines;
-  if (!Array.isArray(rawLines) || rawLines.length === 0) {
-    res.status(400).json({ error: "lines array is required and must not be empty" });
-    return;
-  }
-  const lines = rawLines
-    .filter((l) => typeof l === "string")
-    .map((l) => sanitizeUserInput(l as string)) as string[];
+  const lines = body.lines.map((l) => sanitizeUserInput(l)).filter((l) => l.length > 0);
   if (lines.length === 0) {
     res.status(400).json({ error: "lines must contain at least one non-empty string" });
     return;
   }
 
-  const songTitle =
-    typeof body.songTitle === "string" && body.songTitle.trim()
-      ? body.songTitle.trim()
-      : "Untitled";
+  const songTitle = body.songTitle?.trim() || "Untitled";
 
-  const requestedFlavorIds =
-    Array.isArray(body.flavorIds) && body.flavorIds.every((id) => typeof id === "string")
-      ? (body.flavorIds as string[])
-      : FLAVORS.map((f) => f.id);
+  const requestedFlavorIds: readonly string[] =
+    body.flavorIds && body.flavorIds.length > 0 ? body.flavorIds : FLAVORS.map((f) => f.id);
 
+  // Membership is enforced by the zod enum above, so this filter is a safety
+  // net rather than a validation step.
   const flavors = FLAVORS.filter((f) => requestedFlavorIds.includes(f.id));
-  if (flavors.length === 0) {
-    res.status(400).json({ error: "No valid flavor IDs provided" });
-    return;
-  }
 
   const originalText = lines.join("\n");
 
