@@ -1124,6 +1124,12 @@ export const CreateBranchParams = zod.object({
 export const CreateBranchBody = zod.object({
   name: zod.string().describe('Short user-facing name (displayed as \"Branch'),
   lyrics: zod.string().describe("Current lyrics to snapshot as the first version of the branch"),
+  parentRecordId: zod
+    .number()
+    .nullish()
+    .describe(
+      "Optional ID of the generation_record to link the new branch's initial snapshot to (records the fork ancestry).",
+    ),
 });
 
 /**
@@ -1188,6 +1194,10 @@ export const SwitchBranchBody = zod.object({
   branchId: zod.number().describe("ID of the branch to switch to"),
   currentLyrics: zod.string().describe("Current lyrics to auto-save before switching"),
   currentBranchId: zod.number().describe("ID of the currently active branch"),
+  currentGenerationRecordId: zod
+    .number()
+    .nullish()
+    .describe("Optional ID of the generation_record to link the auto-save snapshot to."),
 });
 
 export const SwitchBranchResponse = zod.object({

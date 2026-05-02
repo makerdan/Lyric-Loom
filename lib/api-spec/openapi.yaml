@@ -2213,6 +2213,9 @@ components:
         lyrics:
           type: string
           description: Current lyrics to snapshot as the first version of the branch
+        parentRecordId:
+          type: ["integer", "null"]
+          description: Optional ID of the generation_record to link the new branch's initial snapshot to (records the fork ancestry).
       required:
         - name
         - lyrics
@@ -2254,6 +2257,9 @@ components:
         currentBranchId:
           type: integer
           description: ID of the currently active branch
+        currentGenerationRecordId:
+          type: ["integer", "null"]
+          description: Optional ID of the generation_record to link the auto-save snapshot to.
       required:
         - branchId
         - currentLyrics

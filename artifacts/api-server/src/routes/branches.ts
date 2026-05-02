@@ -35,12 +35,14 @@ const CreateBranchBody = z.object({
   name: z.string().min(1).max(80),
   fromBranchId: z.number().int().positive().optional(),
   lyrics: z.string(),
+  parentRecordId: z.number().int().positive().nullable().optional(),
 });
 
 const SwitchBranchBody = z.object({
   branchId: z.number().int().positive(),
   currentLyrics: z.string(),
   currentBranchId: z.number().int().positive(),
+  currentGenerationRecordId: z.number().int().positive().nullable().optional(),
 });
 
 const DeleteBranchParams = z.object({
@@ -324,7 +326,11 @@ router.post(
   validateBody(CreateBranchBody.omit({ songId: true })),
   async (req, res) => {
     const { songId } = req.params as unknown as { songId: number };
-    const { name, lyrics } = req.body as { name: string; lyrics: string };
+    const { name, lyrics, parentRecordId } = req.body as {
+      name: string;
+      lyrics: string;
+      parentRecordId?: number | null;
+    };
     const owns = await assertSongOwnership(songId, req.userId);
     if (!owns) {
       res.status(404).json({ error: "Song not found" });
@@ -353,6 +359,26 @@ router.post(
       `Snapshot #1 — Initial version`,
     );
 
+    let linkedRecordId: number | null = null;
+    if (parentRecordId) {
+      const updated = await db
+        .update(generationRecords)
+        .set({
+          snapshotId: snapshot.id,
+          branchId: newBranch!.id,
+          songId,
+        })
+        .where(
+          and(
+            eq(generationRecords.id, parentRecordId),
+            eq(generationRecords.userId, req.userId),
+            sql`(${generationRecords.songId} IS NULL OR ${generationRecords.songId} = ${songId})`,
+          ),
+        )
+        .returning({ id: generationRecords.id });
+      if (updated.length > 0) linkedRecordId = parentRecordId;
+    }
+
     const [row] = await db
       .select({ cnt: count() })
       .from(songSnapshots)
@@ -360,17 +386,18 @@ router.post(
 
     res.status(201).json({
       branch: formatBranch(newBranch!, Number(row?.cnt ?? 0)),
-      snapshot: formatSnapshot(snapshot),
+      snapshot: formatSnapshot(snapshot, linkedRecordId),
     });
   },
 );
 
 /* ---- POST /branches/switch ---- */
 router.post("/branches/switch", validateBody(SwitchBranchBody), async (req, res) => {
-  const { branchId, currentLyrics, currentBranchId } = req.body as {
+  const { branchId, currentLyrics, currentBranchId, currentGenerationRecordId } = req.body as {
     branchId: number;
     currentLyrics: string;
     currentBranchId: number;
+    currentGenerationRecordId?: number | null;
   };
 
   const currentBranch = await assertBranchOwnership(currentBranchId, req.userId);
@@ -396,11 +423,27 @@ router.post("/branches/switch", validateBody(SwitchBranchBody), async (req, res)
     // actual post-increment counter, preventing stale-value label collisions
     // under concurrent switch requests.
     const cleanName = targetBranch.name.replace(/^Branch #\d+ — /, "");
-    await incrementCounterAndSnapshot(
+    const autoSnap = await incrementCounterAndSnapshot(
       currentBranchId,
       currentLyrics,
       (n) => `Snapshot #${n} — Before switching to ${cleanName}`,
     );
+    if (currentGenerationRecordId) {
+      await db
+        .update(generationRecords)
+        .set({
+          snapshotId: autoSnap.id,
+          branchId: currentBranchId,
+          songId: currentBranch.songId,
+        })
+        .where(
+          and(
+            eq(generationRecords.id, currentGenerationRecordId),
+            eq(generationRecords.userId, req.userId),
+            sql`(${generationRecords.songId} IS NULL OR ${generationRecords.songId} = ${currentBranch.songId})`,
+          ),
+        );
+    }
   }
 
   const latestSnapshot = await db

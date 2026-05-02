@@ -614,6 +614,11 @@ export interface CreateBranchRequest {
   name: string;
   /** Current lyrics to snapshot as the first version of the branch */
   lyrics: string;
+  /**
+   * Optional ID of the generation_record to link the new branch's initial snapshot to (records the fork ancestry).
+   * @nullable
+   */
+  parentRecordId?: number | null;
 }
 
 export interface CreateBranchResponse {
@@ -639,6 +644,11 @@ export interface SwitchBranchRequest {
   currentLyrics: string;
   /** ID of the currently active branch */
   currentBranchId: number;
+  /**
+   * Optional ID of the generation_record to link the auto-save snapshot to.
+   * @nullable
+   */
+  currentGenerationRecordId?: number | null;
 }
 
 export interface SwitchBranchResponse {

@@ -483,6 +483,14 @@ export function LineageModal({
                           )}
                         </div>
                       </div>
+                      <div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                          Response
+                        </div>
+                        <pre className="text-[10px] font-mono bg-muted/40 rounded p-2 overflow-auto max-h-48 whitespace-pre-wrap break-words">
+                          {JSON.stringify(selectedRecord.response, null, 2)}
+                        </pre>
+                      </div>
                     </div>
                   )}
                 </div>

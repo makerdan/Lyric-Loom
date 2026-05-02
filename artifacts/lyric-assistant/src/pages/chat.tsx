@@ -1820,8 +1820,13 @@ export function ChatPage() {
     return () => {
       const bid = branchIdRef.current;
       const lyr = lyricsValueRef.current;
+      const recId = latestGenerationRecordIdRef.current;
       if (bid != null && lyr.trim()) {
-        createSnapshot(bid, { lyrics: lyr, label: "Auto-save on exit" }).catch(() => {});
+        createSnapshot(bid, {
+          lyrics: lyr,
+          label: "Auto-save on exit",
+          generationRecordId: recId,
+        }).catch(() => {});
       }
     };
     // Intentionally empty deps — runs only on unmount
@@ -2068,6 +2073,7 @@ export function ChatPage() {
       createSnapshot(activeBranchId, {
         lyrics: outputs.lyrics,
         label: "Before AI rewrite",
+        generationRecordId: latestGenerationRecordId,
       })
         .catch(() => {})
         .finally(doSend);

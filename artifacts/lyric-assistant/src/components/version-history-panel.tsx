@@ -147,7 +147,11 @@ export function VersionHistoryPanel({
     if (!songId || !newBranchName.trim() || !branchFromSnapshot) return;
     createBranchMutation.mutate({
       songId,
-      data: { name: newBranchName.trim(), lyrics: branchFromSnapshot.lyrics },
+      data: {
+        name: newBranchName.trim(),
+        lyrics: branchFromSnapshot.lyrics,
+        parentRecordId: branchFromSnapshot.generationRecordId ?? null,
+      },
     });
   };
 
