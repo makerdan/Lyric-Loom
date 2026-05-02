@@ -51,6 +51,7 @@ export const savedSongs = pgTable(
     originalFolderId: integer("original_folder_id"),
     explainer: jsonb("explainer").$type<SongExplainer>(),
     explainerGeneratedAt: timestamp("explainer_generated_at", { withTimezone: true }),
+    sunoUrl: text("suno_url"),
   },
   (table) => [
     index("saved_songs_user_id_idx").on(table.userId),

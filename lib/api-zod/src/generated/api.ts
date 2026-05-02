@@ -516,6 +516,10 @@ export const ListSongsResponseItem = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
+  sunoUrl: zod
+    .string()
+    .nullable()
+    .describe("Optional Suno song URL associated with this saved song."),
 });
 export const ListSongsResponse = zod.array(ListSongsResponseItem);
 
@@ -542,6 +546,10 @@ export const SaveSongBody = zod.object({
     .describe(
       "Optional ID of the most recent generation_record that produced these lyrics. The created song's main branch initial snapshot will be linked to this record.",
     ),
+  sunoUrl: zod
+    .string()
+    .nullish()
+    .describe("Optional Suno song URL. Pass an empty string or null to clear."),
 });
 
 /**
@@ -571,6 +579,10 @@ export const UpdateSongBody = zod.object({
     .describe(
       "Optional ID of the most recent generation_record that produced these lyrics. The created song's main branch initial snapshot will be linked to this record.",
     ),
+  sunoUrl: zod
+    .string()
+    .nullish()
+    .describe("Optional Suno song URL. Pass an empty string or null to clear."),
 });
 
 export const updateSongResponseBranchCountMin = 0;
@@ -626,6 +638,10 @@ export const UpdateSongResponse = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
+  sunoUrl: zod
+    .string()
+    .nullable()
+    .describe("Optional Suno song URL associated with this saved song."),
 });
 
 /**
@@ -691,6 +707,10 @@ export const ListStarredSongsResponseItem = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
+  sunoUrl: zod
+    .string()
+    .nullable()
+    .describe("Optional Suno song URL associated with this saved song."),
 });
 export const ListStarredSongsResponse = zod.array(ListStarredSongsResponseItem);
 
@@ -750,6 +770,10 @@ export const ListRecentSongsResponseItem = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
+  sunoUrl: zod
+    .string()
+    .nullable()
+    .describe("Optional Suno song URL associated with this saved song."),
 });
 export const ListRecentSongsResponse = zod.array(ListRecentSongsResponseItem);
 
@@ -824,6 +848,10 @@ export const MoveSongResponse = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
+  sunoUrl: zod
+    .string()
+    .nullable()
+    .describe("Optional Suno song URL associated with this saved song."),
 });
 
 /**
@@ -886,6 +914,10 @@ export const StarSongResponse = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
+  sunoUrl: zod
+    .string()
+    .nullable()
+    .describe("Optional Suno song URL associated with this saved song."),
 });
 
 /**
@@ -948,6 +980,10 @@ export const TouchSongResponse = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
+  sunoUrl: zod
+    .string()
+    .nullable()
+    .describe("Optional Suno song URL associated with this saved song."),
 });
 
 /**
@@ -1085,6 +1121,10 @@ export const ListFolderSongsResponseItem = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
+  sunoUrl: zod
+    .string()
+    .nullable()
+    .describe("Optional Suno song URL associated with this saved song."),
 });
 export const ListFolderSongsResponse = zod.array(ListFolderSongsResponseItem);
 
@@ -1447,6 +1487,10 @@ export const GetTrashResponse = zod.object({
         zod.null(),
       ]),
       explainerGeneratedAt: zod.coerce.date().nullable(),
+      sunoUrl: zod
+        .string()
+        .nullable()
+        .describe("Optional Suno song URL associated with this saved song."),
     }),
   ),
 });
@@ -1512,6 +1556,10 @@ export const RestoreFromTrashResponse = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
+  sunoUrl: zod
+    .string()
+    .nullable()
+    .describe("Optional Suno song URL associated with this saved song."),
 });
 
 /**

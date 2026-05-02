@@ -57,6 +57,13 @@
       "when": 1777761513758,
       "tag": "0007_add_parent_record_fk",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1777764757891,
+      "tag": "0008_add_suno_url",
+      "breakpoints": true
     }
   ]
 }

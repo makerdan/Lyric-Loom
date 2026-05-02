@@ -78,6 +78,7 @@ type SongFormFields = {
   lyrics: string;
   notes: string;
   excludeStyles: string;
+  sunoUrl?: string | null;
 };
 
 const EMPTY_FORM: SongFormFields = {
@@ -87,6 +88,7 @@ const EMPTY_FORM: SongFormFields = {
   lyrics: "",
   notes: "",
   excludeStyles: "",
+  sunoUrl: null,
 };
 
 /* ------------------------------------------------------------------ */

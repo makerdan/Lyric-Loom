@@ -21,7 +21,9 @@ import {
   GitBranch,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   useDeleteSong,
@@ -88,7 +90,17 @@ type SongFormFields = {
   lyrics: string;
   notes: string;
   excludeStyles: string;
+  sunoUrl?: string | null;
 };
+
+function isValidHttpUrl(value: string): boolean {
+  try {
+    const u = new URL(value);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
 
 function FormField({
   label,
@@ -130,6 +142,12 @@ function SongEditorForm({
   const [fields, setFields] = useState<SongFormFields>(initial);
   const set = (key: keyof SongFormFields) => (val: string) =>
     setFields((prev) => ({ ...prev, [key]: val }));
+  const sunoUrlValue = fields.sunoUrl ?? "";
+  const sunoUrlTrimmed = sunoUrlValue.trim();
+  const sunoUrlError = sunoUrlTrimmed.length > 0 && !isValidHttpUrl(sunoUrlTrimmed);
+  const handleSave = () => {
+    onSave({ ...fields, sunoUrl: sunoUrlTrimmed.length === 0 ? null : sunoUrlTrimmed });
+  };
   return (
     <div className="space-y-4">
       <FormField
@@ -167,12 +185,30 @@ function SongEditorForm({
         minHeight="min-h-[80px]"
         placeholder="Tempo ideas, references, remix notes…"
       />
+      <div className="space-y-1.5">
+        <label className="text-xs font-mono uppercase tracking-wider text-foreground">
+          Suno Link
+        </label>
+        <Input
+          type="url"
+          value={sunoUrlValue}
+          onChange={(e) => set("sunoUrl")(e.target.value)}
+          placeholder="https://suno.com/song/…"
+          aria-invalid={sunoUrlError || undefined}
+          className="font-mono text-sm bg-transparent border border-white/30 rounded-md px-2 py-1 focus-visible:ring-1 focus-visible:ring-white/50"
+        />
+        {sunoUrlError && (
+          <p className="text-xs text-destructive">
+            Enter a valid http(s) URL or leave blank to clear.
+          </p>
+        )}
+      </div>
       <div className="flex justify-end gap-2 pt-1">
         <Button variant="outline" size="sm" onClick={onCancel} disabled={isSaving}>
           <X className="h-3.5 w-3.5 mr-1.5" />
           Cancel
         </Button>
-        <Button size="sm" onClick={() => onSave(fields)} disabled={isSaving}>
+        <Button size="sm" onClick={handleSave} disabled={isSaving || sunoUrlError}>
           {isSaving ? (
             <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
           ) : (
@@ -488,6 +524,21 @@ export function SongCardFull({
           )}
         </button>
 
+        {song.sunoUrl && !isEditing && (
+          <a
+            href={song.sunoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="shrink-0 inline-flex items-center gap-1 text-xs text-primary hover:underline"
+            title={`Open Suno link: ${song.sunoUrl}`}
+            aria-label="Open Suno link in new tab"
+          >
+            <ExternalLink className="h-3 w-3" />
+            <span className="hidden md:inline">Suno</span>
+          </a>
+        )}
+
         <span className="text-xs text-foreground shrink-0 hidden sm:block">{formattedDate}</span>
 
         {!isEditing && (
@@ -648,6 +699,7 @@ export function SongCardFull({
                 lyrics: song.lyrics,
                 notes: song.notes,
                 excludeStyles: song.excludeStyles ?? "",
+                sunoUrl: song.sunoUrl ?? null,
               }}
               onSave={handleUpdate}
               onCancel={() => setIsEditing(false)}
