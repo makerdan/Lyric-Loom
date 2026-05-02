@@ -81,6 +81,10 @@ export const byokKeys = pgTable(
     encryptedKey: text("encrypted_key").notNull(),
     keyHint: text("key_hint").notNull(),
     validatedAt: timestamp("validated_at", { withTimezone: true }),
+    /** Last validation failure reason (cleared on success). */
+    validationError: text("validation_error"),
+    /** JSON-encoded array of model IDs the provider reported as available. */
+    modelsAvailable: text("models_available"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

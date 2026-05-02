@@ -1,13 +1,13 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { knowledgeDocs } from "@workspace/db";
-import { openai } from "@workspace/integrations-openai-ai-server";
 import { SendHelpMessageBody } from "@workspace/api-zod";
 import { sql, eq, or, and } from "drizzle-orm";
 import { validateBody } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
 import { planGate } from "../middleware/planGate";
 import { AI_MODEL } from "../lib/config";
+import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
 
 const router = Router();
 
@@ -276,8 +276,21 @@ ${termsContext ? `## Relevant Music Terms:\n${termsContext}` : ""}
 
 Answer in plain, friendly language. Keep responses concise — 2-5 sentences for simple questions, a numbered list for multi-step how-tos. If you don't know something, say so honestly.`;
 
+    let aiClient;
     try {
-      const completion = await openai.chat.completions.create({
+      const resolved = await resolveAiClient({ userId: req.userId, model: AI_MODEL });
+      aiClient = resolved.client;
+    } catch (err) {
+      if (err instanceof BYOKRequiredError) {
+        const { status, body } = byokErrorResponse(err);
+        res.status(status).json(body);
+        return;
+      }
+      throw err;
+    }
+
+    try {
+      const completion = await aiClient.chat.completions.create({
         model: AI_MODEL,
         messages: [
           { role: "developer", content: systemPrompt },

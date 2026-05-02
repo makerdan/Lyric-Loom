@@ -3,13 +3,17 @@ import { z } from "zod";
 import { db } from "@workspace/db";
 import { savedSongs, type SongExplainer } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
-import { createMoonshotClient } from "@workspace/integrations-openai-ai-server";
 import { requireAuth } from "../middleware/requireAuth";
 import { validateBody } from "../middleware/validate";
 import { aiRateLimit } from "../middleware/aiRateLimit";
 import { planGate } from "../middleware/planGate";
 import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
+import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
+
+// See rhymesmith.ts for the kimi-k2.5 vs kimi-k2-5 split.
+const OVERVIEW_CATALOG_MODEL = "kimi-k2.5";
+const OVERVIEW_API_MODEL = "kimi-k2-5";
 
 const router = Router();
 
@@ -45,12 +49,21 @@ const ArcBodySchema = z.object({
 router.post("/overview/arc", aiRateLimit, validateBody(ArcBodySchema), async (req, res) => {
   const { sections } = req.body as z.infer<typeof ArcBodySchema>;
 
-  if (!process.env.MOONSHOT_API_KEY) {
-    res.status(500).json({ error: "AI arc analysis is not configured." });
-    return;
+  let aiClient;
+  try {
+    const resolved = await resolveAiClient({
+      userId: req.userId,
+      model: OVERVIEW_CATALOG_MODEL,
+    });
+    aiClient = resolved.client;
+  } catch (err) {
+    if (err instanceof BYOKRequiredError) {
+      const { status, body } = byokErrorResponse(err);
+      res.status(status).json(body);
+      return;
+    }
+    throw err;
   }
-
-  const aiClient = createMoonshotClient();
 
   const sectionBlocks = sections
     .map(
@@ -82,7 +95,7 @@ Return JSON with roles for these section IDs: ${sections.map((s) => s.id).join("
 
   try {
     const completion = await aiClient.chat.completions.create({
-      model: "kimi-k2-5",
+      model: OVERVIEW_API_MODEL,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage },
@@ -239,9 +252,21 @@ router.post(
     const capitalLabel = sectionType.charAt(0).toUpperCase() + sectionType.slice(1);
     const templateLines = SECTION_TEMPLATE_LINES[sectionType] ?? ["New lines go here"];
 
-    if (!process.env.MOONSHOT_API_KEY) {
-      res.json({ label: capitalLabel, lines: templateLines });
-      return;
+    let aiClient;
+    try {
+      const resolved = await resolveAiClient({
+        userId: req.userId,
+        model: OVERVIEW_CATALOG_MODEL,
+      });
+      aiClient = resolved.client;
+    } catch (err) {
+      if (err instanceof BYOKRequiredError) {
+        // Suggest-section is a soft-fail enhancement: if there's no AI key
+        // available, fall back to template lines instead of erroring.
+        res.json({ label: capitalLabel, lines: templateLines });
+        return;
+      }
+      throw err;
     }
 
     const existingSnippet = sanitizeUserInput(lyrics.trim()).slice(0, 600);
@@ -268,9 +293,8 @@ ${styleContext ? `\n${styleContext}\n` : ""}
 Write a ${capitalLabel} section that fits naturally into this song. Return JSON only.`;
 
     try {
-      const aiClient = createMoonshotClient();
       const completion = await aiClient.chat.completions.create({
-        model: "kimi-k2-5",
+        model: OVERVIEW_API_MODEL,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userMessage },
@@ -439,14 +463,15 @@ function clampWords(s: string, maxWords: number): string {
 }
 
 async function callExplainerAI(
+  userId: string,
   body: ExplainerBody,
   scope: { mode: "full" } | { mode: "section"; sectionId: string },
 ): Promise<{ raw: RawExplainerResponse; modelUsed: string }> {
-  if (!process.env.MOONSHOT_API_KEY) {
-    throw new Error("AI explainer is not configured.");
-  }
-  const aiClient = createMoonshotClient();
-  const modelUsed = "kimi-k2-5";
+  const { client: aiClient } = await resolveAiClient({
+    userId,
+    model: OVERVIEW_CATALOG_MODEL,
+  });
+  const modelUsed = OVERVIEW_API_MODEL;
   const { system, user } = buildExplainerPrompt(body.songTitle ?? "", body.sections, scope);
 
   const completion = await aiClient.chat.completions.create({
@@ -665,8 +690,13 @@ async function handleExplainer(
   let raw: RawExplainerResponse;
   let modelUsed: string;
   try {
-    ({ raw, modelUsed } = await callExplainerAI(body, scope));
+    ({ raw, modelUsed } = await callExplainerAI(req.userId, body, scope));
   } catch (err) {
+    if (err instanceof BYOKRequiredError) {
+      const { status, body: errBody } = byokErrorResponse(err);
+      res.status(status).json(errBody);
+      return;
+    }
     const message = err instanceof Error ? err.message : "AI explainer failed";
     logger.error({ err, scope }, "overview/explainer: AI call failed");
     if (message.includes("could not be parsed")) {

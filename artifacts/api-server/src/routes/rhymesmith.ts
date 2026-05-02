@@ -1,12 +1,18 @@
 import { Router } from "express";
 import { z } from "zod";
-import { createMoonshotClient } from "@workspace/integrations-openai-ai-server";
 import { requireAuth } from "../middleware/requireAuth";
 import { aiRateLimit } from "../middleware/aiRateLimit";
 import { planGate } from "../middleware/planGate";
 import { validateBody } from "../middleware/validate";
 import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
+import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
+
+// Catalog ID → drives the resolver to pick the moonshot client. The actual
+// model string sent to the Moonshot API (`kimi-k2-5`) is what their endpoint
+// expects and is intentionally different from the catalog ID.
+const RHYMESMITH_CATALOG_MODEL = "kimi-k2.5";
+const RHYMESMITH_API_MODEL = "kimi-k2-5";
 
 const router = Router();
 
@@ -49,15 +55,24 @@ router.post(
       localSuggestions,
     } = req.body as z.infer<typeof RhymesmithBodySchema>;
 
-    if (!process.env.MOONSHOT_API_KEY) {
-      res.status(500).json({ error: "AI enrichment is not configured." });
-      return;
-    }
-
     const word = sanitizeUserInput(rawWord);
     const lineText = sanitizeUserInput(rawLineText);
 
-    const aiClient = createMoonshotClient();
+    let aiClient;
+    try {
+      const resolved = await resolveAiClient({
+        userId: req.userId,
+        model: RHYMESMITH_CATALOG_MODEL,
+      });
+      aiClient = resolved.client;
+    } catch (err) {
+      if (err instanceof BYOKRequiredError) {
+        const { status, body } = byokErrorResponse(err);
+        res.status(status).json(body);
+        return;
+      }
+      throw err;
+    }
 
     const styleText = (songContext?.styleKeywords ?? []).join(", ");
     const perfList = (localSuggestions?.perfect ?? []).slice(0, 10).join(", ");
@@ -111,7 +126,7 @@ Please enrich these suggestions and provide rhymingSynonyms, plainSynonyms, and 
 
     try {
       const response = await aiClient.chat.completions.create({
-        model: "kimi-k2-5",
+        model: RHYMESMITH_API_MODEL,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userMessage },

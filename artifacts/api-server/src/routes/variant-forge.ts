@@ -1,6 +1,5 @@
 import { Router } from "express";
 import { z } from "zod";
-import { openai } from "@workspace/integrations-openai-ai-server";
 import { requireAuth } from "../middleware/requireAuth";
 import { aiRateLimit } from "../middleware/aiRateLimit";
 import { planGate } from "../middleware/planGate";
@@ -8,6 +7,9 @@ import { validateBody } from "../middleware/validate";
 import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
 import { computeSyllableConsistency, computeRhymeStrength } from "../lib/variant-metrics";
+import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
+
+const VARIANT_FORGE_MODEL = "gpt-4o-mini";
 
 const FLAVOR_IDS = [
   "metaphorical",
@@ -108,6 +110,19 @@ router.post(
 
     const originalText = lines.join("\n");
 
+    let aiClient;
+    try {
+      const resolved = await resolveAiClient({ userId: req.userId, model: VARIANT_FORGE_MODEL });
+      aiClient = resolved.client;
+    } catch (err) {
+      if (err instanceof BYOKRequiredError) {
+        const { status, body } = byokErrorResponse(err);
+        res.status(status).json(body);
+        return;
+      }
+      throw err;
+    }
+
     const systemPrompt = `You are an expert lyricist and songwriter. You will receive lyrics and a transformation instruction. Your job is to rewrite the lyrics according to that instruction, preserving the number of lines, the structure labels (e.g. [Verse 1], [Chorus]), and the rhyme scheme as closely as possible.
 
 Return ONLY a valid JSON object with this structure:
@@ -145,8 +160,8 @@ Song title: ${songTitle}
 Return the rewritten lines as a JSON array with the same number of entries (${lines.length}) plus your thematicAlignment score.`;
 
       try {
-        const completion = await openai.chat.completions.create({
-          model: "gpt-4o-mini",
+        const completion = await aiClient.chat.completions.create({
+          model: VARIANT_FORGE_MODEL,
           messages: [
             { role: "developer", content: systemPrompt },
             { role: "user", content: userMessage },

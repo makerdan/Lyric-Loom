@@ -297,6 +297,10 @@ router.post("/billing/byok", requireAuth, validateBody(ByokSaveSchema), async (r
   const encrypted = encryptByokKey(trimmed);
   const hint = hintFromKey(trimmed);
   const now = new Date();
+  // Cache the model list returned during validation so the model picker can
+  // show "this key unlocks X, Y, Z" without re-hitting the provider on every
+  // page load. Stored as a JSON string in the text column.
+  const modelsJson = validation.models ? JSON.stringify(validation.models) : null;
 
   await db
     .insert(byokKeys)
@@ -306,6 +310,8 @@ router.post("/billing/byok", requireAuth, validateBody(ByokSaveSchema), async (r
       encryptedKey: encrypted,
       keyHint: hint,
       validatedAt: now,
+      validationError: null,
+      modelsAvailable: modelsJson,
     })
     .onConflictDoUpdate({
       target: [byokKeys.userId, byokKeys.provider],
@@ -313,13 +319,21 @@ router.post("/billing/byok", requireAuth, validateBody(ByokSaveSchema), async (r
         encryptedKey: encrypted,
         keyHint: hint,
         validatedAt: now,
+        validationError: null,
+        modelsAvailable: modelsJson,
         updatedAt: sql`now()`,
       },
     });
 
   await applyByokDiscount(req.userId);
 
-  res.json({ ok: true, provider, keyHint: hint, validated: true });
+  res.json({
+    ok: true,
+    provider,
+    keyHint: hint,
+    validated: true,
+    models: validation.models ?? [],
+  });
 });
 
 router.delete("/billing/byok/:provider", requireAuth, async (req, res) => {

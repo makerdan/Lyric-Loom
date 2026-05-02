@@ -1,10 +1,14 @@
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "@workspace/db";
-import { userSettings } from "@workspace/db";
+import { userSettings, byokKeys, subscriptions } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { MODEL_CATALOG, TIER_CONFIG, type Tier, type ModelEntry } from "@workspace/shared-config";
 import { requireAuth } from "../middleware/requireAuth";
 import { isAdminUser } from "../middleware/requireAdmin";
 import { validateBody } from "../middleware/validate";
+import { SUPPORTED_BYOK_PROVIDERS, validateByokKey, type ByokProvider } from "../lib/byok-crypto";
+import { serverHasCredentialsFor } from "../lib/byok-resolver";
 
 const THEMES = [
   "light",
@@ -208,6 +212,106 @@ router.patch("/settings", validateBody(UpdateSettingsBodySchema), async (req, re
     .returning();
 
   res.json(formatSettings(settings!));
+});
+
+/* ------------------------------------------------------------------ */
+/* BYOK helpers (Task #355)                                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * POST /settings/byok/validate — dry-run a key against the provider WITHOUT
+ * persisting it. Lets the UI tell the user "key looks valid — click Save"
+ * before they commit, separating the validation step from the encrypt-and-
+ * store step in `/billing/byok`.
+ */
+const ValidateByokSchema = z.object({
+  provider: z.enum(SUPPORTED_BYOK_PROVIDERS),
+  apiKey: z.string().min(8).max(500),
+});
+
+router.post("/settings/byok/validate", validateBody(ValidateByokSchema), async (req, res) => {
+  const { provider, apiKey } = req.body as z.infer<typeof ValidateByokSchema>;
+  const result = await validateByokKey(provider as ByokProvider, apiKey.trim());
+  if (!result.ok) {
+    res.status(400).json({
+      ok: false,
+      provider,
+      reason: result.reason ?? "Validation failed.",
+    });
+    return;
+  }
+  res.json({
+    ok: true,
+    provider,
+    models: result.models ?? [],
+  });
+});
+
+/**
+ * GET /settings/available-models — single source of truth for what the
+ * model picker should display. Returns every model in the shared catalog
+ * with derived `available`, `source`, `requiresBYOK`, and `provider`
+ * fields so the picker can render badges + disabled states without
+ * additional client-side logic.
+ */
+router.get("/settings/available-models", async (req, res) => {
+  // Effective tier (default 'free' for users with no row yet).
+  const [sub] = await db
+    .select({ tier: subscriptions.tier })
+    .from(subscriptions)
+    .where(eq(subscriptions.userId, req.userId))
+    .limit(1);
+  const tier = (sub?.tier ?? "free") as Tier;
+  const tierCfg = TIER_CONFIG[tier];
+  const tierAllows = (modelId: string) =>
+    tierCfg.allowedModels === "all" || tierCfg.allowedModels.includes(modelId);
+
+  // User's validated BYOK provider set.
+  const userKeys = await db
+    .select({ provider: byokKeys.provider, validatedAt: byokKeys.validatedAt })
+    .from(byokKeys)
+    .where(eq(byokKeys.userId, req.userId));
+  const validatedProviders = new Set(
+    userKeys.filter((k) => k.validatedAt !== null).map((k) => k.provider),
+  );
+
+  function decorate(entry: ModelEntry) {
+    const hasUserKey = validatedProviders.has(entry.provider);
+    const requiresBYOK = entry.requiresBYOK === true;
+    const allowedByPlan = tierAllows(entry.id);
+    const serverCanServe = !requiresBYOK && serverHasCredentialsFor(entry.provider);
+    // A model is "available" when:
+    //   - the tier permits it AND
+    //   - the user has a validated BYOK key for the provider, OR the server
+    //     has its own credentials for that provider (and the model is not
+    //     BYOK-only).
+    const available = allowedByPlan && (hasUserKey || serverCanServe);
+    const source: "byok" | "server" | "locked" = !available
+      ? "locked"
+      : hasUserKey
+        ? "byok"
+        : "server";
+    const lockedReason: "plan" | "byok" | null = !allowedByPlan
+      ? "plan"
+      : !available
+        ? "byok"
+        : null;
+    return {
+      id: entry.id,
+      provider: entry.provider,
+      displayName: entry.displayName,
+      vision: entry.vision === true,
+      requiresBYOK,
+      available,
+      source,
+      lockedReason,
+    };
+  }
+
+  res.json({
+    tier,
+    models: MODEL_CATALOG.map(decorate),
+  });
 });
 
 export default router;

@@ -52,51 +52,102 @@ export function hintFromKey(key: string): string {
   return `${trimmed.slice(0, 4)}…${trimmed.slice(-4)}`;
 }
 
-// Task #354 explicitly listed OpenAI and Poe; we additionally support
-// Anthropic and Moonshot since the app already ships clients for them.
-export const SUPPORTED_BYOK_PROVIDERS = ["openai", "poe", "anthropic", "moonshot"] as const;
+/**
+ * The complete list of provider namespaces a user can BYOK against. The order
+ * is preserved by the UI (OpenAI first, alphabetical thereafter). Adding a
+ * new entry here is the only required change to introduce a new provider —
+ * the resolver, billing flow, and Settings UI all derive from this list.
+ */
+export const SUPPORTED_BYOK_PROVIDERS = [
+  "openai",
+  "anthropic",
+  "google",
+  "xai",
+  "mistral",
+  "deepseek",
+  "groq",
+  "openrouter",
+  "moonshot",
+  "poe",
+] as const;
 export type ByokProvider = (typeof SUPPORTED_BYOK_PROVIDERS)[number];
+
+/**
+ * Per-provider validation endpoint. Every provider on this list exposes a
+ * lightweight `GET /v1/models` endpoint that returns a 200 for valid keys
+ * and a 401/403 for invalid keys, which is exactly what we need to dry-run
+ * a key before storing it. We use a single helper because the call shape
+ * (auth header style) only differs for Anthropic.
+ */
+const VALIDATION_ENDPOINTS: Record<
+  ByokProvider,
+  { url: string; auth: "bearer" | "anthropic" | "x-goog-api-key" }
+> = {
+  openai: { url: "https://api.openai.com/v1/models", auth: "bearer" },
+  anthropic: { url: "https://api.anthropic.com/v1/models", auth: "anthropic" },
+  google: {
+    url: "https://generativelanguage.googleapis.com/v1beta/openai/models",
+    auth: "bearer",
+  },
+  xai: { url: "https://api.x.ai/v1/models", auth: "bearer" },
+  mistral: { url: "https://api.mistral.ai/v1/models", auth: "bearer" },
+  deepseek: { url: "https://api.deepseek.com/v1/models", auth: "bearer" },
+  groq: { url: "https://api.groq.com/openai/v1/models", auth: "bearer" },
+  openrouter: { url: "https://openrouter.ai/api/v1/models", auth: "bearer" },
+  moonshot: { url: "https://api.moonshot.ai/v1/models", auth: "bearer" },
+  poe: { url: "https://api.poe.com/v1/models", auth: "bearer" },
+};
+
+export interface ByokValidationResult {
+  ok: boolean;
+  reason?: string;
+  /** Optional list of model IDs the provider reported as available to this key. */
+  models?: string[];
+}
 
 export async function validateByokKey(
   provider: ByokProvider,
   apiKey: string,
-): Promise<{ ok: true } | { ok: false; reason: string }> {
-  try {
-    if (provider === "openai") {
-      const resp = await fetch("https://api.openai.com/v1/models", {
-        headers: { authorization: `Bearer ${apiKey}` },
-      });
-      if (resp.ok) return { ok: true };
-      return { ok: false, reason: `OpenAI rejected the key (${resp.status}).` };
-    }
-    if (provider === "moonshot") {
-      const resp = await fetch("https://api.moonshot.ai/v1/models", {
-        headers: { authorization: `Bearer ${apiKey}` },
-      });
-      if (resp.ok) return { ok: true };
-      return { ok: false, reason: `Moonshot rejected the key (${resp.status}).` };
-    }
-    if (provider === "poe") {
-      // Poe's OpenAI-compatible endpoint accepts the user-issued API key as a
-      // bearer token. A 401 means the key is invalid; any 2xx confirms validity.
-      const resp = await fetch("https://api.poe.com/v1/models", {
-        headers: { authorization: `Bearer ${apiKey}` },
-      });
-      if (resp.ok) return { ok: true };
-      return { ok: false, reason: `Poe rejected the key (${resp.status}).` };
-    }
-    if (provider === "anthropic") {
-      const resp = await fetch("https://api.anthropic.com/v1/models", {
-        headers: {
-          "x-api-key": apiKey,
-          "anthropic-version": "2023-06-01",
-        },
-      });
-      if (resp.ok) return { ok: true };
-      return { ok: false, reason: `Anthropic rejected the key (${resp.status}).` };
-    }
+): Promise<ByokValidationResult> {
+  const endpoint = VALIDATION_ENDPOINTS[provider];
+  if (!endpoint) {
     return { ok: false, reason: "Unsupported provider." };
+  }
+  const headers: Record<string, string> = { accept: "application/json" };
+  if (endpoint.auth === "anthropic") {
+    headers["x-api-key"] = apiKey;
+    headers["anthropic-version"] = "2023-06-01";
+  } else {
+    headers.authorization = `Bearer ${apiKey}`;
+  }
+  try {
+    const resp = await fetch(endpoint.url, { headers });
+    if (!resp.ok) {
+      return {
+        ok: false,
+        reason: `${provider} rejected the key (HTTP ${resp.status}).`,
+      };
+    }
+    // Best-effort model list extraction — every endpoint in this table either
+    // returns `{data: [{id}, ...]}` (OpenAI shape) or `{models: [{name}, ...]}`
+    // (Anthropic shape). We tolerate either; failure to parse is non-fatal.
+    let models: string[] | undefined;
+    try {
+      const body = (await resp.json()) as {
+        data?: Array<{ id?: string; name?: string }>;
+        models?: Array<{ id?: string; name?: string }>;
+      };
+      const list = body.data ?? body.models ?? [];
+      const ids = list.map((m) => m.id ?? m.name).filter((s): s is string => !!s);
+      if (ids.length > 0) models = ids;
+    } catch {
+      // ignore — validation result is what matters
+    }
+    return { ok: true, models };
   } catch (err) {
-    return { ok: false, reason: err instanceof Error ? err.message : "Validation request failed." };
+    return {
+      ok: false,
+      reason: err instanceof Error ? err.message : "Validation request failed.",
+    };
   }
 }

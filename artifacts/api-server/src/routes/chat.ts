@@ -1,11 +1,6 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { knowledgeDocs, userSettings, generationRecords } from "@workspace/db";
-import {
-  openai,
-  createMoonshotClient,
-  createPoeClient,
-} from "@workspace/integrations-openai-ai-server";
 import { KIMI_MODELS, POE_MODELS, VISION_MODELS } from "@workspace/shared-config";
 import { SendChatMessageBody } from "@workspace/api-zod";
 import { sql, eq, or, and } from "drizzle-orm";
@@ -18,6 +13,7 @@ import { AI_MODEL, AllowedModel, getTokenCap } from "../lib/config";
 import { refineLyrics } from "../lib/refine-lyrics";
 import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
+import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
 
 const router = Router();
 
@@ -349,24 +345,19 @@ Always return valid JSON. Include ALL six fields. Do not include any text outsid
       return;
     }
 
-    if (isKimi && !process.env.MOONSHOT_API_KEY) {
-      res.status(500).json({
-        error:
-          "Kimi models require a Moonshot API key that isn't configured. Please switch to a different model.",
-      });
-      return;
-    }
-
-    if (isPoe && !process.env.POE_API_KEY) {
-      res.status(400).json({
-        error:
-          "Poe models require a POE_API_KEY that isn't configured. Please add your Poe API key or switch to a different model.",
-      });
-      return;
-    }
-
     const useCompatMode = isKimi || isPoe;
-    const aiClient = isPoe ? createPoeClient() : isKimi ? createMoonshotClient() : openai;
+    let aiClient;
+    try {
+      const resolved = await resolveAiClient({ userId: req.userId, model: selectedModel });
+      aiClient = resolved.client;
+    } catch (err) {
+      if (err instanceof BYOKRequiredError) {
+        const { status, body } = byokErrorResponse(err);
+        res.status(status).json(body);
+        return;
+      }
+      throw err;
+    }
 
     let raw: string;
     try {

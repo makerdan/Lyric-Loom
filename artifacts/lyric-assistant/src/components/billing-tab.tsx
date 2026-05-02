@@ -1,17 +1,20 @@
 import { useEffect, useState, useCallback } from "react";
 import { Link } from "wouter";
-import { Loader2, Sparkles, ExternalLink, CreditCard, Package, Key, Trash2 } from "lucide-react";
+import {
+  Loader2,
+  Sparkles,
+  ExternalLink,
+  CreditCard,
+  Package,
+  Key,
+  Trash2,
+  CheckCircle2,
+  AlertCircle,
+  ShieldCheck,
+} from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
@@ -22,7 +25,8 @@ import {
   cancelSubscription,
   saveByokKey,
   deleteByokKey,
-  BYOK_PROVIDERS,
+  validateByokKey,
+  BYOK_PROVIDER_INFO,
   type ByokProvider,
   type BillingMe,
 } from "@/lib/billing-client";
@@ -87,8 +91,11 @@ export function BillingTab() {
     }
   }
 
-  const [byokProvider, setByokProvider] = useState<ByokProvider>("openai");
-  const [byokInput, setByokInput] = useState("");
+  // Per-provider input + most-recent dry-run state, keyed by provider id.
+  const [byokInputs, setByokInputs] = useState<Record<string, string>>({});
+  const [validateState, setValidateState] = useState<
+    Record<string, { ok: boolean; reason?: string; models?: string[] } | undefined>
+  >({});
 
   async function handleCancel() {
     if (
@@ -117,8 +124,8 @@ export function BillingTab() {
     }
   }
 
-  async function handleSaveByok() {
-    const trimmed = byokInput.trim();
+  async function handleSaveByok(provider: ByokProvider) {
+    const trimmed = (byokInputs[provider] ?? "").trim();
     if (trimmed.length < 8) {
       toast({
         title: "Key looks too short",
@@ -127,19 +134,50 @@ export function BillingTab() {
       });
       return;
     }
-    setBusy("byok-save");
+    setBusy(`byok-save-${provider}`);
     try {
-      await saveByokKey({ provider: byokProvider, apiKey: trimmed });
-      setByokInput("");
+      await saveByokKey({ provider, apiKey: trimmed });
+      setByokInputs((s) => ({ ...s, [provider]: "" }));
+      setValidateState((s) => ({ ...s, [provider]: undefined }));
       await reload();
-      toast({
-        title: "API key saved",
-        description: "BYOK discount applied where eligible.",
-      });
+      toast({ title: "API key saved", description: "BYOK discount applied where eligible." });
     } catch (err) {
       toast({
         title: "Couldn't save key",
         description: String(err instanceof Error ? err.message : err),
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleValidateByok(provider: ByokProvider) {
+    const trimmed = (byokInputs[provider] ?? "").trim();
+    if (trimmed.length < 8) {
+      toast({
+        title: "Key looks too short",
+        description: "Paste the full API key from your provider.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setBusy(`byok-validate-${provider}`);
+    try {
+      const result = await validateByokKey({ provider, apiKey: trimmed });
+      setValidateState((s) => ({ ...s, [provider]: { ok: true, models: result.models } }));
+      toast({
+        title: "Key looks valid",
+        description: result.models?.length
+          ? `Unlocks ${result.models.length} model${result.models.length === 1 ? "" : "s"}.`
+          : "You can save it now.",
+      });
+    } catch (err) {
+      const reason = String(err instanceof Error ? err.message : err);
+      setValidateState((s) => ({ ...s, [provider]: { ok: false, reason } }));
+      toast({
+        title: "Key didn't validate",
+        description: reason,
         variant: "destructive",
       });
     } finally {
@@ -369,89 +407,124 @@ export function BillingTab() {
             Keys are validated, then stored encrypted at rest.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          {data.byok.length > 0 ? (
-            <ul className="space-y-2">
-              {data.byok.map((k) => (
-                <li
-                  key={k.provider}
-                  className="flex items-center justify-between rounded-md border border-border/40 px-3 py-2"
-                >
-                  <div className="flex items-center gap-3 text-sm">
-                    <Badge variant="outline" className="capitalize">
-                      {k.provider}
-                    </Badge>
-                    <span className="font-mono text-muted-foreground">{k.keyHint}</span>
-                    {k.validated ? (
-                      <span className="text-xs text-emerald-400">validated</span>
+        <CardContent className="space-y-3">
+          <ul className="space-y-2">
+            {BYOK_PROVIDER_INFO.map((p) => {
+              const saved = data.byok.find((k) => k.provider === p.id);
+              const input = byokInputs[p.id] ?? "";
+              const dry = validateState[p.id];
+              const savingBusy = busy === `byok-save-${p.id}`;
+              const validatingBusy = busy === `byok-validate-${p.id}`;
+              const removingBusy = busy === `byok-${p.id}`;
+              return (
+                <li key={p.id} className="rounded-md border border-border/40 px-3 py-2 space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 text-sm">
+                      <span className="font-medium">{p.label}</span>
+                      <a
+                        href={p.keyUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs text-primary hover:underline inline-flex items-center gap-0.5"
+                      >
+                        Get key <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+                    {saved ? (
+                      saved.validated ? (
+                        <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-500/40 gap-1">
+                          <CheckCircle2 className="w-3 h-3" /> Valid
+                        </Badge>
+                      ) : (
+                        <Badge className="bg-amber-500/15 text-amber-300 border-amber-500/40 gap-1">
+                          <AlertCircle className="w-3 h-3" /> Unvalidated
+                        </Badge>
+                      )
                     ) : (
-                      <span className="text-xs text-amber-400">unvalidated</span>
+                      <Badge variant="outline" className="text-muted-foreground">
+                        Unset
+                      </Badge>
                     )}
                   </div>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => handleDeleteByok(k.provider)}
-                    disabled={busy === `byok-${k.provider}`}
-                  >
-                    {busy === `byok-${k.provider}` ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Trash2 className="w-4 h-4" />
-                    )}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">No keys saved.</p>
-          )}
 
-          <div className="grid sm:grid-cols-[140px_1fr_auto] gap-2 items-end pt-2 border-t border-border/40">
-            <div className="space-y-1">
-              <Label htmlFor="byok-provider" className="text-xs">
-                Provider
-              </Label>
-              <Select
-                value={byokProvider}
-                onValueChange={(v) => setByokProvider(v as ByokProvider)}
-              >
-                <SelectTrigger id="byok-provider">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {BYOK_PROVIDERS.map((p) => (
-                    <SelectItem key={p} value={p} className="capitalize">
-                      {p}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="byok-key" className="text-xs">
-                API key
-              </Label>
-              <Input
-                id="byok-key"
-                type="password"
-                value={byokInput}
-                onChange={(e) => setByokInput(e.target.value)}
-                placeholder="sk-…"
-                autoComplete="off"
-              />
-            </div>
-            <Button
-              onClick={handleSaveByok}
-              disabled={busy === "byok-save" || byokInput.trim().length < 8}
-            >
-              {busy === "byok-save" ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                "Save & validate"
-              )}
-            </Button>
-          </div>
+                  {saved ? (
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {saved.keyHint}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleDeleteByok(p.id)}
+                        disabled={removingBusy}
+                        aria-label={`Remove ${p.label} key`}
+                      >
+                        {removingBusy ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <>
+                            <Trash2 className="w-4 h-4 mr-1" /> Remove
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-1">
+                      <div className="grid sm:grid-cols-[1fr_auto_auto] gap-2">
+                        <Input
+                          type="password"
+                          value={input}
+                          onChange={(e) => {
+                            setByokInputs((s) => ({ ...s, [p.id]: e.target.value }));
+                            setValidateState((s) => ({ ...s, [p.id]: undefined }));
+                          }}
+                          placeholder={p.placeholder}
+                          autoComplete="off"
+                          aria-label={`${p.label} API key`}
+                        />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleValidateByok(p.id as ByokProvider)}
+                          disabled={validatingBusy || input.trim().length < 8}
+                        >
+                          {validatingBusy ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <>
+                              <ShieldCheck className="w-4 h-4 mr-1" /> Validate
+                            </>
+                          )}
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => handleSaveByok(p.id as ByokProvider)}
+                          disabled={savingBusy || input.trim().length < 8}
+                        >
+                          {savingBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : "Save"}
+                        </Button>
+                      </div>
+                      {dry ? (
+                        dry.ok ? (
+                          <p className="text-xs text-emerald-400 flex items-center gap-1">
+                            <CheckCircle2 className="w-3 h-3" />
+                            Key valid
+                            {dry.models?.length ? ` — unlocks ${dry.models.length} model(s)` : ""}.
+                            Click Save to store it.
+                          </p>
+                        ) : (
+                          <p className="text-xs text-amber-400 flex items-center gap-1">
+                            <AlertCircle className="w-3 h-3" />
+                            {dry.reason ?? "Validation failed."}
+                          </p>
+                        )
+                      ) : null}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </CardContent>
       </Card>
     </div>

@@ -7691,6 +7691,17 @@ export async function applyCustomMigrations(): Promise<void> {
       CONSTRAINT byok_keys_user_provider_unique UNIQUE (user_id, provider)
     )
   `);
+  // Task #355: cache the last validation error and the list of model IDs the
+  // provider reported as available for this key, so the UI can render
+  // per-row badges without re-hitting the provider on every page load.
+  await db.execute(sql`
+    ALTER TABLE byok_keys
+    ADD COLUMN IF NOT EXISTS validation_error text
+  `);
+  await db.execute(sql`
+    ALTER TABLE byok_keys
+    ADD COLUMN IF NOT EXISTS models_available text
+  `);
 
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS billing_events (
