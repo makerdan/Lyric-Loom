@@ -12,6 +12,8 @@ export interface CachedAnalysis {
   heuristic: FiveDResult;
   ai: CachedAIEnrichment;
   savedAt: number;
+  /** Line text at the time of analysis — used to detect staleness after edits. */
+  quote?: string;
 }
 
 const CACHE_PREFIX = "dc:";
@@ -39,6 +41,36 @@ export function loadCachedAnalysis(lyricsHash: string, lineId: string): CachedAn
     const raw = localStorage.getItem(cacheKey(lyricsHash, lineId));
     if (!raw) return null;
     return JSON.parse(raw) as CachedAnalysis;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Scans all cached entries to find one matching the given lineId, regardless of
+ * which lyricsHash it was stored under. Used for stale-analysis detection when
+ * lyrics are edited and the hash changes.
+ */
+export function findAnalysisAcrossHashes(
+  lineId: string,
+  currentLyricsHash: string,
+): { analysis: CachedAnalysis; lyricsHash: string } | null {
+  try {
+    const suffix = `:${lineId}`;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(CACHE_PREFIX) || !k.endsWith(suffix)) continue;
+      const parts = k.split(":");
+      // key structure: "dc:{hash}:{lineId}" → parts = ["dc", hash, lineId]
+      // lineId itself has no colons so parts.length === 3
+      if (parts.length !== 3) continue;
+      const storedHash = parts[1];
+      if (storedHash === currentLyricsHash) continue; // skip current hash — already checked
+      const raw = localStorage.getItem(k);
+      if (!raw) continue;
+      return { analysis: JSON.parse(raw) as CachedAnalysis, lyricsHash: storedHash };
+    }
+    return null;
   } catch {
     return null;
   }

@@ -43,6 +43,7 @@ import {
   loadCachedAnalysis,
   saveCachedAnalysis,
   clearCacheForLyrics,
+  findAnalysisAcrossHashes,
 } from "@/lib/deconstructor-cache";
 import { buildConnectionMap } from "@/lib/connection-map";
 import { SongMapGraph } from "@/components/song-map-graph";
@@ -459,6 +460,30 @@ export function LyricLensPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lyricsHash, parsed, cacheVersion]);
 
+  /**
+   * Lines that had a saved analysis in a previous lyricsHash but whose text has
+   * since changed — shown with an amber "stale" indicator.
+   * A line is stale only when:
+   *   1. It has no entry under the current lyricsHash (not in cachedLineIds)
+   *   2. An entry exists under a different hash
+   *   3. The stored quote differs from the current line text (text actually changed)
+   */
+  const staleLineIds = useMemo(() => {
+    if (!parsed || !activeLyrics.trim()) return new Set<string>();
+    const ids = new Set<string>();
+    for (const section of parsed.sections) {
+      for (const line of section.lines) {
+        if (cachedLineIds.has(line.id)) continue;
+        const found = findAnalysisAcrossHashes(line.id, lyricsHash);
+        if (found && found.analysis.quote !== undefined && found.analysis.quote !== line.text) {
+          ids.add(line.id);
+        }
+      }
+    }
+    return ids;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lyricsHash, parsed, cachedLineIds, cacheVersion]);
+
   /* Handle song select from library */
   const handleSongSelect = useCallback(
     (songId: string) => {
@@ -551,6 +576,7 @@ export function LyricLensPage() {
           setAiEnrichment(enrichment);
           setSavedFromCache(true);
           setLiveAnalyzedLineIds((prev) => new Set([...prev, line.id]));
+          setCacheVersion((v) => v + 1);
           saveCachedAnalysis(lyricsHash, line.id, {
             heuristic: result,
             ai: {
@@ -561,6 +587,7 @@ export function LyricLensPage() {
               cohesion: data.cohesion,
             },
             savedAt: Date.now(),
+            quote: line.text,
           });
         }
       } catch (err) {
@@ -946,6 +973,7 @@ export function LyricLensPage() {
                               const isReadAloud = speech.activeLineId === line.id;
                               const hasCache =
                                 cachedLineIds.has(line.id) || liveAnalyzedLineIds.has(line.id);
+                              const isStale = !hasCache && staleLineIds.has(line.id);
                               const isOutlier = flowSection?.outlierLineIds.has(line.id) ?? false;
                               const sylCount = lineSyllables(line.text);
                               return (
@@ -964,7 +992,7 @@ export function LyricLensPage() {
                                       handleLineClick(line, section);
                                     }
                                   }}
-                                  aria-label={`Analyze: ${line.text}${hasCache ? " (analysis saved)" : ""}`}
+                                  aria-label={`Analyze: ${line.text}${hasCache ? " (analysis saved)" : isStale ? " (saved analysis outdated — text changed)" : ""}`}
                                   aria-pressed={isSelected}
                                   className={`w-full text-left px-3 py-1.5 flex items-center gap-2 text-sm font-mono transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary rounded-sm ${
                                     isSelected
@@ -992,6 +1020,13 @@ export function LyricLensPage() {
                                     <span
                                       className="shrink-0 w-1.5 h-1.5 rounded-full bg-emerald-400/60"
                                       title="Analysis saved"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                  {isStale && !isSelected && (
+                                    <span
+                                      className="shrink-0 w-1.5 h-1.5 rounded-full bg-amber-400/70"
+                                      title="Saved analysis is outdated — line text has changed. Click to re-analyse."
                                       aria-hidden="true"
                                     />
                                   )}
