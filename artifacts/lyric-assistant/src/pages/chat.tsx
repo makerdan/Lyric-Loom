@@ -1690,7 +1690,6 @@ export function ChatPage() {
         ch?.close();
       } catch {}
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

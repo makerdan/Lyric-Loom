@@ -135,17 +135,17 @@ const MOCK_FOLDER = {
 /* ------------------------------------------------------------------ */
 
 /** Minimal thenable tx that resolves every operation successfully. */
-function makeSuccessTx(overrides: {
-  onUpdate?: (arg: Record<string, unknown>) => void;
-  onDelete?: () => void;
-  childIds?: number[];
-} = {}) {
+function makeSuccessTx(
+  overrides: {
+    onUpdate?: (arg: Record<string, unknown>) => void;
+    onDelete?: () => void;
+    childIds?: number[];
+  } = {},
+) {
   return {
     // BFS inside the delete handler calls tx.select().from().where() to find
     // child folders. Return an empty list by default (leaf folder scenario).
-    select: () => makeQueryChain(
-      (overrides.childIds ?? []).map((cid) => ({ id: cid }))
-    ),
+    select: () => makeQueryChain((overrides.childIds ?? []).map((cid) => ({ id: cid }))),
     update: (_table: unknown) => ({
       set: (arg: Record<string, unknown>) => {
         overrides.onUpdate?.(arg);

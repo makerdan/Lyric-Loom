@@ -42,37 +42,16 @@ export class AppErrorBoundary extends Component<Props, State> {
 
       return (
         <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-5 bg-background px-4 text-center">
-          <svg
-            width="160"
-            height="40"
-            viewBox="0 0 200 50"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-label="Lyric Loom"
-          >
-            <rect width="36" height="36" rx="8" x="0" y="7" fill="hsl(250 100% 62%)" />
-            <text
-              x="18"
-              y="30"
-              fontFamily="serif"
-              fontSize="22"
-              textAnchor="middle"
-              fill="white"
-            >
-              ♪
-            </text>
-            <text
-              x="46"
-              y="34"
-              fontFamily="Inter, sans-serif"
-              fontSize="22"
-              fontWeight="700"
-              fill="white"
-              letterSpacing="-0.5"
-            >
+          <div className="flex items-center gap-2">
+            <img
+              src={`${import.meta.env.BASE_URL}lyre-icon.png`}
+              alt="Lyric Loom"
+              className="w-10 h-10 object-contain"
+            />
+            <span className="font-bold tracking-tight text-2xl text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent">
               Lyric Loom
-            </text>
-          </svg>
+            </span>
+          </div>
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
             <svg
               className="h-6 w-6 text-destructive"
@@ -115,6 +94,11 @@ export function RouteErrorFallback({ onReset }: { onReset?: () => void }) {
 
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 px-4 text-center">
+      <img
+        src={`${import.meta.env.BASE_URL}lyre-icon.png`}
+        alt="Lyric Loom"
+        className="w-8 h-8 object-contain"
+      />
       <div className="flex h-10 w-10 items-center justify-center rounded-full bg-destructive/10">
         <svg
           className="h-5 w-5 text-destructive"

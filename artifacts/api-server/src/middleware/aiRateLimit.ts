@@ -6,7 +6,8 @@ const limiter = rateLimit({
   max: 20,
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req: Request) => req.userId ?? ipKeyGenerator(req),
+  keyGenerator: (req: Request) =>
+    req.userId ?? ipKeyGenerator(req.ip ?? req.socket.remoteAddress ?? "unknown"),
   handler: (_req, res) => {
     res.status(429).json({
       error: "Too many requests. Please wait before making another AI request.",

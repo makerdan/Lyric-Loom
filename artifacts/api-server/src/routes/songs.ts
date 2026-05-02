@@ -243,10 +243,7 @@ router.post("/songs/:id/duplicate", validateParams(IdParamsSchema), async (req, 
     if (!row) return null;
 
     // Copy all branches from the original song.
-    const origBranches = await tx
-      .select()
-      .from(songBranches)
-      .where(eq(songBranches.songId, id));
+    const origBranches = await tx.select().from(songBranches).where(eq(songBranches.songId, id));
 
     for (const origBranch of origBranches) {
       const [newBranch] = await tx

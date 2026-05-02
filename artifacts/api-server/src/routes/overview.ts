@@ -32,16 +32,13 @@ const ArcSectionSchema = z.object({
   id: z.string(),
   label: z.string(),
   // Accept any array; coerce non-string items silently by filtering after parse
-  lines: z.array(z.unknown()).transform((items) =>
-    items.filter((l): l is string => typeof l === "string").slice(0, 50),
-  ),
+  lines: z
+    .array(z.unknown())
+    .transform((items) => items.filter((l): l is string => typeof l === "string").slice(0, 50)),
 });
 
 const ArcBodySchema = z.object({
-  sections: z
-    .array(ArcSectionSchema)
-    .min(1, "sections array is required")
-    .max(30),
+  sections: z.array(ArcSectionSchema).min(1, "sections array is required").max(30),
 });
 
 router.post("/overview/arc", aiRateLimit, validateBody(ArcBodySchema), async (req, res) => {
@@ -206,8 +203,13 @@ router.post(
   aiRateLimit,
   validateBody(SuggestSectionBodySchema),
   async (req, res) => {
-    const { sectionType, songId, lyrics: bodyLyrics, keywordStyles: bodyKeywordStyles, styleDescription: bodyStyleDescription } =
-      req.body as z.infer<typeof SuggestSectionBodySchema>;
+    const {
+      sectionType,
+      songId,
+      lyrics: bodyLyrics,
+      keywordStyles: bodyKeywordStyles,
+      styleDescription: bodyStyleDescription,
+    } = req.body as z.infer<typeof SuggestSectionBodySchema>;
 
     let lyrics: string;
     let keywordStyles: string;

@@ -2,7 +2,6 @@ import { Router } from "express";
 import { z } from "zod";
 import { db } from "@workspace/db";
 import { userSettings } from "@workspace/db";
-import { eq } from "drizzle-orm";
 import { requireAuth } from "../middleware/requireAuth";
 import { isAdminUser } from "../middleware/requireAdmin";
 import { validateBody } from "../middleware/validate";

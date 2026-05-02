@@ -818,10 +818,7 @@ export function SongMapGraph({
           {edges.length === 0 ? (
             <p className="text-xs text-muted-foreground px-3 py-2">No connections found.</p>
           ) : (
-            <table
-              className="w-full text-xs border-collapse"
-              aria-label="Song connections list"
-            >
+            <table className="w-full text-xs border-collapse" aria-label="Song connections list">
               <thead>
                 <tr className="border-b border-border/50">
                   <th className="text-left px-3 py-1.5 text-muted-foreground font-semibold uppercase tracking-wide">
