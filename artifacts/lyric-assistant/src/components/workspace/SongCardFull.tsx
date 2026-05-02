@@ -365,8 +365,13 @@ export function SongCardFull({
       sessionStorage.setItem(
         OVERVIEW_LOAD_KEY,
         JSON.stringify({
+          id: song.id,
           lyrics: song.lyrics,
           songTitle: song.songTitle,
+          keywordStyles: song.keywordStyles,
+          styleDescription: song.styleDescription,
+          notes: song.notes,
+          excludeStyles: song.excludeStyles,
         }),
       );
     } catch {}

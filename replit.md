@@ -74,6 +74,8 @@ The `/__clerk` path proxies Clerk requests through the API server via `clerkProx
 - `DELETE /api/knowledge/:id` — Delete a knowledge document (auth required)
 - `PATCH /api/knowledge/:id/toggle` — Toggle knowledge document active state (auth required)
 - `POST /api/chat` — Send message, receive AI-generated song output (auth required)
+- `POST /api/overview/arc` — AI-assigned narrative roles for each section (auth required)
+- `POST /api/overview/suggest-section` — AI-generated or template lines for a missing section type; accepts `{ sectionType, songId?, lyrics?, keywordStyles?, styleDescription? }`; returns `{ label, lines[] }`; falls back to template if AI unavailable (auth required)
 - `GET /api/settings` — Get user settings (auth required, creates on first access)
 - `PATCH /api/settings` — Update user settings (auth required)
 
@@ -106,6 +108,7 @@ Pure TypeScript utilities inside `artifacts/lyric-assistant/src/lib/` — no API
 - **`lyric-parser.ts`** — `parseLyrics(raw): ParsedLyrics`. Splits `[Section]`-delimited lyrics into typed sections and lines.
 - **`rhyme-engine.ts`** — `RhymeSmithToolkit`. Phoneme dictionary, 6 rhyme categories, suitability scoring.
 - **`song-overview.ts`** — `buildSongOverview(parsed, rawLyrics): SongOverview`. Computes narrative arc (algorithmic role inference), recurring motifs (frequency + section spread), rhyme scheme map (per-section ABAB patterns + density), and global stats (lines, words, syllables, estimated duration, singability score). Used exclusively by `/lyric-lens/overview`.
+- **`suggest-section.ts`** — `getAllMissingSections(presentTypes, keywordStyles?)`, `determineMissingSection(...)`, `getInsertionPoint(lyrics, sectionType)`, `insertSectionIntoLyrics(...)`. Detects structural gaps (missing chorus, bridge, intro, etc.) and computes correct insertion positions. Priority order adapts for ambient/classical genres. Used by the Structure Gaps panel in Song Overview and the "Fill a gap" shortcut in Studio Session.
 
 ## Codegen
 

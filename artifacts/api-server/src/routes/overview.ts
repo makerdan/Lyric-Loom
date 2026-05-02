@@ -1,4 +1,7 @@
 import { Router } from "express";
+import { db } from "@workspace/db";
+import { savedSongs } from "@workspace/db";
+import { eq, and } from "drizzle-orm";
 import { createMoonshotClient } from "@workspace/integrations-openai-ai-server";
 import { requireAuth } from "../middleware/requireAuth";
 import { logger } from "../lib/logger";
@@ -133,6 +136,173 @@ Return JSON with roles for these section IDs: ${sections.map((s) => s.id).join("
   } catch (err) {
     logger.error({ err }, "overview/arc: AI call failed");
     res.status(500).json({ error: "Arc analysis failed. Please try again." });
+  }
+});
+
+const VALID_SECTION_TYPES = new Set([
+  "intro",
+  "verse",
+  "prechorus",
+  "chorus",
+  "bridge",
+  "outro",
+  "hook",
+]);
+
+const SECTION_TEMPLATE_LINES: Record<string, string[]> = {
+  intro: [
+    "A melody begins to rise",
+    "Setting the scene before your eyes",
+    "Listen close as the story starts",
+    "Music speaking to your hearts",
+  ],
+  verse: [
+    "Another chapter starts to unfold",
+    "A new perspective yet to be told",
+    "Words and meaning intertwined",
+    "Leaving something for the mind",
+  ],
+  prechorus: [
+    "Something is building deep inside",
+    "Can't hold back this rising tide",
+    "Here it comes, just wait and see",
+  ],
+  chorus: [
+    "This is the moment we've been waiting for",
+    "The feeling I just can't ignore",
+    "Say it loud, say it clear",
+    "The heart of everything we hold dear",
+  ],
+  bridge: [
+    "Step back and see it from another side",
+    "The truth that we've been trying to hide",
+    "Everything looks different now",
+    "Finding strength I didn't know somehow",
+  ],
+  outro: [
+    "As the final notes begin to fade",
+    "All the memories we have made",
+    "Until we meet again someday",
+    "Let the music slowly drift away",
+  ],
+  hook: ["Catch this melody, let it stay", "Ringing out throughout the day"],
+};
+
+router.post("/overview/suggest-section", async (req, res) => {
+  const body = (req.body ?? {}) as {
+    sectionType?: unknown;
+    songId?: unknown;
+    lyrics?: unknown;
+    keywordStyles?: unknown;
+    styleDescription?: unknown;
+  };
+
+  const sectionType = typeof body.sectionType === "string" ? body.sectionType.toLowerCase() : null;
+
+  if (!sectionType || !VALID_SECTION_TYPES.has(sectionType)) {
+    res.status(400).json({
+      error: "sectionType must be one of: intro, verse, prechorus, chorus, bridge, outro, hook",
+    });
+    return;
+  }
+
+  let lyrics: string;
+  let keywordStyles: string;
+  let styleDescription: string;
+
+  const rawSongId =
+    typeof body.songId === "number"
+      ? body.songId
+      : typeof body.songId === "string" && body.songId.trim() !== ""
+        ? Number(body.songId)
+        : null;
+
+  if (rawSongId !== null && !Number.isNaN(rawSongId)) {
+    const rows = await db
+      .select()
+      .from(savedSongs)
+      .where(and(eq(savedSongs.id, rawSongId), eq(savedSongs.userId, req.userId)))
+      .limit(1);
+    if (rows.length === 0) {
+      res.status(404).json({ error: "Song not found" });
+      return;
+    }
+    const song = rows[0]!;
+    lyrics = song.lyrics;
+    keywordStyles = song.keywordStyles;
+    styleDescription = song.styleDescription;
+  } else {
+    lyrics = typeof body.lyrics === "string" ? body.lyrics.slice(0, 8000) : "";
+    keywordStyles = typeof body.keywordStyles === "string" ? body.keywordStyles.slice(0, 1000) : "";
+    styleDescription =
+      typeof body.styleDescription === "string" ? body.styleDescription.slice(0, 1000) : "";
+  }
+
+  const capitalLabel = sectionType.charAt(0).toUpperCase() + sectionType.slice(1);
+  const templateLines = SECTION_TEMPLATE_LINES[sectionType] ?? ["New lines go here"];
+
+  if (!process.env.MOONSHOT_API_KEY) {
+    res.json({ label: capitalLabel, lines: templateLines });
+    return;
+  }
+
+  const existingSnippet = lyrics.trim().slice(0, 600);
+  const styleContext = [
+    keywordStyles ? `Style keywords: ${keywordStyles.slice(0, 300)}` : null,
+    styleDescription ? `Style description: ${styleDescription.slice(0, 300)}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const systemPrompt = `You are an expert songwriter. Write exactly one song section to fill a structural gap in the provided lyrics.
+
+Rules:
+1. Write 3–6 lines that fit the requested section type (${capitalLabel})
+2. Match the tone, theme, and style of the existing lyrics
+3. Do NOT include the section label bracket in your output — only write the lyric lines
+4. Return ONLY valid JSON: { "lines": ["line 1", "line 2", ...] }
+5. Each line should be singable (7–12 syllables preferred)`;
+
+  const userMessage = `Existing song excerpt:
+${existingSnippet || "(no lyrics yet)"}
+
+${styleContext ? `\n${styleContext}\n` : ""}
+Write a ${capitalLabel} section that fits naturally into this song. Return JSON only.`;
+
+  try {
+    const aiClient = createMoonshotClient();
+    const completion = await aiClient.chat.completions.create({
+      model: "kimi-k2-5",
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userMessage },
+      ],
+      temperature: 0.7,
+      max_tokens: 400,
+    });
+
+    const raw = completion.choices[0]?.message?.content ?? "";
+
+    let parsed: { lines: string[] };
+    try {
+      const jsonMatch = raw.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) throw new Error("No JSON found");
+      parsed = JSON.parse(jsonMatch[0]) as typeof parsed;
+      if (!Array.isArray(parsed?.lines) || parsed.lines.length === 0) {
+        throw new Error("Invalid lines array");
+      }
+      const validLines = parsed.lines
+        .filter((l): l is string => typeof l === "string" && l.trim().length > 0)
+        .slice(0, 8);
+      if (validLines.length === 0) throw new Error("No valid lines");
+      res.json({ label: capitalLabel, lines: validLines });
+    } catch {
+      logger.warn({ raw }, "overview/suggest-section: failed to parse AI JSON, using template");
+      res.json({ label: capitalLabel, lines: templateLines });
+    }
+  } catch (err) {
+    logger.error({ err }, "overview/suggest-section: AI call failed, using template");
+    res.json({ label: capitalLabel, lines: templateLines });
   }
 });
 

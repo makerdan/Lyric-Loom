@@ -12,6 +12,7 @@ import {
   Hash,
   Music2,
   Activity,
+  PuzzleIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,13 +21,23 @@ import { parseLyrics } from "@/lib/lyric-parser";
 import { buildSongOverview, type ArcSection, type NarrativeRole } from "@/lib/song-overview";
 import { NarrativeArcPanel } from "@/components/narrative-arc-panel";
 import { RhymeSchemeMapView } from "@/components/rhyme-scheme-map";
+import { StructureGapsPanel } from "@/components/structure-gaps-panel";
+import { getAllMissingSections, insertSectionIntoLyrics } from "@/lib/suggest-section";
 import { cn } from "@/lib/utils";
+import { useUpdateSong } from "@workspace/api-client-react";
+import { useToast } from "@/hooks/use-toast";
+import type { SectionType } from "@/lib/lyric-parser";
 
 const OVERVIEW_LOAD_KEY = "lyric-loom-overview-load";
 
 interface LoadedSong {
+  id?: number;
   lyrics?: string;
   songTitle?: string;
+  keywordStyles?: string;
+  styleDescription?: string;
+  notes?: string;
+  excludeStyles?: string;
 }
 
 function formatDuration(sec: number): string {
@@ -70,12 +81,21 @@ function StatTile({ icon, label, value, valueClass }: StatTileProps) {
 export default function SongOverviewPage() {
   const { getToken } = useAuth();
   const [, navigate] = useLocation();
+  const { toast } = useToast();
 
   const [lyrics, setLyrics] = useState("");
   const [songTitle, setSongTitle] = useState<string | undefined>();
+  const [songId, setSongId] = useState<number | null>(null);
+  const [keywordStyles, setKeywordStyles] = useState("");
+  const [styleDescription, setStyleDescription] = useState("");
+  const [notes, setNotes] = useState("");
+  const [excludeStyles, setExcludeStyles] = useState("");
+
   const [arcSections, setArcSections] = useState<ArcSection[]>([]);
   const [arcLoading, setArcLoading] = useState(false);
   const [arcError, setArcError] = useState<string | null>(null);
+
+  const updateSongMutation = useUpdateSong();
 
   useEffect(() => {
     try {
@@ -84,6 +104,11 @@ export default function SongOverviewPage() {
         const data = JSON.parse(raw) as LoadedSong;
         if (data.lyrics) setLyrics(data.lyrics);
         if (data.songTitle) setSongTitle(data.songTitle);
+        if (typeof data.id === "number") setSongId(data.id);
+        if (data.keywordStyles) setKeywordStyles(data.keywordStyles);
+        if (data.styleDescription) setStyleDescription(data.styleDescription);
+        if (data.notes) setNotes(data.notes);
+        if (data.excludeStyles) setExcludeStyles(data.excludeStyles);
         sessionStorage.removeItem(OVERVIEW_LOAD_KEY);
       }
     } catch {}
@@ -94,6 +119,15 @@ export default function SongOverviewPage() {
     () => (parsed ? buildSongOverview(parsed, lyrics) : null),
     [parsed, lyrics],
   );
+
+  const missingSections = useMemo(() => {
+    if (!parsed) return [];
+    const sectionCounts = new Map<SectionType, number>();
+    for (const s of parsed.sections) {
+      sectionCounts.set(s.type, (sectionCounts.get(s.type) ?? 0) + 1);
+    }
+    return getAllMissingSections(sectionCounts, keywordStyles);
+  }, [parsed, keywordStyles]);
 
   useEffect(() => {
     if (overview) {
@@ -155,6 +189,53 @@ export default function SongOverviewPage() {
       setArcLoading(false);
     }
   }, [parsed, arcSections, getToken]);
+
+  const handleInsertSection = useCallback(
+    (sectionType: SectionType, label: string, lines: string[]) => {
+      const newLyrics = insertSectionIntoLyrics(lyrics, sectionType, label, lines);
+      setLyrics(newLyrics);
+
+      if (songId != null) {
+        updateSongMutation.mutate(
+          {
+            id: songId,
+            data: {
+              songTitle: songTitle ?? "",
+              lyrics: newLyrics,
+              keywordStyles,
+              styleDescription,
+              notes,
+              excludeStyles,
+            },
+          },
+          {
+            onSuccess: () => {
+              toast({ title: `[${label}] inserted and saved` });
+            },
+            onError: () => {
+              toast({
+                title: `[${label}] inserted (save failed — check connection)`,
+                variant: "destructive",
+              });
+            },
+          },
+        );
+      } else {
+        toast({ title: `[${label}] added to lyrics` });
+      }
+    },
+    [
+      lyrics,
+      songId,
+      songTitle,
+      keywordStyles,
+      styleDescription,
+      notes,
+      excludeStyles,
+      updateSongMutation,
+      toast,
+    ],
+  );
 
   const hasLyrics = !!parsed;
   const stats = overview?.globalStats;
@@ -253,6 +334,30 @@ export default function SongOverviewPage() {
                   loading={arcLoading}
                   error={arcError}
                   onRoleChange={handleRoleChange}
+                />
+              </section>
+
+              {/* Structure Gaps */}
+              <section className="rounded-xl border border-border/50 bg-card/30 p-4 space-y-3">
+                <div className="flex items-center gap-2">
+                  <PuzzleIcon className="w-3.5 h-3.5 text-muted-foreground/60 shrink-0" />
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">
+                    Structure Gaps
+                  </h2>
+                  {missingSections.length > 0 && (
+                    <span className="ml-auto text-[10px] bg-muted/40 border border-border/40 text-muted-foreground/60 rounded-full px-2 py-0.5">
+                      {missingSections.length} missing
+                    </span>
+                  )}
+                </div>
+                <StructureGapsPanel
+                  missingSections={missingSections}
+                  lyrics={lyrics}
+                  keywordStyles={keywordStyles}
+                  styleDescription={styleDescription}
+                  songId={songId != null ? String(songId) : undefined}
+                  getToken={getToken}
+                  onInsert={handleInsertSection}
                 />
               </section>
 
