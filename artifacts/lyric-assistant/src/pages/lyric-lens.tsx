@@ -46,7 +46,8 @@ import {
   findAnalysisAcrossHashes,
 } from "@/lib/deconstructor-cache";
 import { buildConnectionMap } from "@/lib/connection-map";
-import { SongMapGraph } from "@/components/song-map-graph";
+import { SongMapGraph, DEFAULT_TRANSFORM } from "@/components/song-map-graph";
+import type { ViewTransform } from "@/components/song-map-graph";
 import { CohesionMeter } from "@/components/cohesion-meter";
 import { ConnectionMapView } from "@/components/connection-map-view";
 import { EvolvePanel } from "@/components/evolve-panel";
@@ -406,6 +407,14 @@ export function LyricLensPage() {
 
   const lineRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const analysisAbortRef = useRef<AbortController | null>(null);
+  /**
+   * Persists the Song Map's view transform across panel toggles and tab switches
+   * without triggering parent re-renders on every pan/pinch frame.
+   */
+  const songMapTransformRef = useRef<ViewTransform>(DEFAULT_TRANSFORM);
+  const handleSongMapTransformChange = useCallback((t: ViewTransform) => {
+    songMapTransformRef.current = t;
+  }, []);
 
   /* Active lyrics source */
   const activeLyrics = useMemo(() => {
@@ -884,6 +893,8 @@ export function LyricLensPage() {
                           setSelectedLine(null);
                           setMobileOpen(false);
                         }}
+                        initialTransform={songMapTransformRef.current}
+                        onTransformChange={handleSongMapTransformChange}
                       />
                     </div>
                   )}

@@ -158,15 +158,19 @@ interface SongMapGraphProps {
   onNodeLeave: () => void;
   onNodeClick: (line: LyricLine, section: LyricSection) => void;
   onDeselect?: () => void;
+  /** Restore a previously saved view transform when the component remounts. */
+  initialTransform?: ViewTransform;
+  /** Called whenever the view transform changes (pan or zoom). */
+  onTransformChange?: (t: ViewTransform) => void;
 }
 
-interface ViewTransform {
+export interface ViewTransform {
   x: number;
   y: number;
   scale: number;
 }
 
-const DEFAULT_TRANSFORM: ViewTransform = { x: 0, y: 0, scale: 1 };
+export const DEFAULT_TRANSFORM: ViewTransform = { x: 0, y: 0, scale: 1 };
 
 export function SongMapGraph({
   parsed,
@@ -176,6 +180,8 @@ export function SongMapGraph({
   onNodeLeave,
   onNodeClick,
   onDeselect,
+  initialTransform,
+  onTransformChange,
 }: SongMapGraphProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -183,7 +189,27 @@ export function SongMapGraph({
   const recentClickRef = useRef(false);
 
   const [layoutSeed, setLayoutSeed] = useState(0);
-  const [transform, setTransform] = useState<ViewTransform>(DEFAULT_TRANSFORM);
+
+  // initialTransform is intentionally only read on first mount (lazy initializer).
+  // The component owns the state, and notifies the parent via onTransformChange so
+  // the parent can persist the value across remounts without causing per-frame re-renders.
+  const [transform, setTransformInternal] = useState<ViewTransform>(
+    () => initialTransform ?? DEFAULT_TRANSFORM,
+  );
+
+  const onTransformChangeRef = useRef(onTransformChange);
+  onTransformChangeRef.current = onTransformChange;
+
+  const setTransform = useCallback(
+    (update: ViewTransform | ((prev: ViewTransform) => ViewTransform)) => {
+      setTransformInternal((prev) => {
+        const next = typeof update === "function" ? update(prev) : update;
+        onTransformChangeRef.current?.(next);
+        return next;
+      });
+    },
+    [],
+  );
 
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const gestureRef = useRef<{
@@ -356,7 +382,7 @@ export function SongMapGraph({
       const delta = e.deltaY < 0 ? 1.12 : 1 / 1.12;
       setTransform((prev) => applyZoom(prev, focal.x, focal.y, delta));
     },
-    [clientToSvg, applyZoom],
+    [clientToSvg, applyZoom, setTransform],
   );
 
   useEffect(() => {
@@ -421,7 +447,7 @@ export function SongMapGraph({
         return currentTransform;
       });
     },
-    [startPinch],
+    [startPinch, setTransform],
   );
 
   const handlePointerMove = useCallback(
@@ -468,7 +494,7 @@ export function SongMapGraph({
         });
       }
     },
-    [clientToSvg],
+    [clientToSvg, setTransform],
   );
 
   const handlePointerUp = useCallback(
@@ -510,12 +536,12 @@ export function SongMapGraph({
 
   const resetView = useCallback(() => {
     setTransform(DEFAULT_TRANSFORM);
-  }, []);
+  }, [setTransform]);
 
   const reLayout = useCallback(() => {
     setLayoutSeed((s) => s + 1);
     setTransform(DEFAULT_TRANSFORM);
-  }, []);
+  }, [setTransform]);
 
   const sectionTypes = useMemo(() => {
     const types = new Set<SectionType>();
