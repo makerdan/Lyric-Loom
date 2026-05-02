@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { savedSongs } from "@workspace/db";
+import { savedSongs, folders } from "@workspace/db";
 import { eq, and, lt } from "drizzle-orm";
 import { z } from "zod";
 import { validateParams } from "../middleware/validate";
@@ -46,12 +46,26 @@ router.post("/trash/:type/:id/restore", validateParams(TypeIdParamsSchema), asyn
       return;
     }
     const song = existing[0]!;
+
+    // Verify the original folder still exists and belongs to this user.
+    // If it has been deleted, restore the song at root level (folderId = null)
+    // rather than silently referencing a dead folder ID.
+    let targetFolderId: number | null = null;
+    if (song.originalFolderId !== null) {
+      const folder = await db
+        .select({ id: folders.id })
+        .from(folders)
+        .where(and(eq(folders.id, song.originalFolderId), eq(folders.userId, req.userId)))
+        .limit(1);
+      targetFolderId = folder.length > 0 ? song.originalFolderId : null;
+    }
+
     const result = await db
       .update(savedSongs)
       .set({
         isDeleted: false,
         deletedAt: null,
-        folderId: song.originalFolderId,
+        folderId: targetFolderId,
         originalFolderId: null,
       })
       .where(and(eq(savedSongs.id, id), eq(savedSongs.userId, req.userId)))

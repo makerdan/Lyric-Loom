@@ -224,26 +224,68 @@ router.post("/songs/:id/duplicate", validateParams(IdParamsSchema), async (req, 
     return;
   }
   const orig = existing[0]!;
-  const [row] = await db
-    .insert(savedSongs)
-    .values({
-      userId: req.userId,
-      songTitle: orig.songTitle + " (copy)",
-      lyrics: orig.lyrics,
-      keywordStyles: orig.keywordStyles,
-      styleDescription: orig.styleDescription,
-      notes: orig.notes,
-      excludeStyles: orig.excludeStyles,
-      folderId: orig.folderId,
-    })
-    .returning();
-  if (!row) {
+
+  const result = await db.transaction(async (tx) => {
+    // Insert the duplicate song record.
+    const [row] = await tx
+      .insert(savedSongs)
+      .values({
+        userId: req.userId,
+        songTitle: orig.songTitle + " (copy)",
+        lyrics: orig.lyrics,
+        keywordStyles: orig.keywordStyles,
+        styleDescription: orig.styleDescription,
+        notes: orig.notes,
+        excludeStyles: orig.excludeStyles,
+        folderId: orig.folderId,
+      })
+      .returning();
+    if (!row) return null;
+
+    // Copy all branches from the original song.
+    const origBranches = await tx
+      .select()
+      .from(songBranches)
+      .where(eq(songBranches.songId, id));
+
+    for (const origBranch of origBranches) {
+      const [newBranch] = await tx
+        .insert(songBranches)
+        .values({
+          songId: row.id,
+          name: origBranch.name,
+          isMain: origBranch.isMain,
+          snapshotCounter: origBranch.snapshotCounter,
+        })
+        .returning();
+      if (!newBranch) continue;
+
+      // Copy every snapshot within this branch.
+      const snapshots = await tx
+        .select()
+        .from(songSnapshots)
+        .where(eq(songSnapshots.branchId, origBranch.id));
+
+      for (const snap of snapshots) {
+        await tx.insert(songSnapshots).values({
+          branchId: newBranch.id,
+          sequenceNumber: snap.sequenceNumber,
+          label: snap.label,
+          lyrics: snap.lyrics,
+        });
+      }
+    }
+
+    return { song: row, branchCount: origBranches.length };
+  });
+
+  if (!result) {
     res
       .status(500)
       .json({ error: "Song duplication failed: database did not return the created record." });
     return;
   }
-  res.status(201).json(formatSong(row));
+  res.status(201).json(formatSong(result.song, result.branchCount));
 });
 
 router.patch(

@@ -235,7 +235,9 @@ router.get("/folders/:id/export", validateParams(IdParamsSchema), async (req, re
     if (!res.headersSent) {
       res.status(500).json({ error: "Failed to create archive." });
     } else {
-      res.end();
+      // Streaming has already started — we cannot send new headers.
+      // Destroy the socket to close the connection cleanly.
+      res.destroy(err);
     }
   });
 
