@@ -297,6 +297,8 @@ export interface SavedSong {
   deletedAt: string | null;
   /** @nullable */
   originalFolderId: number | null;
+  /** @minimum 0 */
+  branchCount: number;
 }
 
 export interface SaveSongRequest {

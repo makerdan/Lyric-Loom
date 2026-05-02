@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { GitBranch, Trash2, Loader2, History } from "lucide-react";
+import { GitBranch, Trash2, Loader2, History, LogIn } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -27,9 +27,16 @@ interface BranchesModalProps {
   songId: number;
   songTitle: string;
   onClose: () => void;
+  onSwitchToBranch?: (branchId: number) => void;
 }
 
-export function BranchesModal({ open, songId, songTitle, onClose }: BranchesModalProps) {
+export function BranchesModal({
+  open,
+  songId,
+  songTitle,
+  onClose,
+  onSwitchToBranch,
+}: BranchesModalProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -59,6 +66,11 @@ export function BranchesModal({ open, songId, songTitle, onClose }: BranchesModa
   const handleDelete = (branch: SongBranch) => {
     setDeletingId(branch.id);
     deleteBranchMutation.mutate({ branchId: branch.id });
+  };
+
+  const handleSwitch = (branch: SongBranch) => {
+    onClose();
+    onSwitchToBranch?.(branch.id);
   };
 
   return (
@@ -92,7 +104,7 @@ export function BranchesModal({ open, songId, songTitle, onClose }: BranchesModa
                   <div className="flex items-center gap-1 text-[11px] text-muted-foreground mt-0.5">
                     <History className="w-3 h-3 shrink-0" />
                     <span>
-                      {branch.snapshotCounter} snapshot{branch.snapshotCounter !== 1 ? "s" : ""}
+                      {branch.snapshotCount} snapshot{branch.snapshotCount !== 1 ? "s" : ""}
                     </span>
                     {branch.isMain && (
                       <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium">
@@ -101,42 +113,55 @@ export function BranchesModal({ open, songId, songTitle, onClose }: BranchesModa
                     )}
                   </div>
                 </div>
-                {!branch.isMain && (
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 text-muted-foreground hover:text-destructive shrink-0"
-                        disabled={deletingId === branch.id}
-                      >
-                        {deletingId === branch.id ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="w-3.5 h-3.5" />
-                        )}
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Delete {branch.name}?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          All snapshots in this branch will be permanently deleted. This cannot be
-                          undone.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                          onClick={() => handleDelete(branch)}
-                          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                <div className="flex items-center gap-1 shrink-0">
+                  {onSwitchToBranch && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-muted-foreground hover:text-primary"
+                      title={`Open in Studio on "${branch.name}"`}
+                      onClick={() => handleSwitch(branch)}
+                    >
+                      <LogIn className="w-3.5 h-3.5" />
+                    </Button>
+                  )}
+                  {!branch.isMain && (
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                          disabled={deletingId === branch.id}
                         >
-                          Delete Branch
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                )}
+                          {deletingId === branch.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-3.5 h-3.5" />
+                          )}
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Delete {branch.name}?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            All snapshots in this branch will be permanently deleted. This cannot be
+                            undone.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction
+                            onClick={() => handleDelete(branch)}
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                          >
+                            Delete Branch
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  )}
+                </div>
               </div>
             ))
           )}

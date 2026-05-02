@@ -245,6 +245,7 @@ const DEFAULT_MODEL = "o4-mini";
 
 const AUTO_SAVE_KEY = "lyric-loom-autosave";
 const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
+const STUDIO_BRANCH_KEY = "lyric-loom-studio-branch";
 const VARIANT_FORGE_LOAD_KEY = "lyric-loom-variant-forge-load";
 
 type StudioLoadPayload = {
@@ -1566,6 +1567,17 @@ export function ChatPage() {
   const ensureMainBranchMutation = useEnsureMainBranch({
     mutation: {
       onSuccess: (branch) => {
+        try {
+          const stored = sessionStorage.getItem(STUDIO_BRANCH_KEY);
+          if (stored) {
+            sessionStorage.removeItem(STUDIO_BRANCH_KEY);
+            const requested = parseInt(stored, 10);
+            if (!isNaN(requested)) {
+              setActiveBranchId(requested);
+              return;
+            }
+          }
+        } catch {}
         setActiveBranchId(branch.id);
       },
     },

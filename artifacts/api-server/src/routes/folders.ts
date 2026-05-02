@@ -322,6 +322,7 @@ function formatSong(song: typeof savedSongs.$inferSelect) {
     keywordStyles: song.keywordStyles,
     styleDescription: song.styleDescription,
     notes: song.notes,
+    excludeStyles: song.excludeStyles,
     createdAt: song.createdAt.toISOString(),
     folderId: song.folderId,
     isStarred: song.isStarred,
@@ -329,6 +330,7 @@ function formatSong(song: typeof savedSongs.$inferSelect) {
     isDeleted: song.isDeleted,
     deletedAt: song.deletedAt?.toISOString() ?? null,
     originalFolderId: song.originalFolderId,
+    branchCount: 0,
   };
 }
 

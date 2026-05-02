@@ -429,6 +429,8 @@ export const UpdateSettingsResponse = zod.object({
 /**
  * @summary List saved songs
  */
+export const listSongsResponseBranchCountMin = 0;
+
 export const ListSongsResponseItem = zod.object({
   id: zod.number(),
   songTitle: zod.string(),
@@ -444,6 +446,7 @@ export const ListSongsResponseItem = zod.object({
   isDeleted: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
+  branchCount: zod.number().min(listSongsResponseBranchCountMin),
 });
 export const ListSongsResponse = zod.array(ListSongsResponseItem);
 
@@ -477,6 +480,8 @@ export const UpdateSongBody = zod.object({
   folderId: zod.number().nullish(),
 });
 
+export const updateSongResponseBranchCountMin = 0;
+
 export const UpdateSongResponse = zod.object({
   id: zod.number(),
   songTitle: zod.string(),
@@ -492,6 +497,7 @@ export const UpdateSongResponse = zod.object({
   isDeleted: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
+  branchCount: zod.number().min(updateSongResponseBranchCountMin),
 });
 
 /**
@@ -504,6 +510,8 @@ export const DeleteSongParams = zod.object({
 /**
  * @summary List starred songs
  */
+export const listStarredSongsResponseBranchCountMin = 0;
+
 export const ListStarredSongsResponseItem = zod.object({
   id: zod.number(),
   songTitle: zod.string(),
@@ -519,12 +527,15 @@ export const ListStarredSongsResponseItem = zod.object({
   isDeleted: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
+  branchCount: zod.number().min(listStarredSongsResponseBranchCountMin),
 });
 export const ListStarredSongsResponse = zod.array(ListStarredSongsResponseItem);
 
 /**
  * @summary List recently opened songs (last 10)
  */
+export const listRecentSongsResponseBranchCountMin = 0;
+
 export const ListRecentSongsResponseItem = zod.object({
   id: zod.number(),
   songTitle: zod.string(),
@@ -540,6 +551,7 @@ export const ListRecentSongsResponseItem = zod.object({
   isDeleted: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
+  branchCount: zod.number().min(listRecentSongsResponseBranchCountMin),
 });
 export const ListRecentSongsResponse = zod.array(ListRecentSongsResponseItem);
 
@@ -561,6 +573,8 @@ export const MoveSongBody = zod.object({
   folderId: zod.number().nullable(),
 });
 
+export const moveSongResponseBranchCountMin = 0;
+
 export const MoveSongResponse = zod.object({
   id: zod.number(),
   songTitle: zod.string(),
@@ -576,6 +590,7 @@ export const MoveSongResponse = zod.object({
   isDeleted: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
+  branchCount: zod.number().min(moveSongResponseBranchCountMin),
 });
 
 /**
@@ -584,6 +599,8 @@ export const MoveSongResponse = zod.object({
 export const StarSongParams = zod.object({
   id: zod.coerce.number(),
 });
+
+export const starSongResponseBranchCountMin = 0;
 
 export const StarSongResponse = zod.object({
   id: zod.number(),
@@ -600,6 +617,7 @@ export const StarSongResponse = zod.object({
   isDeleted: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
+  branchCount: zod.number().min(starSongResponseBranchCountMin),
 });
 
 /**
@@ -608,6 +626,8 @@ export const StarSongResponse = zod.object({
 export const TouchSongParams = zod.object({
   id: zod.coerce.number(),
 });
+
+export const touchSongResponseBranchCountMin = 0;
 
 export const TouchSongResponse = zod.object({
   id: zod.number(),
@@ -624,6 +644,7 @@ export const TouchSongResponse = zod.object({
   isDeleted: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
+  branchCount: zod.number().min(touchSongResponseBranchCountMin),
 });
 
 /**
@@ -708,6 +729,8 @@ export const ListFolderSongsParams = zod.object({
   id: zod.coerce.number(),
 });
 
+export const listFolderSongsResponseBranchCountMin = 0;
+
 export const ListFolderSongsResponseItem = zod.object({
   id: zod.number(),
   songTitle: zod.string(),
@@ -723,6 +746,7 @@ export const ListFolderSongsResponseItem = zod.object({
   isDeleted: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
+  branchCount: zod.number().min(listFolderSongsResponseBranchCountMin),
 });
 export const ListFolderSongsResponse = zod.array(ListFolderSongsResponseItem);
 
@@ -863,6 +887,8 @@ export const RestoreSnapshotResponse = zod.object({
 /**
  * @summary Get soft-deleted songs
  */
+export const getTrashResponseSongsItemBranchCountMin = 0;
+
 export const GetTrashResponse = zod.object({
   songs: zod.array(
     zod.object({
@@ -880,6 +906,7 @@ export const GetTrashResponse = zod.object({
       isDeleted: zod.boolean(),
       deletedAt: zod.coerce.date().nullable(),
       originalFolderId: zod.number().nullable(),
+      branchCount: zod.number().min(getTrashResponseSongsItemBranchCountMin),
     }),
   ),
 });
@@ -891,6 +918,8 @@ export const RestoreFromTrashParams = zod.object({
   type: zod.enum(["song", "folder"]),
   id: zod.coerce.number(),
 });
+
+export const restoreFromTrashResponseBranchCountMin = 0;
 
 export const RestoreFromTrashResponse = zod.object({
   id: zod.number(),
@@ -907,6 +936,7 @@ export const RestoreFromTrashResponse = zod.object({
   isDeleted: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
+  branchCount: zod.number().min(restoreFromTrashResponseBranchCountMin),
 });
 
 /**

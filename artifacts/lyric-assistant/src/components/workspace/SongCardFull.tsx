@@ -59,6 +59,7 @@ import { ContextMenu, type ContextMenuEntry, type ContextMenuPosition } from "./
 import { BranchesModal } from "./BranchesModal";
 
 const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
+const STUDIO_BRANCH_KEY = "lyric-loom-studio-branch";
 const LENS_LOAD_KEY = "lyric-loom-lens-load";
 const RHYMESMITH_LOAD_KEY = "lyric-loom-rhymesmith-load";
 const OVERVIEW_LOAD_KEY = "lyric-loom-overview-load";
@@ -233,20 +234,20 @@ export function SongCardFull({
     queryClient.invalidateQueries({ queryKey: getListRecentSongsQueryKey() });
   };
 
+  const studioPayload = {
+    id: song.id,
+    songTitle: song.songTitle,
+    keywordStyles: song.keywordStyles,
+    styleDescription: song.styleDescription,
+    lyrics: song.lyrics,
+    notes: song.notes,
+    excludeStyles: song.excludeStyles ?? "",
+  };
+
   const doOpenInStudio = () => {
     try {
-      sessionStorage.setItem(
-        STUDIO_LOAD_KEY,
-        JSON.stringify({
-          id: song.id,
-          songTitle: song.songTitle,
-          keywordStyles: song.keywordStyles,
-          styleDescription: song.styleDescription,
-          lyrics: song.lyrics,
-          notes: song.notes,
-          excludeStyles: song.excludeStyles ?? "",
-        }),
-      );
+      sessionStorage.setItem(STUDIO_LOAD_KEY, JSON.stringify(studioPayload));
+      sessionStorage.removeItem(STUDIO_BRANCH_KEY);
     } catch {}
     touchMutation.mutate({ id: song.id });
     navigate("/studio");
@@ -258,6 +259,15 @@ export function SongCardFull({
     } else {
       doOpenInStudio();
     }
+  };
+
+  const handleSwitchToBranch = (branchId: number) => {
+    try {
+      sessionStorage.setItem(STUDIO_LOAD_KEY, JSON.stringify(studioPayload));
+      sessionStorage.setItem(STUDIO_BRANCH_KEY, String(branchId));
+    } catch {}
+    touchMutation.mutate({ id: song.id });
+    navigate("/studio");
   };
 
   const handleDelete = () => {
@@ -464,6 +474,15 @@ export function SongCardFull({
           )}
           <Music2 className="w-4 h-4 text-primary shrink-0" />
           <span className="font-bold text-sm truncate">{previewTitle}</span>
+          {song.branchCount > 1 && (
+            <span
+              className="shrink-0 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium leading-none"
+              title={`${song.branchCount} branches`}
+            >
+              <GitBranch className="w-2.5 h-2.5" />
+              {song.branchCount}
+            </span>
+          )}
         </button>
 
         <span className="text-xs text-foreground shrink-0 hidden sm:block">{formattedDate}</span>
@@ -660,6 +679,7 @@ export function SongCardFull({
         songId={song.id}
         songTitle={previewTitle}
         onClose={() => setBranchesModalOpen(false)}
+        onSwitchToBranch={handleSwitchToBranch}
       />
     </div>
   );

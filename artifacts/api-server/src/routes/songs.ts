@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { savedSongs } from "@workspace/db";
-import { eq, and, desc, isNotNull } from "drizzle-orm";
+import { savedSongs, songBranches } from "@workspace/db";
+import { eq, and, desc, isNotNull, inArray, count } from "drizzle-orm";
 import { z } from "zod";
 import { validateBody, validateParams } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
@@ -23,7 +23,7 @@ const IdParamsSchema = z.object({
   id: z.string().regex(/^\d+$/, "id must be a positive integer").transform(Number),
 });
 
-export function formatSong(song: typeof savedSongs.$inferSelect) {
+export function formatSong(song: typeof savedSongs.$inferSelect, branchCount?: number) {
   return {
     id: song.id,
     songTitle: song.songTitle,
@@ -39,7 +39,18 @@ export function formatSong(song: typeof savedSongs.$inferSelect) {
     isDeleted: song.isDeleted,
     deletedAt: song.deletedAt?.toISOString() ?? null,
     originalFolderId: song.originalFolderId,
+    branchCount: branchCount ?? 0,
   };
+}
+
+async function fetchBranchCounts(songIds: number[]): Promise<Map<number, number>> {
+  if (songIds.length === 0) return new Map();
+  const rows = await db
+    .select({ songId: songBranches.songId, cnt: count() })
+    .from(songBranches)
+    .where(inArray(songBranches.songId, songIds))
+    .groupBy(songBranches.songId);
+  return new Map(rows.map((r) => [r.songId, Number(r.cnt)]));
 }
 
 function songToText(song: typeof savedSongs.$inferSelect, fmt: "txt" | "md"): string {
@@ -73,7 +84,8 @@ router.get("/songs/starred", async (req, res) => {
       ),
     )
     .orderBy(desc(savedSongs.createdAt));
-  res.json(rows.map(formatSong));
+  const branchCounts = await fetchBranchCounts(rows.map((r) => r.id));
+  res.json(rows.map((r) => formatSong(r, branchCounts.get(r.id))));
 });
 
 router.get("/songs/recents", async (req, res) => {
@@ -89,7 +101,8 @@ router.get("/songs/recents", async (req, res) => {
     )
     .orderBy(desc(savedSongs.lastOpenedAt))
     .limit(10);
-  res.json(rows.map(formatSong));
+  const branchCounts = await fetchBranchCounts(rows.map((r) => r.id));
+  res.json(rows.map((r) => formatSong(r, branchCounts.get(r.id))));
 });
 
 router.get("/songs", async (req, res) => {
@@ -98,7 +111,8 @@ router.get("/songs", async (req, res) => {
     .from(savedSongs)
     .where(and(eq(savedSongs.userId, req.userId), eq(savedSongs.isDeleted, false)))
     .orderBy(desc(savedSongs.createdAt));
-  res.json(rows.map(formatSong));
+  const branchCounts = await fetchBranchCounts(rows.map((r) => r.id));
+  res.json(rows.map((r) => formatSong(r, branchCounts.get(r.id))));
 });
 
 router.post("/songs", validateBody(SaveSongBodySchema), async (req, res) => {

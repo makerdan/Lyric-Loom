@@ -1693,6 +1693,9 @@ components:
           format: date-time
         originalFolderId:
           type: ["integer", "null"]
+        branchCount:
+          type: integer
+          minimum: 0
       required:
         - id
         - songTitle
@@ -1708,6 +1711,7 @@ components:
         - isDeleted
         - deletedAt
         - originalFolderId
+        - branchCount
 
     SaveSongRequest:
       type: object

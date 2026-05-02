@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { savedSongs, songBranches, songSnapshots } from "@workspace/db";
-import { eq, and, desc, asc, count } from "drizzle-orm";
+import { eq, and, desc, asc, count, sql } from "drizzle-orm";
 import { z } from "zod";
 import { validateBody, validateParams } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
@@ -98,39 +98,36 @@ async function incrementCounterAndSnapshot(
   lyrics: string,
   label: string,
 ): Promise<typeof songSnapshots.$inferSelect> {
-  const [branch] = await db
-    .select()
-    .from(songBranches)
-    .where(eq(songBranches.id, branchId))
-    .limit(1);
-  if (!branch) throw new Error("Branch not found");
+  return db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(songBranches)
+      .set({ snapshotCounter: sql`${songBranches.snapshotCounter} + 1`, updatedAt: new Date() })
+      .where(eq(songBranches.id, branchId))
+      .returning({ nextSeq: songBranches.snapshotCounter });
+    if (!updated) throw new Error("Branch not found");
 
-  const nextSeq = branch.snapshotCounter + 1;
+    const nextSeq = updated.nextSeq;
 
-  await db
-    .update(songBranches)
-    .set({ snapshotCounter: nextSeq, updatedAt: new Date() })
-    .where(eq(songBranches.id, branchId));
+    const [snapshot] = await tx
+      .insert(songSnapshots)
+      .values({ branchId, sequenceNumber: nextSeq, label, lyrics })
+      .returning();
 
-  const [snapshot] = await db
-    .insert(songSnapshots)
-    .values({ branchId, sequenceNumber: nextSeq, label, lyrics })
-    .returning();
+    const allSnapshots = await tx
+      .select({ id: songSnapshots.id })
+      .from(songSnapshots)
+      .where(eq(songSnapshots.branchId, branchId))
+      .orderBy(asc(songSnapshots.sequenceNumber));
 
-  const allSnapshots = await db
-    .select({ id: songSnapshots.id })
-    .from(songSnapshots)
-    .where(eq(songSnapshots.branchId, branchId))
-    .orderBy(asc(songSnapshots.sequenceNumber));
-
-  if (allSnapshots.length > MAX_SNAPSHOTS_PER_BRANCH) {
-    const toDelete = allSnapshots.slice(0, allSnapshots.length - MAX_SNAPSHOTS_PER_BRANCH);
-    for (const s of toDelete) {
-      await db.delete(songSnapshots).where(eq(songSnapshots.id, s.id));
+    if (allSnapshots.length > MAX_SNAPSHOTS_PER_BRANCH) {
+      const toDelete = allSnapshots.slice(0, allSnapshots.length - MAX_SNAPSHOTS_PER_BRANCH);
+      for (const s of toDelete) {
+        await tx.delete(songSnapshots).where(eq(songSnapshots.id, s.id));
+      }
     }
-  }
 
-  return snapshot!;
+    return snapshot!;
+  });
 }
 
 async function ensureMainBranch(
@@ -194,17 +191,25 @@ router.post(
       return;
     }
 
-    const { branch, isNew } = await ensureMainBranch(songId);
+    const { branch: initialBranch, isNew } = await ensureMainBranch(songId);
 
-    if (isNew && song.lyrics.trim()) {
-      await incrementCounterAndSnapshot(branch.id, song.lyrics, "Snapshot #1 — Initial version");
+    if (isNew) {
+      await incrementCounterAndSnapshot(
+        initialBranch.id,
+        song.lyrics,
+        "Snapshot #1 — Initial version",
+      );
     }
 
-    const [row] = await db
-      .select({ cnt: count() })
-      .from(songSnapshots)
-      .where(eq(songSnapshots.branchId, branch.id));
-    res.json(formatBranch(branch, Number(row?.cnt ?? 0)));
+    const [[freshBranch], [row]] = await Promise.all([
+      db.select().from(songBranches).where(eq(songBranches.id, initialBranch.id)).limit(1),
+      db
+        .select({ cnt: count() })
+        .from(songSnapshots)
+        .where(eq(songSnapshots.branchId, initialBranch.id)),
+    ]);
+
+    res.json(formatBranch(freshBranch!, Number(row?.cnt ?? 0)));
   },
 );
 
