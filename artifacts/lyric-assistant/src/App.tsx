@@ -190,7 +190,7 @@ function ProtectedRoute({
   );
 }
 
-type SectionControl = { section: SectionId; v: number };
+type SectionControl = { section: SectionId; v: number; targeted: boolean };
 
 function Router() {
   const [helpOpen, setHelpOpen] = useState(false);
@@ -214,7 +214,7 @@ function Router() {
   const openHelp = () => {
     if (!helpOpen) {
       const section = engineRef.current.searchSection(location);
-      setHelpSectionControl((prev) => ({ section, v: (prev?.v ?? 0) + 1 }));
+      setHelpSectionControl((prev) => ({ section, v: (prev?.v ?? 0) + 1, targeted: false }));
     }
     setHelpOpen(true);
     markFirstOpen();
@@ -223,7 +223,7 @@ function Router() {
   // Explicit section open (from Command Palette): always switches to the target section,
   // even if the help window is already open.
   const openHelpToSection = (section: SectionId) => {
-    setHelpSectionControl((prev) => ({ section, v: (prev?.v ?? 0) + 1 }));
+    setHelpSectionControl((prev) => ({ section, v: (prev?.v ?? 0) + 1, targeted: true }));
     setHelpOpen(true);
     markFirstOpen();
   };

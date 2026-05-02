@@ -1095,7 +1095,7 @@ function GuideContent({
   return null;
 }
 
-type SectionControl = { section: SectionId; v: number };
+type SectionControl = { section: SectionId; v: number; targeted: boolean };
 
 interface HelpWindowProps {
   onClose: () => void;
@@ -1122,7 +1122,7 @@ export function HelpWindow({
 
   useEffect(() => {
     if (sectionControl) {
-      setTab("guide");
+      if (sectionControl.targeted) setTab("guide");
       setActiveSection(sectionControl.section);
       engineRef.current.switchSection(sectionControl.section);
     }
