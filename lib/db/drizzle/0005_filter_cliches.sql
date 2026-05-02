@@ -1,0 +1,1 @@
+ALTER TABLE "user_settings" ADD COLUMN "filter_cliches" boolean DEFAULT true NOT NULL;

@@ -31,6 +31,9 @@ export const userSettings = pgTable(
     emojiInLyrics: text("emoji_in_lyrics").notNull().default("off"),
     genreWeighting: boolean("genre_weighting").notNull().default(false),
 
+    // AI Post-Processing
+    filterCliches: boolean("filter_cliches").notNull().default(true),
+
     // Studio Session Behavior
     autoSave: boolean("auto_save").notNull().default(false),
     showWordCount: boolean("show_word_count").notNull().default(false),

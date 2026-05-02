@@ -222,6 +222,7 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
   const language = bodyLanguage ?? userPrefs?.language ?? "English";
   const emojiInLyrics = userPrefs?.emojiInLyrics ?? "off";
   const useGenreWeighting = userPrefs?.genreWeighting ?? false;
+  const filterCliches = userPrefs?.filterCliches ?? true;
 
   const emojiInstruction: Record<string, string> = {
     off: "Do not use any emoji or special symbols anywhere in the output.",
@@ -437,7 +438,7 @@ Always return valid JSON. Include ALL six fields. Do not include any text outsid
   try {
     const output = parseAiResponse(raw);
 
-    if (output.lyrics) {
+    if (output.lyrics && filterCliches) {
       const songContext = [
         genreDisplay ? `Genre: ${genreDisplay}` : null,
         toneDisplay ? `Tone: ${toneDisplay}` : null,

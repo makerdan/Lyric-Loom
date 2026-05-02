@@ -296,6 +296,7 @@ export const GetSettingsResponse = zod.object({
   highContrast: zod.boolean(),
   dyslexiaFont: zod.boolean(),
   genreWeighting: zod.boolean(),
+  filterCliches: zod.boolean(),
   showExcludeStyles: zod.boolean(),
   emojiInLyrics: zod.enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"]),
 });
@@ -363,6 +364,7 @@ export const UpdateSettingsBody = zod.object({
   highContrast: zod.boolean().optional(),
   dyslexiaFont: zod.boolean().optional(),
   genreWeighting: zod.boolean().optional(),
+  filterCliches: zod.boolean().optional(),
   showExcludeStyles: zod.boolean().optional(),
 });
 
@@ -422,6 +424,7 @@ export const UpdateSettingsResponse = zod.object({
   highContrast: zod.boolean(),
   dyslexiaFont: zod.boolean(),
   genreWeighting: zod.boolean(),
+  filterCliches: zod.boolean(),
   showExcludeStyles: zod.boolean(),
   emojiInLyrics: zod.enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"]),
 });

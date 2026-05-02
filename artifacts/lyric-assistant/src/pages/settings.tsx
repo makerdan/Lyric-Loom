@@ -300,6 +300,9 @@ export function SettingsPage() {
   const [responseLength, setResponseLength] = useState<UserSettingsResponseLength>("medium");
   const [emojiInLyrics, setEmojiInLyrics] = useState<UpdateSettingsRequestEmojiInLyrics>("off");
 
+  /* AI Post-Processing */
+  const [filterCliches, setFilterCliches] = useState(true);
+
   /* Studio Session Behavior */
   const [autoSave, setAutoSave] = useState(false);
   const [showWordCount, setShowWordCount] = useState(false);
@@ -375,6 +378,7 @@ export function SettingsPage() {
 
     setEmojiInLyrics((settings.emojiInLyrics ?? "off") as UpdateSettingsRequestEmojiInLyrics);
     setGenreWeighting(settings.genreWeighting ?? false);
+    setFilterCliches(settings.filterCliches ?? true);
     setAutoSave(settings.autoSave);
     setShowWordCount(settings.showWordCount);
     setLineNumbers(settings.lineNumbers);
@@ -431,6 +435,7 @@ export function SettingsPage() {
     language: langSelect === "__custom__" ? customLang : langSelect,
     emojiInLyrics,
     genreWeighting,
+    filterCliches,
     autoSave,
     showWordCount,
     lineNumbers,
@@ -995,6 +1000,19 @@ export function SettingsPage() {
                     checked={genreWeighting}
                     onCheckedChange={(v) => {
                       setGenreWeighting(v);
+                      markDirty();
+                    }}
+                  />
+                </SettingRow>
+
+                <SettingRow
+                  label="Filter AI lyric clichés"
+                  description="After generating lyrics, run a second AI pass to replace overused phrases with fresher alternatives. Turn off if you prefer the raw output or want to experiment with intentional stylistic choices."
+                >
+                  <Switch
+                    checked={filterCliches}
+                    onCheckedChange={(v) => {
+                      setFilterCliches(v);
                       markDirty();
                     }}
                   />

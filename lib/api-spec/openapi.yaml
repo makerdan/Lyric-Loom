@@ -1626,6 +1626,8 @@ components:
           type: boolean
         genreWeighting:
           type: boolean
+        filterCliches:
+          type: boolean
         showExcludeStyles:
           type: boolean
         emojiInLyrics:
@@ -1655,6 +1657,7 @@ components:
         - highContrast
         - dyslexiaFont
         - genreWeighting
+        - filterCliches
         - showExcludeStyles
         - emojiInLyrics
         - defaultModel
@@ -1915,6 +1918,8 @@ components:
         dyslexiaFont:
           type: boolean
         genreWeighting:
+          type: boolean
+        filterCliches:
           type: boolean
         showExcludeStyles:
           type: boolean

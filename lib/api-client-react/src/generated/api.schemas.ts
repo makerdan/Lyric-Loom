@@ -274,6 +274,7 @@ export interface UserSettings {
   highContrast: boolean;
   dyslexiaFont: boolean;
   genreWeighting: boolean;
+  filterCliches: boolean;
   showExcludeStyles: boolean;
   emojiInLyrics: UserSettingsEmojiInLyrics;
 }
@@ -500,6 +501,7 @@ export interface UpdateSettingsRequest {
   highContrast?: boolean;
   dyslexiaFont?: boolean;
   genreWeighting?: boolean;
+  filterCliches?: boolean;
   showExcludeStyles?: boolean;
 }
 
