@@ -1,10 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import {
-  hashLyrics,
-  loadEvolveCache,
-  saveEvolveCache,
-  clearEvolveCache,
-} from "./evolve-cache";
+import { hashLyrics, loadEvolveCache, saveEvolveCache, clearEvolveCache } from "./evolve-cache";
 
 /* ------------------------------------------------------------------ */
 /* hashLyrics                                                           */
@@ -166,10 +161,7 @@ describe("pruneCache — triggered by saveEvolveCache", () => {
 
   it("evicts the oldest entry (lowest savedAt) when the limit is exceeded", () => {
     for (let i = 0; i < 50; i++) {
-      localStorage.setItem(
-        `ev:key${i}`,
-        JSON.stringify({ suggestions: [], savedAt: i + 1 }),
-      );
+      localStorage.setItem(`ev:key${i}`, JSON.stringify({ suggestions: [], savedAt: i + 1 }));
     }
     localStorage.setItem("ev:oldest", JSON.stringify({ suggestions: [], savedAt: 0 }));
     saveEvolveCache("trigger2", []);

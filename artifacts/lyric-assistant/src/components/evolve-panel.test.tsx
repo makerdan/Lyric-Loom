@@ -101,9 +101,7 @@ describe("EvolvePanel — cache hit", () => {
 
     render(<EvolvePanel {...BASE_PROPS} />);
 
-    expect(
-      screen.getByRole("button", { name: /refresh/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /refresh/i })).toBeInTheDocument();
   });
 });
 
@@ -161,10 +159,7 @@ describe("EvolvePanel — cache miss", () => {
       expect(mockSaveEvolveCache).toHaveBeenCalledTimes(1);
     });
 
-    expect(mockSaveEvolveCache).toHaveBeenCalledWith(
-      expect.any(String),
-      MOCK_SUGGESTIONS,
-    );
+    expect(mockSaveEvolveCache).toHaveBeenCalledWith(expect.any(String), MOCK_SUGGESTIONS);
   });
 
   it("shows an error message when the API returns a non-ok response", async () => {
@@ -240,10 +235,7 @@ describe("EvolvePanel — refresh", () => {
     fireEvent.click(screen.getByRole("button", { name: /refresh/i }));
 
     await waitFor(() => {
-      expect(mockSaveEvolveCache).toHaveBeenCalledWith(
-        expect.any(String),
-        refreshedSuggestions,
-      );
+      expect(mockSaveEvolveCache).toHaveBeenCalledWith(expect.any(String), refreshedSuggestions);
     });
   });
 });
