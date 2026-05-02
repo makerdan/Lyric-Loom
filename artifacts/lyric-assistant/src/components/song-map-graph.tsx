@@ -42,6 +42,24 @@ const MAX_SCALE = 4;
 const DRAG_THRESHOLD = 4;
 
 /* ------------------------------------------------------------------ */
+/* Deterministic hash helper                                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Maps any string to a float in [0, 1) using FNV-1a 32-bit.
+ * Same input always produces the same output — no Math.random().
+ */
+function strHash01(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  // >>> 0 converts to unsigned 32-bit; divide by 2^32 for [0, 1)
+  return ((h >>> 0) / 4294967296) % 1;
+}
+
+/* ------------------------------------------------------------------ */
 /* Force simulation (pure JS, no external deps)                        */
 /* ------------------------------------------------------------------ */
 
@@ -214,8 +232,10 @@ export function SongMapGraph({
 
     for (const section of parsed.sections) {
       for (const line of section.lines) {
-        const angle = Math.random() * Math.PI * 2;
-        const radius = (Math.random() * 0.5 + 0.2) * (Math.min(SIM_W, SIM_H) / 2 - PADDING);
+        const seed = `${line.id}|${layoutSeed}`;
+        const angle = strHash01(seed) * Math.PI * 2;
+        const radius =
+          (strHash01(seed + "~r") * 0.5 + 0.2) * (Math.min(SIM_W, SIM_H) / 2 - PADDING);
         simNodes.push({
           lineId: line.id,
           sectionType: section.type,
@@ -254,7 +274,6 @@ export function SongMapGraph({
     runSimulation(simNodes, simEdges);
 
     return { nodes: simNodes, edges: simEdges };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parsed, layoutSeed]);
 
   const nodeMap = useMemo(() => new Map(nodes.map((n) => [n.lineId, n])), [nodes]);
