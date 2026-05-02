@@ -247,7 +247,25 @@ export function LyricExplainerPanel({
             )}
             Generate explainer
           </Button>
-          {err && <p className="text-xs text-destructive/80">{err}</p>}
+          {err && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="text-xs text-destructive/80">{err}</p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 gap-1 text-xs"
+                onClick={() => void handleGenerateAll()}
+                disabled={allBusy || songId == null || isUpdatePending}
+              >
+                {allBusy ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <RefreshCw className="w-3 h-3" />
+                )}
+                Retry
+              </Button>
+            </div>
+          )}
         </div>
       </section>
     );
@@ -464,7 +482,25 @@ export function LyricExplainerPanel({
         Show line-by-line on Lyric Lens
       </Button>
 
-      {err && <p className="text-xs text-destructive/80">{err}</p>}
+      {err && (
+        <div className="flex items-center gap-2 flex-wrap">
+          <p className="text-xs text-destructive/80">{err}</p>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 gap-1 text-xs"
+            onClick={() => void handleGenerateAll()}
+            disabled={allBusy || songId == null || isUpdatePending}
+          >
+            {allBusy ? (
+              <Loader2 className="w-3 h-3 animate-spin" />
+            ) : (
+              <RefreshCw className="w-3 h-3" />
+            )}
+            Retry
+          </Button>
+        </div>
+      )}
     </section>
   );
 }

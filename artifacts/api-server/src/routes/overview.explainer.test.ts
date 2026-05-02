@@ -382,6 +382,57 @@ describe("POST /api/overview/explainer/section (single section)", () => {
     expect(mockUpdateSet).not.toHaveBeenCalled();
   });
 
+  it("ignores AI output for sections OTHER than the target (server-side isolation)", async () => {
+    // AI hallucinates extra section + line entries for v1 (off-target).
+    // Server must drop them and leave existing v1 data unchanged.
+    mockCreate.mockResolvedValueOnce({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              sections: [
+                ...SECTION_AI_RESPONSE.sections,
+                { id: "v1", text: "AI-injected verse paragraph (should be dropped)" },
+              ],
+              lines: [
+                ...SECTION_AI_RESPONSE.lines,
+                { id: "v1-l1", paraphrase: "AI-injected v1 line (should be dropped)" },
+                { id: "v1-l2", paraphrase: "Another off-target line (should be dropped)" },
+              ],
+            }),
+          },
+        },
+      ],
+    });
+
+    const res = await supertest(app)
+      .post("/api/overview/explainer/section")
+      .send({ ...SAMPLE_BODY, sectionId: "c1" });
+
+    expect(res.status).toBe(200);
+    // Off-target section paragraph preserved
+    expect(res.body.explainer.sections.v1.text).toBe("Old verse paragraph");
+    expect(res.body.explainer.sections.v1.text).not.toContain("AI-injected");
+    // Off-target line paraphrases preserved
+    expect(res.body.explainer.lines["v1-l1"].paraphrase).toBe("old v1-l1");
+    expect(res.body.explainer.lines["v1-l1"].paraphrase).not.toContain("AI-injected");
+    expect(res.body.explainer.lines["v1-l2"].paraphrase).toBe("old v1-l2");
+    // Target refreshed
+    expect(res.body.explainer.sections.c1.text).toContain("updated chorus");
+    expect(res.body.explainer.lines["c1-l1"].paraphrase).toContain("Please take me back");
+
+    // Persisted payload reflects the same isolation
+    expect(mockUpdateSet).toHaveBeenCalledTimes(1);
+    const persisted = mockUpdateSet.mock.calls[0]![0]! as {
+      explainer: {
+        sections: Record<string, { text: string }>;
+        lines: Record<string, { paraphrase: string }>;
+      };
+    };
+    expect(persisted.explainer.sections.v1.text).toBe("Old verse paragraph");
+    expect(persisted.explainer.lines["v1-l1"].paraphrase).toBe("old v1-l1");
+  });
+
   it("returns 422 when AI omits the target section paragraph entirely", async () => {
     mockCreate.mockResolvedValueOnce({
       choices: [

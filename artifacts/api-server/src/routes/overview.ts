@@ -533,6 +533,19 @@ function mergeExplainer(
   }
   const sectionById = new Map(body.sections.map((s) => [s.id, s] as const));
 
+  // Hard server-side isolation for section mode: in addition to prompt
+  // instructions, refuse any AI output that targets a section other than
+  // the one the user asked to regenerate, or any line that does not belong
+  // to that section. This is the contract guarantee that "Regenerate this
+  // section" never silently overwrites other sections / lines.
+  const isSectionMode = scope.mode === "section";
+  const targetSectionId = isSectionMode ? scope.sectionId : null;
+  const allowedLineIds = (() => {
+    if (!isSectionMode || targetSectionId === null) return null;
+    const target = sectionById.get(targetSectionId);
+    return new Set((target?.lines ?? []).map((l) => l.id));
+  })();
+
   const next: SongExplainer = existing
     ? {
         songSummary: existing.songSummary,
@@ -568,6 +581,8 @@ function mergeExplainer(
   if (Array.isArray(raw.sections)) {
     for (const entry of raw.sections) {
       if (typeof entry?.id !== "string" || typeof entry?.text !== "string") continue;
+      // In section mode, drop any AI-returned section that isn't the target.
+      if (targetSectionId !== null && entry.id !== targetSectionId) continue;
       const sec = sectionById.get(entry.id);
       if (!sec) continue;
       next.sections[entry.id] = {
@@ -580,6 +595,8 @@ function mergeExplainer(
   if (Array.isArray(raw.lines)) {
     for (const entry of raw.lines) {
       if (typeof entry?.id !== "string" || typeof entry?.paraphrase !== "string") continue;
+      // In section mode, drop any line that doesn't belong to the target section.
+      if (allowedLineIds !== null && !allowedLineIds.has(entry.id)) continue;
       const quote = lineTextById.get(entry.id);
       if (quote === undefined) continue;
       next.lines[entry.id] = {
