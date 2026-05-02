@@ -1,4 +1,5 @@
 # Style Discovery — Design Spec
+
 **Date:** 2026-05-02
 **Status:** Approved for implementation
 
@@ -43,11 +44,11 @@ The page reads the currently active song from the shared Studio Session context 
 ### Request
 
 ```ts
-POST /api/style-discovery/suggest
+POST / api / style - discovery / suggest;
 {
   songId: string;
-  keywordStyles: string;   // current comma-separated Suno style tags
-  lyrics: string;          // full song lyrics text
+  keywordStyles: string; // current comma-separated Suno style tags
+  lyrics: string; // full song lyrics text
 }
 ```
 
@@ -57,11 +58,11 @@ The authenticated user's `defaultGenre` setting is read server-side from their s
 
 Every term in the Music Terms Database (all tiers, all element types, all sub-elements — the full ~5,386 term corpus) is scored against three signals:
 
-| Signal | Weight |
-|---|---|
-| Token overlap with `keywordStyles` | 60% |
-| Token/semantic overlap with `lyrics` | 40% |
-| Genre affinity boost (additive) | +15% on top score if match |
+| Signal                               | Weight                     |
+| ------------------------------------ | -------------------------- |
+| Token overlap with `keywordStyles`   | 60%                        |
+| Token/semantic overlap with `lyrics` | 40%                        |
+| Genre affinity boost (additive)      | +15% on top score if match |
 
 **Genre affinity boost:** Applied when the user has a `defaultGenre` set (i.e. not "none"). Terms whose keyword text or `elementType` (Genre, Style, Blended Music) relates to one of the user's preferred genres receive a +15% boost added to their base relevance score. If the user has no genre preference set, the boost is skipped entirely and the two-signal scoring applies.
 
@@ -77,9 +78,9 @@ Every term in the Music Terms Database (all tiers, all element types, all sub-el
     tier: 1 | 2 | 3 | 4;
     elementType: string;
     subElement: string | null;
-    score: number;             // 0–1 normalised relevance
-    active: boolean;           // already in keywordStyles
-    genreBoosted: boolean;     // received genre affinity boost
+    score: number; // 0–1 normalised relevance
+    active: boolean; // already in keywordStyles
+    genreBoosted: boolean; // received genre affinity boost
   }>;
 }
 ```
@@ -121,6 +122,7 @@ All terms are returned sorted by score descending. Filtering and grouping happen
 12. Other
 
 Each section:
+
 - Shows terms sorted by relevance score descending.
 - Has a Tier filter (All / Tier 1 Genre & Style / Tier 2 Mood & Texture / Tier 3 Technical / Tier 4 Other) scoped to that section.
 - Each term chip shows a sub-element badge (e.g. "Instrument", "Vocal Technique", "Fusion") where `subElement` is not null.
@@ -175,11 +177,17 @@ The user's `defaultGenre` setting (set in the Settings page, supports multiple g
 **Auth:** required (Clerk session)
 
 **Request body:**
+
 ```ts
-{ songId: string; keywordStyles: string; lyrics: string; }
+{
+  songId: string;
+  keywordStyles: string;
+  lyrics: string;
+}
 ```
 
 **Steps:**
+
 1. Verify the song belongs to the authenticated user.
 2. Read user's `defaultGenre` from their settings record.
 3. Tokenise `keywordStyles` and `lyrics` (lowercase, strip punctuation, split on whitespace and commas).
@@ -189,6 +197,7 @@ The user's `defaultGenre` setting (set in the Settings page, supports multiple g
 7. Return all terms sorted by score descending with full taxonomy metadata.
 
 **Error cases:**
+
 - 404 if `songId` does not belong to the authenticated user.
 - 400 if request body is malformed.
 
@@ -196,14 +205,14 @@ The user's `defaultGenre` setting (set in the Settings page, supports multiple g
 
 ## Files Affected
 
-| File | Change |
-|---|---|
-| `artifacts/lyric-assistant/src/pages/lyric-lens/style-discovery.tsx` | **New** — full page component |
-| `artifacts/lyric-assistant/src/lib/app-routes.ts` | Add `/lyric-lens/style-discovery` to `PROTECTED_ROUTE_CONFIG` |
-| `artifacts/lyric-assistant/src/lib/nav-items.ts` | Add "Style Discovery" nav entry under Lyric Lens group |
-| `artifacts/api-server/src/routes/style-discovery.ts` | **New** — `POST /api/style-discovery/suggest` handler |
-| `artifacts/api-server/src/index.ts` | Register new route |
-| `packages/api-client` (or equivalent) | Add generated/typed client hook for the new endpoint |
+| File                                                                 | Change                                                        |
+| -------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `artifacts/lyric-assistant/src/pages/lyric-lens/style-discovery.tsx` | **New** — full page component                                 |
+| `artifacts/lyric-assistant/src/lib/app-routes.ts`                    | Add `/lyric-lens/style-discovery` to `PROTECTED_ROUTE_CONFIG` |
+| `artifacts/lyric-assistant/src/lib/nav-items.ts`                     | Add "Style Discovery" nav entry under Lyric Lens group        |
+| `artifacts/api-server/src/routes/style-discovery.ts`                 | **New** — `POST /api/style-discovery/suggest` handler         |
+| `artifacts/api-server/src/index.ts`                                  | Register new route                                            |
+| `packages/api-client` (or equivalent)                                | Add generated/typed client hook for the new endpoint          |
 
 ---
 
