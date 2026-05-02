@@ -18,7 +18,9 @@ import {
   FlaskConical,
   GitBranch,
   TrendingUp,
+  Eraser,
 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import { useSpeechPlayback } from "@/hooks/use-speech-playback";
 import { ReadAloudBar } from "@/components/read-aloud-bar";
 import { Button } from "@/components/ui/button";
@@ -36,7 +38,12 @@ import { useListSongs } from "@workspace/api-client-react";
 import { parseLyrics, SECTION_COLORS, type LyricLine, type LyricSection } from "@/lib/lyric-parser";
 import { analyzeLineFiveD, buildConnectionCountMap, type FiveDResult } from "@/lib/deconstructor";
 import { calculateSongCohesion, type SongCohesionResult } from "@/lib/cohesion-engine";
-import { makeLyricsHash, loadCachedAnalysis, saveCachedAnalysis } from "@/lib/deconstructor-cache";
+import {
+  makeLyricsHash,
+  loadCachedAnalysis,
+  saveCachedAnalysis,
+  clearCacheForLyrics,
+} from "@/lib/deconstructor-cache";
 import { buildConnectionMap } from "@/lib/connection-map";
 import { SongMapGraph } from "@/components/song-map-graph";
 import { CohesionMeter } from "@/components/cohesion-meter";
@@ -384,6 +391,17 @@ export function LyricLensPage() {
   const [savedFromCache, setSavedFromCache] = useState(false);
   const [liveAnalyzedLineIds, setLiveAnalyzedLineIds] = useState<Set<string>>(new Set());
   const [deconstructorTab, setDeconstructorTab] = useState<"analysis" | "map">("analysis");
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [cacheVersion, setCacheVersion] = useState(0);
+  const confirmClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (confirmClearTimerRef.current !== null) clearTimeout(confirmClearTimerRef.current);
+    },
+    [],
+  );
+
+  const { toast } = useToast();
 
   const lineRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const analysisAbortRef = useRef<AbortController | null>(null);
@@ -439,7 +457,7 @@ export function LyricLensPage() {
     }
     return ids;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lyricsHash, parsed]);
+  }, [lyricsHash, parsed, cacheVersion]);
 
   /* Handle song select from library */
   const handleSongSelect = useCallback(
@@ -627,6 +645,34 @@ export function LyricLensPage() {
     navigate("/lyric-lens/variant-forge");
   }, [selectedLine, navigate]);
 
+  const handleClearSavedAnalyses = useCallback(() => {
+    if (!confirmClear) {
+      setConfirmClear(true);
+      if (confirmClearTimerRef.current !== null) clearTimeout(confirmClearTimerRef.current);
+      confirmClearTimerRef.current = setTimeout(() => {
+        setConfirmClear(false);
+        confirmClearTimerRef.current = null;
+      }, 3000);
+      return;
+    }
+    if (confirmClearTimerRef.current !== null) {
+      clearTimeout(confirmClearTimerRef.current);
+      confirmClearTimerRef.current = null;
+    }
+    setConfirmClear(false);
+    const count = clearCacheForLyrics(lyricsHash);
+    setCacheVersion((v) => v + 1);
+    setLiveAnalyzedLineIds(new Set());
+    setSavedFromCache(false);
+    toast({
+      title:
+        count > 0
+          ? `${count} saved ${count === 1 ? "analysis" : "analyses"} cleared`
+          : "No saved analyses to clear",
+      description: count > 0 ? "All green indicators have been removed." : undefined,
+    });
+  }, [confirmClear, lyricsHash, toast]);
+
   const closePanel = () => {
     const prevLine = selectedLine;
     setSelectedLine(null);
@@ -812,6 +858,31 @@ export function LyricLensPage() {
                           setMobileOpen(false);
                         }}
                       />
+                    </div>
+                  )}
+
+                  {/* Clear saved analyses toolbar */}
+                  {cachedLineIds.size > 0 && (
+                    <div className="flex items-center justify-end">
+                      <button
+                        onClick={handleClearSavedAnalyses}
+                        className={`flex items-center gap-1.5 text-[10px] font-medium px-2 py-1 rounded border transition-colors ${
+                          confirmClear
+                            ? "border-rose-500/60 text-rose-400 bg-rose-500/10 hover:bg-rose-500/20"
+                            : "border-border/50 text-muted-foreground hover:text-foreground hover:border-border"
+                        }`}
+                        title={
+                          confirmClear
+                            ? "Click again to confirm"
+                            : "Clear all saved analyses for these lyrics"
+                        }
+                        aria-label={
+                          confirmClear ? "Confirm clear saved analyses" : "Clear saved analyses"
+                        }
+                      >
+                        <Eraser className="w-3 h-3" />
+                        {confirmClear ? "Confirm clear?" : "Clear analyses"}
+                      </button>
                     </div>
                   )}
 

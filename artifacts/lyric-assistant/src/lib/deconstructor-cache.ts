@@ -44,6 +44,21 @@ export function loadCachedAnalysis(lyricsHash: string, lineId: string): CachedAn
   }
 }
 
+export function clearCacheForLyrics(lyricsHash: string): number {
+  try {
+    const prefix = `${CACHE_PREFIX}${lyricsHash}:`;
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(prefix)) keys.push(k);
+    }
+    for (const k of keys) localStorage.removeItem(k);
+    return keys.length;
+  } catch {
+    return 0;
+  }
+}
+
 export function saveCachedAnalysis(
   lyricsHash: string,
   lineId: string,
