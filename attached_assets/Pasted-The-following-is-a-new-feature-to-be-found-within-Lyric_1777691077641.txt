@@ -1,0 +1,77 @@
+The following is a new feature to be found within Lyric Lens and syncs with Song Library or similar page--I'd like your opinion on where to fold it in; the following code should help jumpstart its creation. Brainstorm first though to help flesh out how best to optimize the feature to help users.
+Description:
+### 🌿 Version Control & Branching
+
+Never lose an idea. LyricLens includes a **git-inspired branching system** for lyrics:
+- **Automatic Snapshots** -- Major edits auto-create restore points
+- **Branch Timeline** -- Visual sidebar showing your most recent 8 snapshots with time-ago labels
+- **Branch Creation** -- Name and fork new creative directions from any state
+- **One-Click Restore** -- Return to any snapshot instantly
+- **Branch Switching** -- Toggle between branches with auto-save protection
+- **Protected Main Branch** -- Your main branch can never be accidentally deleted
+* * *
+
+
+
+Code:
+// version-control-branching.js
+export class SongBranchManager {
+  ensure(song) {
+    if (!song.branches) {
+      song.branches = [{
+        id: "main",
+        name: "Main",
+        snapshots: [{ id: uid(), timestamp: Date.now(), label: "Initial version", sections: clone(song.sections) }]
+      }];
+      song.activeBranch = "main";
+    }
+  }
+
+  getActiveBranch(song) {
+    this.ensure(song);
+    return song.branches.find(b => b.id === song.activeBranch) || song.branches[0];
+  }
+
+  snapshot(song, label = "Snapshot") {
+    this.ensure(song);
+    const b = this.getActiveBranch(song);
+    b.snapshots.push({ id: uid(), timestamp: Date.now(), label, sections: clone(song.sections) });
+    if (b.snapshots.length > 20) b.snapshots.shift();
+  }
+
+  createBranch(song, name, fromSections = null) {
+    this.ensure(song);
+    const id = uid();
+    song.branches.push({
+      id,
+      name,
+      snapshots: [{ id: uid(), timestamp: Date.now(), label: "Branch created", sections: clone(fromSections || song.sections) }]
+    });
+    return id;
+  }
+
+  switchBranch(song, branchId) {
+    this.ensure(song);
+    const branch = song.branches.find(b => b.id === branchId);
+    if (!branch) throw new Error("Branch not found");
+    song.activeBranch = branchId;
+    song.sections = clone(branch.snapshots[branch.snapshots.length - 1].sections);
+  }
+
+  restoreSnapshot(song, snapshotId) {
+    const b = this.getActiveBranch(song);
+    const snap = b.snapshots.find(s => s.id === snapshotId);
+    if (!snap) throw new Error("Snapshot not found");
+    song.sections = clone(snap.sections);
+  }
+
+  deleteBranch(song, branchId) {
+    this.ensure(song);
+    if (branchId === "main") throw new Error("Cannot delete main branch");
+    song.branches = song.branches.filter(b => b.id !== branchId);
+    if (song.activeBranch === branchId) this.switchBranch(song, "main");
+  }
+}
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function clone(x) { return JSON.parse(JSON.stringify(x)); }

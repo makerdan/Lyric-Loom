@@ -19,6 +19,8 @@ import {
   GitBranch,
   TrendingUp,
 } from "lucide-react";
+import { useSpeechPlayback } from "@/hooks/use-speech-playback";
+import { ReadAloudBar } from "@/components/read-aloud-bar";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
@@ -419,6 +421,11 @@ export function LyricLensPage() {
 
   const lyricsHash = useMemo(() => makeLyricsHash(activeLyrics), [activeLyrics]);
 
+  const [readAloudRate, setReadAloudRate] = useState(0.9);
+  const [readAloudVoiceURI, setReadAloudVoiceURI] = useState<string | null>(null);
+
+  const speech = useSpeechPlayback(parsed?.sections ?? null, readAloudRate, readAloudVoiceURI);
+
   /* Track which line IDs have a cached analysis for the current lyrics */
   const cachedLineIds = useMemo(() => {
     if (!parsed || !activeLyrics.trim()) return new Set<string>();
@@ -550,17 +557,37 @@ export function LyricLensPage() {
     [parsed, activeLyrics, lyricsHash, songTitle, getToken],
   );
 
+  /* Stop read-aloud when lyrics change */
+  useEffect(() => {
+    speech.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeLyrics]);
+
+  /* Scroll active read-aloud line into view */
+  useEffect(() => {
+    if (!speech.activeLineId) return;
+    const el = lineRefs.current.get(speech.activeLineId);
+    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [speech.activeLineId]);
+
   /* Keyboard nav */
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setSelectedLine(null);
         setMobileOpen(false);
+        return;
+      }
+      if (e.key === " " && parsed && parsed.totalLines > 0) {
+        const tag = (e.target as HTMLElement).tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        e.preventDefault();
+        speech.toggle();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [parsed, speech]);
 
   const handleLineHover = useCallback(
     (line: LyricLine, section: LyricSection) => {
@@ -845,6 +872,7 @@ export function LyricLensPage() {
                               const count = connectionCounts.get(line.id) ?? 0;
                               const isSelected = selectedLine?.line.id === line.id;
                               const isHighlighted = highlightedLineId === line.id;
+                              const isReadAloud = speech.activeLineId === line.id;
                               const hasCache =
                                 cachedLineIds.has(line.id) || liveAnalyzedLineIds.has(line.id);
                               const isOutlier = flowSection?.outlierLineIds.has(line.id) ?? false;
@@ -870,9 +898,11 @@ export function LyricLensPage() {
                                   className={`w-full text-left px-3 py-1.5 flex items-center gap-2 text-sm font-mono transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary rounded-sm ${
                                     isSelected
                                       ? "bg-primary/20 text-foreground"
-                                      : isHighlighted
-                                        ? "bg-amber-500/20 text-foreground"
-                                        : "hover:bg-white/5 text-foreground/80 hover:text-foreground"
+                                      : isReadAloud
+                                        ? "border-l-2 border-primary bg-primary/10 text-foreground pl-2.5"
+                                        : isHighlighted
+                                          ? "bg-amber-500/20 text-foreground"
+                                          : "hover:bg-white/5 text-foreground/80 hover:text-foreground"
                                   }`}
                                 >
                                   <span className="flex-1 leading-relaxed">{line.text}</span>
@@ -926,6 +956,22 @@ export function LyricLensPage() {
               )}
             </div>
           </div>
+
+          {/* ---- Read-Aloud bar ---- */}
+          {parsed && parsed.totalLines > 0 && (
+            <ReadAloudBar
+              isSupported={speech.isSupported}
+              state={speech.state}
+              voices={speech.voices}
+              rate={readAloudRate}
+              voiceURI={readAloudVoiceURI}
+              disabled={!parsed || parsed.totalLines === 0}
+              onToggle={speech.toggle}
+              onStop={speech.stop}
+              onRateChange={setReadAloudRate}
+              onVoiceChange={setReadAloudVoiceURI}
+            />
+          )}
         </div>
 
         {/* ---- Right: Deconstructor panel (desktop) ---- */}
