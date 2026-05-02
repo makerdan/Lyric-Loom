@@ -734,6 +734,133 @@ export const ExportFolderParams = zod.object({
 });
 
 /**
+ * @summary List all branches for a song
+ */
+export const ListBranchesParams = zod.object({
+  songId: zod.coerce.number(),
+});
+
+export const ListBranchesResponseItem = zod.object({
+  id: zod.number(),
+  songId: zod.number(),
+  name: zod.string(),
+  isMain: zod.boolean(),
+  snapshotCounter: zod.number(),
+  snapshotCount: zod.number(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+export const ListBranchesResponse = zod.array(ListBranchesResponseItem);
+
+/**
+ * @summary Create a new branch forked from the current state
+ */
+export const CreateBranchParams = zod.object({
+  songId: zod.coerce.number(),
+});
+
+export const CreateBranchBody = zod.object({
+  name: zod.string().describe('Short user-facing name (displayed as \"Branch'),
+  lyrics: zod.string().describe("Current lyrics to snapshot as the first version of the branch"),
+});
+
+/**
+ * @summary Ensure the Main branch exists for a song (idempotent)
+ */
+export const EnsureMainBranchParams = zod.object({
+  songId: zod.coerce.number(),
+});
+
+export const EnsureMainBranchResponse = zod.object({
+  id: zod.number(),
+  songId: zod.number(),
+  name: zod.string(),
+  isMain: zod.boolean(),
+  snapshotCounter: zod.number(),
+  snapshotCount: zod.number(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary List most recent 8 snapshots for a branch
+ */
+export const ListSnapshotsParams = zod.object({
+  branchId: zod.coerce.number(),
+});
+
+export const ListSnapshotsResponseItem = zod.object({
+  id: zod.number(),
+  branchId: zod.number(),
+  sequenceNumber: zod.number(),
+  label: zod.string(),
+  lyrics: zod.string(),
+  createdAt: zod.coerce.date(),
+});
+export const ListSnapshotsResponse = zod.array(ListSnapshotsResponseItem);
+
+/**
+ * @summary Create a snapshot on a branch
+ */
+export const CreateSnapshotParams = zod.object({
+  branchId: zod.coerce.number(),
+});
+
+export const CreateSnapshotBody = zod.object({
+  label: zod.string().optional().describe('Optional custom label (defaults to \"Snapshot'),
+  lyrics: zod.string(),
+});
+
+/**
+ * @summary Switch active branch (auto-saves current state first)
+ */
+export const SwitchBranchBody = zod.object({
+  branchId: zod.number().describe("ID of the branch to switch to"),
+  currentLyrics: zod.string().describe("Current lyrics to auto-save before switching"),
+  currentBranchId: zod.number().describe("ID of the currently active branch"),
+});
+
+export const SwitchBranchResponse = zod.object({
+  branch: zod.object({
+    id: zod.number(),
+    songId: zod.number(),
+    name: zod.string(),
+    isMain: zod.boolean(),
+    snapshotCounter: zod.number(),
+    snapshotCount: zod.number(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+  latestLyrics: zod.string().describe("Latest lyrics from the target branch"),
+});
+
+/**
+ * @summary Delete a non-main branch
+ */
+export const DeleteBranchParams = zod.object({
+  branchId: zod.coerce.number(),
+});
+
+/**
+ * @summary Restore lyrics from a snapshot
+ */
+export const RestoreSnapshotParams = zod.object({
+  snapshotId: zod.coerce.number(),
+});
+
+export const RestoreSnapshotResponse = zod.object({
+  lyrics: zod.string(),
+  snapshot: zod.object({
+    id: zod.number(),
+    branchId: zod.number(),
+    sequenceNumber: zod.number(),
+    label: zod.string(),
+    lyrics: zod.string(),
+    createdAt: zod.coerce.date(),
+  }),
+});
+
+/**
  * @summary Get soft-deleted songs
  */
 export const GetTrashResponse = zod.object({

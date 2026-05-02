@@ -530,6 +530,74 @@ export interface VariantForgeResponse {
   variants: VariantCard[];
 }
 
+export interface SongBranch {
+  id: number;
+  songId: number;
+  name: string;
+  isMain: boolean;
+  snapshotCounter: number;
+  snapshotCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SongSnapshot {
+  id: number;
+  branchId: number;
+  sequenceNumber: number;
+  label: string;
+  lyrics: string;
+  createdAt: string;
+}
+
+export interface CreateBranchRequest {
+  /** Short user-facing name (displayed as "Branch */
+  name: string;
+  /** Current lyrics to snapshot as the first version of the branch */
+  lyrics: string;
+}
+
+export interface CreateBranchResponse {
+  branch: SongBranch;
+  snapshot: SongSnapshot;
+}
+
+export interface CreateSnapshotRequest {
+  /** Optional custom label (defaults to "Snapshot */
+  label?: string;
+  lyrics: string;
+}
+
+export interface SwitchBranchRequest {
+  /** ID of the branch to switch to */
+  branchId: number;
+  /** Current lyrics to auto-save before switching */
+  currentLyrics: string;
+  /** ID of the currently active branch */
+  currentBranchId: number;
+}
+
+export interface SwitchBranchResponse {
+  branch: SongBranch;
+  /** Latest lyrics from the target branch */
+  latestLyrics: string;
+}
+
+export interface RestoreSnapshotResponse {
+  lyrics: string;
+  snapshot: SongSnapshot;
+}
+
+/**
+ * Unauthorized
+ */
+export type UnauthorizedResponse = ErrorResponse;
+
+/**
+ * Not found
+ */
+export type NotFoundResponse = ErrorResponse;
+
 export type GetTermsParams = {
   /**
    * Full-text search query

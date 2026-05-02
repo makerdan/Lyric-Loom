@@ -16,13 +16,19 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { useSaveSong, useGenerateVariants } from "@workspace/api-client-react";
+import {
+  useSaveSong,
+  useGenerateVariants,
+  useCreateBranch,
+  getListBranchesQueryKey,
+} from "@workspace/api-client-react";
 import type { VariantCard } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getListSongsQueryKey } from "@workspace/api-client-react";
 
 const VARIANT_FORGE_LOAD_KEY = "lyric-loom-variant-forge-load";
 const VARIANT_FORGE_SECTION_KEY = "lyric-loom-variant-forge-section";
+const LENS_LOAD_KEY = "lyric-loom-lens-load";
 const AUTO_SAVE_KEY = "lyric-loom-autosave";
 const VARIANT_FORGE_STATE_KEY = "lyric-loom-variant-forge-state";
 
@@ -187,6 +193,16 @@ export function VariantForgePage() {
   });
   const [savingFlavor, setSavingFlavor] = useState<string | null>(null);
   const [copiedMerge, setCopiedMerge] = useState(false);
+  const [originSongId] = useState<number | null>(() => {
+    try {
+      const raw = sessionStorage.getItem(LENS_LOAD_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { id?: number };
+      return parsed.id ?? null;
+    } catch {
+      return null;
+    }
+  });
   const [hasGenerated, setHasGenerated] = useState<boolean>(() => {
     const persisted = loadForgeState();
     return persisted?.hasGenerated ?? false;
@@ -244,6 +260,22 @@ export function VariantForgePage() {
       },
       onError: () => {
         toast({ title: "Save failed", variant: "destructive" });
+        setSavingFlavor(null);
+      },
+    },
+  });
+
+  const { mutate: createBranch } = useCreateBranch({
+    mutation: {
+      onSuccess: (data) => {
+        if (originSongId != null) {
+          queryClient.invalidateQueries({ queryKey: getListBranchesQueryKey(originSongId) });
+        }
+        toast({ title: `Branch created: ${data.branch.name}` });
+        setSavingFlavor(null);
+      },
+      onError: () => {
+        toast({ title: "Branch creation failed", variant: "destructive" });
         setSavingFlavor(null);
       },
     },
@@ -352,20 +384,28 @@ export function VariantForgePage() {
 
   const handleSaveAsBranch = useCallback(
     (variant: VariantCard, songTitle?: string) => {
-      const branchTitle = `${songTitle ?? "Untitled"} — ${variant.flavorName}`;
+      const variantLyrics = variant.lines.join("\n");
       setSavingFlavor(variant.flavorId);
-      saveSong({
-        data: {
-          songTitle: branchTitle,
-          lyrics: variant.lines.join("\n"),
-          keywordStyles: "",
-          styleDescription: "",
-          notes: `Variant Forge branch: ${variant.flavorName}`,
-          excludeStyles: "",
-        },
-      });
+      if (originSongId != null) {
+        createBranch({
+          songId: originSongId,
+          data: { name: `Variant — ${variant.flavorName}`, lyrics: variantLyrics },
+        });
+      } else {
+        const branchTitle = `${songTitle ?? "Untitled"} — ${variant.flavorName}`;
+        saveSong({
+          data: {
+            songTitle: branchTitle,
+            lyrics: variantLyrics,
+            keywordStyles: "",
+            styleDescription: "",
+            notes: `Variant Forge branch: ${variant.flavorName}`,
+            excludeStyles: "",
+          },
+        });
+      }
     },
-    [saveSong],
+    [originSongId, createBranch, saveSong],
   );
 
   const guessedTitle = useMemo(() => {

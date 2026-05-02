@@ -22,7 +22,11 @@ vi.mock("@workspace/api-client-react", () => ({
   useSaveSong: () => ({ isPending: false, mutate: vi.fn() }),
   useUpdateSong: () => ({ isPending: false, mutate: vi.fn() }),
   useUpdateSettings: () => ({ isPending: false, mutate: vi.fn() }),
+  useEnsureMainBranch: () => ({ isPending: false, mutate: vi.fn() }),
+  useCreateSnapshot: () => ({ isPending: false, mutate: vi.fn() }),
+  createSnapshot: vi.fn().mockResolvedValue({}),
   getListSongsQueryKey: () => ["songs"],
+  getListBranchesQueryKey: () => ["branches"],
   setAuthTokenGetter: vi.fn(),
 
   // WorkspacePage

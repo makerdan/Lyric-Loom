@@ -15,6 +15,7 @@ import variantForgeRouter from "./variant-forge";
 import evolveRouter from "./evolve";
 import overviewRouter from "./overview";
 import styleDiscoveryRouter from "./style-discovery";
+import branchesRouter from "./branches";
 
 const router: IRouter = Router();
 
@@ -34,5 +35,6 @@ router.use(variantForgeRouter);
 router.use(evolveRouter);
 router.use(overviewRouter);
 router.use(styleDiscoveryRouter);
+router.use(branchesRouter);
 
 export default router;

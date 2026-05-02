@@ -18,6 +18,7 @@ import {
   Microscope,
   FlaskConical,
   BarChart3,
+  GitBranch,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -55,6 +56,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { ContextMenu, type ContextMenuEntry, type ContextMenuPosition } from "./ContextMenu";
+import { BranchesModal } from "./BranchesModal";
 
 const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
 const LENS_LOAD_KEY = "lyric-loom-lens-load";
@@ -210,6 +212,7 @@ export function SongCardFull({
   const [expanded, setExpanded] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [showOverwriteDialog, setShowOverwriteDialog] = useState(false);
+  const [branchesModalOpen, setBranchesModalOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<{
     position: ContextMenuPosition;
     items: ContextMenuEntry[];
@@ -393,6 +396,7 @@ export function SongCardFull({
     { label: "Analyze in Lyric Lens", onClick: handleOpenInLyricLens },
     { label: "Open in RhymeSmith →", onClick: handleOpenInRhymeSmith },
     { label: "View Song Overview →", onClick: handleViewOverview },
+    { label: "Branches…", onClick: () => setBranchesModalOpen(true) },
     {
       label: "Edit",
       onClick: () => {
@@ -531,6 +535,10 @@ export function SongCardFull({
                   <BarChart3 className="h-3.5 w-3.5 mr-2" />
                   View Song Overview
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setBranchesModalOpen(true)}>
+                  <GitBranch className="h-3.5 w-3.5 mr-2" />
+                  Branches…
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={handleDuplicate}>
                   <Copy className="h-3.5 w-3.5 mr-2" />
@@ -646,6 +654,13 @@ export function SongCardFull({
           onClose={() => setContextMenu(null)}
         />
       )}
+
+      <BranchesModal
+        open={branchesModalOpen}
+        songId={song.id}
+        songTitle={previewTitle}
+        onClose={() => setBranchesModalOpen(false)}
+      />
     </div>
   );
 }

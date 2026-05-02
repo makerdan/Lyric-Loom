@@ -6,6 +6,11 @@ import {
   useUpdateSong,
   useUpdateSettings,
   getListSongsQueryKey,
+  useEnsureMainBranch,
+  useCreateSnapshot,
+  createSnapshot,
+  getListBranchesQueryKey,
+  type SongBranch,
 } from "@workspace/api-client-react";
 import type {
   ChatMessage,
@@ -36,6 +41,7 @@ import {
   FolderOpen,
   Info,
   GitBranch,
+  History,
 } from "lucide-react";
 import { EmojiSymbolPicker } from "@/components/EmojiSymbolPicker";
 import { Button } from "@/components/ui/button";
@@ -78,6 +84,8 @@ import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { parseLyrics, type SectionType } from "@/lib/lyric-parser";
 import { determineMissingSection } from "@/lib/suggest-section";
+import { VersionHistoryPanel } from "@/components/version-history-panel";
+import { BranchSelector } from "@/components/branch-selector";
 
 type Interaction = {
   id: string;
@@ -1500,9 +1508,13 @@ export function ChatPage() {
   const [savedFeedback, setSavedFeedback] = useState(false);
   const [showNewChatConfirm, setShowNewChatConfirm] = useState(false);
   const [sunoModalOpen, setSunoModalOpen] = useState(false);
+  const [activeBranchId, setActiveBranchId] = useState<number | null>(null);
+  const [showVersionHistory, setShowVersionHistory] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const lyricsRef = useRef<HTMLDivElement>(null);
+  const branchIdRef = useRef<number | null>(null);
+  const lyricsValueRef = useRef<string>("");
   const isMobile = useIsMobile();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -1550,6 +1562,16 @@ export function ChatPage() {
   const saveSongMutation = useSaveSong();
   const updateSongMutation = useUpdateSong();
   const updateSettingsMutation = useUpdateSettings();
+
+  const ensureMainBranchMutation = useEnsureMainBranch({
+    mutation: {
+      onSuccess: (branch) => {
+        setActiveBranchId(branch.id);
+      },
+    },
+  });
+
+  const createSnapshotMutation = useCreateSnapshot();
   const modelInitializedRef = useRef(false);
 
   useEffect(() => {
@@ -1558,6 +1580,34 @@ export function ChatPage() {
       setSelectedModel(prefs.defaultModel as ChatRequestModel);
     }
   }, [prefs.defaultModel]);
+
+  useEffect(() => {
+    if (loadedSongId != null) {
+      ensureMainBranchMutation.mutate({ songId: loadedSongId });
+    }
+    // Only run once when loadedSongId is resolved — ensureMainBranchMutation is stable
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadedSongId]);
+
+  useEffect(() => {
+    branchIdRef.current = activeBranchId;
+  }, [activeBranchId]);
+
+  useEffect(() => {
+    lyricsValueRef.current = outputs.lyrics;
+  }, [outputs.lyrics]);
+
+  useEffect(() => {
+    return () => {
+      const bid = branchIdRef.current;
+      const lyr = lyricsValueRef.current;
+      if (bid != null && lyr.trim()) {
+        createSnapshot(bid, { lyrics: lyr, label: "Auto-save on exit" }).catch(() => {});
+      }
+    };
+    // Intentionally empty deps — runs only on unmount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const doAutoSave = useCallback(() => {
     try {
@@ -1702,6 +1752,13 @@ export function ChatPage() {
         variant: "destructive",
       });
       return;
+    }
+
+    if (activeBranchId != null && outputs.lyrics.trim()) {
+      createSnapshotMutation.mutate({
+        branchId: activeBranchId,
+        data: { lyrics: outputs.lyrics, label: "Before AI rewrite" },
+      });
     }
 
     sendMessageMutation.mutate(
@@ -1973,6 +2030,22 @@ export function ChatPage() {
             <Sparkles className="w-5 h-5 text-primary" />
             Studio Session
           </h1>
+          {loadedSongId != null && activeBranchId != null && (
+            <div className="ml-4">
+              <BranchSelector
+                songId={loadedSongId}
+                activeBranchId={activeBranchId}
+                currentLyrics={outputs.lyrics}
+                onBranchSwitch={(branch: SongBranch, latestLyrics: string) => {
+                  setActiveBranchId(branch.id);
+                  setOutputs((prev) => ({ ...prev, lyrics: latestLyrics }));
+                  queryClient.invalidateQueries({
+                    queryKey: getListBranchesQueryKey(loadedSongId),
+                  });
+                }}
+              />
+            </div>
+          )}
           <div className="ml-auto flex items-center gap-3">
             {prefs.autoSave && (
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -2060,583 +2133,615 @@ export function ChatPage() {
                 <TooltipContent side="bottom">Start a new conversation</TooltipContent>
               </Tooltip>
             )}
+            {loadedSongId != null && activeBranchId != null && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant={showVersionHistory ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setShowVersionHistory((v) => !v)}
+                    className="gap-1.5 text-xs h-8 !border-border"
+                  >
+                    <History className="h-3.5 w-3.5" />
+                    History
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  {showVersionHistory ? "Hide version history" : "Show version history"}
+                </TooltipContent>
+              </Tooltip>
+            )}
           </div>
         </header>
 
-        {/* Single scrollable column */}
-        <div ref={scrollRef} className="flex-1 overflow-y-auto">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 md:px-8">
-            {/* Chat history */}
-            <div className="py-6 space-y-6 rounded-xl border-2 border-white/10 px-4 mt-4">
-              {interactions.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-[30vh] text-center space-y-4 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in duration-500">
-                  <div className="w-36 h-36 rounded-2xl overflow-hidden">
-                    <img
-                      src="/studio-hero.png"
-                      alt="Studio"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <h2 className="text-2xl font-bold tracking-tight">What are we writing today?</h2>
-                  <p className="text-muted-foreground max-w-md">
-                    Describe the vibe, genre, or lyrical theme. The AI will generate a complete
-                    Suno-ready package.
-                  </p>
-                </div>
-              ) : (
-                interactions.map((interaction) => (
-                  <div
-                    key={interaction.id}
-                    className="space-y-3 motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:fade-in duration-300"
-                  >
-                    <div className="flex justify-end">
-                      <div className="bg-primary text-primary-foreground px-5 py-3 rounded-2xl rounded-tr-sm max-w-[80%] text-sm leading-relaxed shadow-lg shadow-primary/20">
-                        {interaction.prompt}
-                      </div>
+        {/* Main content area + version history panel side-by-side */}
+        <div className="flex-1 flex min-h-0 overflow-hidden">
+          <div ref={scrollRef} className="flex-1 overflow-y-auto">
+            <div className="max-w-4xl mx-auto px-4 sm:px-6 md:px-8">
+              {/* Chat history */}
+              <div className="py-6 space-y-6 rounded-xl border-2 border-white/10 px-4 mt-4">
+                {interactions.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-[30vh] text-center space-y-4 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in duration-500">
+                    <div className="w-36 h-36 rounded-2xl overflow-hidden">
+                      <img
+                        src="/studio-hero.png"
+                        alt="Studio"
+                        className="w-full h-full object-cover"
+                      />
                     </div>
-
-                    {interaction.status === "complete" && (
+                    <h2 className="text-2xl font-bold tracking-tight">
+                      What are we writing today?
+                    </h2>
+                    <p className="text-muted-foreground max-w-md">
+                      Describe the vibe, genre, or lyrical theme. The AI will generate a complete
+                      Suno-ready package.
+                    </p>
+                  </div>
+                ) : (
+                  interactions.map((interaction) => (
+                    <div
+                      key={interaction.id}
+                      className="space-y-3 motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:fade-in duration-300"
+                    >
                       <div className="flex justify-end">
-                        <span className="text-[10px] font-mono text-muted-foreground/60 bg-muted/30 border border-border/40 rounded-full px-2 py-0.5">
-                          {interaction.model}
-                        </span>
-                      </div>
-                    )}
-
-                    {interaction.status === "loading" && (
-                      <div className="flex justify-start">
-                        <div className="bg-card border border-border px-5 py-4 rounded-2xl rounded-tl-sm flex items-center gap-3 text-muted-foreground text-sm">
-                          <Loader2 className="w-4 h-4 animate-spin text-primary" />
-                          Producing tracks...
+                        <div className="bg-primary text-primary-foreground px-5 py-3 rounded-2xl rounded-tr-sm max-w-[80%] text-sm leading-relaxed shadow-lg shadow-primary/20">
+                          {interaction.prompt}
                         </div>
                       </div>
-                    )}
 
-                    {interaction.status === "error" && (
-                      <div className="flex justify-start">
-                        <div className="bg-destructive/10 border border-destructive/20 text-destructive px-5 py-4 rounded-2xl rounded-tl-sm text-sm">
-                          Failed to generate response. Please try again.
+                      {interaction.status === "complete" && (
+                        <div className="flex justify-end">
+                          <span className="text-[10px] font-mono text-muted-foreground/60 bg-muted/30 border border-border/40 rounded-full px-2 py-0.5">
+                            {interaction.model}
+                          </span>
                         </div>
-                      </div>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
+                      )}
 
-            {/* Prompt tips */}
-            <PromptTipsPanel />
-
-            {/* Chat input */}
-            <div className="border-t border-border pt-4 pb-2">
-              <form onSubmit={handleSubmit} className="relative">
-                {/* Attachment preview strip */}
-                {attachments.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mb-2 px-1">
-                    {attachments.map((a) => (
-                      <div
-                        key={a.id}
-                        className="relative flex items-center gap-1.5 rounded-lg border border-border bg-muted/50 px-2 py-1 text-xs text-foreground max-w-[160px]"
-                      >
-                        {a.previewUrl ? (
-                          <div className="relative flex-shrink-0">
-                            <img
-                              src={a.previewUrl}
-                              alt={a.file.name}
-                              className="h-10 w-10 rounded object-cover"
-                            />
-                            {a.wasCompressed && (
-                              <span className="absolute -bottom-1 -right-1 rounded bg-primary px-0.5 text-[9px] font-semibold leading-tight text-primary-foreground">
-                                compressed
-                              </span>
-                            )}
+                      {interaction.status === "loading" && (
+                        <div className="flex justify-start">
+                          <div className="bg-card border border-border px-5 py-4 rounded-2xl rounded-tl-sm flex items-center gap-3 text-muted-foreground text-sm">
+                            <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                            Producing tracks...
                           </div>
-                        ) : (
-                          <FileText className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
-                        )}
-                        <span className="truncate">{a.file.name}</span>
-                        <button
-                          type="button"
-                          onClick={() => removeAttachment(a.id)}
-                          className="ml-0.5 flex-shrink-0 text-muted-foreground hover:text-foreground transition-colors"
-                          aria-label={`Remove ${a.file.name}`}
+                        </div>
+                      )}
+
+                      {interaction.status === "error" && (
+                        <div className="flex justify-start">
+                          <div className="bg-destructive/10 border border-destructive/20 text-destructive px-5 py-4 rounded-2xl rounded-tl-sm text-sm">
+                            Failed to generate response. Please try again.
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Prompt tips */}
+              <PromptTipsPanel />
+
+              {/* Chat input */}
+              <div className="border-t border-border pt-4 pb-2">
+                <form onSubmit={handleSubmit} className="relative">
+                  {/* Attachment preview strip */}
+                  {attachments.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mb-2 px-1">
+                      {attachments.map((a) => (
+                        <div
+                          key={a.id}
+                          className="relative flex items-center gap-1.5 rounded-lg border border-border bg-muted/50 px-2 py-1 text-xs text-foreground max-w-[160px]"
                         >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
+                          {a.previewUrl ? (
+                            <div className="relative flex-shrink-0">
+                              <img
+                                src={a.previewUrl}
+                                alt={a.file.name}
+                                className="h-10 w-10 rounded object-cover"
+                              />
+                              {a.wasCompressed && (
+                                <span className="absolute -bottom-1 -right-1 rounded bg-primary px-0.5 text-[9px] font-semibold leading-tight text-primary-foreground">
+                                  compressed
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <FileText className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
+                          )}
+                          <span className="truncate">{a.file.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => removeAttachment(a.id)}
+                            className="ml-0.5 flex-shrink-0 text-muted-foreground hover:text-foreground transition-colors"
+                            aria-label={`Remove ${a.file.name}`}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <Textarea
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    placeholder="Describe the vibe, genre, or theme..."
+                    className="min-h-[180px] max-h-[600px] w-full rounded-xl pr-28 py-4 bg-card border-2 border-white/30 shadow-sm focus-visible:ring-primary text-base"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        void handleSubmit(e);
+                      }
+                    }}
+                    data-testid="input-prompt"
+                  />
+
+                  {/* Hidden file inputs */}
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    className="hidden"
+                    accept="image/jpeg,image/png,image/webp,image/gif,text/plain,text/markdown"
+                    multiple
+                    onChange={handleFileSelect}
+                    aria-label="Attach files"
+                  />
+                  <input
+                    ref={cameraInputRef}
+                    type="file"
+                    className="hidden"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleFileSelect}
+                    aria-label="Take a photo"
+                  />
+                  <input
+                    ref={libraryInputRef}
+                    type="file"
+                    className="hidden"
+                    accept="image/*"
+                    multiple
+                    onChange={handleFileSelect}
+                    aria-label="Photo library"
+                  />
+
+                  {/* Paperclip button — dropdown on mobile, direct picker on desktop */}
+                  {isMobile ? (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          disabled={sendMessageMutation.isPending}
+                          className="absolute right-14 bottom-2 h-10 w-10 rounded-lg"
+                          aria-label="Attach file"
+                        >
+                          <Paperclip className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" side="top" className="w-44">
+                        <DropdownMenuItem onClick={() => cameraInputRef.current?.click()}>
+                          <Camera className="h-4 w-4 mr-2 flex-shrink-0" />
+                          Take a photo
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => libraryInputRef.current?.click()}>
+                          <ImageIcon className="h-4 w-4 mr-2 flex-shrink-0" />
+                          Photo library
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => fileInputRef.current?.click()}>
+                          <FolderOpen className="h-4 w-4 mr-2 flex-shrink-0" />
+                          Browse files
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  ) : (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          disabled={sendMessageMutation.isPending}
+                          className="absolute right-14 bottom-2 h-10 w-10 rounded-lg"
+                          aria-label="Attach file"
+                          onClick={() => fileInputRef.current?.click()}
+                        >
+                          <Paperclip className="h-4 w-4" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent side="left">Attach image or text file</TooltipContent>
+                    </Tooltip>
+                  )}
+
+                  {/* Send button */}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="submit"
+                        size="icon"
+                        disabled={!input.trim() || sendMessageMutation.isPending}
+                        className="absolute right-2 bottom-2 h-10 w-10 rounded-lg shadow-md"
+                        aria-label="Send message"
+                        data-testid="button-send"
+                      >
+                        {sendMessageMutation.isPending ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Send className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="left">Send (Enter)</TooltipContent>
+                  </Tooltip>
+                </form>
+
+                {/* Attachment error */}
+                {attachmentError && (
+                  <p className="mt-1.5 text-xs text-destructive px-1">{attachmentError}</p>
                 )}
 
-                <Textarea
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder="Describe the vibe, genre, or theme..."
-                  className="min-h-[180px] max-h-[600px] w-full rounded-xl pr-28 py-4 bg-card border-2 border-white/30 shadow-sm focus-visible:ring-primary text-base"
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      void handleSubmit(e);
-                    }
-                  }}
-                  data-testid="input-prompt"
-                />
-
-                {/* Hidden file inputs */}
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  className="hidden"
-                  accept="image/jpeg,image/png,image/webp,image/gif,text/plain,text/markdown"
-                  multiple
-                  onChange={handleFileSelect}
-                  aria-label="Attach files"
-                />
-                <input
-                  ref={cameraInputRef}
-                  type="file"
-                  className="hidden"
-                  accept="image/*"
-                  capture="environment"
-                  onChange={handleFileSelect}
-                  aria-label="Take a photo"
-                />
-                <input
-                  ref={libraryInputRef}
-                  type="file"
-                  className="hidden"
-                  accept="image/*"
-                  multiple
-                  onChange={handleFileSelect}
-                  aria-label="Photo library"
-                />
-
-                {/* Paperclip button — dropdown on mobile, direct picker on desktop */}
-                {isMobile ? (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        disabled={sendMessageMutation.isPending}
-                        className="absolute right-14 bottom-2 h-10 w-10 rounded-lg"
-                        aria-label="Attach file"
-                      >
-                        <Paperclip className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" side="top" className="w-44">
-                      <DropdownMenuItem onClick={() => cameraInputRef.current?.click()}>
-                        <Camera className="h-4 w-4 mr-2 flex-shrink-0" />
-                        Take a photo
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => libraryInputRef.current?.click()}>
-                        <ImageIcon className="h-4 w-4 mr-2 flex-shrink-0" />
-                        Photo library
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => fileInputRef.current?.click()}>
-                        <FolderOpen className="h-4 w-4 mr-2 flex-shrink-0" />
-                        Browse files
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : (
+                <div className="flex items-center justify-between mt-2 mb-1">
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
                         type="button"
-                        size="icon"
                         variant="ghost"
+                        size="sm"
+                        className="gap-1.5 text-xs text-muted-foreground/70 hover:text-foreground h-7 px-2"
                         disabled={sendMessageMutation.isPending}
-                        className="absolute right-14 bottom-2 h-10 w-10 rounded-lg"
-                        aria-label="Attach file"
-                        onClick={() => fileInputRef.current?.click()}
+                        onClick={() => {
+                          const currentLyrics = outputs.lyrics.trim();
+                          if (!currentLyrics) {
+                            toast({
+                              title: "No lyrics yet",
+                              description: "Generate some lyrics first, then use Fill a gap.",
+                            });
+                            return;
+                          }
+                          const parsed = parseLyrics(currentLyrics);
+                          const sectionCounts = new Map<SectionType, number>();
+                          for (const s of parsed.sections) {
+                            sectionCounts.set(s.type, (sectionCounts.get(s.type) ?? 0) + 1);
+                          }
+                          const missing = determineMissingSection(
+                            sectionCounts,
+                            outputs.keywordStyles,
+                          );
+                          if (!missing) {
+                            toast({ title: "Your song structure looks complete!" });
+                            return;
+                          }
+                          const prompt = `Write a [${missing.label}] section that fits the existing song. ${missing.reason} Return it using the standard [${missing.label}] bracket header format.`;
+                          setInput(prompt);
+                        }}
                       >
-                        <Paperclip className="h-4 w-4" />
+                        <Lightbulb className="h-3.5 w-3.5" />
+                        Fill a gap
                       </Button>
                     </TooltipTrigger>
-                    <TooltipContent side="left">Attach image or text file</TooltipContent>
+                    <TooltipContent side="top" className="text-xs max-w-[220px]">
+                      Pre-fills the prompt with a suggestion for the highest-priority missing
+                      section
+                    </TooltipContent>
                   </Tooltip>
-                )}
-
-                {/* Send button */}
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="submit"
-                      size="icon"
-                      disabled={!input.trim() || sendMessageMutation.isPending}
-                      className="absolute right-2 bottom-2 h-10 w-10 rounded-lg shadow-md"
-                      aria-label="Send message"
-                      data-testid="button-send"
-                    >
-                      {sendMessageMutation.isPending ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Send className="h-4 w-4" />
-                      )}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="left">Send (Enter)</TooltipContent>
-                </Tooltip>
-              </form>
-
-              {/* Attachment error */}
-              {attachmentError && (
-                <p className="mt-1.5 text-xs text-destructive px-1">{attachmentError}</p>
-              )}
-
-              <div className="flex items-center justify-between mt-2 mb-1">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="gap-1.5 text-xs text-muted-foreground/70 hover:text-foreground h-7 px-2"
-                      disabled={sendMessageMutation.isPending}
-                      onClick={() => {
-                        const currentLyrics = outputs.lyrics.trim();
-                        if (!currentLyrics) {
-                          toast({
-                            title: "No lyrics yet",
-                            description: "Generate some lyrics first, then use Fill a gap.",
-                          });
-                          return;
-                        }
-                        const parsed = parseLyrics(currentLyrics);
-                        const sectionCounts = new Map<SectionType, number>();
-                        for (const s of parsed.sections) {
-                          sectionCounts.set(s.type, (sectionCounts.get(s.type) ?? 0) + 1);
-                        }
-                        const missing = determineMissingSection(
-                          sectionCounts,
-                          outputs.keywordStyles,
-                        );
-                        if (!missing) {
-                          toast({ title: "Your song structure looks complete!" });
-                          return;
-                        }
-                        const prompt = `Write a [${missing.label}] section that fits the existing song. ${missing.reason} Return it using the standard [${missing.label}] bracket header format.`;
-                        setInput(prompt);
-                      }}
-                    >
-                      <Lightbulb className="h-3.5 w-3.5" />
-                      Fill a gap
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="top" className="text-xs max-w-[220px]">
-                    Pre-fills the prompt with a suggestion for the highest-priority missing section
-                  </TooltipContent>
-                </Tooltip>
-                <span className="text-xs text-muted-foreground font-mono">
-                  Enter to generate • Shift+Enter for new line
-                </span>
+                  <span className="text-xs text-muted-foreground font-mono">
+                    Enter to generate • Shift+Enter for new line
+                  </span>
+                </div>
               </div>
-            </div>
 
-            {/* Second Clear All shortcut — below chat input */}
-            <div className="flex justify-start pt-2 pb-1">
-              <AlertDialog>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <AlertDialogTrigger asChild>
-                      <Button
-                        variant="outline"
-                        className="gap-2 !border-border/90"
-                        disabled={sendMessageMutation.isPending}
-                      >
-                        <X className="h-4 w-4" />
-                        Clear All
-                      </Button>
-                    </AlertDialogTrigger>
-                  </TooltipTrigger>
-                  <TooltipContent side="top">Clear all output fields</TooltipContent>
-                </Tooltip>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Clear all output?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      This will clear Keyword Styles, Style Description, Lyrics, Song Title, Notes
-                      {prefs.showExcludeStyles ? ", and Exclude Styles" : ""}. This cannot be
-                      undone.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleClearAll}>Clear All</AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </div>
+              {/* Second Clear All shortcut — below chat input */}
+              <div className="flex justify-start pt-2 pb-1">
+                <AlertDialog>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <AlertDialogTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className="gap-2 !border-border/90"
+                          disabled={sendMessageMutation.isPending}
+                        >
+                          <X className="h-4 w-4" />
+                          Clear All
+                        </Button>
+                      </AlertDialogTrigger>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">Clear all output fields</TooltipContent>
+                  </Tooltip>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Clear all output?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This will clear Keyword Styles, Style Description, Lyrics, Song Title, Notes
+                        {prefs.showExcludeStyles ? ", and Exclude Styles" : ""}. This cannot be
+                        undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={handleClearAll}>Clear All</AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </div>
 
-            {/* Persistent output boxes — single column */}
-            <div className="pt-8 pb-[50vh]">
-              <div className="flex flex-col gap-3">
-                {/* Keyword Styles */}
-                <OutputBox
-                  label="Style (Keywords):"
-                  value={outputs.keywordStyles}
-                  autoUpdate={toggles.keywordStyles}
-                  onToggleAutoUpdate={(val) => setToggle("keywordStyles", val)}
-                  onChange={(val) => setOutput("keywordStyles", val)}
-                  onClear={() => clearOutput("keywordStyles")}
-                  testId="keywords"
-                  minHeight="min-h-[104px]"
-                  spellCheck={prefs.spellcheck}
-                  showWordCount={prefs.showWordCount}
-                  disabled={sendMessageMutation.isPending}
-                  maxChars={1000}
-                  textareaRef={keywordsTextareaRef}
-                />
-
-                {/* Style Description */}
-                <OutputBox
-                  label="Style (Description):"
-                  value={outputs.styleDescription}
-                  autoUpdate={toggles.styleDescription}
-                  onToggleAutoUpdate={(val) => setToggle("styleDescription", val)}
-                  onChange={(val) => setOutput("styleDescription", val)}
-                  onClear={() => clearOutput("styleDescription")}
-                  testId="description"
-                  minHeight="min-h-[128px]"
-                  spellCheck={prefs.spellcheck}
-                  showWordCount={prefs.showWordCount}
-                  disabled={sendMessageMutation.isPending}
-                  maxChars={1000}
-                  textareaRef={styleDescTextareaRef}
-                />
-
-                {/* Lyrics — 4× default height */}
-                <div ref={lyricsRef}>
+              {/* Persistent output boxes — single column */}
+              <div className="pt-8 pb-[50vh]">
+                <div className="flex flex-col gap-3">
+                  {/* Keyword Styles */}
                   <OutputBox
-                    label="Lyrics:"
-                    value={outputs.lyrics}
-                    autoUpdate={toggles.lyrics}
-                    onToggleAutoUpdate={(val) => setToggle("lyrics", val)}
-                    onChange={(val) => setOutput("lyrics", val)}
-                    onClear={() => clearOutput("lyrics")}
-                    testId="lyrics"
-                    minHeight="min-h-[480px]"
-                    showLineNumbers={prefs.lineNumbers}
+                    label="Style (Keywords):"
+                    value={outputs.keywordStyles}
+                    autoUpdate={toggles.keywordStyles}
+                    onToggleAutoUpdate={(val) => setToggle("keywordStyles", val)}
+                    onChange={(val) => setOutput("keywordStyles", val)}
+                    onClear={() => clearOutput("keywordStyles")}
+                    testId="keywords"
+                    minHeight="min-h-[104px]"
                     spellCheck={prefs.spellcheck}
                     showWordCount={prefs.showWordCount}
-                    textareaClassName="pb-[25vh]"
                     disabled={sendMessageMutation.isPending}
-                    textareaRef={lyricsTextareaRef}
-                    maxChars={LYRICS_CHAR_LIMIT}
-                    onOverLimitCopy={showLyricsLimitWarning}
-                  />
-                </div>
-
-                {/* Song Title Options — selectable/editable list */}
-                <TitleOptionsBox
-                  titleOptions={titleOptions}
-                  selectedIndex={selectedTitleIndex}
-                  autoUpdate={toggles.songTitle}
-                  onToggleAutoUpdate={(val) => setToggle("songTitle", val)}
-                  onSelect={(i, title) => {
-                    setSelectedTitleIndex(i);
-                    setOutput("songTitle", title);
-                    setToggle("songTitle", false);
-                  }}
-                  onEdit={(i, value) => {
-                    setTitleOptions((prev) => {
-                      const next = [...prev];
-                      next[i] = value;
-                      return next;
-                    });
-                    if (selectedTitleIndex === i) {
-                      setOutput("songTitle", value);
-                    }
-                  }}
-                  onClear={() => {
-                    setTitleOptions([]);
-                    setSelectedTitleIndex(null);
-                    clearOutput("songTitle");
-                  }}
-                  disabled={sendMessageMutation.isPending}
-                />
-
-                {/* Notes — manual, no live toggle */}
-                <OutputBox
-                  label="Notes:"
-                  value={notes}
-                  autoUpdate={false}
-                  onToggleAutoUpdate={() => {}}
-                  onChange={(val) => setNotes(val)}
-                  onClear={() => setNotes("")}
-                  testId="notes"
-                  minHeight="min-h-[100px]"
-                  spellCheck={prefs.spellcheck}
-                  hideLive
-                  disabled={sendMessageMutation.isPending}
-                />
-
-                {prefs.showExcludeStyles && (
-                  <OutputBox
-                    label="Exclude Styles:"
-                    value={outputs.excludeStyles}
-                    autoUpdate={toggles.excludeStyles}
-                    onToggleAutoUpdate={() =>
-                      setToggles((prev) => ({ ...prev, excludeStyles: !prev.excludeStyles }))
-                    }
-                    onChange={(val) => setOutputs((prev) => ({ ...prev, excludeStyles: val }))}
-                    onClear={() => setOutputs((prev) => ({ ...prev, excludeStyles: "" }))}
-                    testId="excludeStyles"
                     maxChars={1000}
-                    spellCheck={false}
+                    textareaRef={keywordsTextareaRef}
+                  />
+
+                  {/* Style Description */}
+                  <OutputBox
+                    label="Style (Description):"
+                    value={outputs.styleDescription}
+                    autoUpdate={toggles.styleDescription}
+                    onToggleAutoUpdate={(val) => setToggle("styleDescription", val)}
+                    onChange={(val) => setOutput("styleDescription", val)}
+                    onClear={() => clearOutput("styleDescription")}
+                    testId="description"
+                    minHeight="min-h-[128px]"
+                    spellCheck={prefs.spellcheck}
+                    showWordCount={prefs.showWordCount}
+                    disabled={sendMessageMutation.isPending}
+                    maxChars={1000}
+                    textareaRef={styleDescTextareaRef}
+                  />
+
+                  {/* Lyrics — 4× default height */}
+                  <div ref={lyricsRef}>
+                    <OutputBox
+                      label="Lyrics:"
+                      value={outputs.lyrics}
+                      autoUpdate={toggles.lyrics}
+                      onToggleAutoUpdate={(val) => setToggle("lyrics", val)}
+                      onChange={(val) => setOutput("lyrics", val)}
+                      onClear={() => clearOutput("lyrics")}
+                      testId="lyrics"
+                      minHeight="min-h-[480px]"
+                      showLineNumbers={prefs.lineNumbers}
+                      spellCheck={prefs.spellcheck}
+                      showWordCount={prefs.showWordCount}
+                      textareaClassName="pb-[25vh]"
+                      disabled={sendMessageMutation.isPending}
+                      textareaRef={lyricsTextareaRef}
+                      maxChars={LYRICS_CHAR_LIMIT}
+                      onOverLimitCopy={showLyricsLimitWarning}
+                    />
+                  </div>
+
+                  {/* Song Title Options — selectable/editable list */}
+                  <TitleOptionsBox
+                    titleOptions={titleOptions}
+                    selectedIndex={selectedTitleIndex}
+                    autoUpdate={toggles.songTitle}
+                    onToggleAutoUpdate={(val) => setToggle("songTitle", val)}
+                    onSelect={(i, title) => {
+                      setSelectedTitleIndex(i);
+                      setOutput("songTitle", title);
+                      setToggle("songTitle", false);
+                    }}
+                    onEdit={(i, value) => {
+                      setTitleOptions((prev) => {
+                        const next = [...prev];
+                        next[i] = value;
+                        return next;
+                      });
+                      if (selectedTitleIndex === i) {
+                        setOutput("songTitle", value);
+                      }
+                    }}
+                    onClear={() => {
+                      setTitleOptions([]);
+                      setSelectedTitleIndex(null);
+                      clearOutput("songTitle");
+                    }}
                     disabled={sendMessageMutation.isPending}
                   />
-                )}
 
-                {/* Action buttons */}
-                <div className="flex justify-between items-center pt-2">
-                  <AlertDialog>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <AlertDialogTrigger asChild>
+                  {/* Notes — manual, no live toggle */}
+                  <OutputBox
+                    label="Notes:"
+                    value={notes}
+                    autoUpdate={false}
+                    onToggleAutoUpdate={() => {}}
+                    onChange={(val) => setNotes(val)}
+                    onClear={() => setNotes("")}
+                    testId="notes"
+                    minHeight="min-h-[100px]"
+                    spellCheck={prefs.spellcheck}
+                    hideLive
+                    disabled={sendMessageMutation.isPending}
+                  />
+
+                  {prefs.showExcludeStyles && (
+                    <OutputBox
+                      label="Exclude Styles:"
+                      value={outputs.excludeStyles}
+                      autoUpdate={toggles.excludeStyles}
+                      onToggleAutoUpdate={() =>
+                        setToggles((prev) => ({ ...prev, excludeStyles: !prev.excludeStyles }))
+                      }
+                      onChange={(val) => setOutputs((prev) => ({ ...prev, excludeStyles: val }))}
+                      onClear={() => setOutputs((prev) => ({ ...prev, excludeStyles: "" }))}
+                      testId="excludeStyles"
+                      maxChars={1000}
+                      spellCheck={false}
+                      disabled={sendMessageMutation.isPending}
+                    />
+                  )}
+
+                  {/* Action buttons */}
+                  <div className="flex justify-between items-center pt-2">
+                    <AlertDialog>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              variant="outline"
+                              className="gap-2 !border-border/90"
+                              disabled={sendMessageMutation.isPending}
+                            >
+                              <X className="h-4 w-4" />
+                              Clear All
+                            </Button>
+                          </AlertDialogTrigger>
+                        </TooltipTrigger>
+                        <TooltipContent side="top">Clear all output fields</TooltipContent>
+                      </Tooltip>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Clear all output?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            This will clear Keyword Styles, Style Description, Lyrics, Song Title,
+                            Notes{prefs.showExcludeStyles ? ", and Exclude Styles" : ""}. This
+                            cannot be undone.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction onClick={handleClearAll}>Clear All</AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+
+                    <div className="flex gap-2 flex-wrap">
+                      <Tooltip>
+                        <TooltipTrigger asChild>
                           <Button
                             variant="outline"
                             className="gap-2 !border-border/90"
+                            onClick={handleSendToVariantForge}
                             disabled={sendMessageMutation.isPending}
                           >
-                            <X className="h-4 w-4" />
-                            Clear All
+                            <GitBranch className="h-4 w-4" />
+                            Variant Forge
                           </Button>
-                        </AlertDialogTrigger>
-                      </TooltipTrigger>
-                      <TooltipContent side="top">Clear all output fields</TooltipContent>
-                    </Tooltip>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Clear all output?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          This will clear Keyword Styles, Style Description, Lyrics, Song Title,
-                          Notes{prefs.showExcludeStyles ? ", and Exclude Styles" : ""}. This cannot
-                          be undone.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleClearAll}>Clear All</AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-
-                  <div className="flex gap-2 flex-wrap">
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="outline"
-                          className="gap-2 !border-border/90"
-                          onClick={handleSendToVariantForge}
-                          disabled={sendMessageMutation.isPending}
-                        >
-                          <GitBranch className="h-4 w-4" />
-                          Variant Forge
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent side="top">
-                        Branch and remix lyrics in Variant Forge
-                      </TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="outline"
-                          className="gap-2 !border-border/90"
-                          onClick={() => setSunoModalOpen(true)}
-                          disabled={sendMessageMutation.isPending}
-                        >
-                          <ExternalLink className="h-4 w-4" />
-                          Send to Suno
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent side="top">Prepare fields for Suno</TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="outline"
-                          className="gap-2 !border-border/90"
-                          onClick={handleCopySong}
-                          disabled={sendMessageMutation.isPending}
-                        >
-                          <span className="relative flex items-center h-4 w-4">
-                            <Copy
-                              className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${copiedFeedback ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
-                            />
-                            <Check
-                              className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${copiedFeedback ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
-                            />
-                          </span>
-                          Copy Song
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent side="top">Copy all fields to clipboard</TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          className="gap-2"
-                          onClick={handleSaveSong}
-                          disabled={
-                            saveSongMutation.isPending ||
-                            updateSongMutation.isPending ||
-                            sendMessageMutation.isPending
-                          }
-                        >
-                          <span className="relative flex items-center h-4 w-4">
-                            {saveSongMutation.isPending || updateSongMutation.isPending ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <>
-                                <BookmarkPlus
-                                  className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${savedFeedback ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
-                                />
-                                <Check
-                                  className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${savedFeedback ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
-                                />
-                              </>
-                            )}
-                          </span>
-                          Save Song
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent side="top">Save to Song Library</TooltipContent>
-                    </Tooltip>
+                        </TooltipTrigger>
+                        <TooltipContent side="top">
+                          Branch and remix lyrics in Variant Forge
+                        </TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className="gap-2 !border-border/90"
+                            onClick={() => setSunoModalOpen(true)}
+                            disabled={sendMessageMutation.isPending}
+                          >
+                            <ExternalLink className="h-4 w-4" />
+                            Send to Suno
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side="top">Prepare fields for Suno</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className="gap-2 !border-border/90"
+                            onClick={handleCopySong}
+                            disabled={sendMessageMutation.isPending}
+                          >
+                            <span className="relative flex items-center h-4 w-4">
+                              <Copy
+                                className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${copiedFeedback ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
+                              />
+                              <Check
+                                className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${copiedFeedback ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
+                              />
+                            </span>
+                            Copy Song
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side="top">Copy all fields to clipboard</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            className="gap-2"
+                            onClick={handleSaveSong}
+                            disabled={
+                              saveSongMutation.isPending ||
+                              updateSongMutation.isPending ||
+                              sendMessageMutation.isPending
+                            }
+                          >
+                            <span className="relative flex items-center h-4 w-4">
+                              {saveSongMutation.isPending || updateSongMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <>
+                                  <BookmarkPlus
+                                    className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${savedFeedback ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
+                                  />
+                                  <Check
+                                    className={`h-4 w-4 absolute inset-0 transition-all duration-200 ${savedFeedback ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
+                                  />
+                                </>
+                              )}
+                            </span>
+                            Save Song
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side="top">Save to Song Library</TooltipContent>
+                      </Tooltip>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {/* Debug panel — terms injected into AI context */}
-              <DebugTermsPanel
-                debugTerms={debugTerms}
-                keywordStyles={outputs.keywordStyles}
-                open={debugPanelOpen}
-                hasGenerated={interactions.some((i) => i.status === "complete")}
-                onToggle={() => setDebugPanelOpen((o) => !o)}
-                onAppendKeyword={(kw) =>
-                  setOutputs((prev) => ({
-                    ...prev,
-                    keywordStyles: prev.keywordStyles ? `${prev.keywordStyles}, ${kw}` : kw,
-                  }))
-                }
-                onRemoveKeyword={(kw) =>
-                  setOutputs((prev) => ({
-                    ...prev,
-                    keywordStyles: prev.keywordStyles
-                      .split(",")
-                      .map((k) => k.trim())
-                      .filter((k) => k.toLowerCase() !== kw.toLowerCase())
-                      .join(", "),
-                  }))
-                }
-              />
+                {/* Debug panel — terms injected into AI context */}
+                <DebugTermsPanel
+                  debugTerms={debugTerms}
+                  keywordStyles={outputs.keywordStyles}
+                  open={debugPanelOpen}
+                  hasGenerated={interactions.some((i) => i.status === "complete")}
+                  onToggle={() => setDebugPanelOpen((o) => !o)}
+                  onAppendKeyword={(kw) =>
+                    setOutputs((prev) => ({
+                      ...prev,
+                      keywordStyles: prev.keywordStyles ? `${prev.keywordStyles}, ${kw}` : kw,
+                    }))
+                  }
+                  onRemoveKeyword={(kw) =>
+                    setOutputs((prev) => ({
+                      ...prev,
+                      keywordStyles: prev.keywordStyles
+                        .split(",")
+                        .map((k) => k.trim())
+                        .filter((k) => k.toLowerCase() !== kw.toLowerCase())
+                        .join(", "),
+                    }))
+                  }
+                />
+              </div>
             </div>
           </div>
+          {showVersionHistory && activeBranchId != null && loadedSongId != null && (
+            <VersionHistoryPanel
+              branchId={activeBranchId}
+              songId={loadedSongId}
+              currentLyrics={outputs.lyrics}
+              onRestore={(lyrics) => setOutputs((prev) => ({ ...prev, lyrics }))}
+              onClose={() => setShowVersionHistory(false)}
+            />
+          )}
         </div>
       </div>
 

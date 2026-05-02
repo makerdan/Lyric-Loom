@@ -1,0 +1,362 @@
+import { Router } from "express";
+import { db } from "@workspace/db";
+import { savedSongs, songBranches, songSnapshots } from "@workspace/db";
+import { eq, and, desc, asc, count } from "drizzle-orm";
+import { z } from "zod";
+import { validateBody, validateParams } from "../middleware/validate";
+import { requireAuth } from "../middleware/requireAuth";
+
+const router = Router();
+router.use(requireAuth);
+
+const MAX_SNAPSHOTS_PER_BRANCH = 20;
+
+const SongIdParams = z.object({
+  songId: z.string().regex(/^\d+$/).transform(Number),
+});
+
+const BranchIdParams = z.object({
+  branchId: z.string().regex(/^\d+$/).transform(Number),
+});
+
+const SnapshotIdParams = z.object({
+  snapshotId: z.string().regex(/^\d+$/).transform(Number),
+});
+
+const CreateSnapshotBody = z.object({
+  branchId: z.number().int().positive(),
+  label: z.string().max(120).optional(),
+  lyrics: z.string(),
+});
+
+const CreateBranchBody = z.object({
+  songId: z.number().int().positive(),
+  name: z.string().min(1).max(80),
+  fromBranchId: z.number().int().positive().optional(),
+  lyrics: z.string(),
+});
+
+const SwitchBranchBody = z.object({
+  branchId: z.number().int().positive(),
+  currentLyrics: z.string(),
+  currentBranchId: z.number().int().positive(),
+});
+
+const DeleteBranchParams = z.object({
+  branchId: z.string().regex(/^\d+$/).transform(Number),
+});
+
+function formatBranch(b: typeof songBranches.$inferSelect, snapshotCount?: number) {
+  return {
+    id: b.id,
+    songId: b.songId,
+    name: b.name,
+    isMain: b.isMain,
+    snapshotCounter: b.snapshotCounter,
+    snapshotCount: snapshotCount ?? 0,
+    createdAt: b.createdAt.toISOString(),
+    updatedAt: b.updatedAt.toISOString(),
+  };
+}
+
+function formatSnapshot(s: typeof songSnapshots.$inferSelect) {
+  return {
+    id: s.id,
+    branchId: s.branchId,
+    sequenceNumber: s.sequenceNumber,
+    label: s.label,
+    lyrics: s.lyrics,
+    createdAt: s.createdAt.toISOString(),
+  };
+}
+
+async function assertSongOwnership(songId: number, userId: string): Promise<boolean> {
+  const [song] = await db
+    .select({ id: savedSongs.id })
+    .from(savedSongs)
+    .where(and(eq(savedSongs.id, songId), eq(savedSongs.userId, userId)));
+  return !!song;
+}
+
+async function assertBranchOwnership(
+  branchId: number,
+  userId: string,
+): Promise<typeof songBranches.$inferSelect | null> {
+  const [branch] = await db
+    .select()
+    .from(songBranches)
+    .where(eq(songBranches.id, branchId))
+    .limit(1);
+  if (!branch) return null;
+  const owns = await assertSongOwnership(branch.songId, userId);
+  if (!owns) return null;
+  return branch;
+}
+
+async function incrementCounterAndSnapshot(
+  branchId: number,
+  lyrics: string,
+  label: string,
+): Promise<typeof songSnapshots.$inferSelect> {
+  const [branch] = await db
+    .select()
+    .from(songBranches)
+    .where(eq(songBranches.id, branchId))
+    .limit(1);
+  if (!branch) throw new Error("Branch not found");
+
+  const nextSeq = branch.snapshotCounter + 1;
+
+  await db
+    .update(songBranches)
+    .set({ snapshotCounter: nextSeq, updatedAt: new Date() })
+    .where(eq(songBranches.id, branchId));
+
+  const [snapshot] = await db
+    .insert(songSnapshots)
+    .values({ branchId, sequenceNumber: nextSeq, label, lyrics })
+    .returning();
+
+  const allSnapshots = await db
+    .select({ id: songSnapshots.id })
+    .from(songSnapshots)
+    .where(eq(songSnapshots.branchId, branchId))
+    .orderBy(asc(songSnapshots.sequenceNumber));
+
+  if (allSnapshots.length > MAX_SNAPSHOTS_PER_BRANCH) {
+    const toDelete = allSnapshots.slice(0, allSnapshots.length - MAX_SNAPSHOTS_PER_BRANCH);
+    for (const s of toDelete) {
+      await db.delete(songSnapshots).where(eq(songSnapshots.id, s.id));
+    }
+  }
+
+  return snapshot!;
+}
+
+async function ensureMainBranch(songId: number): Promise<typeof songBranches.$inferSelect> {
+  const [existing] = await db
+    .select()
+    .from(songBranches)
+    .where(and(eq(songBranches.songId, songId), eq(songBranches.isMain, true)))
+    .limit(1);
+  if (existing) return existing;
+
+  const [created] = await db
+    .insert(songBranches)
+    .values({ songId, name: "Main", isMain: true, snapshotCounter: 0 })
+    .returning();
+  return created!;
+}
+
+/* ---- GET /songs/:songId/branches ---- */
+router.get("/songs/:songId/branches", validateParams(SongIdParams), async (req, res) => {
+  const { songId } = req.params as unknown as { songId: number };
+  const owns = await assertSongOwnership(songId, req.userId);
+  if (!owns) {
+    res.status(404).json({ error: "Song not found" });
+    return;
+  }
+
+  const branches = await db
+    .select()
+    .from(songBranches)
+    .where(eq(songBranches.songId, songId))
+    .orderBy(asc(songBranches.createdAt));
+
+  const counts = await Promise.all(
+    branches.map(async (b) => {
+      const [row] = await db
+        .select({ cnt: count() })
+        .from(songSnapshots)
+        .where(eq(songSnapshots.branchId, b.id));
+      return row?.cnt ?? 0;
+    }),
+  );
+
+  res.json(branches.map((b, i) => formatBranch(b, Number(counts[i]))));
+});
+
+/* ---- POST /songs/:songId/branches/ensure-main ---- */
+router.post(
+  "/songs/:songId/branches/ensure-main",
+  validateParams(SongIdParams),
+  async (req, res) => {
+    const { songId } = req.params as unknown as { songId: number };
+    const owns = await assertSongOwnership(songId, req.userId);
+    if (!owns) {
+      res.status(404).json({ error: "Song not found" });
+      return;
+    }
+    const branch = await ensureMainBranch(songId);
+    const [row] = await db
+      .select({ cnt: count() })
+      .from(songSnapshots)
+      .where(eq(songSnapshots.branchId, branch.id));
+    res.json(formatBranch(branch, Number(row?.cnt ?? 0)));
+  },
+);
+
+/* ---- GET /branches/:branchId/snapshots ---- */
+router.get("/branches/:branchId/snapshots", validateParams(BranchIdParams), async (req, res) => {
+  const { branchId } = req.params as unknown as { branchId: number };
+  const branch = await assertBranchOwnership(branchId, req.userId);
+  if (!branch) {
+    res.status(404).json({ error: "Branch not found" });
+    return;
+  }
+
+  const snapshots = await db
+    .select()
+    .from(songSnapshots)
+    .where(eq(songSnapshots.branchId, branchId))
+    .orderBy(desc(songSnapshots.sequenceNumber))
+    .limit(8);
+
+  res.json(snapshots.map(formatSnapshot));
+});
+
+/* ---- POST /branches/:branchId/snapshots ---- */
+router.post(
+  "/branches/:branchId/snapshots",
+  validateParams(BranchIdParams),
+  validateBody(CreateSnapshotBody.omit({ branchId: true })),
+  async (req, res) => {
+    const { branchId } = req.params as unknown as { branchId: number };
+    const { label, lyrics } = req.body as { label?: string; lyrics: string };
+    const branch = await assertBranchOwnership(branchId, req.userId);
+    if (!branch) {
+      res.status(404).json({ error: "Branch not found" });
+      return;
+    }
+    const nextSeq = branch.snapshotCounter + 1;
+    const resolvedLabel = `Snapshot #${nextSeq} — ${label ?? "Manual save point"}`;
+    const snapshot = await incrementCounterAndSnapshot(branchId, lyrics, resolvedLabel);
+    res.status(201).json(formatSnapshot(snapshot));
+  },
+);
+
+/* ---- POST /songs/:songId/branches ---- */
+router.post(
+  "/songs/:songId/branches",
+  validateParams(SongIdParams),
+  validateBody(CreateBranchBody.omit({ songId: true })),
+  async (req, res) => {
+    const { songId } = req.params as unknown as { songId: number };
+    const { name, lyrics } = req.body as { name: string; lyrics: string };
+    const owns = await assertSongOwnership(songId, req.userId);
+    if (!owns) {
+      res.status(404).json({ error: "Song not found" });
+      return;
+    }
+
+    const existingBranches = await db
+      .select({ id: songBranches.id })
+      .from(songBranches)
+      .where(eq(songBranches.songId, songId));
+
+    const branchNumber = existingBranches.length + 1;
+    const displayName = `Branch #${branchNumber} — ${name}`;
+
+    const [newBranch] = await db
+      .insert(songBranches)
+      .values({ songId, name: displayName, isMain: false, snapshotCounter: 0 })
+      .returning();
+
+    const snapshot = await incrementCounterAndSnapshot(
+      newBranch!.id,
+      lyrics,
+      `Snapshot #1 — Initial version`,
+    );
+
+    const [row] = await db
+      .select({ cnt: count() })
+      .from(songSnapshots)
+      .where(eq(songSnapshots.branchId, newBranch!.id));
+
+    res.status(201).json({
+      branch: formatBranch(newBranch!, Number(row?.cnt ?? 0)),
+      snapshot: formatSnapshot(snapshot),
+    });
+  },
+);
+
+/* ---- POST /branches/switch ---- */
+router.post("/branches/switch", validateBody(SwitchBranchBody), async (req, res) => {
+  const { branchId, currentLyrics, currentBranchId } = req.body as {
+    branchId: number;
+    currentLyrics: string;
+    currentBranchId: number;
+  };
+
+  const currentBranch = await assertBranchOwnership(currentBranchId, req.userId);
+  if (!currentBranch) {
+    res.status(404).json({ error: "Current branch not found" });
+    return;
+  }
+
+  const targetBranch = await assertBranchOwnership(branchId, req.userId);
+  if (!targetBranch) {
+    res.status(404).json({ error: "Target branch not found" });
+    return;
+  }
+
+  if (currentBranchId !== branchId) {
+    const nextSeq = currentBranch.snapshotCounter + 1;
+    const autoLabel = `Snapshot #${nextSeq} — Before switching to ${targetBranch.name.replace(/^Branch #\d+ — /, "")}`;
+    await incrementCounterAndSnapshot(currentBranchId, currentLyrics, autoLabel);
+  }
+
+  const latestSnapshot = await db
+    .select()
+    .from(songSnapshots)
+    .where(eq(songSnapshots.branchId, branchId))
+    .orderBy(desc(songSnapshots.sequenceNumber))
+    .limit(1);
+
+  res.json({
+    branch: formatBranch(targetBranch),
+    latestLyrics: latestSnapshot[0]?.lyrics ?? currentLyrics,
+  });
+});
+
+/* ---- POST /snapshots/:snapshotId/restore ---- */
+router.post(
+  "/snapshots/:snapshotId/restore",
+  validateParams(SnapshotIdParams),
+  async (req, res) => {
+    const { snapshotId } = req.params as unknown as { snapshotId: number };
+    const [snapshot] = await db
+      .select()
+      .from(songSnapshots)
+      .where(eq(songSnapshots.id, snapshotId))
+      .limit(1);
+    if (!snapshot) {
+      res.status(404).json({ error: "Snapshot not found" });
+      return;
+    }
+    const branch = await assertBranchOwnership(snapshot.branchId, req.userId);
+    if (!branch) {
+      res.status(404).json({ error: "Snapshot not found" });
+      return;
+    }
+    res.json({ lyrics: snapshot.lyrics, snapshot: formatSnapshot(snapshot) });
+  },
+);
+
+/* ---- DELETE /branches/:branchId ---- */
+router.delete("/branches/:branchId", validateParams(DeleteBranchParams), async (req, res) => {
+  const { branchId } = req.params as unknown as { branchId: number };
+  const branch = await assertBranchOwnership(branchId, req.userId);
+  if (!branch) {
+    res.status(404).json({ error: "Branch not found" });
+    return;
+  }
+  if (branch.isMain) {
+    res.status(400).json({ error: "Cannot delete the Main branch" });
+    return;
+  }
+  await db.delete(songBranches).where(eq(songBranches.id, branchId));
+  res.status(204).end();
+});
+
+export default router;

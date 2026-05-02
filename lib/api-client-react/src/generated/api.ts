@@ -19,7 +19,10 @@ import type {
 import type {
   ChatRequest,
   ChatResponse,
+  CreateBranchRequest,
+  CreateBranchResponse,
   CreateFolderRequest,
+  CreateSnapshotRequest,
   ErrorResponse,
   ExportSongParams,
   Folder,
@@ -31,12 +34,19 @@ import type {
   KnowledgeDoc,
   KnowledgeDocToggleResponse,
   MoveSongRequest,
+  NotFoundResponse,
   PatchTermVerifiedRequest,
+  RestoreSnapshotResponse,
   SaveSongRequest,
   SavedSong,
+  SongBranch,
+  SongSnapshot,
+  SwitchBranchRequest,
+  SwitchBranchResponse,
   Term,
   TermsListResponse,
   TrashResponse,
+  UnauthorizedResponse,
   UpdateFolderRequest,
   UpdateSettingsRequest,
   UserSettings,
@@ -2242,6 +2252,635 @@ export function useExportFolder<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary List all branches for a song
+ */
+export const getListBranchesUrl = (songId: number) => {
+  return `/api/songs/${songId}/branches`;
+};
+
+export const listBranches = async (
+  songId: number,
+  options?: RequestInit,
+): Promise<SongBranch[]> => {
+  return customFetch<SongBranch[]>(getListBranchesUrl(songId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListBranchesQueryKey = (songId: number) => {
+  return [`/api/songs/${songId}/branches`] as const;
+};
+
+export const getListBranchesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listBranches>>,
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+>(
+  songId: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof listBranches>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListBranchesQueryKey(songId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listBranches>>> = ({ signal }) =>
+    listBranches(songId, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, enabled: !!songId, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listBranches>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListBranchesQueryResult = NonNullable<Awaited<ReturnType<typeof listBranches>>>;
+export type ListBranchesQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse>;
+
+/**
+ * @summary List all branches for a song
+ */
+
+export function useListBranches<
+  TData = Awaited<ReturnType<typeof listBranches>>,
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+>(
+  songId: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof listBranches>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListBranchesQueryOptions(songId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a new branch forked from the current state
+ */
+export const getCreateBranchUrl = (songId: number) => {
+  return `/api/songs/${songId}/branches`;
+};
+
+export const createBranch = async (
+  songId: number,
+  createBranchRequest: CreateBranchRequest,
+  options?: RequestInit,
+): Promise<CreateBranchResponse> => {
+  return customFetch<CreateBranchResponse>(getCreateBranchUrl(songId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createBranchRequest),
+  });
+};
+
+export const getCreateBranchMutationOptions = <
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createBranch>>,
+    TError,
+    { songId: number; data: BodyType<CreateBranchRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createBranch>>,
+  TError,
+  { songId: number; data: BodyType<CreateBranchRequest> },
+  TContext
+> => {
+  const mutationKey = ["createBranch"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createBranch>>,
+    { songId: number; data: BodyType<CreateBranchRequest> }
+  > = (props) => {
+    const { songId, data } = props ?? {};
+
+    return createBranch(songId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateBranchMutationResult = NonNullable<Awaited<ReturnType<typeof createBranch>>>;
+export type CreateBranchMutationBody = BodyType<CreateBranchRequest>;
+export type CreateBranchMutationError = ErrorType<UnauthorizedResponse | NotFoundResponse>;
+
+/**
+ * @summary Create a new branch forked from the current state
+ */
+export const useCreateBranch = <
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createBranch>>,
+    TError,
+    { songId: number; data: BodyType<CreateBranchRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createBranch>>,
+  TError,
+  { songId: number; data: BodyType<CreateBranchRequest> },
+  TContext
+> => {
+  return useMutation(getCreateBranchMutationOptions(options));
+};
+
+/**
+ * @summary Ensure the Main branch exists for a song (idempotent)
+ */
+export const getEnsureMainBranchUrl = (songId: number) => {
+  return `/api/songs/${songId}/branches/ensure-main`;
+};
+
+export const ensureMainBranch = async (
+  songId: number,
+  options?: RequestInit,
+): Promise<SongBranch> => {
+  return customFetch<SongBranch>(getEnsureMainBranchUrl(songId), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getEnsureMainBranchMutationOptions = <
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof ensureMainBranch>>,
+    TError,
+    { songId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof ensureMainBranch>>,
+  TError,
+  { songId: number },
+  TContext
+> => {
+  const mutationKey = ["ensureMainBranch"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof ensureMainBranch>>,
+    { songId: number }
+  > = (props) => {
+    const { songId } = props ?? {};
+
+    return ensureMainBranch(songId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type EnsureMainBranchMutationResult = NonNullable<
+  Awaited<ReturnType<typeof ensureMainBranch>>
+>;
+
+export type EnsureMainBranchMutationError = ErrorType<UnauthorizedResponse | NotFoundResponse>;
+
+/**
+ * @summary Ensure the Main branch exists for a song (idempotent)
+ */
+export const useEnsureMainBranch = <
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof ensureMainBranch>>,
+    TError,
+    { songId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof ensureMainBranch>>,
+  TError,
+  { songId: number },
+  TContext
+> => {
+  return useMutation(getEnsureMainBranchMutationOptions(options));
+};
+
+/**
+ * @summary List most recent 8 snapshots for a branch
+ */
+export const getListSnapshotsUrl = (branchId: number) => {
+  return `/api/branches/${branchId}/snapshots`;
+};
+
+export const listSnapshots = async (
+  branchId: number,
+  options?: RequestInit,
+): Promise<SongSnapshot[]> => {
+  return customFetch<SongSnapshot[]>(getListSnapshotsUrl(branchId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListSnapshotsQueryKey = (branchId: number) => {
+  return [`/api/branches/${branchId}/snapshots`] as const;
+};
+
+export const getListSnapshotsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listSnapshots>>,
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+>(
+  branchId: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof listSnapshots>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListSnapshotsQueryKey(branchId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listSnapshots>>> = ({ signal }) =>
+    listSnapshots(branchId, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, enabled: !!branchId, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listSnapshots>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListSnapshotsQueryResult = NonNullable<Awaited<ReturnType<typeof listSnapshots>>>;
+export type ListSnapshotsQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse>;
+
+/**
+ * @summary List most recent 8 snapshots for a branch
+ */
+
+export function useListSnapshots<
+  TData = Awaited<ReturnType<typeof listSnapshots>>,
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+>(
+  branchId: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof listSnapshots>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListSnapshotsQueryOptions(branchId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a snapshot on a branch
+ */
+export const getCreateSnapshotUrl = (branchId: number) => {
+  return `/api/branches/${branchId}/snapshots`;
+};
+
+export const createSnapshot = async (
+  branchId: number,
+  createSnapshotRequest: CreateSnapshotRequest,
+  options?: RequestInit,
+): Promise<SongSnapshot> => {
+  return customFetch<SongSnapshot>(getCreateSnapshotUrl(branchId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createSnapshotRequest),
+  });
+};
+
+export const getCreateSnapshotMutationOptions = <
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createSnapshot>>,
+    TError,
+    { branchId: number; data: BodyType<CreateSnapshotRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createSnapshot>>,
+  TError,
+  { branchId: number; data: BodyType<CreateSnapshotRequest> },
+  TContext
+> => {
+  const mutationKey = ["createSnapshot"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createSnapshot>>,
+    { branchId: number; data: BodyType<CreateSnapshotRequest> }
+  > = (props) => {
+    const { branchId, data } = props ?? {};
+
+    return createSnapshot(branchId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateSnapshotMutationResult = NonNullable<Awaited<ReturnType<typeof createSnapshot>>>;
+export type CreateSnapshotMutationBody = BodyType<CreateSnapshotRequest>;
+export type CreateSnapshotMutationError = ErrorType<UnauthorizedResponse | NotFoundResponse>;
+
+/**
+ * @summary Create a snapshot on a branch
+ */
+export const useCreateSnapshot = <
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createSnapshot>>,
+    TError,
+    { branchId: number; data: BodyType<CreateSnapshotRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createSnapshot>>,
+  TError,
+  { branchId: number; data: BodyType<CreateSnapshotRequest> },
+  TContext
+> => {
+  return useMutation(getCreateSnapshotMutationOptions(options));
+};
+
+/**
+ * @summary Switch active branch (auto-saves current state first)
+ */
+export const getSwitchBranchUrl = () => {
+  return `/api/branches/switch`;
+};
+
+export const switchBranch = async (
+  switchBranchRequest: SwitchBranchRequest,
+  options?: RequestInit,
+): Promise<SwitchBranchResponse> => {
+  return customFetch<SwitchBranchResponse>(getSwitchBranchUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(switchBranchRequest),
+  });
+};
+
+export const getSwitchBranchMutationOptions = <
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof switchBranch>>,
+    TError,
+    { data: BodyType<SwitchBranchRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof switchBranch>>,
+  TError,
+  { data: BodyType<SwitchBranchRequest> },
+  TContext
+> => {
+  const mutationKey = ["switchBranch"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof switchBranch>>,
+    { data: BodyType<SwitchBranchRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return switchBranch(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SwitchBranchMutationResult = NonNullable<Awaited<ReturnType<typeof switchBranch>>>;
+export type SwitchBranchMutationBody = BodyType<SwitchBranchRequest>;
+export type SwitchBranchMutationError = ErrorType<UnauthorizedResponse | NotFoundResponse>;
+
+/**
+ * @summary Switch active branch (auto-saves current state first)
+ */
+export const useSwitchBranch = <
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof switchBranch>>,
+    TError,
+    { data: BodyType<SwitchBranchRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof switchBranch>>,
+  TError,
+  { data: BodyType<SwitchBranchRequest> },
+  TContext
+> => {
+  return useMutation(getSwitchBranchMutationOptions(options));
+};
+
+/**
+ * @summary Delete a non-main branch
+ */
+export const getDeleteBranchUrl = (branchId: number) => {
+  return `/api/branches/${branchId}`;
+};
+
+export const deleteBranch = async (branchId: number, options?: RequestInit): Promise<void> => {
+  return customFetch<void>(getDeleteBranchUrl(branchId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteBranchMutationOptions = <
+  TError = ErrorType<ErrorResponse | UnauthorizedResponse | NotFoundResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteBranch>>,
+    TError,
+    { branchId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteBranch>>,
+  TError,
+  { branchId: number },
+  TContext
+> => {
+  const mutationKey = ["deleteBranch"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteBranch>>,
+    { branchId: number }
+  > = (props) => {
+    const { branchId } = props ?? {};
+
+    return deleteBranch(branchId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteBranchMutationResult = NonNullable<Awaited<ReturnType<typeof deleteBranch>>>;
+
+export type DeleteBranchMutationError = ErrorType<
+  ErrorResponse | UnauthorizedResponse | NotFoundResponse
+>;
+
+/**
+ * @summary Delete a non-main branch
+ */
+export const useDeleteBranch = <
+  TError = ErrorType<ErrorResponse | UnauthorizedResponse | NotFoundResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteBranch>>,
+    TError,
+    { branchId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteBranch>>,
+  TError,
+  { branchId: number },
+  TContext
+> => {
+  return useMutation(getDeleteBranchMutationOptions(options));
+};
+
+/**
+ * @summary Restore lyrics from a snapshot
+ */
+export const getRestoreSnapshotUrl = (snapshotId: number) => {
+  return `/api/snapshots/${snapshotId}/restore`;
+};
+
+export const restoreSnapshot = async (
+  snapshotId: number,
+  options?: RequestInit,
+): Promise<RestoreSnapshotResponse> => {
+  return customFetch<RestoreSnapshotResponse>(getRestoreSnapshotUrl(snapshotId), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRestoreSnapshotMutationOptions = <
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restoreSnapshot>>,
+    TError,
+    { snapshotId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof restoreSnapshot>>,
+  TError,
+  { snapshotId: number },
+  TContext
+> => {
+  const mutationKey = ["restoreSnapshot"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof restoreSnapshot>>,
+    { snapshotId: number }
+  > = (props) => {
+    const { snapshotId } = props ?? {};
+
+    return restoreSnapshot(snapshotId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RestoreSnapshotMutationResult = NonNullable<
+  Awaited<ReturnType<typeof restoreSnapshot>>
+>;
+
+export type RestoreSnapshotMutationError = ErrorType<UnauthorizedResponse | NotFoundResponse>;
+
+/**
+ * @summary Restore lyrics from a snapshot
+ */
+export const useRestoreSnapshot = <
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restoreSnapshot>>,
+    TError,
+    { snapshotId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof restoreSnapshot>>,
+  TError,
+  { snapshotId: number },
+  TContext
+> => {
+  return useMutation(getRestoreSnapshotMutationOptions(options));
+};
 
 /**
  * @summary Get soft-deleted songs

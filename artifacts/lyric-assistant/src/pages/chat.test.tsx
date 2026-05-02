@@ -19,7 +19,11 @@ vi.mock("@workspace/api-client-react", () => ({
   useSaveSong: () => ({ isPending: false, mutate: mockSaveMutate }),
   useUpdateSong: () => ({ isPending: false, mutate: vi.fn() }),
   useUpdateSettings: () => ({ isPending: false, mutate: vi.fn() }),
+  useEnsureMainBranch: () => ({ isPending: false, mutate: vi.fn() }),
+  useCreateSnapshot: () => ({ isPending: false, mutate: vi.fn() }),
+  createSnapshot: vi.fn().mockResolvedValue({}),
   getListSongsQueryKey: () => ["songs"],
+  getListBranchesQueryKey: () => ["branches"],
 }));
 
 vi.mock("@/hooks/use-toast", () => ({
