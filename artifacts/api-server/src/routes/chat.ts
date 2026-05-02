@@ -482,43 +482,43 @@ Always return valid JSON. Include ALL six fields. Do not include any text outsid
         elementType: t.element_type,
       }));
 
-      let generationRecordId: number | null = null;
-      try {
-        const [inserted] = await db
-          .insert(generationRecords)
-          .values({
-            userId: req.userId,
-            draftSessionId: draftSessionId ?? null,
-            songId: bodySongId ?? null,
-            branchId: bodyBranchId ?? null,
-            snapshotId: null,
-            parentRecordId: bodyParentRecordId ?? null,
-            prompt: message,
-            model: selectedModel,
-            settings: {
-              tone: toneDisplay,
-              genre: genreDisplay,
-              language,
-              responseLength: length,
-              emojiInLyrics,
-              genreWeighting: useGenreWeighting,
-              filterCliches,
-              defaultInstrumental,
-            },
-            retrievedTerms: debugTerms,
-            response: {
-              songTitle: output.songTitle,
-              lyrics: output.lyrics,
-              keywordStyles: output.keywordStyles,
-              styleDescription: output.styleDescription,
-              excludeStyles: output.excludeStyles ?? "",
-              alternativeTitles: output.alternativeTitles,
-            },
-          })
-          .returning({ id: generationRecords.id });
-        generationRecordId = inserted?.id ?? null;
-      } catch (recErr) {
-        logger.warn({ err: recErr }, "failed to persist generation_record — non-fatal");
+      const [inserted] = await db
+        .insert(generationRecords)
+        .values({
+          userId: req.userId,
+          draftSessionId: draftSessionId ?? null,
+          songId: bodySongId ?? null,
+          branchId: bodyBranchId ?? null,
+          snapshotId: null,
+          parentRecordId: bodyParentRecordId ?? null,
+          prompt: message,
+          model: selectedModel,
+          settings: {
+            tone: toneDisplay,
+            genre: genreDisplay,
+            language,
+            responseLength: length,
+            emojiInLyrics,
+            genreWeighting: useGenreWeighting,
+            filterCliches,
+            defaultInstrumental,
+          },
+          retrievedTerms: debugTerms,
+          response: {
+            songTitle: output.songTitle,
+            lyrics: output.lyrics,
+            keywordStyles: output.keywordStyles,
+            styleDescription: output.styleDescription,
+            excludeStyles: output.excludeStyles ?? "",
+            alternativeTitles: output.alternativeTitles,
+          },
+        })
+        .returning({ id: generationRecords.id });
+      const generationRecordId = inserted?.id ?? null;
+      if (generationRecordId == null) {
+        logger.error("generation_record insert returned no id");
+        res.status(500).json({ error: "Failed to persist generation record" });
+        return;
       }
 
       res.json({ ...output, debugTerms, generationRecordId });
