@@ -33,6 +33,7 @@ import {
   X,
 } from "lucide-react";
 import { useLocation } from "wouter";
+import { useNavigationGuard } from "@/contexts/NavigationGuardContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -312,7 +313,11 @@ export function SettingsPage() {
   const [dyslexiaFont, setDyslexiaFont] = useState(false);
 
   const [dirty, setDirty] = useState(false);
-  const markDirty = () => setDirty(true);
+  const { setIsDirty: setGuardDirty } = useNavigationGuard();
+  const markDirty = () => {
+    setDirty(true);
+    setGuardDirty(true);
+  };
 
   /* Sync from server */
   useEffect(() => {
@@ -380,6 +385,13 @@ export function SettingsPage() {
     setDyslexiaFont(settings.dyslexiaFont);
   }, [settings]);
 
+  /* Clear navigation guard on unmount */
+  useEffect(() => {
+    return () => {
+      setGuardDirty(false);
+    };
+  }, [setGuardDirty]);
+
   /* beforeunload guard */
   useEffect(() => {
     if (!dirty) return;
@@ -436,6 +448,7 @@ export function SettingsPage() {
         onSuccess: () => {
           toast({ title: "Settings saved" });
           setDirty(false);
+          setGuardDirty(false);
           queryClient.invalidateQueries({ queryKey: getGetSettingsQueryKey() });
         },
         onError: (err) => {

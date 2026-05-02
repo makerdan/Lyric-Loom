@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import { Link, useLocation } from "wouter";
 import type { SectionId } from "@/lib/help-center-engine";
 import {
@@ -20,11 +20,22 @@ import {
   getGetSettingsQueryKey,
 } from "@workspace/api-client-react";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
+import { useNavigationGuard } from "@/contexts/NavigationGuardContext";
 import { cn } from "@/lib/utils";
 import { isChildItem, isNavItemActive, isParentItem, getParentHref } from "@/lib/sidebar-hierarchy";
 import { navItems } from "@/lib/nav-items";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { CommandPalette } from "@/components/command-palette";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 const SIDEBAR_COLLAPSED_KEY = "lyric-loom-sidebar-collapsed";
 const SIDEBAR_GROUPS_KEY = "lyric-loom-sidebar-groups";
@@ -223,8 +234,34 @@ export function Layout({
   onHelpOpenToSection?: (section: SectionId) => void;
   showHelpBadge?: boolean;
 }) {
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const { isDirty, setIsDirty, pendingHref, setPendingHref } = useNavigationGuard();
+  const [guardDialogOpen, setGuardDialogOpen] = useState(false);
+
+  const handleGuardedNav = useCallback(
+    (href: string, e: React.MouseEvent) => {
+      if (isDirty) {
+        e.preventDefault();
+        setPendingHref(href);
+        setGuardDialogOpen(true);
+      }
+    },
+    [isDirty, setPendingHref],
+  );
+
+  const confirmNavigation = useCallback(() => {
+    setIsDirty(false);
+    setGuardDialogOpen(false);
+    if (pendingHref) {
+      navigate(pendingHref);
+    }
+  }, [setIsDirty, pendingHref, navigate]);
+
+  const cancelNavigation = useCallback(() => {
+    setPendingHref(null);
+    setGuardDialogOpen(false);
+  }, [setPendingHref]);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -290,6 +327,7 @@ export function Layout({
           <div className="h-16 flex items-center border-b border-border shrink-0 px-2 gap-1">
             <Link
               href="/studio"
+              onClick={(e) => handleGuardedNav("/studio", e)}
               className={cn(
                 "flex items-center text-primary hover:opacity-80 transition-opacity flex-1 min-w-0",
                 collapsed ? "justify-center" : "pl-2 gap-2",
@@ -348,9 +386,12 @@ export function Layout({
                       <div className="relative">
                         <Link
                           href={item.href}
-                          onClick={
-                            isParent && !collapsed ? () => toggleGroup(item.href) : undefined
-                          }
+                          onClick={(e) => {
+                            handleGuardedNav(item.href, e);
+                            if (!e.defaultPrevented && isParent && !collapsed) {
+                              toggleGroup(item.href);
+                            }
+                          }}
                           className={cn(
                             "flex items-center rounded-md transition-colors",
                             collapsed
@@ -452,6 +493,26 @@ export function Layout({
         onClose={() => setPaletteOpen(false)}
         onOpenHelp={onHelpOpenToSection}
       />
+
+      <AlertDialog
+        open={guardDialogOpen}
+        onOpenChange={(open) => {
+          if (!open) cancelNavigation();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Unsaved changes</AlertDialogTitle>
+            <AlertDialogDescription>
+              You have unsaved changes in Settings. If you leave now, your changes will be lost.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={cancelNavigation}>Stay on page</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmNavigation}>Leave anyway</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/layout";
 import { HelpWindow, defaultHelpGeometry, type HelpGeometry } from "@/components/help-window";
 import { UserPreferencesProvider } from "@/contexts/UserPreferencesContext";
+import { NavigationGuardProvider } from "@/contexts/NavigationGuardContext";
 import { PROTECTED_ROUTE_CONFIG } from "@/lib/app-routes";
 import { HelpCenterEngine, type SectionId } from "@/lib/help-center-engine";
 
@@ -292,10 +293,12 @@ function ClerkProviderWithRoutes() {
         <ClerkAuthTokenSetup />
         <ClerkQueryClientCacheInvalidator />
         <UserPreferencesProvider>
-          <TooltipProvider>
-            <Router />
-            <Toaster />
-          </TooltipProvider>
+          <NavigationGuardProvider>
+            <TooltipProvider>
+              <Router />
+              <Toaster />
+            </TooltipProvider>
+          </NavigationGuardProvider>
         </UserPreferencesProvider>
       </QueryClientProvider>
     </ClerkProvider>
