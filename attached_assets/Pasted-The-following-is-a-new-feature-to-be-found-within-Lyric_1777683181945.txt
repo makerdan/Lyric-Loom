@@ -1,0 +1,94 @@
+The following is a new feature to be found within Lyric Lens or similar page--I'd like your opinion on where to fold it in; the following code should help jumpstart its creation. Brainstorm first though to help flesh out how best to optimize the feature to help users.
+Description:
+### 📖 Comprehensive Help Center
+
+A full-featured documentation hub accessible via **Ctrl+H**:
+
+- **Welcome Overview** -- Feature highlights and quick-start orientation
+- **5 Interactive Walkthroughs** -- 27 guided steps across "First Song," "Deconstructor," "RhymeSmith," "Variant Forge," and "Connection Maps," each with progress tracking and "Try It Now" buttons
+- **Core Feature Documentation** -- Detailed write-ups on all 7 major systems
+- **Poe Integration Guide** -- API setup, seed crafting, and troubleshooting
+- **Pro Tips & Craft Wisdom** -- Motif strategies, singability principles, emotional pacing, writer's block recovery (4 strategies), and genre-specific guides for Synthwave, Folk, Hip-Hop, and Pop
+- **Searchable Keyboard Shortcuts** -- All 16 shortcuts organized and filterable
+- **AI Help Assistant** -- A built-in chatbot (LensGuide) with 25+ knowledge base entries covering features, techniques, and troubleshooting
+* * *
+
+
+
+Code:
+// help-center.js
+export class HelpCenterEngine {
+  constructor({ knowledgeBase = [], walkthroughs = {} } = {}) {
+    this.knowledgeBase = knowledgeBase;
+    this.walkthroughs = walkthroughs;
+    this.state = {
+      activeSection: "welcome",
+      chatHistory: [],
+      walkthroughProgress: {}
+    };
+  }
+
+  switchSection(sectionId) {
+    this.state.activeSection = sectionId;
+    return sectionId;
+  }
+
+  searchSection(query) {
+    const q = (query || "").toLowerCase();
+    const sectionKeywords = {
+      welcome: ["welcome", "intro", "overview"],
+      walkthroughs: ["walkthrough", "tour", "guide", "tutorial"],
+      features: ["deconstructor", "rhymesmith", "forge", "motif", "evolve"],
+      poe: ["poe", "api", "generate", "invoke"],
+      shortcuts: ["shortcut", "keyboard", "ctrl", "cmd"],
+      protips: ["tip", "craft", "songwriting", "singability"],
+      assistant: ["assistant", "chat", "help"]
+    };
+
+    let best = "welcome", score = 0;
+    Object.entries(sectionKeywords).forEach(([sec, keys]) => {
+      const s = keys.reduce((n, k) => n + (q.includes(k) ? 1 : 0), 0);
+      if (s > score) { score = s; best = sec; }
+    });
+    return best;
+  }
+
+  getWalkthrough(id) { return this.walkthroughs[id] || null; }
+
+  completeWalkthroughStep(id) {
+    const total = this.walkthroughs[id]?.totalSteps || 0;
+    const cur = this.state.walkthroughProgress[id] || 0;
+    this.state.walkthroughProgress[id] = Math.min(total, cur + 1);
+    return this.state.walkthroughProgress[id];
+  }
+
+  resetWalkthrough(id) {
+    this.state.walkthroughProgress[id] = 0;
+    return 0;
+  }
+
+  ask(question) {
+    const answer = this.matchKnowledgeBase(question) || this.fallback(question);
+    this.state.chatHistory.push({ role: "user", text: question });
+    this.state.chatHistory.push({ role: "bot", text: answer });
+    return answer;
+  }
+
+  matchKnowledgeBase(msg) {
+    const tokens = msg.toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/);
+    let best = null, bestScore = 0;
+
+    this.knowledgeBase.forEach(entry => {
+      const hit = entry.keywords.reduce((n, kw) =>
+        n + (tokens.some(t => t.includes(kw) || kw.includes(t)) ? 1 : 0), 0);
+      const score = hit / Math.max(1, entry.keywords.length);
+      if (score > bestScore) { bestScore = score; best = entry; }
+    });
+
+    return bestScore >= 0.25 ? best.answer : null;
+  }
+
+  fallback() {
+    return "Great question. Try opening **Core Features** for deep tool docs or ask me specifically about **Deconstructor**, **RhymeSmith**, **Variant Forge**, or **Cohesion**.";
+  }
+}
