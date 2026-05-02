@@ -41,7 +41,38 @@ export class AppErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background px-4 text-center">
+        <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-5 bg-background px-4 text-center">
+          <svg
+            width="160"
+            height="40"
+            viewBox="0 0 200 50"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-label="Lyric Loom"
+          >
+            <rect width="36" height="36" rx="8" x="0" y="7" fill="hsl(250 100% 62%)" />
+            <text
+              x="18"
+              y="30"
+              fontFamily="serif"
+              fontSize="22"
+              textAnchor="middle"
+              fill="white"
+            >
+              ♪
+            </text>
+            <text
+              x="46"
+              y="34"
+              fontFamily="Inter, sans-serif"
+              fontSize="22"
+              fontWeight="700"
+              fill="white"
+              letterSpacing="-0.5"
+            >
+              Lyric Loom
+            </text>
+          </svg>
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
             <svg
               className="h-6 w-6 text-destructive"
