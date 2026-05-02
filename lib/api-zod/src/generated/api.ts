@@ -217,6 +217,23 @@ export const SendChatMessageBody = zod.object({
     )
     .optional()
     .describe("Optional file attachments (images or plain-text files) encoded as base64."),
+  draftSessionId: zod
+    .string()
+    .optional()
+    .describe(
+      "Client-generated UUID identifying an unsaved draft session. Generation records created with the same draftSessionId will be linked to a song when it is later saved.",
+    ),
+  songId: zod
+    .number()
+    .nullish()
+    .describe(
+      "ID of the saved song this generation belongs to (when generating against an already-saved song).",
+    ),
+  branchId: zod.number().nullish().describe("ID of the branch this generation belongs to."),
+  parentRecordId: zod
+    .number()
+    .nullish()
+    .describe("ID of the previous generation_record this one was built from, if any."),
 });
 
 export const SendChatMessageResponse = zod.object({
@@ -237,6 +254,12 @@ export const SendChatMessageResponse = zod.object({
       }),
     )
     .optional(),
+  generationRecordId: zod
+    .number()
+    .nullish()
+    .describe(
+      "ID of the persisted generation_record for this response (used to link snapshots and songs back to this generation).",
+    ),
 });
 
 /**
@@ -507,6 +530,18 @@ export const SaveSongBody = zod.object({
   notes: zod.string(),
   excludeStyles: zod.string().optional(),
   folderId: zod.number().nullish(),
+  draftSessionId: zod
+    .string()
+    .optional()
+    .describe(
+      "Client-generated UUID for the draft session. Any generation_records carrying this draftSessionId and not yet linked to a song will be claimed by the newly-saved song.",
+    ),
+  generationRecordId: zod
+    .number()
+    .nullish()
+    .describe(
+      "Optional ID of the most recent generation_record that produced these lyrics. The created song's main branch initial snapshot will be linked to this record.",
+    ),
 });
 
 /**
@@ -524,6 +559,18 @@ export const UpdateSongBody = zod.object({
   notes: zod.string(),
   excludeStyles: zod.string().optional(),
   folderId: zod.number().nullish(),
+  draftSessionId: zod
+    .string()
+    .optional()
+    .describe(
+      "Client-generated UUID for the draft session. Any generation_records carrying this draftSessionId and not yet linked to a song will be claimed by the newly-saved song.",
+    ),
+  generationRecordId: zod
+    .number()
+    .nullish()
+    .describe(
+      "Optional ID of the most recent generation_record that produced these lyrics. The created song's main branch initial snapshot will be linked to this record.",
+    ),
 });
 
 export const updateSongResponseBranchCountMin = 0;
@@ -1124,6 +1171,10 @@ export const CreateSnapshotParams = zod.object({
 export const CreateSnapshotBody = zod.object({
   label: zod.string().optional().describe('Optional custom label (defaults to \"Snapshot'),
   lyrics: zod.string(),
+  generationRecordId: zod
+    .number()
+    .nullish()
+    .describe("Optional ID of a generation_record to link this snapshot to."),
 });
 
 /**
@@ -1154,6 +1205,149 @@ export const SwitchBranchResponse = zod.object({
  */
 export const DeleteBranchParams = zod.object({
   branchId: zod.coerce.number(),
+});
+
+/**
+ * @summary Get a single generation_record by ID
+ */
+export const GetGenerationRecordParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetGenerationRecordResponse = zod
+  .object({
+    id: zod.number(),
+    draftSessionId: zod.string().nullable(),
+    songId: zod.number().nullable(),
+    branchId: zod.number().nullable(),
+    snapshotId: zod.number().nullable(),
+    parentRecordId: zod.number().nullable(),
+    prompt: zod.string(),
+    model: zod.string(),
+    settings: zod.record(zod.string(), zod.unknown()),
+    retrievedTerms: zod.array(
+      zod.object({
+        id: zod.number(),
+        keyword: zod.string(),
+        category: zod.string().nullish(),
+        tier: zod.number().nullish(),
+        elementType: zod.string().nullish(),
+      }),
+    ),
+    response: zod.object({
+      songTitle: zod.string(),
+      lyrics: zod.string(),
+      keywordStyles: zod.string(),
+      styleDescription: zod.string(),
+      excludeStyles: zod.string(),
+      alternativeTitles: zod.array(zod.string()).optional(),
+    }),
+    createdAt: zod.coerce.date(),
+  })
+  .describe(
+    "A persisted snapshot of a single AI generation — the prompt, model, settings, retrieved terms, and full response.",
+  );
+
+/**
+ * @summary Get the generation_record linked to a snapshot, if any
+ */
+export const GetSnapshotGenerationRecordParams = zod.object({
+  snapshotId: zod.coerce.number(),
+});
+
+export const GetSnapshotGenerationRecordResponse = zod.union([
+  zod
+    .object({
+      id: zod.number(),
+      draftSessionId: zod.string().nullable(),
+      songId: zod.number().nullable(),
+      branchId: zod.number().nullable(),
+      snapshotId: zod.number().nullable(),
+      parentRecordId: zod.number().nullable(),
+      prompt: zod.string(),
+      model: zod.string(),
+      settings: zod.record(zod.string(), zod.unknown()),
+      retrievedTerms: zod.array(
+        zod.object({
+          id: zod.number(),
+          keyword: zod.string(),
+          category: zod.string().nullish(),
+          tier: zod.number().nullish(),
+          elementType: zod.string().nullish(),
+        }),
+      ),
+      response: zod.object({
+        songTitle: zod.string(),
+        lyrics: zod.string(),
+        keywordStyles: zod.string(),
+        styleDescription: zod.string(),
+        excludeStyles: zod.string(),
+        alternativeTitles: zod.array(zod.string()).optional(),
+      }),
+      createdAt: zod.coerce.date(),
+    })
+    .describe(
+      "A persisted snapshot of a single AI generation — the prompt, model, settings, retrieved terms, and full response.",
+    ),
+  zod.null(),
+]);
+
+/**
+ * @summary Get the full generation lineage for a song
+ */
+export const GetSongLineageParams = zod.object({
+  songId: zod.coerce.number(),
+});
+
+export const GetSongLineageResponse = zod.object({
+  songId: zod.number(),
+  records: zod.array(
+    zod
+      .object({
+        id: zod.number(),
+        draftSessionId: zod.string().nullable(),
+        songId: zod.number().nullable(),
+        branchId: zod.number().nullable(),
+        snapshotId: zod.number().nullable(),
+        parentRecordId: zod.number().nullable(),
+        prompt: zod.string(),
+        model: zod.string(),
+        settings: zod.record(zod.string(), zod.unknown()),
+        retrievedTerms: zod.array(
+          zod.object({
+            id: zod.number(),
+            keyword: zod.string(),
+            category: zod.string().nullish(),
+            tier: zod.number().nullish(),
+            elementType: zod.string().nullish(),
+          }),
+        ),
+        response: zod.object({
+          songTitle: zod.string(),
+          lyrics: zod.string(),
+          keywordStyles: zod.string(),
+          styleDescription: zod.string(),
+          excludeStyles: zod.string(),
+          alternativeTitles: zod.array(zod.string()).optional(),
+        }),
+        createdAt: zod.coerce.date(),
+      })
+      .describe(
+        "A persisted snapshot of a single AI generation — the prompt, model, settings, retrieved terms, and full response.",
+      ),
+  ),
+  nodes: zod.array(
+    zod.object({
+      kind: zod.enum(["record", "snapshot", "branch", "song"]),
+      id: zod.number(),
+      label: zod.string(),
+      parentRecordId: zod.number().nullish(),
+      branchId: zod.number().nullish(),
+      snapshotId: zod.number().nullish(),
+      recordId: zod.number().nullish(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
 });
 
 /**

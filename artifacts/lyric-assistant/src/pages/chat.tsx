@@ -44,6 +44,12 @@ import {
   GitBranch,
   History,
 } from "lucide-react";
+import {
+  ContextMenu,
+  type ContextMenuEntry,
+  type ContextMenuPosition,
+} from "@/components/workspace/ContextMenu";
+import { GenerationDetailsModal } from "@/components/generation-details-modal";
 import { EmojiSymbolPicker } from "@/components/EmojiSymbolPicker";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -1698,6 +1704,28 @@ export function ChatPage() {
 
   const sendMessageMutation = useSendChatMessage();
   const saveSongMutation = useSaveSong();
+
+  // Stable client-generated ID for the unsaved draft session. Generation
+  // records produced under this id will be linked back to the song the moment
+  // it is first saved (see saveSongMutation below).
+  const draftSessionIdRef = useRef<string>(
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `draft-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  );
+  // ID of the most recent generation_record returned by /chat — used to link
+  // snapshots and the saved song's initial snapshot back to the right record.
+  const [latestGenerationRecordId, setLatestGenerationRecordId] = useState<number | null>(null);
+  const latestGenerationRecordIdRef = useRef<number | null>(null);
+  useEffect(() => {
+    latestGenerationRecordIdRef.current = latestGenerationRecordId;
+  }, [latestGenerationRecordId]);
+
+  const [lyricsContextMenu, setLyricsContextMenu] = useState<{
+    position: ContextMenuPosition;
+    items: ContextMenuEntry[];
+  } | null>(null);
+  const [genDetailsRecordId, setGenDetailsRecordId] = useState<number | null>(null);
   const updateSongMutation = useUpdateSong();
   const updateSettingsMutation = useUpdateSettings();
 
@@ -1924,6 +1952,10 @@ export function ChatPage() {
               : (prefs.defaultGenre ?? undefined),
             language: prefs.language ?? undefined,
             attachments: encodedAttachments.length > 0 ? encodedAttachments : undefined,
+            draftSessionId: draftSessionIdRef.current,
+            songId: loadedSongId ?? null,
+            branchId: branchIdRef.current ?? null,
+            parentRecordId: latestGenerationRecordIdRef.current ?? null,
           },
         },
         {
@@ -1974,6 +2006,9 @@ export function ChatPage() {
             const incoming = response.debugTerms ?? [];
             setDebugTerms(incoming);
             setDebugPanelOpen(incoming.length > 0);
+            if (response.generationRecordId != null) {
+              setLatestGenerationRecordId(response.generationRecordId);
+            }
             if (!hasScrolledRef.current) {
               hasScrolledRef.current = true;
               setTimeout(() => {
@@ -2094,6 +2129,8 @@ export function ChatPage() {
       styleDescription: outputs.styleDescription,
       notes,
       ...(prefs.showExcludeStyles ? { excludeStyles: outputs.excludeStyles } : {}),
+      draftSessionId: draftSessionIdRef.current,
+      generationRecordId: latestGenerationRecordId,
     };
 
     if (loadedSongId != null) {
@@ -2694,7 +2731,23 @@ export function ChatPage() {
                   />
 
                   {/* Lyrics — 4× default height */}
-                  <div ref={lyricsRef}>
+                  <div
+                    ref={lyricsRef}
+                    onContextMenu={(e) => {
+                      if (latestGenerationRecordId == null) return;
+                      e.preventDefault();
+                      const recId = latestGenerationRecordId;
+                      setLyricsContextMenu({
+                        position: { x: e.clientX, y: e.clientY },
+                        items: [
+                          {
+                            label: "Show prompt that produced these lyrics…",
+                            onClick: () => setGenDetailsRecordId(recId),
+                          },
+                        ],
+                      });
+                    }}
+                  >
                     <OutputBox
                       label="Lyrics:"
                       value={outputs.lyrics}
@@ -2929,6 +2982,7 @@ export function ChatPage() {
               songId={loadedSongId}
               branchName={activeBranchName}
               currentLyrics={outputs.lyrics}
+              currentGenerationRecordId={latestGenerationRecordId}
               onRestore={(lyrics) => setOutputs((prev) => ({ ...prev, lyrics }))}
               onClose={() => setShowVersionHistory(false)}
             />
@@ -2943,6 +2997,19 @@ export function ChatPage() {
         keywordStyles={outputs.keywordStyles}
         lyrics={outputs.lyrics}
         lyricsCharLimit={LYRICS_CHAR_LIMIT}
+      />
+      {lyricsContextMenu && (
+        <ContextMenu
+          position={lyricsContextMenu.position}
+          items={lyricsContextMenu.items}
+          onClose={() => setLyricsContextMenu(null)}
+        />
+      )}
+      <GenerationDetailsModal
+        open={genDetailsRecordId != null}
+        onClose={() => setGenDetailsRecordId(null)}
+        source={genDetailsRecordId != null ? { kind: "record", id: genDetailsRecordId } : null}
+        title="Prompt that produced these lyrics"
       />
     </TooltipProvider>
   );

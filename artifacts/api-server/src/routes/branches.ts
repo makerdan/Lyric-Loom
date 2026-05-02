@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { savedSongs, songBranches, songSnapshots } from "@workspace/db";
+import { savedSongs, songBranches, songSnapshots, generationRecords } from "@workspace/db";
 import { eq, and, desc, asc, count, sql } from "drizzle-orm";
 import { z } from "zod";
 import { validateBody, validateParams } from "../middleware/validate";
@@ -27,6 +27,7 @@ const CreateSnapshotBody = z.object({
   branchId: z.number().int().positive(),
   label: z.string().max(120).optional(),
   lyrics: z.string(),
+  generationRecordId: z.number().int().positive().nullable().optional(),
 });
 
 const CreateBranchBody = z.object({
@@ -255,7 +256,11 @@ router.post(
   validateBody(CreateSnapshotBody.omit({ branchId: true })),
   async (req, res) => {
     const { branchId } = req.params as unknown as { branchId: number };
-    const { label, lyrics } = req.body as { label?: string; lyrics: string };
+    const { label, lyrics, generationRecordId } = req.body as {
+      label?: string;
+      lyrics: string;
+      generationRecordId?: number | null;
+    };
     const branch = await assertBranchOwnership(branchId, req.userId);
     if (!branch) {
       res.status(404).json({ error: "Branch not found" });
@@ -271,6 +276,26 @@ router.post(
       lyrics,
       (n) => `Snapshot #${n} — ${suffix}`,
     );
+
+    // Link the snapshot back to its generation_record, if provided and owned.
+    // Guard against cross-song lineage corruption: only allow linking when the
+    // record either is unclaimed (songId IS NULL) or already belongs to this song.
+    if (generationRecordId) {
+      await db
+        .update(generationRecords)
+        .set({
+          snapshotId: snapshot.id,
+          branchId,
+          songId: branch.songId,
+        })
+        .where(
+          and(
+            eq(generationRecords.id, generationRecordId),
+            eq(generationRecords.userId, req.userId),
+            sql`(${generationRecords.songId} IS NULL OR ${generationRecords.songId} = ${branch.songId})`,
+          ),
+        );
+    }
 
     res.status(201).json(formatSnapshot(snapshot));
   },

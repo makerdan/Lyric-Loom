@@ -13,6 +13,12 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  ContextMenu,
+  type ContextMenuEntry,
+  type ContextMenuPosition,
+} from "@/components/workspace/ContextMenu";
+import { GenerationDetailsModal } from "@/components/generation-details-modal";
 
 function relativeTime(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
@@ -30,6 +36,7 @@ interface VersionHistoryPanelProps {
   songId: number | null;
   branchName?: string;
   currentLyrics: string;
+  currentGenerationRecordId?: number | null;
   onRestore: (lyrics: string) => void;
   onClose: () => void;
 }
@@ -39,6 +46,7 @@ export function VersionHistoryPanel({
   songId,
   branchName = "Main",
   currentLyrics,
+  currentGenerationRecordId = null,
   onRestore,
   onClose,
 }: VersionHistoryPanelProps) {
@@ -48,6 +56,11 @@ export function VersionHistoryPanel({
   const [showSaveForm, setShowSaveForm] = useState(false);
   const [newBranchName, setNewBranchName] = useState("");
   const [branchFromSnapshot, setBranchFromSnapshot] = useState<SongSnapshot | null>(null);
+  const [snapshotContextMenu, setSnapshotContextMenu] = useState<{
+    position: ContextMenuPosition;
+    items: ContextMenuEntry[];
+  } | null>(null);
+  const [detailsSnapshotId, setDetailsSnapshotId] = useState<number | null>(null);
 
   const { data: snapshots = [], isLoading } = useListSnapshots(branchId ?? 0, {
     query: { queryKey: getListSnapshotsQueryKey(branchId ?? 0), enabled: branchId != null },
@@ -113,7 +126,11 @@ export function VersionHistoryPanel({
     const label = saveLabelInput.trim() || undefined;
     createSnapshotMutation.mutate({
       branchId,
-      data: { lyrics: currentLyrics, label },
+      data: {
+        lyrics: currentLyrics,
+        label,
+        generationRecordId: currentGenerationRecordId ?? null,
+      },
     });
   };
 
@@ -162,6 +179,19 @@ export function VersionHistoryPanel({
               <div
                 key={snap.id}
                 className="rounded-md border border-border/40 bg-background/50 p-3 space-y-2"
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  const sid = snap.id;
+                  setSnapshotContextMenu({
+                    position: { x: e.clientX, y: e.clientY },
+                    items: [
+                      {
+                        label: "Show prompt that produced this version…",
+                        onClick: () => setDetailsSnapshotId(sid),
+                      },
+                    ],
+                  });
+                }}
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-[11px] font-medium leading-snug text-foreground flex-1">
@@ -301,6 +331,20 @@ export function VersionHistoryPanel({
           </div>
         </DialogContent>
       </Dialog>
+
+      {snapshotContextMenu && (
+        <ContextMenu
+          position={snapshotContextMenu.position}
+          items={snapshotContextMenu.items}
+          onClose={() => setSnapshotContextMenu(null)}
+        />
+      )}
+      <GenerationDetailsModal
+        open={detailsSnapshotId != null}
+        onClose={() => setDetailsSnapshotId(null)}
+        source={detailsSnapshotId != null ? { kind: "snapshot", id: detailsSnapshotId } : null}
+        title="Prompt that produced this version"
+      />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { savedSongs, songBranches, songSnapshots } from "@workspace/db";
-import { eq, and, desc, isNotNull, inArray, count } from "drizzle-orm";
+import { savedSongs, songBranches, songSnapshots, generationRecords } from "@workspace/db";
+import { eq, and, desc, isNotNull, inArray, count, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { validateBody, validateParams } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
@@ -17,6 +17,8 @@ const SaveSongBodySchema = z.object({
   notes: z.string(),
   excludeStyles: z.string().optional(),
   folderId: z.number().int().positive().nullable().optional(),
+  draftSessionId: z.string().optional(),
+  generationRecordId: z.number().int().positive().nullable().optional(),
 });
 
 const IdParamsSchema = z.object({
@@ -118,6 +120,8 @@ router.get("/songs", async (req, res) => {
 });
 
 router.post("/songs", validateBody(SaveSongBodySchema), async (req, res) => {
+  const draftSessionId = req.body.draftSessionId as string | undefined;
+  const generationRecordId = req.body.generationRecordId as number | null | undefined;
   const row = await db.transaction(async (tx) => {
     const [song] = await tx
       .insert(savedSongs)
@@ -138,13 +142,49 @@ router.post("/songs", validateBody(SaveSongBodySchema), async (req, res) => {
       .insert(songBranches)
       .values({ songId: song.id, name: "Main", isMain: true, snapshotCounter: 1 })
       .returning();
+    let initialSnapshotId: number | null = null;
     if (branch) {
-      await tx.insert(songSnapshots).values({
-        branchId: branch.id,
-        sequenceNumber: 1,
-        label: "Snapshot #1 — Initial version",
-        lyrics: song.lyrics,
-      });
+      const [snap] = await tx
+        .insert(songSnapshots)
+        .values({
+          branchId: branch.id,
+          sequenceNumber: 1,
+          label: "Snapshot #1 — Initial version",
+          lyrics: song.lyrics,
+        })
+        .returning({ id: songSnapshots.id });
+      initialSnapshotId = snap?.id ?? null;
+    }
+
+    // Claim any draft generation_records produced for this session and link them.
+    if (draftSessionId) {
+      await tx
+        .update(generationRecords)
+        .set({ songId: song.id, branchId: branch?.id ?? null })
+        .where(
+          and(
+            eq(generationRecords.userId, req.userId),
+            eq(generationRecords.draftSessionId, draftSessionId),
+            isNull(generationRecords.songId),
+          ),
+        );
+    }
+
+    // Link the explicit generationRecordId (if provided) to the initial snapshot.
+    if (generationRecordId && initialSnapshotId) {
+      await tx
+        .update(generationRecords)
+        .set({
+          songId: song.id,
+          branchId: branch?.id ?? null,
+          snapshotId: initialSnapshotId,
+        })
+        .where(
+          and(
+            eq(generationRecords.id, generationRecordId),
+            eq(generationRecords.userId, req.userId),
+          ),
+        );
     }
 
     return song;

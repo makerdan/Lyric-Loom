@@ -1080,6 +1080,77 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /generation-records/{id}:
+    get:
+      operationId: getGenerationRecord
+      tags: [generation-records]
+      summary: Get a single generation_record by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Generation record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerationRecord"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /snapshots/{snapshotId}/generation-record:
+    get:
+      operationId: getSnapshotGenerationRecord
+      tags: [generation-records]
+      summary: Get the generation_record linked to a snapshot, if any
+      parameters:
+        - name: snapshotId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Generation record (or null)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/GenerationRecord"
+                  - type: "null"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /songs/{songId}/lineage:
+    get:
+      operationId: getSongLineage
+      tags: [generation-records]
+      summary: Get the full generation lineage for a song
+      parameters:
+        - name: songId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Song lineage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SongLineage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /snapshots/{snapshotId}/restore:
     post:
       operationId: restoreSnapshot
@@ -1481,6 +1552,18 @@ components:
           items:
             $ref: "#/components/schemas/ChatAttachment"
           description: Optional file attachments (images or plain-text files) encoded as base64.
+        draftSessionId:
+          type: string
+          description: Client-generated UUID identifying an unsaved draft session. Generation records created with the same draftSessionId will be linked to a song when it is later saved.
+        songId:
+          type: ["integer", "null"]
+          description: ID of the saved song this generation belongs to (when generating against an already-saved song).
+        branchId:
+          type: ["integer", "null"]
+          description: ID of the branch this generation belongs to.
+        parentRecordId:
+          type: ["integer", "null"]
+          description: ID of the previous generation_record this one was built from, if any.
       required:
         - message
         - history
@@ -1526,6 +1609,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DebugTerm"
+        generationRecordId:
+          type: ["integer", "null"]
+          description: ID of the persisted generation_record for this response (used to link snapshots and songs back to this generation).
       required:
         - songTitle
         - lyrics
@@ -1793,6 +1879,12 @@ components:
           type: string
         folderId:
           type: ["integer", "null"]
+        draftSessionId:
+          type: string
+          description: Client-generated UUID for the draft session. Any generation_records carrying this draftSessionId and not yet linked to a song will be claimed by the newly-saved song.
+        generationRecordId:
+          type: ["integer", "null"]
+          description: Optional ID of the most recent generation_record that produced these lyrics. The created song's main branch initial snapshot will be linked to this record.
       required:
         - songTitle
         - lyrics
@@ -2141,6 +2233,9 @@ components:
           description: Optional custom label (defaults to "Snapshot #N — Manual save point")
         lyrics:
           type: string
+        generationRecordId:
+          type: ["integer", "null"]
+          description: Optional ID of a generation_record to link this snapshot to.
       required:
         - lyrics
 
@@ -2183,3 +2278,132 @@ components:
       required:
         - lyrics
         - snapshot
+
+    GenerationRetrievedTerm:
+      type: object
+      properties:
+        id:
+          type: integer
+        keyword:
+          type: string
+        category:
+          type: ["string", "null"]
+        tier:
+          type: ["integer", "null"]
+        elementType:
+          type: ["string", "null"]
+      required:
+        - id
+        - keyword
+
+    GenerationRecord:
+      type: object
+      description: A persisted snapshot of a single AI generation — the prompt, model, settings, retrieved terms, and full response.
+      properties:
+        id:
+          type: integer
+        draftSessionId:
+          type: ["string", "null"]
+        songId:
+          type: ["integer", "null"]
+        branchId:
+          type: ["integer", "null"]
+        snapshotId:
+          type: ["integer", "null"]
+        parentRecordId:
+          type: ["integer", "null"]
+        prompt:
+          type: string
+        model:
+          type: string
+        settings:
+          type: object
+          additionalProperties: true
+        retrievedTerms:
+          type: array
+          items:
+            $ref: "#/components/schemas/GenerationRetrievedTerm"
+        response:
+          type: object
+          properties:
+            songTitle:
+              type: string
+            lyrics:
+              type: string
+            keywordStyles:
+              type: string
+            styleDescription:
+              type: string
+            excludeStyles:
+              type: string
+            alternativeTitles:
+              type: array
+              items:
+                type: string
+          required:
+            - songTitle
+            - lyrics
+            - keywordStyles
+            - styleDescription
+            - excludeStyles
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - draftSessionId
+        - songId
+        - branchId
+        - snapshotId
+        - parentRecordId
+        - prompt
+        - model
+        - settings
+        - retrievedTerms
+        - response
+        - createdAt
+
+    SongLineageNode:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [record, snapshot, branch, song]
+        id:
+          type: integer
+        label:
+          type: string
+        parentRecordId:
+          type: ["integer", "null"]
+        branchId:
+          type: ["integer", "null"]
+        snapshotId:
+          type: ["integer", "null"]
+        recordId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - kind
+        - id
+        - label
+        - createdAt
+
+    SongLineage:
+      type: object
+      properties:
+        songId:
+          type: integer
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/GenerationRecord"
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SongLineageNode"
+      required:
+        - songId
+        - records
+        - nodes

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { knowledgeDocs, userSettings } from "@workspace/db";
+import { knowledgeDocs, userSettings, generationRecords } from "@workspace/db";
 import {
   openai,
   createMoonshotClient,
@@ -37,6 +37,10 @@ router.post(
       genre: bodyGenre,
       language: bodyLanguage,
       attachments,
+      draftSessionId,
+      songId: bodySongId,
+      branchId: bodyBranchId,
+      parentRecordId: bodyParentRecordId,
     } = req.body as {
       message: string;
       history: Array<{ role: "user" | "assistant"; content: string }>;
@@ -45,6 +49,10 @@ router.post(
       genre?: string;
       language?: string;
       attachments?: Array<{ name: string; mimeType: string; dataBase64: string }>;
+      draftSessionId?: string;
+      songId?: number | null;
+      branchId?: number | null;
+      parentRecordId?: number | null;
     };
 
     const message = sanitizeUserInput(rawMessage);
@@ -466,16 +474,54 @@ Always return valid JSON. Include ALL six fields. Do not include any text outsid
         }
       }
 
-      res.json({
-        ...output,
-        debugTerms: relevantTerms.map((t) => ({
-          id: t.id,
-          keyword: t.keyword,
-          category: t.category,
-          tier: t.tier,
-          elementType: t.element_type,
-        })),
-      });
+      const debugTerms = relevantTerms.map((t) => ({
+        id: t.id,
+        keyword: t.keyword,
+        category: t.category,
+        tier: t.tier,
+        elementType: t.element_type,
+      }));
+
+      let generationRecordId: number | null = null;
+      try {
+        const [inserted] = await db
+          .insert(generationRecords)
+          .values({
+            userId: req.userId,
+            draftSessionId: draftSessionId ?? null,
+            songId: bodySongId ?? null,
+            branchId: bodyBranchId ?? null,
+            snapshotId: null,
+            parentRecordId: bodyParentRecordId ?? null,
+            prompt: message,
+            model: selectedModel,
+            settings: {
+              tone: toneDisplay,
+              genre: genreDisplay,
+              language,
+              responseLength: length,
+              emojiInLyrics,
+              genreWeighting: useGenreWeighting,
+              filterCliches,
+              defaultInstrumental,
+            },
+            retrievedTerms: debugTerms,
+            response: {
+              songTitle: output.songTitle,
+              lyrics: output.lyrics,
+              keywordStyles: output.keywordStyles,
+              styleDescription: output.styleDescription,
+              excludeStyles: output.excludeStyles ?? "",
+              alternativeTitles: output.alternativeTitles,
+            },
+          })
+          .returning({ id: generationRecords.id });
+        generationRecordId = inserted?.id ?? null;
+      } catch (recErr) {
+        logger.warn({ err: recErr }, "failed to persist generation_record — non-fatal");
+      }
+
+      res.json({ ...output, debugTerms, generationRecordId });
     } catch (err) {
       if (err instanceof AiParseError) {
         res.status(500).json({ error: err.message });

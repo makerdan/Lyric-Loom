@@ -16,6 +16,7 @@ import evolveRouter from "./evolve";
 import overviewRouter from "./overview";
 import styleDiscoveryRouter from "./style-discovery";
 import branchesRouter from "./branches";
+import generationRecordsRouter from "./generation_records";
 import billingRouter from "./billing";
 
 const router: IRouter = Router();
@@ -43,5 +44,6 @@ router.use(evolveRouter);
 router.use(overviewRouter);
 router.use(styleDiscoveryRouter);
 router.use(branchesRouter);
+router.use(generationRecordsRouter);
 
 export default router;

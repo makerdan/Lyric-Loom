@@ -6,4 +6,5 @@ export * from "./user_settings";
 export * from "./folders";
 export * from "./saved_songs";
 export * from "./song_branches";
+export * from "./generation_records";
 export * from "./billing";

@@ -26,6 +26,7 @@ import type {
   ErrorResponse,
   ExportSongParams,
   Folder,
+  GenerationRecord,
   GetTermsParams,
   HealthStatus,
   HelpRequest,
@@ -40,6 +41,7 @@ import type {
   SaveSongRequest,
   SavedSong,
   SongBranch,
+  SongLineage,
   SongSnapshot,
   SwitchBranchRequest,
   SwitchBranchResponse,
@@ -2799,6 +2801,220 @@ export const useDeleteBranch = <
 > => {
   return useMutation(getDeleteBranchMutationOptions(options));
 };
+
+/**
+ * @summary Get a single generation_record by ID
+ */
+export const getGetGenerationRecordUrl = (id: number) => {
+  return `/api/generation-records/${id}`;
+};
+
+export const getGenerationRecord = async (
+  id: number,
+  options?: RequestInit,
+): Promise<GenerationRecord> => {
+  return customFetch<GenerationRecord>(getGetGenerationRecordUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetGenerationRecordQueryKey = (id: number) => {
+  return [`/api/generation-records/${id}`] as const;
+};
+
+export const getGetGenerationRecordQueryOptions = <
+  TData = Awaited<ReturnType<typeof getGenerationRecord>>,
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getGenerationRecord>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetGenerationRecordQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getGenerationRecord>>> = ({ signal }) =>
+    getGenerationRecord(id, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getGenerationRecord>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetGenerationRecordQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getGenerationRecord>>
+>;
+export type GetGenerationRecordQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse>;
+
+/**
+ * @summary Get a single generation_record by ID
+ */
+
+export function useGetGenerationRecord<
+  TData = Awaited<ReturnType<typeof getGenerationRecord>>,
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getGenerationRecord>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetGenerationRecordQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get the generation_record linked to a snapshot, if any
+ */
+export const getGetSnapshotGenerationRecordUrl = (snapshotId: number) => {
+  return `/api/snapshots/${snapshotId}/generation-record`;
+};
+
+export const getSnapshotGenerationRecord = async (
+  snapshotId: number,
+  options?: RequestInit,
+): Promise<GenerationRecord | null> => {
+  return customFetch<GenerationRecord | null>(getGetSnapshotGenerationRecordUrl(snapshotId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSnapshotGenerationRecordQueryKey = (snapshotId: number) => {
+  return [`/api/snapshots/${snapshotId}/generation-record`] as const;
+};
+
+export const getGetSnapshotGenerationRecordQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSnapshotGenerationRecord>>,
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+>(
+  snapshotId: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getSnapshotGenerationRecord>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSnapshotGenerationRecordQueryKey(snapshotId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSnapshotGenerationRecord>>> = ({
+    signal,
+  }) => getSnapshotGenerationRecord(snapshotId, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, enabled: !!snapshotId, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSnapshotGenerationRecord>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSnapshotGenerationRecordQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSnapshotGenerationRecord>>
+>;
+export type GetSnapshotGenerationRecordQueryError = ErrorType<
+  UnauthorizedResponse | NotFoundResponse
+>;
+
+/**
+ * @summary Get the generation_record linked to a snapshot, if any
+ */
+
+export function useGetSnapshotGenerationRecord<
+  TData = Awaited<ReturnType<typeof getSnapshotGenerationRecord>>,
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+>(
+  snapshotId: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getSnapshotGenerationRecord>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSnapshotGenerationRecordQueryOptions(snapshotId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get the full generation lineage for a song
+ */
+export const getGetSongLineageUrl = (songId: number) => {
+  return `/api/songs/${songId}/lineage`;
+};
+
+export const getSongLineage = async (
+  songId: number,
+  options?: RequestInit,
+): Promise<SongLineage> => {
+  return customFetch<SongLineage>(getGetSongLineageUrl(songId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSongLineageQueryKey = (songId: number) => {
+  return [`/api/songs/${songId}/lineage`] as const;
+};
+
+export const getGetSongLineageQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSongLineage>>,
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+>(
+  songId: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getSongLineage>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSongLineageQueryKey(songId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSongLineage>>> = ({ signal }) =>
+    getSongLineage(songId, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, enabled: !!songId, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSongLineage>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSongLineageQueryResult = NonNullable<Awaited<ReturnType<typeof getSongLineage>>>;
+export type GetSongLineageQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse>;
+
+/**
+ * @summary Get the full generation lineage for a song
+ */
+
+export function useGetSongLineage<
+  TData = Awaited<ReturnType<typeof getSongLineage>>,
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+>(
+  songId: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getSongLineage>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSongLineageQueryOptions(songId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Restore lyrics from a snapshot

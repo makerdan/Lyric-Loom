@@ -57,6 +57,7 @@ import {
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { ContextMenu, type ContextMenuEntry, type ContextMenuPosition } from "./ContextMenu";
 import { BranchesModal } from "./BranchesModal";
+import { LineageModal } from "@/components/lineage-modal";
 
 const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
 const STUDIO_BRANCH_KEY = "lyric-loom-studio-branch";
@@ -214,6 +215,7 @@ export function SongCardFull({
   const [isEditing, setIsEditing] = useState(false);
   const [showOverwriteDialog, setShowOverwriteDialog] = useState(false);
   const [branchesModalOpen, setBranchesModalOpen] = useState(false);
+  const [lineageOpen, setLineageOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<{
     position: ContextMenuPosition;
     items: ContextMenuEntry[];
@@ -417,6 +419,7 @@ export function SongCardFull({
     { label: song.isStarred ? "Remove from Favorites" : "Add to Favorites", onClick: handleStar },
     { label: "Duplicate", onClick: handleDuplicate },
     { label: "Move to Folder…", onClick: () => onMoveRequest(song) },
+    { label: "View song lineage", onClick: () => setLineageOpen(true) },
     { separator: true },
     { label: "Export as .txt", onClick: () => handleExport("txt") },
     { label: "Export as .md", onClick: () => handleExport("md") },
@@ -674,6 +677,12 @@ export function SongCardFull({
         />
       )}
 
+      <LineageModal
+        open={lineageOpen}
+        onClose={() => setLineageOpen(false)}
+        songId={song.id}
+        songTitle={previewTitle}
+      />
       <BranchesModal
         open={branchesModalOpen}
         songId={song.id}

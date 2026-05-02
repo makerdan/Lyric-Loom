@@ -136,6 +136,23 @@ export interface ChatRequest {
   language?: string;
   /** Optional file attachments (images or plain-text files) encoded as base64. */
   attachments?: ChatAttachment[];
+  /** Client-generated UUID identifying an unsaved draft session. Generation records created with the same draftSessionId will be linked to a song when it is later saved. */
+  draftSessionId?: string;
+  /**
+   * ID of the saved song this generation belongs to (when generating against an already-saved song).
+   * @nullable
+   */
+  songId?: number | null;
+  /**
+   * ID of the branch this generation belongs to.
+   * @nullable
+   */
+  branchId?: number | null;
+  /**
+   * ID of the previous generation_record this one was built from, if any.
+   * @nullable
+   */
+  parentRecordId?: number | null;
 }
 
 export interface DebugTerm {
@@ -157,6 +174,11 @@ export interface ChatResponse {
   excludeStyles: string;
   alternativeTitles?: string[];
   debugTerms?: DebugTerm[];
+  /**
+   * ID of the persisted generation_record for this response (used to link snapshots and songs back to this generation).
+   * @nullable
+   */
+  generationRecordId?: number | null;
 }
 
 export type UserSettingsFontSize = (typeof UserSettingsFontSize)[keyof typeof UserSettingsFontSize];
@@ -330,6 +352,13 @@ export interface SaveSongRequest {
   excludeStyles?: string;
   /** @nullable */
   folderId?: number | null;
+  /** Client-generated UUID for the draft session. Any generation_records carrying this draftSessionId and not yet linked to a song will be claimed by the newly-saved song. */
+  draftSessionId?: string;
+  /**
+   * Optional ID of the most recent generation_record that produced these lyrics. The created song's main branch initial snapshot will be linked to this record.
+   * @nullable
+   */
+  generationRecordId?: number | null;
 }
 
 export type FolderSortOrder = (typeof FolderSortOrder)[keyof typeof FolderSortOrder];
@@ -591,6 +620,11 @@ export interface CreateSnapshotRequest {
   /** Optional custom label (defaults to "Snapshot */
   label?: string;
   lyrics: string;
+  /**
+   * Optional ID of a generation_record to link this snapshot to.
+   * @nullable
+   */
+  generationRecordId?: number | null;
 }
 
 export interface SwitchBranchRequest {
@@ -611,6 +645,81 @@ export interface SwitchBranchResponse {
 export interface RestoreSnapshotResponse {
   lyrics: string;
   snapshot: SongSnapshot;
+}
+
+export interface GenerationRetrievedTerm {
+  id: number;
+  keyword: string;
+  /** @nullable */
+  category?: string | null;
+  /** @nullable */
+  tier?: number | null;
+  /** @nullable */
+  elementType?: string | null;
+}
+
+export type GenerationRecordSettings = { [key: string]: unknown };
+
+export type GenerationRecordResponse = {
+  songTitle: string;
+  lyrics: string;
+  keywordStyles: string;
+  styleDescription: string;
+  excludeStyles: string;
+  alternativeTitles?: string[];
+};
+
+/**
+ * A persisted snapshot of a single AI generation — the prompt, model, settings, retrieved terms, and full response.
+ */
+export interface GenerationRecord {
+  id: number;
+  /** @nullable */
+  draftSessionId: string | null;
+  /** @nullable */
+  songId: number | null;
+  /** @nullable */
+  branchId: number | null;
+  /** @nullable */
+  snapshotId: number | null;
+  /** @nullable */
+  parentRecordId: number | null;
+  prompt: string;
+  model: string;
+  settings: GenerationRecordSettings;
+  retrievedTerms: GenerationRetrievedTerm[];
+  response: GenerationRecordResponse;
+  createdAt: string;
+}
+
+export type SongLineageNodeKind = (typeof SongLineageNodeKind)[keyof typeof SongLineageNodeKind];
+
+export const SongLineageNodeKind = {
+  record: "record",
+  snapshot: "snapshot",
+  branch: "branch",
+  song: "song",
+} as const;
+
+export interface SongLineageNode {
+  kind: SongLineageNodeKind;
+  id: number;
+  label: string;
+  /** @nullable */
+  parentRecordId?: number | null;
+  /** @nullable */
+  branchId?: number | null;
+  /** @nullable */
+  snapshotId?: number | null;
+  /** @nullable */
+  recordId?: number | null;
+  createdAt: string;
+}
+
+export interface SongLineage {
+  songId: number;
+  records: GenerationRecord[];
+  nodes: SongLineageNode[];
 }
 
 /**
