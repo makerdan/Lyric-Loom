@@ -67,7 +67,7 @@ router.get("/terms", validateQuery(GetTermsQueryParams), async (req, res) => {
   const userIdParam = currentUserId ?? "~~no-user~~";
 
   if (hasSearch) {
-    const searchWhere = sql`to_tsvector('english', coalesce(t.keyword,'') || ' ' || coalesce(t.definition,'')) @@ websearch_to_tsquery('english', ${q.trim()})`;
+    const searchWhere = sql`t.fts_vector @@ websearch_to_tsquery('english', ${q.trim()})`;
     const where = buildWhere(searchWhere);
 
     const [termsList, countResult] = await Promise.all([
@@ -80,10 +80,7 @@ router.get("/terms", validateQuery(GetTermsQueryParams), async (req, res) => {
         FROM terms t
         LEFT JOIN user_verified_terms uvt ON uvt.term_id = t.id AND uvt.user_id = ${userIdParam}
         WHERE ${where}
-        ORDER BY ts_rank(
-          to_tsvector('english', coalesce(t.keyword,'') || ' ' || coalesce(t.definition,'')),
-          websearch_to_tsquery('english', ${q.trim()})
-        ) DESC
+        ORDER BY ts_rank(t.fts_vector, websearch_to_tsquery('english', ${q.trim()})) DESC
         LIMIT ${limit} OFFSET ${offset}
       `),
       db.execute(sql`
@@ -112,10 +109,7 @@ router.get("/terms", validateQuery(GetTermsQueryParams), async (req, res) => {
             LEFT JOIN user_verified_terms uvt ON uvt.term_id = t.id AND uvt.user_id = ${userIdParam}
             WHERE ${where}
             ORDER BY
-              ts_rank(
-                to_tsvector('english', coalesce(t.keyword,'') || ' ' || coalesce(t.definition,'')),
-                websearch_to_tsquery('english', ${genreBoost!.trim()})
-              ) DESC,
+              ts_rank(t.fts_vector, websearch_to_tsquery('english', ${genreBoost!.trim()})) DESC,
               t.keyword
             LIMIT ${limit} OFFSET ${offset}
           `)

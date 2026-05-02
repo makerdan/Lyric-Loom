@@ -1,6 +1,22 @@
-import { index, pgTable, serial, text, timestamp, integer, uniqueIndex } from "drizzle-orm/pg-core";
+import {
+  customType,
+  index,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  integer,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+
+const tsvector = customType<{ data: string }>({
+  dataType() {
+    return "tsvector";
+  },
+});
 
 export const terms = pgTable(
   "terms",
@@ -18,6 +34,9 @@ export const terms = pgTable(
     source: text("source"),
     notes: text("notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    ftsVector: tsvector("fts_vector").generatedAlwaysAs(
+      sql`to_tsvector('english', coalesce(keyword,'') || ' ' || coalesce(definition,''))`,
+    ),
   },
   (table) => [
     index("terms_keyword_idx").on(table.keyword),
@@ -29,6 +48,7 @@ export const terms = pgTable(
       table.tier,
       table.elementType,
     ),
+    index("terms_fts_gin_idx").using("gin", table.ftsVector),
   ],
 );
 

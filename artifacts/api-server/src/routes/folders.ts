@@ -122,12 +122,14 @@ router.delete("/folders/:id", validateParams(IdParamsSchema), async (req, res) =
 
   const now = new Date();
 
-  await db
-    .update(savedSongs)
-    .set({ isDeleted: true, deletedAt: now, originalFolderId: id })
-    .where(and(eq(savedSongs.folderId, id), eq(savedSongs.userId, req.userId)));
+  await db.transaction(async (tx) => {
+    await tx
+      .update(savedSongs)
+      .set({ isDeleted: true, deletedAt: now, originalFolderId: id })
+      .where(and(eq(savedSongs.folderId, id), eq(savedSongs.userId, req.userId)));
 
-  await db.delete(folders).where(and(eq(folders.id, id), eq(folders.userId, req.userId)));
+    await tx.delete(folders).where(and(eq(folders.id, id), eq(folders.userId, req.userId)));
+  });
 
   res.status(204).send();
 });
