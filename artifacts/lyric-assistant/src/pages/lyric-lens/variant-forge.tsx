@@ -12,6 +12,7 @@ import {
   AlertCircle,
   DownloadCloud,
   X,
+  Microscope,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -382,6 +383,13 @@ export function VariantForgePage() {
     navigate("/studio");
   };
 
+  const handleSendToLyricLens = () => {
+    try {
+      sessionStorage.setItem(LENS_LOAD_KEY, mergedText);
+    } catch {}
+    navigate("/lyric-lens");
+  };
+
   const handleSaveAsBranch = useCallback(
     (variant: VariantCard, songTitle?: string) => {
       const variantLyrics = variant.lines.join("\n");
@@ -716,6 +724,17 @@ export function VariantForgePage() {
                     />
                   </span>
                   {copiedMerge ? "Copied!" : "Copy Merged"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5 h-8 text-xs"
+                  onClick={handleSendToLyricLens}
+                  disabled={!mergedText}
+                  title="Send merged draft to Lyric Lens for re-analysis"
+                >
+                  <Microscope className="w-3.5 h-3.5" />
+                  Send to Lyric Lens
                 </Button>
                 <Button size="sm" className="gap-1.5 h-8 text-xs" onClick={handleSendToStudio}>
                   <Send className="w-3.5 h-3.5" />

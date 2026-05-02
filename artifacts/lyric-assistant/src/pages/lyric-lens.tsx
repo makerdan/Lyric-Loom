@@ -377,7 +377,16 @@ export function LyricLensPage() {
 
   const [inputMode, setInputMode] = useState<"library" | "paste">("paste");
   const [selectedSongId, setSelectedSongId] = useState<string>("");
-  const [pastedLyrics, setPastedLyrics] = useState("");
+  const [pastedLyrics, setPastedLyrics] = useState<string>(() => {
+    try {
+      const val = sessionStorage.getItem("lyric-loom-lens-load");
+      if (val) {
+        sessionStorage.removeItem("lyric-loom-lens-load");
+        return val;
+      }
+    } catch {}
+    return "";
+  });
   const [songTitle, setSongTitle] = useState("");
 
   const [selectedLine, setSelectedLine] = useState<SelectedLine | null>(null);
