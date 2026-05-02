@@ -1158,6 +1158,10 @@ export const ListSnapshotsResponseItem = zod.object({
   label: zod.string(),
   lyrics: zod.string(),
   createdAt: zod.coerce.date(),
+  generationRecordId: zod
+    .number()
+    .nullish()
+    .describe("ID of the generation_record linked to this snapshot, if any."),
 });
 export const ListSnapshotsResponse = zod.array(ListSnapshotsResponseItem);
 
@@ -1366,6 +1370,10 @@ export const RestoreSnapshotResponse = zod.object({
     label: zod.string(),
     lyrics: zod.string(),
     createdAt: zod.coerce.date(),
+    generationRecordId: zod
+      .number()
+      .nullish()
+      .describe("ID of the generation_record linked to this snapshot, if any."),
   }),
 });
 

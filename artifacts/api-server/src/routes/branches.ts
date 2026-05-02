@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { savedSongs, songBranches, songSnapshots, generationRecords } from "@workspace/db";
-import { eq, and, desc, asc, count, sql } from "drizzle-orm";
+import { eq, and, desc, asc, count, sql, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { validateBody, validateParams } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
@@ -60,7 +60,10 @@ function formatBranch(b: typeof songBranches.$inferSelect, snapshotCount?: numbe
   };
 }
 
-function formatSnapshot(s: typeof songSnapshots.$inferSelect) {
+function formatSnapshot(
+  s: typeof songSnapshots.$inferSelect,
+  generationRecordId: number | null = null,
+) {
   return {
     id: s.id,
     branchId: s.branchId,
@@ -68,6 +71,7 @@ function formatSnapshot(s: typeof songSnapshots.$inferSelect) {
     label: s.label,
     lyrics: s.lyrics,
     createdAt: s.createdAt.toISOString(),
+    generationRecordId,
   };
 }
 
@@ -246,7 +250,19 @@ router.get("/branches/:branchId/snapshots", validateParams(BranchIdParams), asyn
     .orderBy(desc(songSnapshots.sequenceNumber))
     .limit(8);
 
-  res.json(snapshots.map(formatSnapshot));
+  const snapIds = snapshots.map((s) => s.id);
+  const recIds = new Map<number, number>();
+  if (snapIds.length > 0) {
+    const recs = await db
+      .select({ id: generationRecords.id, snapshotId: generationRecords.snapshotId })
+      .from(generationRecords)
+      .where(inArray(generationRecords.snapshotId, snapIds));
+    for (const r of recs) {
+      if (r.snapshotId != null) recIds.set(r.snapshotId, r.id);
+    }
+  }
+
+  res.json(snapshots.map((s) => formatSnapshot(s, recIds.get(s.id) ?? null)));
 });
 
 /* ---- POST /branches/:branchId/snapshots ---- */

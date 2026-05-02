@@ -12,6 +12,7 @@ import {
   listSnapshots,
   getListBranchesQueryKey,
   getSnapshotGenerationRecord,
+  getSongLineage,
   type SongBranch,
 } from "@workspace/api-client-react";
 import type {
@@ -1744,18 +1745,17 @@ export function ChatPage() {
   const updateSettingsMutation = useUpdateSettings();
 
   const hydrateLatestRecordForBranch = (bid: number) => {
-    listSnapshots(bid)
-      .then(async (snaps) => {
-        for (const s of snaps) {
-          try {
-            const rec = await getSnapshotGenerationRecord(s.id);
-            if (rec) {
-              setLatestGenerationRecordId(rec.id);
-              return;
-            }
-          } catch {}
-        }
-        setLatestGenerationRecordId(null);
+    if (loadedSongId == null) {
+      setLatestGenerationRecordId(null);
+      return;
+    }
+    getSongLineage(loadedSongId)
+      .then((lineage) => {
+        const recordsOnBranch = lineage.nodes
+          .filter((n) => n.kind === "record" && n.branchId === bid && n.createdAt)
+          .sort((a, b) => (a.createdAt! < b.createdAt! ? 1 : -1));
+        const latest = recordsOnBranch[0];
+        setLatestGenerationRecordId(latest ? latest.id : null);
       })
       .catch(() => setLatestGenerationRecordId(null));
   };
@@ -2769,9 +2769,21 @@ export function ChatPage() {
                   <div
                     ref={lyricsRef}
                     onContextMenu={(e) => {
-                      if (latestGenerationRecordId == null) return;
                       e.preventDefault();
                       const recId = latestGenerationRecordId;
+                      if (recId == null) {
+                        setLyricsContextMenu({
+                          position: { x: e.clientX, y: e.clientY },
+                          items: [
+                            {
+                              label: "No generation history yet — generate lyrics to record one",
+                              onClick: () => {},
+                              disabled: true,
+                            },
+                          ],
+                        });
+                        return;
+                      }
                       setLyricsContextMenu({
                         position: { x: e.clientX, y: e.clientY },
                         items: [

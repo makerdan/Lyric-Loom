@@ -2193,6 +2193,9 @@ components:
         createdAt:
           type: string
           format: date-time
+        generationRecordId:
+          type: ["integer", "null"]
+          description: ID of the generation_record linked to this snapshot, if any.
       required:
         - id
         - branchId

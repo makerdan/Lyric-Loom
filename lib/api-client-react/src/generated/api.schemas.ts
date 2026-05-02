@@ -602,6 +602,11 @@ export interface SongSnapshot {
   label: string;
   lyrics: string;
   createdAt: string;
+  /**
+   * ID of the generation_record linked to this snapshot, if any.
+   * @nullable
+   */
+  generationRecordId?: number | null;
 }
 
 export interface CreateBranchRequest {

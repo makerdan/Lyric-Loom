@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, GitBranch, Music, Camera, Sparkles } from "lucide-react";
+import { Loader2, GitBranch, Music, Camera, Sparkles, X, Copy, Wand2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -7,12 +7,15 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 import {
   getSongLineage,
   type SongLineage,
   type SongLineageNode,
+  type GenerationRecord,
 } from "@workspace/api-client-react";
-import { GenerationDetailsModal } from "./generation-details-modal";
+import { fetchGenerationRecord } from "./generation-details-modal";
 
 export const LINEAGE_USE_PROMPT_KEY = "lyric-loom-pending-prompt";
 
@@ -34,6 +37,17 @@ function strHash01(s: string): number {
     h = Math.imul(h, 16777619);
   }
   return ((h >>> 0) / 4294967296) % 1;
+}
+
+function shortTime(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 interface SimNode extends SongLineageNode {
@@ -145,14 +159,20 @@ export function LineageModal({
   songTitle: string;
   onUsePrompt?: (prompt: string) => void;
 }) {
+  const { toast } = useToast();
   const [data, setData] = useState<SongLineage | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selectedRecordId, setSelectedRecordId] = useState<number | null>(null);
+  const [selectedNodeKey, setSelectedNodeKey] = useState<string | null>(null);
+  const [selectedRecord, setSelectedRecord] = useState<GenerationRecord | null>(null);
+  const [recordLoading, setRecordLoading] = useState(false);
+  const [recordError, setRecordError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || songId == null) {
       setData(null);
+      setSelectedNodeKey(null);
+      setSelectedRecord(null);
       return;
     }
     let cancelled = false;
@@ -202,36 +222,78 @@ export function LineageModal({
 
   const byKey = useMemo(() => new Map(positioned.map((n) => [n.key, n])), [positioned]);
 
-  return (
-    <>
-      <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-        <DialogContent className="max-w-3xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base">
-              <GitBranch className="w-4 h-4 text-primary" />
-              Song lineage — {songTitle}
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              Every AI generation, branch, and snapshot recorded for this song. Click any generation
-              node (orange) to see its full prompt and settings.
-            </DialogDescription>
-          </DialogHeader>
+  const selectedNode = selectedNodeKey ? (byKey.get(selectedNodeKey) ?? null) : null;
+  const selectedRecordId = selectedNode && selectedNode.kind === "record" ? selectedNode.id : null;
 
-          {loading ? (
-            <div className="flex items-center justify-center py-16">
-              <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+  useEffect(() => {
+    if (selectedRecordId == null) {
+      setSelectedRecord(null);
+      setRecordError(null);
+      return;
+    }
+    let cancelled = false;
+    setRecordLoading(true);
+    setRecordError(null);
+    fetchGenerationRecord({ kind: "record", id: selectedRecordId })
+      .then((r) => {
+        if (!cancelled) setSelectedRecord(r);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled)
+          setRecordError(err instanceof Error ? err.message : "Failed to load record");
+      })
+      .finally(() => {
+        if (!cancelled) setRecordLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedRecordId]);
+
+  const handleCopy = () => {
+    if (!selectedRecord) return;
+    navigator.clipboard
+      .writeText(selectedRecord.prompt)
+      .then(() => toast({ title: "Prompt copied" }))
+      .catch(() => toast({ title: "Failed to copy prompt", variant: "destructive" }));
+  };
+
+  const handleUse = () => {
+    if (!selectedRecord || !onUsePrompt) return;
+    onUsePrompt(selectedRecord.prompt);
+    onClose();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-5xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <GitBranch className="w-4 h-4 text-primary" />
+            Song lineage — {songTitle}
+          </DialogTitle>
+          <DialogDescription className="text-xs">
+            Every AI generation, branch, and snapshot recorded for this song. Click any node to see
+            details. Click a generation node (orange) to view its full prompt and use it.
+          </DialogDescription>
+        </DialogHeader>
+
+        {loading ? (
+          <div className="flex items-center justify-center py-16">
+            <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+          </div>
+        ) : error ? (
+          <div className="text-sm text-destructive py-4">{error}</div>
+        ) : !data || data.nodes.length <= 1 ? (
+          <div className="py-10 text-sm text-muted-foreground text-center">
+            No lineage recorded for this song.
+            <div className="text-xs mt-1 opacity-70">
+              Generations made before lineage tracking are not shown.
             </div>
-          ) : error ? (
-            <div className="text-sm text-destructive py-4">{error}</div>
-          ) : !data || data.nodes.length <= 1 ? (
-            <div className="py-10 text-sm text-muted-foreground text-center">
-              No lineage recorded for this song.
-              <div className="text-xs mt-1 opacity-70">
-                Generations made before lineage tracking are not shown.
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-2">
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-[1fr_320px] gap-3">
+            <div className="space-y-2 min-w-0">
               <div className="rounded-md border border-border bg-card/30 overflow-hidden">
                 <svg
                   viewBox={`0 0 ${SIM_W} ${SIM_H}`}
@@ -256,33 +318,45 @@ export function LineageModal({
                       />
                     );
                   })}
-                  {positioned.map((n) => (
-                    <g
-                      key={n.key}
-                      transform={`translate(${n.x},${n.y})`}
-                      style={{ cursor: n.kind === "record" ? "pointer" : "default" }}
-                      onClick={() => {
-                        if (n.kind === "record") setSelectedRecordId(n.id);
-                      }}
-                    >
-                      <circle
-                        r={NODE_R}
-                        fill={KIND_FILL[n.kind]}
-                        stroke="white"
-                        strokeOpacity={0.4}
-                        strokeWidth={1.5}
-                      />
-                      <text
-                        x={0}
-                        y={NODE_R + 12}
-                        textAnchor="middle"
-                        className="fill-foreground"
-                        style={{ fontSize: 9, pointerEvents: "none" }}
+                  {positioned.map((n) => {
+                    const isSelected = selectedNodeKey === n.key;
+                    return (
+                      <g
+                        key={n.key}
+                        transform={`translate(${n.x},${n.y})`}
+                        style={{ cursor: "pointer" }}
+                        onClick={() => setSelectedNodeKey(n.key)}
                       >
-                        {n.label.length > 24 ? `${n.label.slice(0, 22)}…` : n.label}
-                      </text>
-                    </g>
-                  ))}
+                        <circle
+                          r={NODE_R}
+                          fill={KIND_FILL[n.kind]}
+                          stroke={isSelected ? "#fbbf24" : "white"}
+                          strokeOpacity={isSelected ? 1 : 0.4}
+                          strokeWidth={isSelected ? 3 : 1.5}
+                        />
+                        <text
+                          x={0}
+                          y={NODE_R + 12}
+                          textAnchor="middle"
+                          className="fill-foreground"
+                          style={{ fontSize: 9, pointerEvents: "none" }}
+                        >
+                          {n.label.length > 24 ? `${n.label.slice(0, 22)}…` : n.label}
+                        </text>
+                        {n.createdAt && (
+                          <text
+                            x={0}
+                            y={NODE_R + 22}
+                            textAnchor="middle"
+                            className="fill-muted-foreground"
+                            style={{ fontSize: 8, pointerEvents: "none" }}
+                          >
+                            {shortTime(n.createdAt)}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
                 </svg>
               </div>
               <div className="flex flex-wrap gap-3 text-[10px] text-muted-foreground px-1">
@@ -300,22 +374,124 @@ export function LineageModal({
                 <Legend
                   color={KIND_FILL.record}
                   icon={<Sparkles className="w-3 h-3" />}
-                  label="Generation (clickable)"
+                  label="Generation"
                 />
               </div>
             </div>
-          )}
-        </DialogContent>
-      </Dialog>
 
-      <GenerationDetailsModal
-        open={selectedRecordId != null}
-        onClose={() => setSelectedRecordId(null)}
-        source={selectedRecordId != null ? { kind: "record", id: selectedRecordId } : null}
-        title="Generation details"
-        onUsePrompt={onUsePrompt}
-      />
-    </>
+            <aside className="rounded-md border border-border bg-card/30 p-3 overflow-y-auto max-h-[460px] text-xs">
+              {!selectedNode ? (
+                <div className="text-muted-foreground italic">
+                  Select a node to see its details here.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                        {selectedNode.kind}
+                      </div>
+                      <div className="font-medium leading-snug break-words">
+                        {selectedNode.label}
+                      </div>
+                      {selectedNode.createdAt && (
+                        <div className="text-[10px] text-muted-foreground mt-0.5">
+                          {new Date(selectedNode.createdAt).toLocaleString()}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedNodeKey(null)}
+                      className="text-muted-foreground hover:text-foreground"
+                      aria-label="Close detail panel"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {selectedNode.kind !== "record" ? (
+                    <div className="text-muted-foreground text-[11px]">
+                      No prompt details for this node type.
+                    </div>
+                  ) : recordLoading ? (
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      Loading prompt…
+                    </div>
+                  ) : recordError ? (
+                    <div className="text-destructive">{recordError}</div>
+                  ) : !selectedRecord ? (
+                    <div className="text-muted-foreground">No record details available.</div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                          Prompt
+                        </div>
+                        <pre className="whitespace-pre-wrap font-mono text-[11px] bg-muted/40 rounded p-2 max-h-40 overflow-y-auto">
+                          {selectedRecord.prompt}
+                        </pre>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs gap-1"
+                          onClick={handleCopy}
+                        >
+                          <Copy className="w-3 h-3" />
+                          Copy prompt
+                        </Button>
+                        {onUsePrompt && (
+                          <Button size="sm" className="h-7 text-xs gap-1" onClick={handleUse}>
+                            <Wand2 className="w-3 h-3" />
+                            Use as starting point
+                          </Button>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <DetailField label="Model" value={selectedRecord.model} />
+                        <DetailField
+                          label="Created"
+                          value={new Date(selectedRecord.createdAt).toLocaleString()}
+                        />
+                      </div>
+                      <div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                          Settings
+                        </div>
+                        <pre className="text-[10px] font-mono bg-muted/40 rounded p-2 overflow-x-auto max-h-24">
+                          {JSON.stringify(selectedRecord.settings, null, 2)}
+                        </pre>
+                      </div>
+                      <div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                          Retrieved terms ({selectedRecord.retrievedTerms.length})
+                        </div>
+                        <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto">
+                          {selectedRecord.retrievedTerms.map((t) => (
+                            <span
+                              key={t.id}
+                              className="text-[10px] bg-muted/60 border border-border rounded px-1 py-0.5"
+                            >
+                              {t.keyword}
+                            </span>
+                          ))}
+                          {selectedRecord.retrievedTerms.length === 0 && (
+                            <span className="text-muted-foreground">None</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </aside>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -330,5 +506,16 @@ function Legend({ color, icon, label }: { color: string; icon: React.ReactNode; 
       {icon}
       {label}
     </span>
+  );
+}
+
+function DetailField({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+        {label}
+      </div>
+      <div className="text-[11px] font-mono mt-0.5 break-all">{value}</div>
+    </div>
   );
 }

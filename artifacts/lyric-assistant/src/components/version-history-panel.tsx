@@ -187,6 +187,19 @@ export function VersionHistoryPanel({
                 onContextMenu={(e) => {
                   e.preventDefault();
                   const sid = snap.id;
+                  if (snap.generationRecordId == null) {
+                    setSnapshotContextMenu({
+                      position: { x: e.clientX, y: e.clientY },
+                      items: [
+                        {
+                          label: "No prompt recorded for this version",
+                          onClick: () => {},
+                          disabled: true,
+                        },
+                      ],
+                    });
+                    return;
+                  }
                   const items: ContextMenuEntry[] = [
                     {
                       label: "Show prompt that produced this version…",
