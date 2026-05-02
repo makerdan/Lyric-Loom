@@ -53,7 +53,7 @@ function RouteProgressBar({ active }: { active: boolean }) {
       });
     }
     return clearTicks;
-  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active]);
 
   if (!visible) return null;
 

@@ -28,6 +28,10 @@ args = "pre-commit-check"
 task = "workflow.run"
 args = "ci-full"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "check-api-patch"
+
 [[workflows.workflow]]
 name = "quick-check"
 author = "agent"
@@ -57,6 +61,17 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "pnpm validate:ci"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "check-api-patch"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pnpm run check:api-patch"
 
 [workflows.workflow.metadata]
 isValidation = true
