@@ -325,15 +325,6 @@ export function Layout({
           </div>
 
           <nav className="flex-1 py-6 px-2 space-y-1 overflow-y-auto">
-            <div
-              className={cn(
-                "text-[13px] font-bold font-mono text-foreground uppercase tracking-wider mb-4 px-2 transition-opacity",
-                collapsed ? "opacity-0 duration-100" : "opacity-100 duration-150 delay-150",
-              )}
-            >
-              Workspaces:
-            </div>
-
             {navItems.map((item) => {
               const isActive = isNavItemActive(item, location);
               const isChild = isChildItem(navItems, item);
