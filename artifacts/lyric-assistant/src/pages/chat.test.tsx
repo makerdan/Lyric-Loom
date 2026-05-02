@@ -202,3 +202,74 @@ describe("ChatPage — auto-save interval", () => {
     expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(0);
   });
 });
+
+describe("SendToSunoModal — field limit enforcement", () => {
+  const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
+  const SUNO_STYLE_LIMIT = 120;
+  const LYRICS_CHAR_LIMIT = 5000;
+
+  const loadStudio = (keywordStyles: string, lyrics: string) =>
+    sessionStorage.setItem(
+      STUDIO_LOAD_KEY,
+      JSON.stringify({
+        songTitle: "Test Song",
+        keywordStyles,
+        styleDescription: "",
+        lyrics,
+        notes: "",
+      }),
+    );
+
+  const openSunoModal = () =>
+    fireEvent.click(screen.getByRole("button", { name: /send to suno/i }));
+
+  it("shows the over-limit warning and truncated counter when Style of Music exceeds 120 chars", () => {
+    // 121 characters — one over the limit
+    loadStudio("A".repeat(SUNO_STYLE_LIMIT + 1), "Short lyrics");
+    render(<ChatPage />);
+    openSunoModal();
+
+    // The over-limit warning for the style field
+    expect(
+      screen.getByText(/suno caps style at 120 characters/i),
+    ).toBeInTheDocument();
+
+    // The character counter should show the source length (121) vs the limit
+    expect(screen.getByText(/121.*120 chars/)).toBeInTheDocument();
+  });
+
+  it("displays only the first 120 characters in the Style of Music field", () => {
+    const style121 = "X".repeat(SUNO_STYLE_LIMIT) + "Y"; // 121st char is "Y"
+    loadStudio(style121, "Short lyrics");
+    render(<ChatPage />);
+    openSunoModal();
+
+    // The displayed value must be truncated — "Y" should not appear in the modal body
+    // (we look specifically inside the modal content area)
+    const warning = screen.getByText(/suno caps style at 120 characters/i);
+    // The truncated block sibling should NOT contain the 121st character
+    expect(warning.closest("[role='dialog']")).not.toHaveTextContent("Y");
+  });
+
+  it("shows the lyrics over-limit warning when lyrics exceed 5,000 characters", () => {
+    loadStudio("pop rock", "L".repeat(LYRICS_CHAR_LIMIT + 1));
+    render(<ChatPage />);
+    openSunoModal();
+
+    expect(
+      screen.getByText(/they may be truncated or rejected when pasted into suno/i),
+    ).toBeInTheDocument();
+  });
+
+  it("shows no warnings when both fields are exactly at their limits", () => {
+    // Exactly at the limit — should NOT trigger either warning
+    loadStudio("A".repeat(SUNO_STYLE_LIMIT), "B".repeat(LYRICS_CHAR_LIMIT));
+    render(<ChatPage />);
+    openSunoModal();
+
+    expect(screen.queryByText(/suno caps style at 120 characters/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/they may be truncated or rejected when pasted into suno/i),
+    ).not.toBeInTheDocument();
+  });
+});
