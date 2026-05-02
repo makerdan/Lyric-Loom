@@ -3,9 +3,10 @@ import { useLocation } from "wouter";
 
 interface Props {
   children: ReactNode;
-  /** When provided, renders this node instead of the full-screen fallback.
+  /** When provided, called with a reset callback so the fallback UI can
+   *  trigger an in-place retry without navigating away or reloading.
    *  Use for per-route boundaries where an inline error is more appropriate. */
-  fallback?: ReactNode;
+  fallback?: (reset: () => void) => ReactNode;
 }
 
 interface State {
@@ -29,10 +30,14 @@ export class AppErrorBoundary extends Component<Props, State> {
     window.location.reload();
   };
 
+  private handleReset = () => {
+    this.setState({ hasError: false, error: null });
+  };
+
   render() {
     if (this.state.hasError) {
       if (this.props.fallback !== undefined) {
-        return this.props.fallback;
+        return this.props.fallback(this.handleReset);
       }
 
       return (
@@ -74,7 +79,7 @@ export class AppErrorBoundary extends Component<Props, State> {
 
 /** Inline fallback shown when a single route crashes.
  *  The rest of the app (sidebar, nav) remains usable — only the page content is replaced. */
-export function RouteErrorFallback() {
+export function RouteErrorFallback({ onReset }: { onReset?: () => void }) {
   const [, navigate] = useLocation();
 
   return (
@@ -97,10 +102,18 @@ export function RouteErrorFallback() {
       <div className="max-w-xs">
         <h2 className="text-base font-semibold text-foreground">This page encountered an error</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Something went wrong loading this page. Try going back or reloading.
+          Something went wrong loading this page. Try again, or go back to Studio.
         </p>
       </div>
       <div className="flex items-center gap-3">
+        {onReset && (
+          <button
+            onClick={onReset}
+            className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+          >
+            Try again
+          </button>
+        )}
         <button
           onClick={() => navigate("/studio")}
           className="rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted transition-colors"
@@ -109,7 +122,7 @@ export function RouteErrorFallback() {
         </button>
         <button
           onClick={() => window.location.reload()}
-          className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+          className="rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted transition-colors"
         >
           Reload page
         </button>

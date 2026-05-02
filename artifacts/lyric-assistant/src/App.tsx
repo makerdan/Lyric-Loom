@@ -253,7 +253,7 @@ function ProtectedRoute({
           onHelpOpenToSection={onHelpOpenToSection}
           showHelpBadge={showHelpBadge}
         >
-          <AppErrorBoundary fallback={<RouteErrorFallback />}>
+          <AppErrorBoundary fallback={(reset) => <RouteErrorFallback onReset={reset} />}>
             <Component />
           </AppErrorBoundary>
         </Layout>
