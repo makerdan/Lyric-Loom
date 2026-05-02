@@ -1,4 +1,13 @@
-import { pgTable, serial, text, integer, timestamp, index, jsonb } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  serial,
+  text,
+  integer,
+  timestamp,
+  index,
+  jsonb,
+  type AnyPgColumn,
+} from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -42,7 +51,10 @@ export const generationRecords = pgTable(
     songId: integer("song_id").references(() => savedSongs.id, { onDelete: "cascade" }),
     branchId: integer("branch_id").references(() => songBranches.id, { onDelete: "set null" }),
     snapshotId: integer("snapshot_id").references(() => songSnapshots.id, { onDelete: "set null" }),
-    parentRecordId: integer("parent_record_id"),
+    parentRecordId: integer("parent_record_id").references(
+      (): AnyPgColumn => generationRecords.id,
+      { onDelete: "set null" },
+    ),
     prompt: text("prompt").notNull(),
     model: text("model").notNull(),
     settings: jsonb("settings").$type<GenerationSettingsSnapshot>().notNull(),

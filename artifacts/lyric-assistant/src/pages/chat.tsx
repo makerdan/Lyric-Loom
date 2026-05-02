@@ -2289,12 +2289,21 @@ export function ChatPage() {
                 songId={loadedSongId}
                 activeBranchId={activeBranchId}
                 currentLyrics={outputs.lyrics}
-                onBranchSwitch={(branch: SongBranch, latestLyrics: string) => {
+                currentGenerationRecordId={latestGenerationRecordId}
+                onBranchSwitch={(
+                  branch: SongBranch,
+                  latestLyrics: string,
+                  linkedRecordId: number | null,
+                ) => {
                   setActiveBranchId(branch.id);
                   setOutputs((prev) => ({ ...prev, lyrics: latestLyrics }));
+                  setLatestGenerationRecordId(linkedRecordId);
                   queryClient.invalidateQueries({
                     queryKey: getListBranchesQueryKey(loadedSongId),
                   });
+                  if (linkedRecordId == null) {
+                    void hydrateLatestRecordForBranch(branch.id);
+                  }
                 }}
               />
             </div>

@@ -25,13 +25,15 @@ interface BranchSelectorProps {
   songId: number;
   activeBranchId: number | null;
   currentLyrics: string;
-  onBranchSwitch: (branch: SongBranch, latestLyrics: string) => void;
+  currentGenerationRecordId?: number | null;
+  onBranchSwitch: (branch: SongBranch, latestLyrics: string, linkedRecordId: number | null) => void;
 }
 
 export function BranchSelector({
   songId,
   activeBranchId,
   currentLyrics,
+  currentGenerationRecordId = null,
   onBranchSwitch,
 }: BranchSelectorProps) {
   const { toast } = useToast();
@@ -51,7 +53,7 @@ export function BranchSelector({
         queryClient.invalidateQueries({ queryKey: getListBranchesQueryKey(songId) });
         setShowNewBranchDialog(false);
         setNewBranchName("");
-        onBranchSwitch(data.branch, data.snapshot.lyrics);
+        onBranchSwitch(data.branch, data.snapshot.lyrics, data.snapshot.generationRecordId ?? null);
         toast({ title: `Created: ${data.branch.name}` });
       },
       onError: (err) => {
@@ -71,7 +73,7 @@ export function BranchSelector({
           queryClient.invalidateQueries({ queryKey: getListSnapshotsQueryKey(activeBranchId) });
         }
         queryClient.invalidateQueries({ queryKey: getListBranchesQueryKey(songId) });
-        onBranchSwitch(data.branch, data.latestLyrics);
+        onBranchSwitch(data.branch, data.latestLyrics, null);
         toast({ title: `Switched to ${data.branch.name}` });
       },
       onError: (err) => {
@@ -92,6 +94,7 @@ export function BranchSelector({
         branchId: branch.id,
         currentLyrics,
         currentBranchId: activeBranchId,
+        currentGenerationRecordId: currentGenerationRecordId ?? null,
       },
     });
   };
@@ -100,7 +103,11 @@ export function BranchSelector({
     if (!newBranchName.trim()) return;
     createBranchMutation.mutate({
       songId,
-      data: { name: newBranchName.trim(), lyrics: currentLyrics },
+      data: {
+        name: newBranchName.trim(),
+        lyrics: currentLyrics,
+        parentRecordId: currentGenerationRecordId ?? null,
+      },
     });
   };
 

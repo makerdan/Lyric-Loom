@@ -50,6 +50,13 @@
       "when": 1777759405211,
       "tag": "0006_sticky_mattie_franklin",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1777761513758,
+      "tag": "0007_add_parent_record_fk",
+      "breakpoints": true
     }
   ]
 }

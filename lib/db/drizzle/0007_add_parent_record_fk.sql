@@ -1,0 +1,1 @@
+ALTER TABLE "generation_records" ADD CONSTRAINT "generation_records_parent_record_id_generation_records_id_fk" FOREIGN KEY ("parent_record_id") REFERENCES "public"."generation_records"("id") ON DELETE set null ON UPDATE no action;
