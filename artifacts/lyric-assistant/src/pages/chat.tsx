@@ -8,6 +8,7 @@ import {
   getListSongsQueryKey,
   useEnsureMainBranch,
   useCreateSnapshot,
+  useListBranches,
   createSnapshot,
   listSnapshots,
   getListBranchesQueryKey,
@@ -1514,6 +1515,11 @@ export function ChatPage() {
   const [activeBranchId, setActiveBranchId] = useState<number | null>(null);
   const [showVersionHistory, setShowVersionHistory] = useState(false);
 
+  const { data: branchList = [] } = useListBranches(loadedSongId ?? 0, {
+    query: { queryKey: getListBranchesQueryKey(loadedSongId ?? 0), enabled: loadedSongId != null },
+  });
+  const activeBranchName = branchList.find((b) => b.id === activeBranchId)?.name ?? "Main";
+
   const scrollRef = useRef<HTMLDivElement>(null);
   const lyricsRef = useRef<HTMLDivElement>(null);
   const branchIdRef = useRef<number | null>(null);
@@ -1578,7 +1584,7 @@ export function ChatPage() {
               setActiveBranchId(requested);
               listSnapshots(requested)
                 .then((snaps) => {
-                  const latest = snaps.at(-1);
+                  const latest = snaps[0];
                   if (latest) {
                     setOutputs((prev) => ({ ...prev, lyrics: latest.lyrics }));
                   }
@@ -2771,6 +2777,7 @@ export function ChatPage() {
             <VersionHistoryPanel
               branchId={activeBranchId}
               songId={loadedSongId}
+              branchName={activeBranchName}
               currentLyrics={outputs.lyrics}
               onRestore={(lyrics) => setOutputs((prev) => ({ ...prev, lyrics }))}
               onClose={() => setShowVersionHistory(false)}

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { savedSongs, songBranches } from "@workspace/db";
+import { savedSongs, songBranches, songSnapshots } from "@workspace/db";
 import { eq, and, desc, isNotNull, inArray, count } from "drizzle-orm";
 import { z } from "zod";
 import { validateBody, validateParams } from "../middleware/validate";
@@ -116,26 +116,45 @@ router.get("/songs", async (req, res) => {
 });
 
 router.post("/songs", validateBody(SaveSongBodySchema), async (req, res) => {
-  const [row] = await db
-    .insert(savedSongs)
-    .values({
-      userId: req.userId,
-      songTitle: req.body.songTitle,
-      lyrics: req.body.lyrics,
-      keywordStyles: req.body.keywordStyles,
-      styleDescription: req.body.styleDescription,
-      notes: req.body.notes,
-      excludeStyles: req.body.excludeStyles ?? "",
-      folderId: req.body.folderId ?? null,
-    })
-    .returning();
+  const row = await db.transaction(async (tx) => {
+    const [song] = await tx
+      .insert(savedSongs)
+      .values({
+        userId: req.userId,
+        songTitle: req.body.songTitle,
+        lyrics: req.body.lyrics,
+        keywordStyles: req.body.keywordStyles,
+        styleDescription: req.body.styleDescription,
+        notes: req.body.notes,
+        excludeStyles: req.body.excludeStyles ?? "",
+        folderId: req.body.folderId ?? null,
+      })
+      .returning();
+    if (!song) return null;
+
+    const [branch] = await tx
+      .insert(songBranches)
+      .values({ songId: song.id, name: "Main", isMain: true, snapshotCounter: 1 })
+      .returning();
+    if (branch) {
+      await tx.insert(songSnapshots).values({
+        branchId: branch.id,
+        sequenceNumber: 1,
+        label: "Snapshot #1 — Initial version",
+        lyrics: song.lyrics,
+      });
+    }
+
+    return song;
+  });
+
   if (!row) {
     res
       .status(500)
       .json({ error: "Song creation failed: database did not return the created record." });
     return;
   }
-  res.status(201).json(formatSong(row));
+  res.status(201).json(formatSong(row, 1));
 });
 
 router.patch(
