@@ -2,7 +2,16 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { AppErrorBoundary, RouteErrorFallback } from "@/components/app-error-boundary";
 import { Switch, Route, Redirect, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ClerkProvider, SignIn, SignUp, Show, useClerk, useAuth } from "@clerk/react";
+import {
+  ClerkProvider,
+  ClerkLoading,
+  ClerkLoaded,
+  SignIn,
+  SignUp,
+  Show,
+  useClerk,
+  useAuth,
+} from "@clerk/react";
 import { shadcn } from "@clerk/themes";
 import { setAuthTokenGetter } from "@workspace/api-client-react";
 import { Toaster } from "@/components/ui/toaster";
@@ -13,6 +22,7 @@ import { UserPreferencesProvider } from "@/contexts/UserPreferencesContext";
 import { NavigationGuardProvider } from "@/contexts/NavigationGuardContext";
 import { PROTECTED_ROUTE_CONFIG } from "@/lib/app-routes";
 import { HelpCenterEngine, type SectionId } from "@/lib/help-center-engine";
+import { SplashScreen, AuthErrorScreen } from "@/components/auth-screens";
 
 const LandingPage = lazy(() => import("@/pages/landing"));
 const NotFound = lazy(() => import("@/pages/not-found"));
@@ -381,29 +391,30 @@ function ClerkProviderWithRoutes() {
       routerPush={(to) => setLocation(stripBase(to))}
       routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
     >
-      <QueryClientProvider client={queryClient}>
-        <ClerkAuthTokenSetup />
-        <ClerkQueryClientCacheInvalidator />
-        <UserPreferencesProvider>
-          <NavigationGuardProvider>
-            <TooltipProvider>
-              <Router />
-              <Toaster />
-            </TooltipProvider>
-          </NavigationGuardProvider>
-        </UserPreferencesProvider>
-      </QueryClientProvider>
+      <ClerkLoading>
+        <SplashScreen />
+      </ClerkLoading>
+      <ClerkLoaded>
+        <QueryClientProvider client={queryClient}>
+          <ClerkAuthTokenSetup />
+          <ClerkQueryClientCacheInvalidator />
+          <UserPreferencesProvider>
+            <NavigationGuardProvider>
+              <TooltipProvider>
+                <Router />
+                <Toaster />
+              </TooltipProvider>
+            </NavigationGuardProvider>
+          </UserPreferencesProvider>
+        </QueryClientProvider>
+      </ClerkLoaded>
     </ClerkProvider>
   );
 }
 
 function App() {
   if (!clerkPubKey) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
-        <p className="text-muted-foreground">Authentication is not configured.</p>
-      </div>
-    );
+    return <AuthErrorScreen />;
   }
 
   return (
