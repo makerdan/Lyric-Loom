@@ -21,9 +21,18 @@ router.post("/user-terms/:termId/verify", async (req, res) => {
     return;
   }
 
-  await db.insert(userVerifiedTerms).values({ userId: req.userId, termId }).onConflictDoNothing();
+  const inserted = await db
+    .insert(userVerifiedTerms)
+    .values({ userId: req.userId, termId })
+    .onConflictDoNothing()
+    .returning();
 
-  res.json({ termId, userVerified: true });
+  if (inserted.length === 0) {
+    res.status(200).json({ termId, userVerified: true, alreadyVerified: true });
+    return;
+  }
+
+  res.status(201).json({ termId, userVerified: true, alreadyVerified: false });
 });
 
 router.delete("/user-terms/:termId/verify", async (req, res) => {

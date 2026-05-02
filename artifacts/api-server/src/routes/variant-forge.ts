@@ -100,6 +100,7 @@ Rules:
     flavorId: string;
     flavorName: string;
     lines: string[];
+    failed: boolean;
     metrics: {
       syllableConsistency: number;
       rhymeStrength: number;
@@ -130,11 +131,13 @@ Return the rewritten lines as a JSON array with the same number of entries (${li
 
       const raw = completion.choices[0]?.message?.content ?? "{}";
       let parsed: { lines?: unknown; thematicAlignment?: unknown };
+      let parseFailed = false;
       try {
         parsed = JSON.parse(raw) as { lines?: unknown; thematicAlignment?: unknown };
       } catch {
         logger.warn({ flavorId: flavor.id }, "variant-forge: failed to parse AI JSON");
         parsed = {};
+        parseFailed = true;
       }
 
       const variantLines: string[] = Array.isArray(parsed.lines)
@@ -142,6 +145,10 @@ Return the rewritten lines as a JSON array with the same number of entries (${li
             .map((l) => (typeof l === "string" ? l : String(l)))
             .slice(0, lines.length)
         : [...lines];
+
+      if (!Array.isArray(parsed.lines)) {
+        parseFailed = true;
+      }
 
       while (variantLines.length < lines.length) {
         variantLines.push(lines[variantLines.length] ?? "");
@@ -159,6 +166,7 @@ Return the rewritten lines as a JSON array with the same number of entries (${li
         flavorId: flavor.id,
         flavorName: flavor.name,
         lines: variantLines,
+        failed: parseFailed,
         metrics: { syllableConsistency, rhymeStrength, thematicAlignment },
       };
     } catch (err) {
@@ -167,6 +175,7 @@ Return the rewritten lines as a JSON array with the same number of entries (${li
         flavorId: flavor.id,
         flavorName: flavor.name,
         lines: [...lines],
+        failed: true,
         metrics: { syllableConsistency: 100, rhymeStrength: 50, thematicAlignment: 50 },
       };
     }
@@ -175,7 +184,8 @@ Return the rewritten lines as a JSON array with the same number of entries (${li
   try {
     const results = await Promise.all(requests);
     variants.push(...results);
-    res.json({ variants });
+    const partialFailure = results.some((r) => r.failed);
+    res.json({ variants, partialFailure });
   } catch (err) {
     logger.error({ err }, "variant-forge: unexpected error");
     res.status(500).json({ error: "Variant generation failed. Please try again." });

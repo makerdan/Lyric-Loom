@@ -102,12 +102,16 @@ Return JSON with roles for these section IDs: ${sections.map((s) => s.id).join("
       parsed = JSON.parse(jsonMatch[0]) as typeof parsed;
     } catch {
       logger.error({ raw }, "overview/arc: failed to parse AI JSON");
-      res.status(422).json({ error: "parse_failed" });
+      res
+        .status(422)
+        .json({ error: "The AI returned a response that could not be parsed. Please try again." });
       return;
     }
 
     if (!Array.isArray(parsed?.sections)) {
-      res.status(422).json({ error: "parse_failed" });
+      res
+        .status(422)
+        .json({ error: "The AI returned a response that could not be parsed. Please try again." });
       return;
     }
 
@@ -128,7 +132,7 @@ Return JSON with roles for these section IDs: ${sections.map((s) => s.id).join("
     res.json({ sections: result });
   } catch (err) {
     logger.error({ err }, "overview/arc: AI call failed");
-    res.status(500).json({ error: "ai_failed" });
+    res.status(500).json({ error: "Arc analysis failed. Please try again." });
   }
 });
 

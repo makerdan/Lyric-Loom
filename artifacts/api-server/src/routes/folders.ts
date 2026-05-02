@@ -5,6 +5,7 @@ import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import { validateBody, validateParams } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
+import { logger } from "../lib/logger";
 import archiver from "archiver";
 
 const router = Router();
@@ -226,6 +227,21 @@ router.get("/folders/:id/export", validateParams(IdParamsSchema), async (req, re
   );
 
   const archive = archiver("zip", { zlib: { level: 6 } });
+
+  archive.on("error", (err: Error) => {
+    logger.error({ err }, "folder export: archive error");
+    if (!res.headersSent) {
+      res.status(500).json({ error: "Failed to create archive." });
+    } else {
+      res.end();
+    }
+  });
+
+  res.on("error", (err: Error) => {
+    logger.error({ err }, "folder export: response stream error");
+    archive.abort();
+  });
+
   archive.pipe(res);
 
   const allFolderIds: number[] = [id];
@@ -285,7 +301,14 @@ router.get("/folders/:id/export", validateParams(IdParamsSchema), async (req, re
     }
   }
 
-  await archive.finalize();
+  try {
+    await archive.finalize();
+  } catch (err) {
+    logger.error({ err }, "folder export: archive finalize error");
+    if (!res.headersSent) {
+      res.status(500).json({ error: "Failed to create archive." });
+    }
+  }
 });
 
 function formatSong(song: typeof savedSongs.$inferSelect) {

@@ -115,7 +115,13 @@ router.post("/songs", validateBody(SaveSongBodySchema), async (req, res) => {
       folderId: req.body.folderId ?? null,
     })
     .returning();
-  res.status(201).json(formatSong(row!));
+  if (!row) {
+    res
+      .status(500)
+      .json({ error: "Song creation failed: database did not return the created record." });
+    return;
+  }
+  res.status(201).json(formatSong(row));
 });
 
 router.patch(
@@ -198,7 +204,13 @@ router.post("/songs/:id/duplicate", validateParams(IdParamsSchema), async (req, 
       folderId: orig.folderId,
     })
     .returning();
-  res.status(201).json(formatSong(row!));
+  if (!row) {
+    res
+      .status(500)
+      .json({ error: "Song duplication failed: database did not return the created record." });
+    return;
+  }
+  res.status(201).json(formatSong(row));
 });
 
 router.patch(

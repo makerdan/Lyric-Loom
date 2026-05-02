@@ -5,10 +5,14 @@ type AnyZodSchema = z.ZodTypeAny;
 
 export function validateBody<T extends AnyZodSchema>(schema: T) {
   return (req: Request, res: Response, next: NextFunction): void => {
-    const result = schema.safeParse(req.body) as z.SafeParseReturnType<z.input<T>, z.output<T>>;
+    const result = schema.safeParse(req.body ?? {}) as z.SafeParseReturnType<
+      z.input<T>,
+      z.output<T>
+    >;
     if (!result.success) {
+      const firstMessage = result.error.issues[0]?.message ?? result.error.message;
       res.status(400).json({
-        error: result.error.message,
+        error: firstMessage,
       });
       return;
     }

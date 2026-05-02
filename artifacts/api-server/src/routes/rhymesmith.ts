@@ -1,38 +1,42 @@
 import { Router } from "express";
+import { z } from "zod";
 import { createMoonshotClient } from "@workspace/integrations-openai-ai-server";
 import { requireAuth } from "../middleware/requireAuth";
+import { validateBody } from "../middleware/validate";
 import { logger } from "../lib/logger";
 
 const router = Router();
 
 router.use(requireAuth);
 
-router.post("/rhymesmith", async (req, res) => {
-  const body = (req.body ?? {}) as {
-    word?: unknown;
-    lineText?: unknown;
-    songContext?: {
-      title?: string;
-      styleKeywords?: string[];
-    };
-    localSuggestions?: {
-      perfect?: string[];
-      slant?: string[];
-      multisyllabic?: string[];
-      internal?: string[];
-    };
-  };
+const RhymesmithBodySchema = z.object({
+  word: z
+    .string({ required_error: "word is required", invalid_type_error: "word is required" })
+    .min(1, "word is required")
+    .refine((s) => s.trim().length > 0, { message: "word is required" }),
+  lineText: z
+    .string({ required_error: "lineText is required", invalid_type_error: "lineText is required" })
+    .min(1, "lineText is required"),
+  songContext: z
+    .object({
+      title: z.string().optional(),
+      styleKeywords: z.array(z.string()).optional(),
+    })
+    .optional(),
+  localSuggestions: z
+    .object({
+      perfect: z.array(z.string()).optional(),
+      slant: z.array(z.string()).optional(),
+      multisyllabic: z.array(z.string()).optional(),
+      internal: z.array(z.string()).optional(),
+    })
+    .optional(),
+});
 
-  const { word, lineText, songContext, localSuggestions } = body;
-
-  if (!word || typeof word !== "string" || word.trim() === "") {
-    res.status(400).json({ error: "word is required" });
-    return;
-  }
-  if (!lineText || typeof lineText !== "string") {
-    res.status(400).json({ error: "lineText is required" });
-    return;
-  }
+router.post("/rhymesmith", validateBody(RhymesmithBodySchema), async (req, res) => {
+  const { word, lineText, songContext, localSuggestions } = req.body as z.infer<
+    typeof RhymesmithBodySchema
+  >;
 
   if (!process.env.MOONSHOT_API_KEY) {
     res.status(500).json({ error: "AI enrichment is not configured." });

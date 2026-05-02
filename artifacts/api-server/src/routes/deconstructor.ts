@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { z } from "zod";
 import {
   openai,
   createMoonshotClient,
@@ -6,6 +7,7 @@ import {
 } from "@workspace/integrations-openai-ai-server";
 import { KIMI_MODELS, POE_MODELS } from "@workspace/shared-config";
 import { requireAuth } from "../middleware/requireAuth";
+import { validateBody } from "../middleware/validate";
 import { AI_MODEL, type AllowedModel, getTokenCap } from "../lib/config";
 import { logger } from "../lib/logger";
 
@@ -13,25 +15,24 @@ const router = Router();
 
 router.use(requireAuth);
 
-router.post("/deconstructor", async (req, res) => {
-  const body = (req.body ?? {}) as {
-    line?: unknown;
-    lineIndex?: number;
-    sectionType?: string;
-    surroundingLines?: string[];
-    fullLyrics?: string;
-    songTitle?: string;
-    model?: AllowedModel;
-  };
+const DeconstructorBodySchema = z.object({
+  line: z
+    .string({ required_error: "line is required", invalid_type_error: "line is required" })
+    .min(1, "line is required")
+    .refine((s) => s.trim().length > 0, { message: "line is required" }),
+  lineIndex: z.number().int().optional(),
+  sectionType: z.string().optional(),
+  surroundingLines: z.array(z.string()).optional(),
+  fullLyrics: z.string().optional(),
+  songTitle: z.string().optional(),
+  model: z.string().optional(),
+});
 
-  const { line, lineIndex, sectionType, surroundingLines, fullLyrics, songTitle, model } = body;
+router.post("/deconstructor", validateBody(DeconstructorBodySchema), async (req, res) => {
+  const { line, lineIndex, sectionType, surroundingLines, fullLyrics, songTitle, model } =
+    req.body as z.infer<typeof DeconstructorBodySchema>;
 
-  if (!line || typeof line !== "string" || line.trim() === "") {
-    res.status(400).json({ error: "line is required" });
-    return;
-  }
-
-  const selectedModel = model ?? AI_MODEL;
+  const selectedModel = (model as AllowedModel | undefined) ?? AI_MODEL;
   const isKimi = KIMI_MODELS.has(selectedModel);
   const isPoe = POE_MODELS.has(selectedModel);
 
