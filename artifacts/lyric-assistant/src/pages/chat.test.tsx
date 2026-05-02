@@ -1,9 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 import "@testing-library/jest-dom";
 
 const { flags, mockToast, mockSaveMutate, mockSendMutate } = vi.hoisted(() => ({
-  flags: { sendIsPending: false },
+  flags: { sendIsPending: false, autoSave: false },
   mockToast: vi.fn(),
   mockSaveMutate: vi.fn(),
   mockSendMutate: vi.fn(),
@@ -34,7 +34,7 @@ vi.mock("@/hooks/use-toast", () => ({
 
 vi.mock("@/contexts/UserPreferencesContext", () => ({
   useUserPreferences: () => ({
-    autoSave: false,
+    autoSave: flags.autoSave,
     showWordCount: false,
     lineNumbers: false,
     spellcheck: true,
@@ -64,6 +64,7 @@ beforeEach(() => {
   mockSendMutate.mockClear();
   mockClipboardWriteText.mockClear();
   flags.sendIsPending = false;
+  flags.autoSave = false;
   sessionStorage.clear();
   localStorage.clear();
 });
@@ -145,5 +146,59 @@ describe("ChatPage — New Chat confirmation", () => {
     expect(screen.queryByRole("button", { name: /cancel/i })).not.toBeInTheDocument();
 
     expect(screen.getByRole("heading", { name: /what are we writing today/i })).toBeInTheDocument();
+  });
+});
+
+describe("ChatPage — auto-save interval", () => {
+  const AUTO_SAVE_KEY = "lyric-loom-autosave";
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    flags.autoSave = false;
+  });
+
+  it("writes to localStorage after 30 s and again after another 30 s when autoSave is on", () => {
+    flags.autoSave = true;
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+
+    render(<ChatPage />);
+
+    // No auto-save calls before the first tick
+    expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(0);
+
+    act(() => { vi.advanceTimersByTime(30_000); });
+    expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(1);
+
+    act(() => { vi.advanceTimersByTime(30_000); });
+    expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(2);
+  });
+
+  it("does not write to localStorage when autoSave is off", () => {
+    // flags.autoSave remains false (set by outer beforeEach)
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+
+    render(<ChatPage />);
+
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(0);
+  });
+
+  it("stops firing after the component unmounts (interval is cleared)", () => {
+    flags.autoSave = true;
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+    const { unmount } = render(<ChatPage />);
+
+    act(() => { vi.advanceTimersByTime(30_000); });
+    expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(1);
+
+    unmount();
+    setItemSpy.mockClear(); // only count calls that happen after unmount
+
+    act(() => { vi.advanceTimersByTime(30_000); });
+    expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(0);
   });
 });
