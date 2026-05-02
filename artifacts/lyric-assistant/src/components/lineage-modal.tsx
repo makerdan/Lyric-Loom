@@ -284,7 +284,7 @@ export function LineageModal({
           </div>
         ) : error ? (
           <div className="text-sm text-destructive py-4">{error}</div>
-        ) : !data || data.nodes.length <= 1 ? (
+        ) : !data || data.records.length === 0 ? (
           <div className="py-10 text-sm text-muted-foreground text-center">
             No lineage recorded for this song.
             <div className="text-xs mt-1 opacity-70">
