@@ -57,7 +57,7 @@ import {
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { ContextMenu, type ContextMenuEntry, type ContextMenuPosition } from "./ContextMenu";
 import { BranchesModal } from "./BranchesModal";
-import { LineageModal } from "@/components/lineage-modal";
+import { LineageModal, LINEAGE_USE_PROMPT_KEY } from "@/components/lineage-modal";
 
 const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
 const STUDIO_BRANCH_KEY = "lyric-loom-studio-branch";
@@ -682,6 +682,13 @@ export function SongCardFull({
         onClose={() => setLineageOpen(false)}
         songId={song.id}
         songTitle={previewTitle}
+        onUsePrompt={(prompt) => {
+          try {
+            sessionStorage.setItem(LINEAGE_USE_PROMPT_KEY, prompt);
+          } catch {}
+          setLineageOpen(false);
+          navigate("/studio");
+        }}
       />
       <BranchesModal
         open={branchesModalOpen}

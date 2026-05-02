@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2, Sparkles } from "lucide-react";
+import { Copy, Loader2, Sparkles, Wand2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -7,25 +7,42 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 import {
   getGenerationRecord,
   getSnapshotGenerationRecord,
   type GenerationRecord,
 } from "@workspace/api-client-react";
 
-type FetchKind = { kind: "record"; id: number } | { kind: "snapshot"; id: number };
+export type GenerationDetailsSource =
+  | { kind: "record"; id: number }
+  | { kind: "snapshot"; id: number };
+
+export async function fetchGenerationRecord(
+  source: GenerationDetailsSource,
+): Promise<GenerationRecord | null> {
+  const data =
+    source.kind === "record"
+      ? await getGenerationRecord(source.id)
+      : await getSnapshotGenerationRecord(source.id);
+  return (data as GenerationRecord | null) ?? null;
+}
 
 export function GenerationDetailsModal({
   open,
   onClose,
   source,
   title,
+  onUsePrompt,
 }: {
   open: boolean;
   onClose: () => void;
-  source: FetchKind | null;
+  source: GenerationDetailsSource | null;
   title: string;
+  onUsePrompt?: (prompt: string) => void;
 }) {
+  const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [record, setRecord] = useState<GenerationRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,14 +56,9 @@ export function GenerationDetailsModal({
     let cancelled = false;
     setLoading(true);
     setError(null);
-    const promise =
-      source.kind === "record"
-        ? getGenerationRecord(source.id)
-        : getSnapshotGenerationRecord(source.id);
-    promise
+    fetchGenerationRecord(source)
       .then((data) => {
-        if (cancelled) return;
-        setRecord((data as GenerationRecord | null) ?? null);
+        if (!cancelled) setRecord(data);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -59,6 +71,20 @@ export function GenerationDetailsModal({
       cancelled = true;
     };
   }, [open, source]);
+
+  const handleCopy = () => {
+    if (!record) return;
+    navigator.clipboard
+      .writeText(record.prompt)
+      .then(() => toast({ title: "Prompt copied" }))
+      .catch(() => toast({ title: "Failed to copy prompt", variant: "destructive" }));
+  };
+
+  const handleUse = () => {
+    if (!record || !onUsePrompt) return;
+    onUsePrompt(record.prompt);
+    onClose();
+  };
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -88,6 +114,23 @@ export function GenerationDetailsModal({
               <p className="whitespace-pre-wrap font-mono text-xs bg-muted/40 rounded p-3">
                 {record.prompt}
               </p>
+              <div className="flex gap-2 pt-1">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs gap-1"
+                  onClick={handleCopy}
+                >
+                  <Copy className="w-3 h-3" />
+                  Copy prompt
+                </Button>
+                {onUsePrompt && (
+                  <Button size="sm" className="h-7 text-xs gap-1" onClick={handleUse}>
+                    <Wand2 className="w-3 h-3" />
+                    Use as starting point
+                  </Button>
+                )}
+              </div>
             </Section>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Model" value={record.model} />

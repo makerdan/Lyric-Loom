@@ -11,6 +11,7 @@ import {
   createSnapshot,
   listSnapshots,
   getListBranchesQueryKey,
+  getSnapshotGenerationRecord,
   type SongBranch,
 } from "@workspace/api-client-react";
 import type {
@@ -49,7 +50,11 @@ import {
   type ContextMenuEntry,
   type ContextMenuPosition,
 } from "@/components/workspace/ContextMenu";
-import { GenerationDetailsModal } from "@/components/generation-details-modal";
+import {
+  GenerationDetailsModal,
+  fetchGenerationRecord,
+} from "@/components/generation-details-modal";
+import { LINEAGE_USE_PROMPT_KEY } from "@/components/lineage-modal";
 import { EmojiSymbolPicker } from "@/components/EmojiSymbolPicker";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -1487,7 +1492,16 @@ function SendToSunoModal({
 export function ChatPage() {
   const prefs = useUserPreferences();
   const [, navigate] = useLocation();
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(() => {
+    try {
+      const pending = sessionStorage.getItem(LINEAGE_USE_PROMPT_KEY);
+      if (pending) {
+        sessionStorage.removeItem(LINEAGE_USE_PROMPT_KEY);
+        return pending;
+      }
+    } catch {}
+    return "";
+  });
   const [attachments, setAttachments] = useState<AttachmentFile[]>([]);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [selectedModel, setSelectedModel] = useState<ChatRequestModel>(
@@ -1729,6 +1743,23 @@ export function ChatPage() {
   const updateSongMutation = useUpdateSong();
   const updateSettingsMutation = useUpdateSettings();
 
+  const hydrateLatestRecordForBranch = (bid: number) => {
+    listSnapshots(bid)
+      .then(async (snaps) => {
+        for (const s of snaps) {
+          try {
+            const rec = await getSnapshotGenerationRecord(s.id);
+            if (rec) {
+              setLatestGenerationRecordId(rec.id);
+              return;
+            }
+          } catch {}
+        }
+        setLatestGenerationRecordId(null);
+      })
+      .catch(() => setLatestGenerationRecordId(null));
+  };
+
   const ensureMainBranchMutation = useEnsureMainBranch({
     mutation: {
       onSuccess: (branch) => {
@@ -1739,6 +1770,7 @@ export function ChatPage() {
             const requested = parseInt(stored, 10);
             if (!isNaN(requested) && requested !== branch.id) {
               setActiveBranchId(requested);
+              setLatestGenerationRecordId(null);
               listSnapshots(requested)
                 .then((snaps) => {
                   const latest = snaps[0];
@@ -1747,11 +1779,14 @@ export function ChatPage() {
                   }
                 })
                 .catch(() => {});
+              hydrateLatestRecordForBranch(requested);
               return;
             }
           }
         } catch {}
         setActiveBranchId(branch.id);
+        setLatestGenerationRecordId(null);
+        hydrateLatestRecordForBranch(branch.id);
       },
     },
   });
@@ -2744,6 +2779,49 @@ export function ChatPage() {
                             label: "Show prompt that produced these lyrics…",
                             onClick: () => setGenDetailsRecordId(recId),
                           },
+                          {
+                            label: "Copy prompt",
+                            onClick: async () => {
+                              try {
+                                const rec = await fetchGenerationRecord({
+                                  kind: "record",
+                                  id: recId,
+                                });
+                                if (!rec) {
+                                  toast({ title: "No prompt recorded" });
+                                  return;
+                                }
+                                await navigator.clipboard.writeText(rec.prompt);
+                                toast({ title: "Prompt copied" });
+                              } catch {
+                                toast({
+                                  title: "Failed to copy prompt",
+                                  variant: "destructive",
+                                });
+                              }
+                            },
+                          },
+                          {
+                            label: "Use as starting point",
+                            onClick: async () => {
+                              try {
+                                const rec = await fetchGenerationRecord({
+                                  kind: "record",
+                                  id: recId,
+                                });
+                                if (!rec) {
+                                  toast({ title: "No prompt recorded" });
+                                  return;
+                                }
+                                setInput(rec.prompt);
+                              } catch {
+                                toast({
+                                  title: "Failed to load prompt",
+                                  variant: "destructive",
+                                });
+                              }
+                            },
+                          },
                         ],
                       });
                     }}
@@ -2983,7 +3061,15 @@ export function ChatPage() {
               branchName={activeBranchName}
               currentLyrics={outputs.lyrics}
               currentGenerationRecordId={latestGenerationRecordId}
-              onRestore={(lyrics) => setOutputs((prev) => ({ ...prev, lyrics }))}
+              onRestore={(lyrics, snapshotId) => {
+                setOutputs((prev) => ({ ...prev, lyrics }));
+                getSnapshotGenerationRecord(snapshotId)
+                  .then((rec) => {
+                    setLatestGenerationRecordId(rec ? rec.id : null);
+                  })
+                  .catch(() => setLatestGenerationRecordId(null));
+              }}
+              onUsePrompt={(prompt) => setInput(prompt)}
               onClose={() => setShowVersionHistory(false)}
             />
           )}

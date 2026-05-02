@@ -18,7 +18,10 @@ import {
   type ContextMenuEntry,
   type ContextMenuPosition,
 } from "@/components/workspace/ContextMenu";
-import { GenerationDetailsModal } from "@/components/generation-details-modal";
+import {
+  GenerationDetailsModal,
+  fetchGenerationRecord,
+} from "@/components/generation-details-modal";
 
 function relativeTime(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
@@ -37,7 +40,8 @@ interface VersionHistoryPanelProps {
   branchName?: string;
   currentLyrics: string;
   currentGenerationRecordId?: number | null;
-  onRestore: (lyrics: string) => void;
+  onRestore: (lyrics: string, restoredFromSnapshotId: number) => void;
+  onUsePrompt?: (prompt: string) => void;
   onClose: () => void;
 }
 
@@ -48,6 +52,7 @@ export function VersionHistoryPanel({
   currentLyrics,
   currentGenerationRecordId = null,
   onRestore,
+  onUsePrompt,
   onClose,
 }: VersionHistoryPanelProps) {
   const { toast } = useToast();
@@ -89,7 +94,7 @@ export function VersionHistoryPanel({
   const restoreSnapshotMutation = useRestoreSnapshot({
     mutation: {
       onSuccess: (data) => {
-        onRestore(data.lyrics);
+        onRestore(data.lyrics, data.snapshot.id);
         if (branchId) {
           queryClient.invalidateQueries({ queryKey: getListSnapshotsQueryKey(branchId) });
         }
@@ -182,14 +187,60 @@ export function VersionHistoryPanel({
                 onContextMenu={(e) => {
                   e.preventDefault();
                   const sid = snap.id;
+                  const items: ContextMenuEntry[] = [
+                    {
+                      label: "Show prompt that produced this version…",
+                      onClick: () => setDetailsSnapshotId(sid),
+                    },
+                    {
+                      label: "Copy prompt",
+                      onClick: async () => {
+                        try {
+                          const rec = await fetchGenerationRecord({
+                            kind: "snapshot",
+                            id: sid,
+                          });
+                          if (!rec) {
+                            toast({ title: "No prompt recorded for this version" });
+                            return;
+                          }
+                          await navigator.clipboard.writeText(rec.prompt);
+                          toast({ title: "Prompt copied" });
+                        } catch {
+                          toast({
+                            title: "Failed to copy prompt",
+                            variant: "destructive",
+                          });
+                        }
+                      },
+                    },
+                  ];
+                  if (onUsePrompt) {
+                    items.push({
+                      label: "Use as starting point",
+                      onClick: async () => {
+                        try {
+                          const rec = await fetchGenerationRecord({
+                            kind: "snapshot",
+                            id: sid,
+                          });
+                          if (!rec) {
+                            toast({ title: "No prompt recorded for this version" });
+                            return;
+                          }
+                          onUsePrompt(rec.prompt);
+                        } catch {
+                          toast({
+                            title: "Failed to load prompt",
+                            variant: "destructive",
+                          });
+                        }
+                      },
+                    });
+                  }
                   setSnapshotContextMenu({
                     position: { x: e.clientX, y: e.clientY },
-                    items: [
-                      {
-                        label: "Show prompt that produced this version…",
-                        onClick: () => setDetailsSnapshotId(sid),
-                      },
-                    ],
+                    items,
                   });
                 }}
               >
@@ -344,6 +395,7 @@ export function VersionHistoryPanel({
         onClose={() => setDetailsSnapshotId(null)}
         source={detailsSnapshotId != null ? { kind: "snapshot", id: detailsSnapshotId } : null}
         title="Prompt that produced this version"
+        onUsePrompt={onUsePrompt}
       />
     </div>
   );

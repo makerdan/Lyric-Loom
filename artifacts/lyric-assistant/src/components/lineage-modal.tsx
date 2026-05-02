@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Loader2, GitBranch, Music, Camera, Sparkles } from "lucide-react";
 import {
   Dialog,
@@ -13,6 +13,8 @@ import {
   type SongLineageNode,
 } from "@workspace/api-client-react";
 import { GenerationDetailsModal } from "./generation-details-modal";
+
+export const LINEAGE_USE_PROMPT_KEY = "lyric-loom-pending-prompt";
 
 const NODE_R = 14;
 const SIM_W = 720;
@@ -135,11 +137,13 @@ export function LineageModal({
   onClose,
   songId,
   songTitle,
+  onUsePrompt,
 }: {
   open: boolean;
   onClose: () => void;
   songId: number | null;
   songTitle: string;
+  onUsePrompt?: (prompt: string) => void;
 }) {
   const [data, setData] = useState<SongLineage | null>(null);
   const [loading, setLoading] = useState(false);
@@ -309,6 +313,7 @@ export function LineageModal({
         onClose={() => setSelectedRecordId(null)}
         source={selectedRecordId != null ? { kind: "record", id: selectedRecordId } : null}
         title="Generation details"
+        onUsePrompt={onUsePrompt}
       />
     </>
   );
