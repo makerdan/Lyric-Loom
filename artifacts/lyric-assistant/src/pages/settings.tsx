@@ -303,6 +303,10 @@ export function SettingsPage() {
   /* AI Post-Processing */
   const [filterCliches, setFilterCliches] = useState(true);
 
+  /* Suno */
+  const [sunoProfileUrl, setSunoProfileUrl] = useState("");
+  const [defaultInstrumental, setDefaultInstrumental] = useState(false);
+
   /* Studio Session Behavior */
   const [autoSave, setAutoSave] = useState(false);
   const [showWordCount, setShowWordCount] = useState(false);
@@ -379,6 +383,8 @@ export function SettingsPage() {
     setEmojiInLyrics((settings.emojiInLyrics ?? "off") as UpdateSettingsRequestEmojiInLyrics);
     setGenreWeighting(settings.genreWeighting ?? false);
     setFilterCliches(settings.filterCliches ?? true);
+    setSunoProfileUrl(settings.sunoProfileUrl ?? "");
+    setDefaultInstrumental(settings.defaultInstrumental ?? false);
     setAutoSave(settings.autoSave);
     setShowWordCount(settings.showWordCount);
     setLineNumbers(settings.lineNumbers);
@@ -436,6 +442,8 @@ export function SettingsPage() {
     emojiInLyrics,
     genreWeighting,
     filterCliches,
+    sunoProfileUrl: sunoProfileUrl.trim() || null,
+    defaultInstrumental,
     autoSave,
     showWordCount,
     lineNumbers,
@@ -1168,6 +1176,58 @@ export function SettingsPage() {
             </div>
             <CardDescription>Settings specific to your Suno workflow.</CardDescription>
           </CardHeader>
+          <CardContent className="space-y-5">
+            {isLoading ? (
+              <Loader2 className="w-5 h-5 animate-spin text-primary" />
+            ) : (
+              <>
+                <div className="space-y-2 max-w-lg">
+                  <Label className="text-sm font-medium">Suno Profile URL</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Save your Suno profile link for quick access. Paste your full profile URL (e.g.{" "}
+                    <span className="font-mono">https://suno.com/@username</span>).
+                  </p>
+                  <div className="flex gap-2">
+                    <Input
+                      value={sunoProfileUrl}
+                      onChange={(e) => {
+                        setSunoProfileUrl(e.target.value);
+                        markDirty();
+                      }}
+                      placeholder="https://suno.com/@username"
+                      className="bg-background flex-1"
+                    />
+                    {sunoProfileUrl.trim() && (
+                      <a
+                        href={sunoProfileUrl.trim()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-3 py-2 text-xs rounded-md border border-border bg-background hover:bg-accent hover:text-accent-foreground transition-colors shrink-0"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        Open
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                <SettingRow
+                  label="Instrumental Mode"
+                  description="Skip lyric generation by default and focus entirely on style keywords and mood descriptions — ideal for background music or Suno's instrumental tracks."
+                >
+                  <Switch
+                    checked={defaultInstrumental}
+                    onCheckedChange={(v) => {
+                      setDefaultInstrumental(v);
+                      markDirty();
+                    }}
+                  />
+                </SettingRow>
+
+                <SaveBar dirty={dirty} isPending={updateMutation.isPending} onSave={handleSave} />
+              </>
+            )}
+          </CardContent>
         </Card>
 
         {/* ---- Account Card ---- */}

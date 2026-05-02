@@ -34,6 +34,10 @@ export const userSettings = pgTable(
     // AI Post-Processing
     filterCliches: boolean("filter_cliches").notNull().default(true),
 
+    // Suno
+    sunoProfileUrl: text("suno_profile_url"),
+    defaultInstrumental: boolean("default_instrumental").notNull().default(false),
+
     // Studio Session Behavior
     autoSave: boolean("auto_save").notNull().default(false),
     showWordCount: boolean("show_word_count").notNull().default(false),

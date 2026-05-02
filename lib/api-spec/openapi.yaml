@@ -1633,6 +1633,11 @@ components:
         emojiInLyrics:
           type: string
           enum: [off, title-only, headers-only, title-and-headers, anywhere]
+        sunoProfileUrl:
+          type: string
+          nullable: true
+        defaultInstrumental:
+          type: boolean
       required:
         - userId
         - displayName
@@ -1922,6 +1927,11 @@ components:
         filterCliches:
           type: boolean
         showExcludeStyles:
+          type: boolean
+        sunoProfileUrl:
+          type: string
+          nullable: true
+        defaultInstrumental:
           type: boolean
 
     VariantMetrics:

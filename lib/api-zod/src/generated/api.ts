@@ -64,7 +64,9 @@ export const GetTermsQueryParams = zod.object({
   verified: zod.coerce
     .string()
     .optional()
-    .describe('Filter by verified status (\"Yes\" or \"No\")'),
+    .describe(
+      'Filter by verified status (\"Yes\", \"No\", or \"Mine\" to show only personally-verified terms)',
+    ),
   genreBoost: zod.coerce
     .string()
     .optional()
@@ -299,6 +301,8 @@ export const GetSettingsResponse = zod.object({
   filterCliches: zod.boolean(),
   showExcludeStyles: zod.boolean(),
   emojiInLyrics: zod.enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"]),
+  sunoProfileUrl: zod.string().nullish(),
+  defaultInstrumental: zod.boolean().optional(),
 });
 
 /**
@@ -366,6 +370,8 @@ export const UpdateSettingsBody = zod.object({
   genreWeighting: zod.boolean().optional(),
   filterCliches: zod.boolean().optional(),
   showExcludeStyles: zod.boolean().optional(),
+  sunoProfileUrl: zod.string().nullish(),
+  defaultInstrumental: zod.boolean().optional(),
 });
 
 export const UpdateSettingsResponse = zod.object({
@@ -427,6 +433,8 @@ export const UpdateSettingsResponse = zod.object({
   filterCliches: zod.boolean(),
   showExcludeStyles: zod.boolean(),
   emojiInLyrics: zod.enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"]),
+  sunoProfileUrl: zod.string().nullish(),
+  defaultInstrumental: zod.boolean().optional(),
 });
 
 /**

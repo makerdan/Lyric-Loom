@@ -235,13 +235,15 @@ router.post("/chat", validateBody(SendChatMessageBody), async (req, res) => {
       "You may freely include emoji and symbols throughout the lyrics, title, and section labels.",
   };
 
+  const defaultInstrumental = userPrefs?.defaultInstrumental ?? false;
+
   const userPrefsContext = `
 USER PREFERENCES (apply as defaults unless the user's request specifies otherwise):
 - Tone: ${toneDisplay}
 - Genre: ${genreDisplay}
 - Response length: ${lengthLabel[length] ?? length}
 - Language/Dialect: Write lyrics in ${language}
-- Emoji usage: ${emojiInstruction[emojiInLyrics] ?? emojiInstruction["off"]}
+- Emoji usage: ${emojiInstruction[emojiInLyrics] ?? emojiInstruction["off"]}${defaultInstrumental ? "\n- Instrumental: Yes — unless the user explicitly requests lyrics, generate a style/mood description for an instrumental track only. Omit lyric lines and verse/chorus sections. Focus entirely on keywordStyles and a rich style description." : ""}
 `;
 
   const systemPrompt = `You are an AI music creation specialist with expert-level knowledge in lyric writing, musical composition, and songwriting. Your purpose is to assist users in all aspects of creating original music, including generating and refining original song lyrics, developing original musical compositions, and providing guidance throughout the creative process. When discussing composition elements, prioritize descriptive language over technical notation to ensure clarity and accessibility.

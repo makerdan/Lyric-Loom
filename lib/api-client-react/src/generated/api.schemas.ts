@@ -277,6 +277,8 @@ export interface UserSettings {
   filterCliches: boolean;
   showExcludeStyles: boolean;
   emojiInLyrics: UserSettingsEmojiInLyrics;
+  sunoProfileUrl?: string | null;
+  defaultInstrumental?: boolean;
 }
 
 export interface SavedSong {
@@ -503,6 +505,8 @@ export interface UpdateSettingsRequest {
   genreWeighting?: boolean;
   filterCliches?: boolean;
   showExcludeStyles?: boolean;
+  sunoProfileUrl?: string | null;
+  defaultInstrumental?: boolean;
 }
 
 export interface VariantMetrics {
@@ -624,7 +628,7 @@ export type GetTermsParams = {
    */
   source?: string;
   /**
-   * Filter by verified status ("Yes" or "No")
+   * Filter by verified status ("Yes", "No", or "Mine" to show only personally-verified terms)
    */
   verified?: string;
   /**

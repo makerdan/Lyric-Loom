@@ -64,6 +64,9 @@ const UpdateSettingsBodySchema = z.object({
     .optional(),
   genreWeighting: z.boolean().optional(),
   filterCliches: z.boolean().optional(),
+  // Suno
+  sunoProfileUrl: z.string().max(500).nullable().optional(),
+  defaultInstrumental: z.boolean().optional(),
   // Studio Session Behavior
   autoSave: z.boolean().optional(),
   showWordCount: z.boolean().optional(),
@@ -110,6 +113,9 @@ function formatSettings(settings: NonNullable<typeof userSettings.$inferSelect>)
     emojiInLyrics: settings.emojiInLyrics,
     genreWeighting: settings.genreWeighting,
     filterCliches: settings.filterCliches,
+    // Suno
+    sunoProfileUrl: settings.sunoProfileUrl,
+    defaultInstrumental: settings.defaultInstrumental,
     // Studio Session Behavior
     autoSave: settings.autoSave,
     showWordCount: settings.showWordCount,
@@ -155,6 +161,8 @@ router.patch("/settings", validateBody(UpdateSettingsBodySchema), async (req, re
     "emojiInLyrics",
     "genreWeighting",
     "filterCliches",
+    "sunoProfileUrl",
+    "defaultInstrumental",
     "autoSave",
     "showWordCount",
     "lineNumbers",
