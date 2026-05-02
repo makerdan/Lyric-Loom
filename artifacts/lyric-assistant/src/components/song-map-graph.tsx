@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, useCallback, useEffect } from "react";
-import { RotateCcw, Shuffle } from "lucide-react";
+import { RotateCcw, Shuffle, ZoomIn, ZoomOut } from "lucide-react";
 import type { ParsedLyrics, LyricLine, LyricSection, SectionType } from "@/lib/lyric-parser";
 import { buildConnectionsAll } from "@/lib/deconstructor";
 
@@ -543,6 +543,16 @@ export function SongMapGraph({
     setTransform(DEFAULT_TRANSFORM);
   }, [setTransform]);
 
+  const ZOOM_STEP = 1.2;
+
+  const zoomIn = useCallback(() => {
+    setTransform((prev) => applyZoom(prev, SIM_W / 2, SIM_H / 2, ZOOM_STEP));
+  }, [applyZoom, setTransform]);
+
+  const zoomOut = useCallback(() => {
+    setTransform((prev) => applyZoom(prev, SIM_W / 2, SIM_H / 2, 1 / ZOOM_STEP));
+  }, [applyZoom, setTransform]);
+
   const sectionTypes = useMemo(() => {
     const types = new Set<SectionType>();
     for (const s of parsed.sections) types.add(s.type);
@@ -573,7 +583,7 @@ export function SongMapGraph({
         <button
           onClick={reLayout}
           title="Re-layout — shuffle node positions"
-          className="flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded border border-border/50 bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors"
+          className="flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded border border-border/50 bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         >
           <Shuffle className="w-3 h-3" />
           Re-layout
@@ -581,10 +591,28 @@ export function SongMapGraph({
         <button
           onClick={resetView}
           title="Reset view to default"
-          className="flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded border border-border/50 bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors"
+          className="flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded border border-border/50 bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         >
           <RotateCcw className="w-3 h-3" />
           Reset view
+        </button>
+        <button
+          onClick={zoomOut}
+          title="Zoom out"
+          aria-label="Zoom out"
+          disabled={transform.scale <= MIN_SCALE}
+          className="flex items-center justify-center w-6 h-6 rounded border border-border/50 bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40 disabled:pointer-events-none"
+        >
+          <ZoomOut className="w-3 h-3" />
+        </button>
+        <button
+          onClick={zoomIn}
+          title="Zoom in"
+          aria-label="Zoom in"
+          disabled={transform.scale >= MAX_SCALE}
+          className="flex items-center justify-center w-6 h-6 rounded border border-border/50 bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40 disabled:pointer-events-none"
+        >
+          <ZoomIn className="w-3 h-3" />
         </button>
       </div>
 
