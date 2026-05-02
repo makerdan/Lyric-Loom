@@ -20,7 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
-import { HelpCenterEngine, type SectionId } from "@/lib/help-center-engine";
+import { HelpCenterEngine, type HelpTab, type SectionId } from "@/lib/help-center-engine";
 import {
   WALKTHROUGHS,
   KEYBOARD_SHORTCUTS,
@@ -48,7 +48,6 @@ import {
 } from "@/lib/help-content";
 import { useLocation } from "wouter";
 
-type HelpTab = "guide" | "ai";
 type WindowState = "normal" | "minimized" | "maximized";
 
 export type HelpGeometry = {
@@ -1113,7 +1112,7 @@ export function HelpWindow({
   onGeometryChange,
   sectionControl,
 }: HelpWindowProps) {
-  const [tab, setTab] = useState<HelpTab>("guide");
+  const [tab, setTab] = useState<HelpTab>(() => HelpCenterEngine.getLastTab() ?? "guide");
   const [activeSection, setActiveSection] = useState<SectionId>(() => {
     return sectionControl?.section ?? HelpCenterEngine.getLastVisitedSection() ?? "welcome";
   });
@@ -1130,6 +1129,10 @@ export function HelpWindow({
     // sectionControl?.v is the intentional dependency — a new version signals a section change
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sectionControl?.v]);
+
+  useEffect(() => {
+    HelpCenterEngine.setLastTab(tab);
+  }, [tab]);
 
   const [pos, setPos] = useState(geometry.pos);
   const [size, setSize] = useState(geometry.size);
