@@ -48,6 +48,7 @@ import {
 import { buildConnectionMap } from "@/lib/connection-map";
 import { SongMapGraph, DEFAULT_TRANSFORM } from "@/components/song-map-graph";
 import type { ViewTransform } from "@/components/song-map-graph";
+import { AppErrorBoundary } from "@/components/app-error-boundary";
 import { CohesionMeter } from "@/components/cohesion-meter";
 import { ConnectionMapView } from "@/components/connection-map-view";
 import { EvolvePanel } from "@/components/evolve-panel";
@@ -447,15 +448,23 @@ export function LyricLensPage() {
     [parsed],
   );
 
-  const cohesionResult = useMemo<SongCohesionResult | null>(
-    () => (parsed && parsed.totalLines > 0 ? calculateSongCohesion(parsed) : null),
-    [parsed],
-  );
+  const cohesionResult = useMemo<SongCohesionResult | null>(() => {
+    if (!parsed || parsed.totalLines === 0) return null;
+    try {
+      return calculateSongCohesion(parsed);
+    } catch {
+      return null;
+    }
+  }, [parsed]);
 
-  const evolveMetadata = useMemo(
-    () => (parsed && parsed.totalLines > 0 ? buildSongMetadata(parsed) : null),
-    [parsed],
-  );
+  const evolveMetadata = useMemo(() => {
+    if (!parsed || parsed.totalLines === 0) return null;
+    try {
+      return buildSongMetadata(parsed);
+    } catch {
+      return null;
+    }
+  }, [parsed]);
 
   const flowData = useMemo(() => (parsed ? analyzeFlow(parsed) : new Map()), [parsed]);
 
@@ -911,20 +920,28 @@ export function LyricLensPage() {
                           Song Map — hover to preview, click for AI analysis
                         </span>
                       </div>
-                      <SongMapGraph
-                        parsed={parsed}
-                        selectedLineId={selectedLine?.line.id ?? null}
-                        highlightedLineId={highlightedLineId}
-                        onNodeHover={(_lineId, line, section) => handleLineHover(line, section)}
-                        onNodeLeave={() => setHighlightedLineId(null)}
-                        onNodeClick={handleLineClick}
-                        onDeselect={() => {
-                          setSelectedLine(null);
-                          setMobileOpen(false);
-                        }}
-                        initialTransform={songMapTransformRef.current}
-                        onTransformChange={handleSongMapTransformChange}
-                      />
+                      <AppErrorBoundary
+                        fallback={() => (
+                          <div className="flex h-24 items-center justify-center rounded-md bg-muted/30 text-sm text-muted-foreground">
+                            Graph unavailable for this song
+                          </div>
+                        )}
+                      >
+                        <SongMapGraph
+                          parsed={parsed}
+                          selectedLineId={selectedLine?.line.id ?? null}
+                          highlightedLineId={highlightedLineId}
+                          onNodeHover={(_lineId, line, section) => handleLineHover(line, section)}
+                          onNodeLeave={() => setHighlightedLineId(null)}
+                          onNodeClick={handleLineClick}
+                          onDeselect={() => {
+                            setSelectedLine(null);
+                            setMobileOpen(false);
+                          }}
+                          initialTransform={songMapTransformRef.current}
+                          onTransformChange={handleSongMapTransformChange}
+                        />
+                      </AppErrorBoundary>
                     </div>
                   )}
 

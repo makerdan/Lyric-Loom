@@ -645,6 +645,11 @@ export function SongMapGraph({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
+        onMouseLeave={() => {
+          setHoveredId(null);
+          setTooltip(null);
+          onNodeLeave();
+        }}
       >
         <g transform={transformStr}>
           {/* Edges */}

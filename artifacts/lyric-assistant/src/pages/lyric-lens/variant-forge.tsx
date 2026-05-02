@@ -32,6 +32,7 @@ const VARIANT_FORGE_SECTION_KEY = "lyric-loom-variant-forge-section";
 const LENS_LOAD_KEY = "lyric-loom-lens-load";
 const AUTO_SAVE_KEY = "lyric-loom-autosave";
 const VARIANT_FORGE_STATE_KEY = "lyric-loom-variant-forge-state";
+const STUDIO_SYNC_CHANNEL = "lyric-loom-studio-sync";
 
 interface PersistedForgeState {
   inputText: string;
@@ -367,8 +368,8 @@ export function VariantForgePage() {
   };
 
   const handleSendToStudio = () => {
+    // Write to localStorage as a fallback for tabs opened after this action
     try {
-      // Studio reads AUTO_SAVE_KEY from localStorage — write to the same source
       const raw = localStorage.getItem(AUTO_SAVE_KEY);
       const existing = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
       const outputs = (existing.outputs as Record<string, unknown>) ?? {};
@@ -380,6 +381,12 @@ export function VariantForgePage() {
         localStorage.setItem(AUTO_SAVE_KEY, JSON.stringify({ outputs: { lyrics: mergedText } }));
       } catch {}
     }
+    // Notify any already-open Studio tabs immediately so they update in real-time
+    try {
+      const ch = new BroadcastChannel(STUDIO_SYNC_CHANNEL);
+      ch.postMessage({ lyrics: mergedText });
+      ch.close();
+    } catch {}
     navigate("/studio");
   };
 

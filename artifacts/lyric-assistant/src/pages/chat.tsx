@@ -248,6 +248,7 @@ const AUTO_SAVE_KEY = "lyric-loom-autosave";
 const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
 const STUDIO_BRANCH_KEY = "lyric-loom-studio-branch";
 const LENS_LOAD_KEY = "lyric-loom-lens-load";
+const STUDIO_SYNC_CHANNEL = "lyric-loom-studio-sync";
 const VARIANT_FORGE_LOAD_KEY = "lyric-loom-variant-forge-load";
 
 type StudioLoadPayload = {
@@ -1669,6 +1670,26 @@ export function ChatPage() {
     }
     // `toast` and `autoSaveErrorRef` are stable references that never change identity;
     // listing them would cause no extra runs but the exhaustive-deps rule flags them anyway.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Listen for lyrics pushed from Variant Forge in another tab via BroadcastChannel.
+  // Same-tab navigation is handled by the localStorage fallback in handleSendToStudio.
+  useEffect(() => {
+    let ch: BroadcastChannel | null = null;
+    try {
+      ch = new BroadcastChannel(STUDIO_SYNC_CHANNEL);
+      ch.onmessage = (e: MessageEvent<{ lyrics?: string }>) => {
+        if (typeof e.data?.lyrics === "string") {
+          setOutputs((prev) => ({ ...prev, lyrics: e.data.lyrics! }));
+        }
+      };
+    } catch {}
+    return () => {
+      try {
+        ch?.close();
+      } catch {}
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -50,6 +50,7 @@ export function useSpeechPlayback(
   const queueRef = useRef<UtteranceItem[]>([]);
   const indexRef = useRef(0);
   const activeRef = useRef(false);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
     rateRef.current = rate;
@@ -76,8 +77,10 @@ export function useSpeechPlayback(
     const queue = queueRef.current;
     if (idx >= queue.length) {
       activeRef.current = false;
-      setState("stopped");
-      setActiveLineId(null);
+      if (isMountedRef.current) {
+        setState("stopped");
+        setActiveLineId(null);
+      }
       return;
     }
     const item = queue[idx]!;
@@ -88,7 +91,7 @@ export function useSpeechPlayback(
       if (v) utt.voice = v;
     }
     utt.onstart = () => {
-      setActiveLineId(item.lineId);
+      if (isMountedRef.current) setActiveLineId(item.lineId);
     };
     utt.onend = () => {
       indexRef.current = idx + 1;
@@ -141,6 +144,7 @@ export function useSpeechPlayback(
 
   useEffect(() => {
     return () => {
+      isMountedRef.current = false;
       activeRef.current = false;
       if (isSupported) window.speechSynthesis.cancel();
     };
