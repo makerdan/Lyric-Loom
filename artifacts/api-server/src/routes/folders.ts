@@ -240,6 +240,9 @@ router.get("/folders/:id/export", validateParams(IdParamsSchema), async (req, re
   res.on("error", (err: Error) => {
     logger.error({ err }, "folder export: response stream error");
     archive.abort();
+    if (!res.headersSent) {
+      res.status(500).json({ error: "Failed to create archive." });
+    }
   });
 
   archive.pipe(res);
