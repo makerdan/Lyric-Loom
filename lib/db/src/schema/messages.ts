@@ -1,3 +1,5 @@
+// Reserved schema — part of the "save and reload conversations between sessions"
+// feature (project task #12). No API routes exist yet. See conversations.ts.
 import { index, integer, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";

@@ -15,6 +15,19 @@ const IdParamsSchema = z.object({
   id: z.string().regex(/^\d+$/, "id must be a positive integer").transform(Number),
 });
 
+// Strict Zod schema matching the SmartFilter shape used by the smart-folder
+// filter engine. Rejects unknown keys so callers cannot silently pass garbage.
+const SmartFilterSchema = z.object({
+  keyword: z.string().optional(),
+  dateRange: z.enum(["all", "today", "week", "month", "year"]).optional(),
+  hasLyrics: z.boolean().optional(),
+  hasKeywords: z.boolean().optional(),
+  hasStyle: z.boolean().optional(),
+  hasNotes: z.boolean().optional(),
+});
+
+type SmartFilter = z.infer<typeof SmartFilterSchema>;
+
 const CreateFolderSchema = z.object({
   name: z.string().min(1).max(200),
   parentId: z.number().int().positive().nullable().optional(),
@@ -22,7 +35,7 @@ const CreateFolderSchema = z.object({
   icon: z.string().optional(),
   sortOrder: z.enum(["name_asc", "name_desc", "newest", "oldest"]).optional(),
   isSmart: z.boolean().optional(),
-  smartFilter: z.record(z.unknown()).nullable().optional(),
+  smartFilter: SmartFilterSchema.nullable().optional(),
 });
 
 const UpdateFolderSchema = z.object({
@@ -31,17 +44,8 @@ const UpdateFolderSchema = z.object({
   color: z.string().optional(),
   icon: z.string().optional(),
   sortOrder: z.enum(["name_asc", "name_desc", "newest", "oldest"]).optional(),
-  smartFilter: z.record(z.unknown()).nullable().optional(),
+  smartFilter: SmartFilterSchema.nullable().optional(),
 });
-
-type SmartFilter = {
-  keyword?: string;
-  dateRange?: "all" | "today" | "week" | "month" | "year";
-  hasLyrics?: boolean;
-  hasKeywords?: boolean;
-  hasStyle?: boolean;
-  hasNotes?: boolean;
-};
 
 function formatFolder(folder: typeof folders.$inferSelect) {
   return {
@@ -87,6 +91,35 @@ router.patch(
   async (req, res) => {
     const id = (req.params as unknown as { id: number }).id;
     const body = req.body as z.infer<typeof UpdateFolderSchema>;
+
+    // Cycle detection: if parentId is being changed, walk the ancestor chain
+    // upward from the proposed parent. If we reach the folder being updated,
+    // the assignment would create a circular reference — reject it.
+    if (body.parentId !== undefined && body.parentId !== null) {
+      if (body.parentId === id) {
+        res.status(400).json({ error: "A folder cannot be its own parent." });
+        return;
+      }
+      let current: number | null = body.parentId;
+      const visited = new Set<number>();
+      while (current !== null) {
+        if (current === id) {
+          res
+            .status(400)
+            .json({ error: "Setting this parent would create a circular folder reference." });
+          return;
+        }
+        if (visited.has(current)) break; // Defensive: stop if existing cycle in DB
+        visited.add(current);
+        const [row] = await db
+          .select({ parentId: folders.parentId })
+          .from(folders)
+          .where(and(eq(folders.id, current), eq(folders.userId, req.userId)))
+          .limit(1);
+        current = row?.parentId ?? null;
+      }
+    }
+
     const updates: Partial<typeof folders.$inferInsert> = {};
     if (body.name !== undefined) updates.name = body.name;
     if (body.parentId !== undefined) updates.parentId = body.parentId;
@@ -124,12 +157,35 @@ router.delete("/folders/:id", validateParams(IdParamsSchema), async (req, res) =
   const now = new Date();
 
   await db.transaction(async (tx) => {
-    await tx
-      .update(savedSongs)
-      .set({ isDeleted: true, deletedAt: now, originalFolderId: id })
-      .where(and(eq(savedSongs.folderId, id), eq(savedSongs.userId, req.userId)));
+    // Collect the target folder and all of its descendants using BFS so that
+    // child folders are never left pointing at a non-existent parent.
+    const allIds: number[] = [id];
+    const queue: number[] = [id];
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      const children = await tx
+        .select({ id: folders.id })
+        .from(folders)
+        .where(and(eq(folders.parentId, current), eq(folders.userId, req.userId)));
+      for (const child of children) {
+        allIds.push(child.id);
+        queue.push(child.id);
+      }
+    }
 
-    await tx.delete(folders).where(and(eq(folders.id, id), eq(folders.userId, req.userId)));
+    // Soft-delete songs in every affected folder, recording which folder each
+    // song belonged to so it can be surfaced correctly in the trash view.
+    for (const fid of allIds) {
+      await tx
+        .update(savedSongs)
+        .set({ isDeleted: true, deletedAt: now, originalFolderId: fid })
+        .where(and(eq(savedSongs.folderId, fid), eq(savedSongs.userId, req.userId)));
+    }
+
+    // Delete the target folder and all descendants in a single statement.
+    await tx
+      .delete(folders)
+      .where(and(inArray(folders.id, allIds), eq(folders.userId, req.userId)));
   });
 
   res.status(204).send();

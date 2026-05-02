@@ -141,8 +141,14 @@ const MOCK_FOLDER = {
 function makeSuccessTx(overrides: {
   onUpdate?: (arg: Record<string, unknown>) => void;
   onDelete?: () => void;
+  childIds?: number[];
 } = {}) {
   return {
+    // BFS inside the delete handler calls tx.select().from().where() to find
+    // child folders. Return an empty list by default (leaf folder scenario).
+    select: () => makeQueryChain(
+      (overrides.childIds ?? []).map((cid) => ({ id: cid }))
+    ),
     update: (_table: unknown) => ({
       set: (arg: Record<string, unknown>) => {
         overrides.onUpdate?.(arg);
@@ -273,6 +279,7 @@ describe("DELETE /api/folders/:id — folder deletion safety", () => {
       // DB constraint violation or lock timeout.
       mockDbTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<void>) => {
         const tx = {
+          select: () => makeQueryChain([]), // BFS: no child folders
           update: () => ({ set: () => ({ where: () => Promise.resolve([]) }) }),
           delete: () => ({
             where: () => Promise.reject(new Error("simulated constraint violation")),
@@ -295,6 +302,7 @@ describe("DELETE /api/folders/:id — folder deletion safety", () => {
 
       mockDbTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<void>) => {
         const tx = {
+          select: () => makeQueryChain([]), // BFS: no child folders
           update: () => ({
             set: () => ({
               where: () => {
