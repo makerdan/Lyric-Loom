@@ -346,12 +346,22 @@ function djb2Hash(s: string): string {
   return h.toString(36);
 }
 
+// Whole-song fingerprint — fires ONLY on structural changes
+// (sections added / removed / reordered / relabeled). Stable when line
+// text or line count within a section changes, so editing a line does
+// not invalidate the song-summary level.
 function songFingerprint(sections: ExplainerBody["sections"]): string {
-  return djb2Hash(sections.map((s) => `${s.label}#${s.lines.length}`).join("|"));
+  return djb2Hash(sections.map((s) => `${s.id}::${s.label}`).join("|"));
 }
 
+// Per-section fingerprint — fires ONLY on structural changes within
+// the section (lines added / removed / reordered, or section relabeled).
+// Stable when a line's text changes — line-level staleness is detected
+// separately by comparing the stored `quote` against the current line
+// text. This is the contract Task #356 specifies: line edits must not
+// invalidate the section paragraph.
 function sectionFingerprint(section: ExplainerBody["sections"][number]): string {
-  return djb2Hash(`${section.label}|${section.lines.map((l) => l.text).join("|")}`);
+  return djb2Hash(`${section.label}|${section.lines.map((l) => l.id).join(",")}`);
 }
 
 function buildExplainerPrompt(

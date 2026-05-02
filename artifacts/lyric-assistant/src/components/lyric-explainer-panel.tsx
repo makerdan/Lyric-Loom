@@ -1,5 +1,13 @@
 import { useCallback, useMemo, useState } from "react";
-import { Loader2, RefreshCw, BookOpen, ChevronRight, AlertTriangle } from "lucide-react";
+import {
+  Loader2,
+  RefreshCw,
+  BookOpen,
+  ChevronRight,
+  AlertTriangle,
+  ExternalLink,
+} from "lucide-react";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useUpdateSong } from "@workspace/api-client-react";
@@ -71,10 +79,13 @@ export function LyricExplainerPanel({
 }: LyricExplainerPanelProps) {
   const { toast } = useToast();
   const updateSong = useUpdateSong();
+  const [, navigate] = useLocation();
 
   const [busy, setBusy] = useState<"all" | string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [openSections, setOpenSections] = useState<Set<string>>(() => new Set());
+  // Per-section toggle for the third zoom level (line-by-line).
+  const [openLines, setOpenLines] = useState<Set<string>>(() => new Set());
 
   const currentSongFp = useMemo(() => songFingerprint(parsed.sections), [parsed.sections]);
   const currentSectionFps = useMemo(() => {
@@ -184,6 +195,19 @@ export function LyricExplainerPanel({
       return next;
     });
   }, []);
+
+  const toggleLines = useCallback((sectionId: string) => {
+    setOpenLines((prev) => {
+      const next = new Set(prev);
+      if (next.has(sectionId)) next.delete(sectionId);
+      else next.add(sectionId);
+      return next;
+    });
+  }, []);
+
+  const handleOpenInLens = useCallback(() => {
+    navigate("/lyric-lens");
+  }, [navigate]);
 
   const generatedRel = useMemo(() => formatRelativeTime(generatedAt), [generatedAt]);
   const allBusy = busy === "all";
@@ -336,6 +360,79 @@ export function LyricExplainerPanel({
                       No paragraph generated for this section yet.
                     </p>
                   )}
+
+                  {/* ── Third zoom level: line by line ── */}
+                  {(() => {
+                    const isLinesOpen = openLines.has(s.id);
+                    const hasAnyLineParaphrase = s.lines.some(
+                      (l) => explainer.lines[l.id]?.paraphrase,
+                    );
+                    return (
+                      <div className="rounded-md border border-border/30 bg-card/40">
+                        <button
+                          type="button"
+                          onClick={() => toggleLines(s.id)}
+                          className="w-full flex items-center gap-1.5 px-2.5 py-1.5 text-left hover:bg-white/5 rounded-md transition-colors"
+                          aria-expanded={isLinesOpen}
+                        >
+                          <ChevronRight
+                            className={`w-3 h-3 shrink-0 text-muted-foreground/50 transition-transform ${
+                              isLinesOpen ? "rotate-90" : ""
+                            }`}
+                          />
+                          <span className="text-[10px] uppercase tracking-wider text-muted-foreground/60">
+                            Line by line
+                          </span>
+                          {!hasAnyLineParaphrase && (
+                            <span className="text-[10px] text-muted-foreground/40 italic">
+                              none yet
+                            </span>
+                          )}
+                          <span className="ml-auto text-[10px] text-muted-foreground/40">
+                            {s.lines.length}
+                          </span>
+                        </button>
+                        {isLinesOpen && (
+                          <ul className="px-2.5 pb-2 pt-0.5 space-y-1.5 border-t border-border/20">
+                            {s.lines.map((line) => {
+                              const lineEntry = explainer.lines[line.id];
+                              const lineStale =
+                                lineEntry !== undefined && lineEntry.quote !== line.text;
+                              return (
+                                <li key={line.id} className="space-y-0.5 py-1">
+                                  <div className="text-[11px] text-foreground/70 italic">
+                                    “{line.text}”
+                                  </div>
+                                  {lineEntry?.paraphrase ? (
+                                    <div
+                                      className={`text-[11px] leading-relaxed ${
+                                        lineStale ? "text-amber-300/80" : "text-muted-foreground"
+                                      }`}
+                                    >
+                                      → {lineEntry.paraphrase}
+                                      {lineStale && (
+                                        <span
+                                          className="ml-1.5 text-[9px] uppercase tracking-wider"
+                                          title="The line text changed since this paraphrase was generated"
+                                        >
+                                          stale
+                                        </span>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <div className="text-[11px] text-muted-foreground/50 italic">
+                                      → no paraphrase yet
+                                    </div>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </div>
+                    );
+                  })()}
+
                   <Button
                     size="sm"
                     variant="ghost"
@@ -357,9 +454,15 @@ export function LyricExplainerPanel({
         })}
       </div>
 
-      <p className="text-[10px] text-muted-foreground/40 italic px-1">
-        Open the Lyric Lens to see the per-line paraphrases on every line.
-      </p>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="h-7 gap-1 text-[11px] text-muted-foreground/70 hover:text-foreground"
+        onClick={handleOpenInLens}
+      >
+        <ExternalLink className="w-3 h-3" />
+        Show line-by-line on Lyric Lens
+      </Button>
 
       {err && <p className="text-xs text-destructive/80">{err}</p>}
     </section>

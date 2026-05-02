@@ -17,17 +17,23 @@ function djb2Hash(s: string): string {
 }
 
 /**
- * Whole-song fingerprint — changes when the section labels or section
- * counts change. Used to invalidate the song-summary level of the explainer.
+ * Whole-song fingerprint — changes ONLY when section structure changes
+ * (sections added, removed, reordered, or relabeled). Stable when line
+ * text or line count within a section changes, so editing a line does
+ * not invalidate the song-summary level.
  */
 export function songFingerprint(sections: ReadonlyArray<LyricSection>): string {
-  return djb2Hash(sections.map((s) => `${s.label}#${s.lines.length}`).join("|"));
+  return djb2Hash(sections.map((s) => `${s.id}::${s.label}`).join("|"));
 }
 
 /**
- * Per-section fingerprint — changes when any line text in this section
- * changes. Used to invalidate the per-section paragraph.
+ * Per-section fingerprint — changes ONLY when section structure changes
+ * (lines added, removed, reordered, or section relabeled). Stable when
+ * line *text* changes, so editing a line only invalidates that line's
+ * paraphrase (detected separately via the stored `quote` vs current
+ * line text). This matches Task #356's contract: line edits should not
+ * invalidate the section paragraph.
  */
 export function sectionFingerprint(section: LyricSection): string {
-  return djb2Hash(`${section.label}|${section.lines.map((l) => l.text).join("|")}`);
+  return djb2Hash(`${section.label}|${section.lines.map((l) => l.id).join(",")}`);
 }
