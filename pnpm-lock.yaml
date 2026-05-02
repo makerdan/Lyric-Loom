@@ -688,6 +688,9 @@ importers:
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.90.21(react@19.1.0)
+      '@workspace/shared-config':
+        specifier: workspace:*
+        version: link:../shared-config
 
   lib/api-spec:
     devDependencies:
