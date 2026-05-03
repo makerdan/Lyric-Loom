@@ -31,9 +31,9 @@ import { ToastAction } from "@/components/ui/toast";
 import { throwForAiResponse } from "@/lib/ai-error";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 import type { SectionType } from "@/lib/lyric-parser";
+import { setStudioLoadPayload } from "@/lib/studio-handoff";
 
 const OVERVIEW_LOAD_KEY = "lyric-loom-overview-load";
-const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
 
 interface LoadedSong {
   id?: number;
@@ -240,18 +240,15 @@ export default function SongOverviewPage() {
       setLyrics(newLyrics);
 
       const openInStudio = () => {
-        sessionStorage.setItem(
-          STUDIO_LOAD_KEY,
-          JSON.stringify({
-            id: songId ?? undefined,
-            songTitle: songTitle ?? "",
-            keywordStyles,
-            styleDescription,
-            lyrics: newLyrics,
-            notes,
-            excludeStyles,
-          }),
-        );
+        setStudioLoadPayload({
+          id: songId ?? undefined,
+          songTitle: songTitle ?? "",
+          keywordStyles,
+          styleDescription,
+          lyrics: newLyrics,
+          notes,
+          excludeStyles,
+        });
         navigate("/studio");
       };
 

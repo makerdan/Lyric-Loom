@@ -1,19 +1,6 @@
-function countSyllables(word: string): number {
-  word = word.toLowerCase().replace(/[^a-z]/g, "");
-  if (!word) return 0;
-  if (word.length <= 2) return 1;
-  const cleaned = word.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "");
-  const matches = cleaned.match(/[aeiouy]{1,2}/g);
-  return matches ? Math.max(1, matches.length) : 1;
-}
+import { lineSyllables } from "@workspace/syllables";
 
-export function lineSyllables(line: string): number {
-  return line
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .reduce((sum, w) => sum + countSyllables(w), 0);
-}
+export { lineSyllables };
 
 function endWord(line: string): string {
   const words = line

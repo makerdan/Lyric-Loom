@@ -237,6 +237,9 @@ importers:
       '@workspace/shared-config':
         specifier: workspace:*
         version: link:../../lib/shared-config
+      '@workspace/syllables':
+        specifier: workspace:*
+        version: link:../../lib/syllables
       archiver:
         specifier: ^7.0.1
         version: 7.0.1
@@ -437,6 +440,9 @@ importers:
       '@workspace/api-client-react':
         specifier: workspace:*
         version: link:../../lib/api-client-react
+      '@workspace/syllables':
+        specifier: workspace:*
+        version: link:../../lib/syllables
       class-variance-authority:
         specifier: 'catalog:'
         version: 0.7.1
@@ -765,6 +771,8 @@ importers:
         version: 25.3.5
 
   lib/shared-config: {}
+
+  lib/syllables: {}
 
   scripts:
     devDependencies:

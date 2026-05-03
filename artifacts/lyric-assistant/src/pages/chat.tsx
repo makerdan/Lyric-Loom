@@ -108,6 +108,12 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useEditHistory } from "@/hooks/use-edit-history";
 import { useRateLimit } from "@/contexts/RateLimitContext";
+import { countSyllables } from "@workspace/syllables";
+import {
+  STUDIO_BRANCH_KEY,
+  consumeStudioLoadPayload,
+  peekStudioLoadPayload,
+} from "@/lib/studio-handoff";
 
 type Interaction = {
   id: string;
@@ -266,40 +272,11 @@ const MODEL_LABELS: Partial<Record<OpenAIModel, string>> = {
 const DEFAULT_MODEL = "o4-mini";
 
 const AUTO_SAVE_KEY = "lyric-loom-autosave";
-const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
-const STUDIO_BRANCH_KEY = "lyric-loom-studio-branch";
 const LENS_LOAD_KEY = "lyric-loom-lens-load";
 const STUDIO_SYNC_CHANNEL = "lyric-loom-studio-sync";
 const VARIANT_FORGE_LOAD_KEY = "lyric-loom-variant-forge-load";
 
-type StudioLoadPayload = {
-  id?: number;
-  songTitle: string;
-  keywordStyles: string;
-  styleDescription: string;
-  lyrics: string;
-  notes: string;
-  excludeStyles?: string;
-};
-
-function peekStudioLoad(): StudioLoadPayload | null {
-  try {
-    const raw = sessionStorage.getItem(STUDIO_LOAD_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as StudioLoadPayload;
-  } catch {
-    return null;
-  }
-}
-
-function countSyllables(word: string): number {
-  word = word.toLowerCase().replace(/[^a-z]/g, "");
-  if (!word) return 0;
-  if (word.length <= 3) return 1;
-  word = word.replace(/(?:[^laeiouy]es|[^laeiouy]ed|[aeiouy]e)$/, "");
-  const matches = word.match(/[aeiouy]{1,2}/g);
-  return matches ? matches.length : 1;
-}
+const peekStudioLoad = peekStudioLoadPayload;
 
 function getWordSyllableCount(text: string): { words: number; syllables: number } {
   const words = text.trim().split(/\s+/).filter(Boolean);
@@ -1660,16 +1637,7 @@ export function ChatPage() {
     styleDescription: true,
     excludeStyles: true,
   });
-  const [loadedSongId] = useState<number | null>(() => {
-    try {
-      const raw = sessionStorage.getItem(STUDIO_LOAD_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as StudioLoadPayload;
-      return parsed.id ?? null;
-    } catch {
-      return null;
-    }
-  });
+  const [loadedSongId] = useState<number | null>(() => peekStudioLoad()?.id ?? null);
   const [debugTerms, setDebugTerms] = useState<DebugTerm[]>(() => {
     if (peekStudioLoad()) return [];
     if (prefs.autoSave) {
@@ -1736,11 +1704,9 @@ export function ChatPage() {
         variant: "destructive",
       });
     }
-    const loaded = sessionStorage.getItem(STUDIO_LOAD_KEY);
-    sessionStorage.removeItem(STUDIO_LOAD_KEY);
-    if (loaded) {
+    const payload = consumeStudioLoadPayload();
+    if (payload) {
       try {
-        const payload = JSON.parse(loaded) as StudioLoadPayload;
         const previewTitle = payload.songTitle.split("\n")[0] || "Song";
         toast({
           title: "Loaded from Song Library",

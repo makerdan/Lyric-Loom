@@ -36,6 +36,7 @@ import {
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { useListSongs, useGetSong, getGetSongQueryKey } from "@workspace/api-client-react";
 import { parseLyrics, SECTION_COLORS, type LyricLine, type LyricSection } from "@/lib/lyric-parser";
+import { setStudioLoadPayload } from "@/lib/studio-handoff";
 import { analyzeLineFiveD, buildConnectionCountMap, type FiveDResult } from "@/lib/deconstructor";
 import { calculateSongCohesion, type SongCohesionResult } from "@/lib/cohesion-engine";
 import {
@@ -996,18 +997,13 @@ export function LyricLensPage() {
    */
   const handleLensSave = useCallback(() => {
     if (inputMode === "paste" && pastedLyrics.trim()) {
-      try {
-        sessionStorage.setItem(
-          "lyric-loom-studio-load",
-          JSON.stringify({
-            songTitle: songTitle || "",
-            keywordStyles: "",
-            styleDescription: "",
-            lyrics: pastedLyrics,
-            notes: "",
-          }),
-        );
-      } catch {}
+      setStudioLoadPayload({
+        songTitle: songTitle || "",
+        keywordStyles: "",
+        styleDescription: "",
+        lyrics: pastedLyrics,
+        notes: "",
+      });
       pastedLyricsBaselineRef.current = pastedLyrics;
       toast({
         title: "Lyrics handed off to Studio",

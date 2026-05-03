@@ -35,14 +35,7 @@ export interface AiEnrichmentResult {
   sampleLines: Record<string, string>;
 }
 
-function countSyllables(word: string): number {
-  word = word.toLowerCase().replace(/[^a-z]/g, "");
-  if (!word) return 0;
-  if (word.length <= 2) return 1;
-  const cleaned = word.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "");
-  const matches = cleaned.match(/[aeiouy]{1,2}/g);
-  return matches ? Math.max(1, matches.length) : 1;
-}
+import { countSyllables } from "@workspace/syllables";
 
 const RHYME_DICT: Record<string, string[]> = {
   AIT: [

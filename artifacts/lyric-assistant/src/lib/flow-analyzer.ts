@@ -1,4 +1,4 @@
-import { countSyllables } from "./rhyme-engine";
+import { countSyllables } from "@workspace/syllables";
 import type { ParsedLyrics } from "./lyric-parser";
 
 export interface SectionFlowData {

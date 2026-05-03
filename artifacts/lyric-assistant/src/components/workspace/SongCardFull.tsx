@@ -66,8 +66,8 @@ import { ContextMenu, type ContextMenuEntry, type ContextMenuPosition } from "./
 import { BranchesModal } from "./BranchesModal";
 import { LineageModal, LINEAGE_USE_PROMPT_KEY } from "@/components/lineage-modal";
 
-const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
-const STUDIO_BRANCH_KEY = "lyric-loom-studio-branch";
+import { setStudioLoadPayload } from "@/lib/studio-handoff";
+
 const LENS_LOAD_KEY = "lyric-loom-lens-load";
 const RHYMESMITH_LOAD_KEY = "lyric-loom-rhymesmith-load";
 const OVERVIEW_LOAD_KEY = "lyric-loom-overview-load";
@@ -505,10 +505,7 @@ export function SongCardFull({
     setNavLoading("studio");
     try {
       const full = await ensureFullSong();
-      try {
-        sessionStorage.setItem(STUDIO_LOAD_KEY, JSON.stringify(buildStudioPayload(full)));
-        sessionStorage.removeItem(STUDIO_BRANCH_KEY);
-      } catch {}
+      setStudioLoadPayload(buildStudioPayload(full));
       touchMutation.mutate({ id: song.id });
       navigate("/studio");
     } catch (err) {
@@ -534,10 +531,7 @@ export function SongCardFull({
     setNavLoading("studio");
     try {
       const full = await ensureFullSong();
-      try {
-        sessionStorage.setItem(STUDIO_LOAD_KEY, JSON.stringify(buildStudioPayload(full)));
-        sessionStorage.setItem(STUDIO_BRANCH_KEY, String(branchId));
-      } catch {}
+      setStudioLoadPayload(buildStudioPayload(full), { branchId });
       touchMutation.mutate({ id: song.id });
       navigate("/studio");
     } catch (err) {
