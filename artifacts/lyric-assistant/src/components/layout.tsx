@@ -329,11 +329,14 @@ export function Layout({
   });
 
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(() => {
+    // Sidebar parent groups (those with children) start collapsed by default
+    // so the nav stays compact until the user explicitly expands a section.
+    const defaults: Record<string, boolean> = { "/workspace": true, "/lyric-lens": true };
     try {
       const raw = localStorage.getItem(SIDEBAR_GROUPS_KEY);
-      return raw ? JSON.parse(raw) : {};
+      return raw ? { ...defaults, ...JSON.parse(raw) } : defaults;
     } catch {
-      return {};
+      return defaults;
     }
   });
 
