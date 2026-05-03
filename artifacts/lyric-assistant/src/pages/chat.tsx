@@ -1592,6 +1592,18 @@ export function ChatPage() {
     },
     [outputs, notes],
   );
+  // Refs mirror notes / markStudioSaved for use inside long-lived effects
+  // (e.g. the BroadcastChannel subscription) that must not resubscribe on
+  // every keystroke. Plain closures would either go stale or force the
+  // channel to be torn down on each render.
+  const notesRef = useRef(notes);
+  const markStudioSavedRef = useRef(markStudioSaved);
+  useEffect(() => {
+    notesRef.current = notes;
+  }, [notes]);
+  useEffect(() => {
+    markStudioSavedRef.current = markStudioSaved;
+  }, [markStudioSaved]);
 
   const [titleOptions, setTitleOptions] = useState<string[]>(() => {
     const loaded = peekStudioLoad();
@@ -1724,7 +1736,9 @@ export function ChatPage() {
             const next = { ...prev, lyrics: incoming };
             // External load (e.g. Send to Studio from another tab) — reset
             // the dirty baseline so the user is not prompted for a load.
-            markStudioSaved(next, notes);
+            // Use refs so this effect can stay mounted-once without
+            // resubscribing the BroadcastChannel on every notes/save change.
+            markStudioSavedRef.current(next, notesRef.current);
             return next;
           });
         }

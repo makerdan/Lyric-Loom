@@ -462,9 +462,7 @@ export function LyricLensPage() {
   // including deleting non-empty baseline lyrics down to "" — so we compare
   // against the baseline directly rather than gating on non-empty input.
   const pastedLyricsBaselineRef = useRef<string>(pastedLyrics);
-  useUnsavedChangesGuard(
-    inputMode === "paste" && pastedLyrics !== pastedLyricsBaselineRef.current,
-  );
+  useUnsavedChangesGuard(inputMode === "paste" && pastedLyrics !== pastedLyricsBaselineRef.current);
   const [songTitle, setSongTitle] = useState("");
 
   const [selectedLine, setSelectedLine] = useState<SelectedLine | null>(null);

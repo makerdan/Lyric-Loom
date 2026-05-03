@@ -295,8 +295,7 @@ export function Layout({
   // one entry, which is consumed by `history.back()` in confirmNavigation.
   useEffect(() => {
     if (!isDirty) return;
-    const guardedPath =
-      window.location.pathname + window.location.search + window.location.hash;
+    const guardedPath = window.location.pathname + window.location.search + window.location.hash;
     const onPop = () => {
       window.history.pushState(null, "", guardedPath);
       setPendingHref("__BACK__");
