@@ -2049,18 +2049,20 @@ export function ChatPage() {
   const didRestoreRef = useRef(false);
   useEffect(() => {
     if (didRestoreRef.current) return;
-    if (!prefs.autoSave) {
-      // Autosave disabled — no restore to wait for; open the gate so the
-      // (no-op) debounced writer respects user choice without blocking.
-      setHydrated(true);
-      return;
-    }
     if (peekStudioLoad()) {
       // A Song-Library load takes precedence; nothing to restore.
       didRestoreRef.current = true;
       setHydrated(true);
       return;
     }
+    // Always attempt the restore fetch on mount, regardless of the
+    // current `prefs.autoSave` value: settings load asynchronously and
+    // may flip from the default `false` to `true` after mount.  Without
+    // this, a late-arriving "autoSave enabled" preference could let the
+    // debounced PUT fire and overwrite a real server draft before any
+    // GET has been attempted.  PUTs remain gated separately by
+    // `prefs.autoSave && hydrated`, so users who actually have autosave
+    // disabled never write to the server.
     didRestoreRef.current = true;
     let cancelled = false;
     (async () => {
@@ -2139,7 +2141,8 @@ export function ChatPage() {
     return () => {
       cancelled = true;
     };
-  }, [prefs.autoSave]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
