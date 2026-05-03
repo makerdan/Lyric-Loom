@@ -703,6 +703,7 @@ export function SongCardFull({
     { label: "Open in RhymeSmith →", onClick: handleOpenInRhymeSmith },
     { label: "View Song Overview →", onClick: handleViewOverview },
     { label: "Branches…", onClick: () => setBranchesModalOpen(true) },
+    { label: "Cover art…", onClick: () => navigate("/cover-art") },
     {
       label: "Edit",
       onClick: () => {

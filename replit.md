@@ -210,6 +210,13 @@ Three-tier subscription model: **Free** (10 lyric gens/mo), **Creator $9/mo** ($
 ### Architecture
 
 - `lib/shared-config/src/billing.ts` — `TIER_CONFIG` (single source of truth for limits, features, allowed models, prices), `ADD_ON_PACKS` (top-up credit packs), `currentPeriodKey()`, `QuotaErrorBody` type. Each feature has an explicit `{ allowed, counter, weight }` gate. Free tier sets `allowed: false` on Pro-only features (`evolve_deep_pass`, `cover_art`, etc).
+
+## Cover Art Studio
+- Frontend: `artifacts/lyric-assistant/src/pages/cover-art.tsx` (Generate / Edit / Library tabs), `src/lib/cover-art-api.ts` (hand-rolled client — not codegen).
+- Backend: `artifacts/api-server/src/routes/cover-art.ts` (models / assets / generate / lyric-prompt / branch attach), `routes/storage.ts` (presigned upload + auth-and-ownership-gated GET), `lib/poe-image.ts` (Poe OpenAI-compat client wrapper), `lib/cover-art-models.ts` (model registry: FLUX, Imagen, GPT-Image, DALL·E, SD/SDXL, Playground, Kling, with tier + cost).
+- DB: `lib/db/src/schema/cover_art.ts` — `cover_art_assets` (user-owned with soft-delete) and `branch_covers` (per-branch attachment, branchId PK).
+- Quota: `cover_art` feature gate on `/generate` (planGate consumes; refundQuotaIfConsumed on every failure path including model-not-allowed, provider error, storage failure, and DB insert failure).
+- Object storage: requires `DEFAULT_OBJECT_STORAGE_BUCKET_ID` and `PRIVATE_OBJECT_DIR`. `/api/storage/objects/*` is gated by both auth AND ownership (only the user who owns the asset row can read its bytes).
 - `lib/db/src/schema/billing.ts` — `subscriptions` (per-user, unique), `usage_counters` (user/period/counter unique), `add_on_credits` (unique on `stripe_checkout_session_id`), `byok_keys`, `billing_events` (unique on `stripe_event_id`).
 - `artifacts/api-server/src/lib/billing-service.ts` — `resolvePlan(userId)`, `checkAndConsume(...)`. **The whole counter+credit accounting runs in a single `db.transaction` with row-level `FOR UPDATE` locks** — concurrent requests cannot overshoot quota or double-spend add-on credits. Overage is capped at the request weight (`Math.min(weight, max(0, used+weight-limit))`); add-ons are decremented by exactly the overage portion, never the full weight.
 - `artifacts/api-server/src/middleware/planGate.ts` — Express middleware. `feature` accepts a function so routes can pick a different feature based on body (e.g. `/evolve` gates `evolve_deep_pass` when `deepPass=true`). Returns HTTP 402 + `QuotaErrorBody` when blocked. **Always placed AFTER `validateBody`** so invalid payloads don't consume quota.

@@ -1,0 +1,423 @@
+/**
+ * Cover Art Studio routes.
+ *
+ * Endpoints (all under /cover-art unless noted):
+ *   GET    /cover-art/models                        — list models the caller can use
+ *   GET    /cover-art/assets                        — paginated cover library
+ *   POST   /cover-art/assets                        — register an uploaded cover (after presigned PUT)
+ *   DELETE /cover-art/assets/:id                    — soft delete
+ *   POST   /cover-art/generate                      — AI generate (gated, refunded on failure)
+ *   POST   /cover-art/lyric-prompt                  — lyrics → prompt (cheap, ungated)
+ *   GET    /cover-art/branches/:branchId/cover      — read branch attachment
+ *   PUT    /cover-art/branches/:branchId/cover      — attach asset to branch
+ *   DELETE /cover-art/branches/:branchId/cover      — detach
+ *
+ * AI generation gates the `cover_art` feature/counter via `planGate` and
+ * refunds via `refundQuotaIfConsumed` on any non-success path.
+ */
+import { Router, type IRouter, type Request, type Response } from "express";
+import { z } from "zod";
+import { and, eq, desc, isNull, lt } from "drizzle-orm";
+import { db } from "@workspace/db";
+import {
+  coverArtAssets,
+  branchCovers,
+  songBranches,
+  savedSongs,
+} from "@workspace/db";
+import { requireAuth } from "../middleware/requireAuth";
+import { planGate, refundQuotaIfConsumed } from "../middleware/planGate";
+import { validateBody, validateParams, validateQuery } from "../middleware/validate";
+import { resolvePlan } from "../lib/billing-service";
+import { ObjectStorageService } from "../lib/objectStorage";
+import {
+  COVER_ART_MODELS,
+  getCoverArtModel,
+  modelAllowedForTier,
+} from "../lib/cover-art-models";
+import {
+  generateCoverArt,
+  PoeImageUnavailableError,
+  PoeImageGenerationError,
+} from "../lib/poe-image";
+
+const router: IRouter = Router();
+const objectStorage = new ObjectStorageService();
+router.use(requireAuth);
+
+/* ----- helpers ----- */
+
+function buildAssetView(row: typeof coverArtAssets.$inferSelect) {
+  return {
+    id: row.id,
+    storageKey: row.storageKey,
+    url: storageKeyToUrl(row.storageKey),
+    thumbUrl: row.thumbStorageKey ? storageKeyToUrl(row.thumbStorageKey) : storageKeyToUrl(row.storageKey),
+    mimeType: row.mimeType,
+    width: row.width,
+    height: row.height,
+    sourceType: row.sourceType,
+    parentAssetId: row.parentAssetId,
+    modelId: row.modelId,
+    prompt: row.prompt,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+/** Normalize a stored object path (`/objects/abc...`) to a same-origin URL the browser can fetch. */
+function storageKeyToUrl(storageKey: string): string {
+  if (storageKey.startsWith("/objects/")) {
+    return `/api/storage${storageKey}`;
+  }
+  return storageKey;
+}
+
+async function assertOwnsAsset(userId: string, assetId: number) {
+  const [row] = await db
+    .select()
+    .from(coverArtAssets)
+    .where(and(eq(coverArtAssets.id, assetId), eq(coverArtAssets.userId, userId), isNull(coverArtAssets.deletedAt)))
+    .limit(1);
+  return row ?? null;
+}
+
+async function assertOwnsBranch(userId: string, branchId: number) {
+  const [row] = await db
+    .select({ branchId: songBranches.id, songId: savedSongs.id })
+    .from(songBranches)
+    .innerJoin(savedSongs, eq(songBranches.songId, savedSongs.id))
+    .where(and(eq(songBranches.id, branchId), eq(savedSongs.userId, userId)))
+    .limit(1);
+  return row ?? null;
+}
+
+/* ----- GET /cover-art/models ----- */
+
+router.get("/cover-art/models", async (req: Request, res: Response) => {
+  const plan = await resolvePlan(req.userId!);
+  const models = COVER_ART_MODELS.map((m) => ({
+    id: m.id,
+    displayName: m.displayName,
+    provider: m.provider,
+    capabilities: m.capabilities,
+    nativeAspectRatios: m.nativeAspectRatios,
+    costCredits: m.costCredits,
+    minPlanTier: m.minPlanTier,
+    allowed: modelAllowedForTier(m, plan.tier),
+    description: m.description,
+  }));
+  res.json({ models, tier: plan.tier });
+});
+
+/* ----- GET /cover-art/assets ----- */
+
+const ListAssetsQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(40),
+  cursor: z.coerce.number().int().positive().optional(),
+});
+
+router.get(
+  "/cover-art/assets",
+  validateQuery(ListAssetsQuery),
+  async (req: Request, res: Response) => {
+    const { limit, cursor } = req.query as unknown as z.infer<typeof ListAssetsQuery>;
+    const conditions = [
+      eq(coverArtAssets.userId, req.userId!),
+      isNull(coverArtAssets.deletedAt),
+    ];
+    if (cursor) conditions.push(lt(coverArtAssets.id, cursor));
+    const rows = await db
+      .select()
+      .from(coverArtAssets)
+      .where(and(...conditions))
+      .orderBy(desc(coverArtAssets.id))
+      .limit(limit + 1);
+    const hasMore = rows.length > limit;
+    const items = rows.slice(0, limit).map(buildAssetView);
+    res.json({
+      items,
+      nextCursor: hasMore ? items[items.length - 1]!.id : null,
+    });
+  },
+);
+
+/* ----- POST /cover-art/assets — register an uploaded cover ----- */
+
+const RegisterAssetBody = z.object({
+  uploadURL: z.string().url(),
+  mimeType: z.enum(["image/png", "image/jpeg", "image/webp"]),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
+  prompt: z.string().max(2000).optional(),
+});
+
+router.post(
+  "/cover-art/assets",
+  validateBody(RegisterAssetBody),
+  async (req: Request, res: Response) => {
+    const body = req.body as z.infer<typeof RegisterAssetBody>;
+    const objectPath = objectStorage.normalizeObjectEntityPath(body.uploadURL);
+    if (!objectPath.startsWith("/objects/")) {
+      res.status(400).json({ error: "Invalid uploadURL — does not point at our private bucket." });
+      return;
+    }
+    const [row] = await db
+      .insert(coverArtAssets)
+      .values({
+        userId: req.userId!,
+        storageKey: objectPath,
+        thumbStorageKey: objectPath,
+        mimeType: body.mimeType,
+        width: body.width,
+        height: body.height,
+        sourceType: "upload",
+        prompt: body.prompt,
+      })
+      .returning();
+    res.status(201).json(buildAssetView(row!));
+  },
+);
+
+/* ----- DELETE /cover-art/assets/:id ----- */
+
+const AssetIdParams = z.object({ id: z.coerce.number().int().positive() });
+
+router.delete(
+  "/cover-art/assets/:id",
+  validateParams(AssetIdParams),
+  async (req: Request, res: Response) => {
+    const { id } = req.params as unknown as z.infer<typeof AssetIdParams>;
+    const owned = await assertOwnsAsset(req.userId!, id);
+    if (!owned) {
+      res.status(404).json({ error: "Cover art not found." });
+      return;
+    }
+    await db
+      .update(coverArtAssets)
+      .set({ deletedAt: new Date() })
+      .where(eq(coverArtAssets.id, id));
+    res.status(204).end();
+  },
+);
+
+/* ----- POST /cover-art/generate ----- */
+
+const GenerateBody = z.object({
+  modelId: z.string().min(1),
+  prompt: z.string().min(3).max(2000),
+  aspectRatio: z.string().regex(/^\d+:\d+$/).default("1:1"),
+});
+
+router.post(
+  "/cover-art/generate",
+  validateBody(GenerateBody),
+  planGate({ feature: "cover_art" }),
+  async (req: Request, res: Response) => {
+    const body = req.body as z.infer<typeof GenerateBody>;
+    const model = getCoverArtModel(body.modelId);
+    if (!model) {
+      await refundQuotaIfConsumed(req, { route: "/cover-art/generate", reason: "unknown_model" });
+      res.status(400).json({ error: `Unknown model: ${body.modelId}` });
+      return;
+    }
+    const plan = await resolvePlan(req.userId!);
+    if (!modelAllowedForTier(model, plan.tier)) {
+      await refundQuotaIfConsumed(req, { route: "/cover-art/generate", reason: "model_not_allowed" });
+      res.status(402).json({
+        code: "model_not_allowed",
+        message: `Model ${model.displayName} requires the ${model.minPlanTier} plan.`,
+        feature: "cover_art",
+        planRequired: model.minPlanTier,
+        upgradeUrl: "/billing",
+      });
+      return;
+    }
+    if (!model.capabilities.includes("generate")) {
+      await refundQuotaIfConsumed(req, { route: "/cover-art/generate", reason: "no_generate_capability" });
+      res.status(400).json({ error: `${model.displayName} does not support generation.` });
+      return;
+    }
+
+    let bytes;
+    try {
+      bytes = await generateCoverArt({
+        poeBot: model.poeBot,
+        prompt: body.prompt,
+        aspectRatio: body.aspectRatio,
+      });
+    } catch (err) {
+      await refundQuotaIfConsumed(req, {
+        route: "/cover-art/generate",
+        reason: err instanceof PoeImageUnavailableError ? "provider_unconfigured" : "provider_error",
+      });
+      if (err instanceof PoeImageUnavailableError) {
+        res.status(503).json({ error: err.message });
+        return;
+      }
+      const detail = err instanceof PoeImageGenerationError ? err.message : "Image generation failed.";
+      req.log.error({ err }, "cover-art generation failed");
+      res.status(502).json({ error: detail });
+      return;
+    }
+
+    // Upload bytes to App Storage via signed PUT URL.
+    let storageKey: string;
+    try {
+      const uploadURL = await objectStorage.getObjectEntityUploadURL();
+      const putResp = await fetch(uploadURL, {
+        method: "PUT",
+        headers: { "Content-Type": bytes.mimeType },
+        body: bytes.buffer,
+      });
+      if (!putResp.ok) {
+        throw new Error(`signed PUT failed: ${putResp.status}`);
+      }
+      storageKey = objectStorage.normalizeObjectEntityPath(uploadURL);
+    } catch (err) {
+      await refundQuotaIfConsumed(req, { route: "/cover-art/generate", reason: "storage_upload_failed" });
+      req.log.error({ err }, "cover-art storage upload failed");
+      res.status(502).json({ error: "Failed to store generated image." });
+      return;
+    }
+
+    let row;
+    try {
+      [row] = await db
+        .insert(coverArtAssets)
+        .values({
+          userId: req.userId!,
+          storageKey,
+          thumbStorageKey: storageKey,
+          mimeType: bytes.mimeType,
+          sourceType: "generated",
+          modelId: model.id,
+          prompt: body.prompt,
+          costCredits: model.costCredits,
+        })
+        .returning();
+    } catch (err) {
+      // We already paid for the bytes (provider + storage write), but the
+      // user has no DB record to show for it — refund the quota so they
+      // aren't double-charged.
+      await refundQuotaIfConsumed(req, {
+        route: "/cover-art/generate",
+        reason: "db_insert_failed",
+      });
+      req.log.error({ err }, "cover-art db insert failed");
+      res.status(500).json({ error: "Failed to record cover art." });
+      return;
+    }
+    res.status(201).json(buildAssetView(row!));
+  },
+);
+
+/* ----- POST /cover-art/lyric-prompt ----- */
+
+const LyricPromptBody = z.object({
+  songTitle: z.string().max(200).optional(),
+  styleKeywords: z.string().max(500).optional(),
+  lyrics: z.string().min(10).max(20000),
+});
+
+router.post(
+  "/cover-art/lyric-prompt",
+  validateBody(LyricPromptBody),
+  async (req: Request, res: Response) => {
+    const body = req.body as z.infer<typeof LyricPromptBody>;
+    // Cheap heuristic prompt builder; avoids spending an LLM call.
+    // Picks visually-evocative noun/adjective tokens from the lyrics.
+    const tokens = body.lyrics
+      .toLowerCase()
+      .replace(/\[[^\]]+\]/g, " ")
+      .split(/[^a-zA-Z']+/)
+      .filter((w) => w.length >= 4 && !STOPWORDS.has(w));
+    const top = Array.from(new Set(tokens)).slice(0, 8).join(", ");
+    const styleHint = body.styleKeywords?.trim();
+    const titleHint = body.songTitle?.split("\n")[0]?.trim();
+    const parts = [
+      titleHint ? `Album cover for "${titleHint}".` : "Album cover artwork.",
+      styleHint ? `Music style: ${styleHint}.` : null,
+      `Mood evoked by the lyrics: ${top || "introspective, moody"}.`,
+      "Cinematic composition, square format, no text, high detail, professional album art.",
+    ].filter(Boolean);
+    res.json({ prompt: parts.join(" ") });
+  },
+);
+
+const STOPWORDS = new Set([
+  "this","that","with","from","they","them","were","have","been","into","your","what","when","where",
+  "would","could","should","there","their","about","just","like","only","over","than","then","very",
+  "also","because","while","which","whose","being","still","every","gonna","wanna","yeah","ohhh","oooh",
+  "verse","chorus","bridge","outro","intro","pre-chorus","prechorus",
+]);
+
+/* ----- GET /cover-art/branches/:branchId/cover ----- */
+
+const BranchIdParams = z.object({ branchId: z.coerce.number().int().positive() });
+
+router.get(
+  "/cover-art/branches/:branchId/cover",
+  validateParams(BranchIdParams),
+  async (req: Request, res: Response) => {
+    const { branchId } = req.params as unknown as z.infer<typeof BranchIdParams>;
+    if (!(await assertOwnsBranch(req.userId!, branchId))) {
+      res.status(404).json({ error: "Branch not found." });
+      return;
+    }
+    const [row] = await db
+      .select()
+      .from(branchCovers)
+      .innerJoin(coverArtAssets, eq(branchCovers.assetId, coverArtAssets.id))
+      .where(eq(branchCovers.branchId, branchId))
+      .limit(1);
+    if (!row) {
+      res.json({ asset: null });
+      return;
+    }
+    res.json({ asset: buildAssetView(row.cover_art_assets) });
+  },
+);
+
+const AttachBody = z.object({ assetId: z.number().int().positive() });
+
+router.put(
+  "/cover-art/branches/:branchId/cover",
+  validateParams(BranchIdParams),
+  validateBody(AttachBody),
+  async (req: Request, res: Response) => {
+    const { branchId } = req.params as unknown as z.infer<typeof BranchIdParams>;
+    const { assetId } = req.body as z.infer<typeof AttachBody>;
+    if (!(await assertOwnsBranch(req.userId!, branchId))) {
+      res.status(404).json({ error: "Branch not found." });
+      return;
+    }
+    if (!(await assertOwnsAsset(req.userId!, assetId))) {
+      res.status(404).json({ error: "Cover art not found." });
+      return;
+    }
+    await db
+      .insert(branchCovers)
+      .values({ branchId, assetId })
+      .onConflictDoUpdate({
+        target: branchCovers.branchId,
+        set: { assetId, attachedAt: new Date() },
+      });
+    res.status(204).end();
+  },
+);
+
+router.delete(
+  "/cover-art/branches/:branchId/cover",
+  validateParams(BranchIdParams),
+  async (req: Request, res: Response) => {
+    const { branchId } = req.params as unknown as z.infer<typeof BranchIdParams>;
+    if (!(await assertOwnsBranch(req.userId!, branchId))) {
+      res.status(404).json({ error: "Branch not found." });
+      return;
+    }
+    await db.delete(branchCovers).where(eq(branchCovers.branchId, branchId));
+    res.status(204).end();
+  },
+);
+
+export default router;

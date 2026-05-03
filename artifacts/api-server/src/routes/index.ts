@@ -19,6 +19,8 @@ import branchesRouter from "./branches";
 import generationRecordsRouter from "./generation_records";
 import billingRouter from "./billing";
 import autosaveRouter from "./autosave";
+import storageRouter from "./storage";
+import coverArtRouter from "./cover-art";
 
 const router: IRouter = Router();
 
@@ -47,5 +49,7 @@ router.use(styleDiscoveryRouter);
 router.use(branchesRouter);
 router.use(generationRecordsRouter);
 router.use(autosaveRouter);
+router.use(storageRouter);
+router.use(coverArtRouter);
 
 export default router;
