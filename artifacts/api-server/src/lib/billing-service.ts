@@ -402,6 +402,12 @@ export async function refundConsumed(
 
   const usageRefund = Math.min(consumed.usageInc, remaining);
 
+  // Track what the DB *actually* applied (after clamping at 0/granted and
+  // accounting for missing rows) so the audit log reflects reality, not
+  // intent.
+  let appliedUsage = 0;
+  let appliedAddOns = 0;
+
   await db.transaction(async (tx) => {
     if (usageRefund > 0) {
       // Lock the row first to serialize against concurrent refunds and
@@ -420,10 +426,13 @@ export async function refundConsumed(
         .for("update");
       if (usageRow) {
         const newCount = Math.max(0, usageRow.count - usageRefund);
-        await tx
-          .update(usageCounters)
-          .set({ count: newCount, updatedAt: sql`now()` })
-          .where(eq(usageCounters.id, usageRow.id));
+        appliedUsage = usageRow.count - newCount;
+        if (appliedUsage > 0) {
+          await tx
+            .update(usageCounters)
+            .set({ count: newCount, updatedAt: sql`now()` })
+            .where(eq(usageCounters.id, usageRow.id));
+        }
       }
     }
 
@@ -438,7 +447,9 @@ export async function refundConsumed(
         .for("update");
       if (!row) continue;
       const newRemaining = Math.min(row.granted, row.remaining + r.amount);
-      if (newRemaining !== row.remaining) {
+      const delta = newRemaining - row.remaining;
+      if (delta > 0) {
+        appliedAddOns += delta;
         await tx
           .update(addOnCredits)
           .set({ remaining: newRemaining })
@@ -448,8 +459,8 @@ export async function refundConsumed(
   });
 
   return {
-    refundedUsage: usageRefund,
-    refundedAddOns: debitRefunds.reduce((s, r) => s + r.amount, 0),
+    refundedUsage: appliedUsage,
+    refundedAddOns: appliedAddOns,
   };
 }
 

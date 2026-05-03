@@ -5,7 +5,7 @@ import { SendHelpMessageBody } from "@workspace/api-zod";
 import { sql, eq, or, and } from "drizzle-orm";
 import { validateBody } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
-import { planGate } from "../middleware/planGate";
+import { planGate, refundQuotaIfConsumed } from "../middleware/planGate";
 import { AI_MODEL } from "../lib/config";
 import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
 
@@ -282,10 +282,12 @@ Answer in plain, friendly language. Keep responses concise — 2-5 sentences for
       aiClient = resolved.client;
     } catch (err) {
       if (err instanceof BYOKRequiredError) {
+        await refundQuotaIfConsumed(req, { route: "help", reason: "byok_required" });
         const { status, body } = byokErrorResponse(err);
         res.status(status).json(body);
         return;
       }
+      await refundQuotaIfConsumed(req, { route: "help", reason: "client_resolve_failed" });
       throw err;
     }
 
@@ -304,6 +306,7 @@ Answer in plain, friendly language. Keep responses concise — 2-5 sentences for
         completion.choices[0]?.message?.content ?? "Sorry, I couldn't generate a response.";
       res.json({ answer });
     } catch (err) {
+      await refundQuotaIfConsumed(req, { route: "help", reason: "ai_call_failed" });
       const msg = err instanceof Error ? err.message : "AI request failed";
       res.status(500).json({ error: msg });
     }

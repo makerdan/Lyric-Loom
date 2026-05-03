@@ -5,7 +5,7 @@ import { z } from "zod";
 import { validateBody } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
 import { aiRateLimit } from "../middleware/aiRateLimit";
-import { planGate } from "../middleware/planGate";
+import { planGate, refundQuotaIfConsumed } from "../middleware/planGate";
 import { logger } from "../lib/logger";
 
 const router = Router();
@@ -62,6 +62,7 @@ router.post(
       .where(and(eq(savedSongs.id, songId), eq(savedSongs.userId, req.userId)));
 
     if (!song) {
+      await refundQuotaIfConsumed(req, { route: "style-discovery", reason: "song_not_found" });
       res.status(404).json({ error: "Song not found" });
       return;
     }
@@ -98,6 +99,10 @@ router.post(
         })
         .from(terms);
     } catch (err) {
+      await refundQuotaIfConsumed(req, {
+        route: "style-discovery",
+        reason: "terms_load_failed",
+      });
       logger.error({ err }, "style-discovery: failed to load terms");
       res.status(500).json({ error: "Failed to load terms" });
       return;
