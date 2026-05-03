@@ -45,9 +45,9 @@ export default function SongLineagePickerPage() {
                 >
                   <Music2 className="h-4 w-4 text-muted-foreground shrink-0" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium truncate">{s.title || "Untitled song"}</p>
+                    <p className="text-sm font-medium truncate">{s.songTitle || "Untitled song"}</p>
                     <p className="text-[11px] text-muted-foreground">
-                      Updated {new Date(s.updatedAt).toLocaleDateString()}
+                      Created {new Date(s.createdAt).toLocaleDateString()}
                     </p>
                   </div>
                 </Link>
