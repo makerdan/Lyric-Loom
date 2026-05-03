@@ -422,10 +422,7 @@ export function Layout({
               }
 
               return (
-                <div
-                  key={item.href}
-                  className={cn(!collapsed && isChild && "ml-3")}
-                >
+                <div key={item.href} className={cn(!collapsed && isChild && "ml-3")}>
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <div className="relative">

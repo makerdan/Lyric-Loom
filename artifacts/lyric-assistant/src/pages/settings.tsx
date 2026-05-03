@@ -309,7 +309,7 @@ export function SettingsPage() {
   const [defaultInstrumental, setDefaultInstrumental] = useState(false);
 
   /* Studio Session Behavior */
-  const [autoSave, setAutoSave] = useState(false);
+  const [autoSave, setAutoSave] = useState(true);
   const [showWordCount, setShowWordCount] = useState(false);
   const [lineNumbers, setLineNumbers] = useState(false);
   const [spellcheck, setSpellcheck] = useState(true);

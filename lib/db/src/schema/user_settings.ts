@@ -39,7 +39,7 @@ export const userSettings = pgTable(
     defaultInstrumental: boolean("default_instrumental").notNull().default(false),
 
     // Studio Session Behavior
-    autoSave: boolean("auto_save").notNull().default(false),
+    autoSave: boolean("auto_save").notNull().default(true),
     showWordCount: boolean("show_word_count").notNull().default(false),
     lineNumbers: boolean("line_numbers").notNull().default(false),
     spellcheck: boolean("spellcheck").notNull().default(true),

@@ -38,7 +38,7 @@ const defaults: UserPreferences = {
   responseLength: "medium",
   language: "English",
   emojiInLyrics: "off",
-  autoSave: false,
+  autoSave: true,
   showWordCount: false,
   lineNumbers: false,
   spellcheck: true,
