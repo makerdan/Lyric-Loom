@@ -19,7 +19,7 @@ export interface AppNavItem extends NavItem {
 
 export const navItems: AppNavItem[] = [
   { href: "/studio", label: "Studio Session", icon: MessageSquare, exact: true },
-  { href: "/workspace", label: "Song Library", icon: FolderOpen, exact: true },
+  { href: "/workspace", label: "Song Library", icon: FolderOpen },
   { href: "/workspace/lineage", label: "Song Lineage", icon: GitBranch, exact: true },
   { href: "/lyric-lens", label: "Lyric Lens", icon: Microscope, exact: true },
   { href: "/lyric-lens/overview", label: "Song Overview", icon: BarChart3 },
