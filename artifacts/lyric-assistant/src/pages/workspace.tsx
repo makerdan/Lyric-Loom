@@ -53,7 +53,8 @@ import {
   getListStarredSongsQueryKey,
   getListRecentSongsQueryKey,
   getExportFolderUrl,
-  type SavedSong,
+  type SavedSongSummary,
+  type SavedSongList,
   type Folder,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -226,36 +227,41 @@ export function WorkspacePage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  /* Search / sort */
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
+
   /* Data queries */
-  const { data: allSongs = [], isLoading: songsLoading } = useListSongs();
+  const activeListParams = useMemo(
+    () => ({ limit: 200, ...(searchQuery.trim() ? { q: searchQuery.trim() } : {}) }),
+    [searchQuery],
+  );
+  const { data: activeListData, isLoading: songsLoading } = useListSongs(activeListParams);
+  const { data: trashListData } = useListSongs({ view: "trash", limit: 200 });
   const { data: folders = [], isLoading: foldersLoading } = useListFolders();
   const { data: starredSongs = [] } = useListStarredSongs();
   const { data: recentSongs = [] } = useListRecentSongs();
 
   /* Derived lists */
-  const activeSongs = useMemo(() => allSongs.filter((s) => !s.isDeleted), [allSongs]);
-  const trashedSongs = useMemo(() => allSongs.filter((s) => s.isDeleted), [allSongs]);
+  const activeSongs = useMemo<SavedSongSummary[]>(
+    () => activeListData?.items ?? [],
+    [activeListData],
+  );
+  const trashedSongs = useMemo<SavedSongSummary[]>(
+    () => trashListData?.items ?? [],
+    [trashListData],
+  );
   const unfiledSongs = useMemo(() => activeSongs.filter((s) => s.folderId === null), [activeSongs]);
-
-  /* Search / sort */
-  const [searchQuery, setSearchQuery] = useState("");
-  const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
+  const totalActiveCount = activeListData?.total ?? 0;
 
   const filteredUnfiled = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    let list = q
-      ? unfiledSongs.filter(
-          (s) =>
-            s.songTitle.toLowerCase().includes(q) ||
-            s.lyrics.toLowerCase().includes(q) ||
-            s.keywordStyles.toLowerCase().includes(q),
-        )
-      : [...unfiledSongs];
+    // Search is server-side via the FTS query above; only sort here.
+    const list = [...unfiledSongs];
     return list.sort((a, b) => {
       const diff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
       return sortOrder === "newest" ? -diff : diff;
     });
-  }, [unfiledSongs, searchQuery, sortOrder]);
+  }, [unfiledSongs, sortOrder]);
 
   /* Mutations */
   const createFolderMutation = useCreateFolder();
@@ -275,25 +281,54 @@ export function WorkspacePage() {
           queryClient.cancelQueries({ queryKey: getListStarredSongsQueryKey() }),
           queryClient.cancelQueries({ queryKey: getListRecentSongsQueryKey() }),
         ]);
-        const all = queryClient.getQueryData<SavedSong[]>(getListSongsQueryKey());
-        const prev = all?.find((s) => s.id === id);
-        const prevFolderId = prev?.folderId;
+        let prevFolderId: number | null | undefined;
+        const lists = queryClient.getQueriesData<SavedSongList>({
+          queryKey: getListSongsQueryKey(),
+        });
+        for (const [, value] of lists) {
+          const prev = value?.items.find((s) => s.id === id);
+          if (prev) {
+            prevFolderId = prev.folderId;
+            break;
+          }
+        }
 
-        const apply = (list?: SavedSong[]) =>
+        const applyList = (data2?: SavedSongList) =>
+          data2
+            ? {
+                ...data2,
+                items: data2.items.map((s) =>
+                  s.id === id ? { ...s, folderId: data.folderId } : s,
+                ),
+              }
+            : data2;
+        const applyArr = (list?: SavedSongSummary[]) =>
           list?.map((s) => (s.id === id ? { ...s, folderId: data.folderId } : s));
-        queryClient.setQueryData<SavedSong[]>(getListSongsQueryKey(), apply);
-        queryClient.setQueryData<SavedSong[]>(getListStarredSongsQueryKey(), apply);
-        queryClient.setQueryData<SavedSong[]>(getListRecentSongsQueryKey(), apply);
+        queryClient.setQueriesData<SavedSongList>({ queryKey: getListSongsQueryKey() }, applyList);
+        queryClient.setQueryData<SavedSongSummary[]>(getListStarredSongsQueryKey(), applyArr);
+        queryClient.setQueryData<SavedSongSummary[]>(getListRecentSongsQueryKey(), applyArr);
 
         return { prevFolderId };
       },
       onError: (err, { id }, context) => {
         if (context && context.prevFolderId !== undefined) {
-          const restore = (list?: SavedSong[]) =>
+          const restoreList = (data2?: SavedSongList) =>
+            data2
+              ? {
+                  ...data2,
+                  items: data2.items.map((s) =>
+                    s.id === id ? { ...s, folderId: context.prevFolderId! } : s,
+                  ),
+                }
+              : data2;
+          const restoreArr = (list?: SavedSongSummary[]) =>
             list?.map((s) => (s.id === id ? { ...s, folderId: context.prevFolderId! } : s));
-          queryClient.setQueryData<SavedSong[]>(getListSongsQueryKey(), restore);
-          queryClient.setQueryData<SavedSong[]>(getListStarredSongsQueryKey(), restore);
-          queryClient.setQueryData<SavedSong[]>(getListRecentSongsQueryKey(), restore);
+          queryClient.setQueriesData<SavedSongList>(
+            { queryKey: getListSongsQueryKey() },
+            restoreList,
+          );
+          queryClient.setQueryData<SavedSongSummary[]>(getListStarredSongsQueryKey(), restoreArr);
+          queryClient.setQueryData<SavedSongSummary[]>(getListRecentSongsQueryKey(), restoreArr);
         }
         toast({ title: "Failed to move song", description: err.message, variant: "destructive" });
       },
@@ -322,7 +357,7 @@ export function WorkspacePage() {
   const [deleteFolderTarget, setDeleteFolderTarget] = useState<Folder | null>(null);
 
   /* Move dialogs */
-  const [moveSongTarget, setMoveSongTarget] = useState<SavedSong | null>(null);
+  const [moveSongTarget, setMoveSongTarget] = useState<SavedSongSummary | null>(null);
   const [moveFolderTarget, setMoveFolderTarget] = useState<Folder | null>(null);
 
   /* Selection mode */
@@ -496,7 +531,7 @@ export function WorkspacePage() {
   };
 
   /* ---- Trash operations ---- */
-  const handleRestoreSong = (song: SavedSong) => {
+  const handleRestoreSong = (song: SavedSongSummary) => {
     restoreTrashMutation.mutate(
       { type: "song", id: song.id },
       {
@@ -524,7 +559,7 @@ export function WorkspacePage() {
   };
 
   /* ---- Selection ---- */
-  const handleToggleSelect = (song: SavedSong, shift?: boolean) => {
+  const handleToggleSelect = (song: SavedSongSummary, shift?: boolean) => {
     setSelectedSongs((prev) => {
       const next = new Set(prev);
       if (next.has(song.id)) {
@@ -537,7 +572,7 @@ export function WorkspacePage() {
     void shift;
   };
 
-  const renderSong = (song: SavedSong, _folderId: number | null) => (
+  const renderSong = (song: SavedSongSummary, _folderId: number | null) => (
     <SongCardFull
       key={song.id}
       song={song}
@@ -740,7 +775,7 @@ export function WorkspacePage() {
               </section>
             ) : (
               !showNewForm &&
-              allSongs.length === 0 && (
+              totalActiveCount === 0 && (
                 <div className="flex flex-col items-center justify-center py-24 text-center space-y-4">
                   <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
                     <Music2 className="w-8 h-8 text-primary" />

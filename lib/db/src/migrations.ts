@@ -7783,4 +7783,30 @@ export async function applyCustomMigrations(): Promise<void> {
     )
     WHERE b.is_main = false AND b.parent_snapshot_id IS NULL
   `);
+
+  // ───────── Server-side Library search/pagination (Task #369) ─────────
+  // A generated tsvector column over song_title + lyrics + keyword_styles +
+  // style_description, with a GIN index. Lets the slim Library list endpoint
+  // serve sub-100ms full-text search even with thousands of songs per user.
+  await db.execute(sql`
+    ALTER TABLE saved_songs
+    ADD COLUMN IF NOT EXISTS search_vector tsvector
+      GENERATED ALWAYS AS (
+        setweight(to_tsvector('english', coalesce(song_title, '')), 'A') ||
+        setweight(to_tsvector('english', coalesce(keyword_styles, '')), 'B') ||
+        setweight(to_tsvector('english', coalesce(style_description, '')), 'B') ||
+        setweight(to_tsvector('english', coalesce(lyrics, '')), 'C')
+      ) STORED
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS saved_songs_search_vector_idx
+    ON saved_songs USING gin(search_vector)
+  `);
+  // Keyset pagination needs a stable composite ordering. (created_at desc, id desc)
+  // is what the slim list endpoint orders by; this composite index makes both
+  // the seek and the cursor comparison cheap even for users with many songs.
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS saved_songs_user_created_id_idx
+    ON saved_songs (user_id, created_at DESC, id DESC)
+  `);
 }

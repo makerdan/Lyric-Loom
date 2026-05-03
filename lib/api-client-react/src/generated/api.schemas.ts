@@ -348,6 +348,59 @@ export interface SavedSong {
   sunoUrl: string | null;
 }
 
+/**
+ * Slim song shape returned by list endpoints. Excludes the heavy
+`lyrics` and `explainer` payloads — fetch `GET /songs/{id}` for the
+full record when a song is opened.
+
+ */
+export interface SavedSongSummary {
+  id: number;
+  songTitle: string;
+  /** First ~150 chars of lyrics, with whitespace normalized. */
+  snippet: string;
+  keywordStyles: string;
+  styleDescription: string;
+  notes: string;
+  excludeStyles: string;
+  createdAt: string;
+  /** @nullable */
+  folderId: number | null;
+  isStarred: boolean;
+  /** @nullable */
+  lastOpenedAt: string | null;
+  isDeleted: boolean;
+  /** @nullable */
+  deletedAt: string | null;
+  /** @nullable */
+  originalFolderId: number | null;
+  /** @minimum 0 */
+  branchCount: number;
+  /** @nullable */
+  explainerGeneratedAt: string | null;
+  /** @nullable */
+  sunoUrl: string | null;
+}
+
+/**
+ * Paginated wrapper around slim song summaries.
+ */
+export interface SavedSongList {
+  items: SavedSongSummary[];
+  /**
+   * Opaque cursor to pass back as `cursor` for the next page. `null`
+when this is the last page.
+
+   * @nullable
+   */
+  nextCursor: string | null;
+  /**
+   * Total count of rows matching the active filters.
+   * @minimum 0
+   */
+  total: number;
+}
+
 export interface SaveSongRequest {
   songTitle: string;
   lyrics: string;
@@ -836,6 +889,49 @@ export type ImportKnowledgeDocBody = {
   file: Blob;
   title?: string;
 };
+
+export type ListSongsParams = {
+  /**
+   * Full-text search query.
+   */
+  q?: string;
+  /**
+ * Opaque keyset cursor returned as `nextCursor` from a previous page.
+When supplied, the server returns rows that come after this cursor
+in the active sort order.
+
+ */
+  cursor?: string;
+  /**
+   * Maximum number of items to return (default 50, max 200).
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: number;
+  /**
+ * Restrict to songs in a specific folder (numeric id) or use the
+literal string `unfiled` to return only songs with no folder.
+
+ */
+  folderId?: string;
+  /**
+   * When `true`, returns only starred songs.
+   */
+  starred?: boolean;
+  /**
+ * High-level filter. `active` (default) returns non-deleted songs;
+`trash` returns soft-deleted songs.
+
+ */
+  view?: ListSongsView;
+};
+
+export type ListSongsView = (typeof ListSongsView)[keyof typeof ListSongsView];
+
+export const ListSongsView = {
+  active: "active",
+  trash: "trash",
+} as const;
 
 export type ExportSongParams = {
   format?: ExportSongFormat;

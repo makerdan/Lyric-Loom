@@ -31,11 +31,16 @@ import {
   useDuplicateSong,
   useStarSong,
   useTouchSong,
+  useGetSong,
+  getSong,
+  getGetSongQueryKey,
   getListSongsQueryKey,
   getListStarredSongsQueryKey,
   getListRecentSongsQueryKey,
   getExportSongUrl,
   type SavedSong,
+  type SavedSongSummary,
+  type SavedSongList,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -240,10 +245,10 @@ export function SongCardFull({
   selectMode,
   announceRef,
 }: {
-  song: SavedSong;
-  onMoveRequest: (song: SavedSong) => void;
+  song: SavedSongSummary;
+  onMoveRequest: (song: SavedSongSummary) => void;
   isSelected: boolean;
-  onToggleSelect: (song: SavedSong, shift?: boolean) => void;
+  onToggleSelect: (song: SavedSongSummary, shift?: boolean) => void;
   selectMode: boolean;
   announceRef: React.RefObject<((msg: string) => void) | null>;
 }) {
@@ -252,6 +257,9 @@ export function SongCardFull({
   const [showOverwriteDialog, setShowOverwriteDialog] = useState(false);
   const [branchesModalOpen, setBranchesModalOpen] = useState(false);
   const [lineageOpen, setLineageOpen] = useState(false);
+  const [_navLoading, setNavLoading] = useState<
+    null | "studio" | "lens" | "rhymesmith" | "overview"
+  >(null);
   const [contextMenu, setContextMenu] = useState<{
     position: ContextMenuPosition;
     items: ContextMenuEntry[];
@@ -263,6 +271,14 @@ export function SongCardFull({
   const touchMutation = useTouchSong();
   const [, navigate] = useLocation();
   const prefs = useUserPreferences();
+
+  // Lazy-fetch the full song (with lyrics, explainer, etc.) only when
+  // the user expands the card or starts editing — the list view itself
+  // works off the slim summary.
+  const needsFull = expanded || isEditing;
+  const { data: fullSong, isLoading: fullSongLoading } = useGetSong(song.id, {
+    query: { queryKey: getGetSongQueryKey(song.id), enabled: needsFull, staleTime: 30_000 },
+  });
 
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
@@ -281,20 +297,44 @@ export function SongCardFull({
   // Star: optimistically toggle isStarred across all three caches.
   // Item-level rollback so concurrent star toggles on different songs don't
   // clobber each other.
-  const starMutation = useStarSong<Error, { prevStarred: boolean; snapshot: SavedSong | null }>({
+  const starMutation = useStarSong<
+    Error,
+    { prevStarred: boolean; snapshot: SavedSongSummary | null }
+  >({
     mutation: {
       onMutate: async ({ id }) => {
         await cancelSongLists();
-        const all = queryClient.getQueryData<SavedSong[]>(getListSongsQueryKey());
-        const starred = queryClient.getQueryData<SavedSong[]>(getListStarredSongsQueryKey());
-        const snapshot = all?.find((s) => s.id === id) ?? starred?.find((s) => s.id === id) ?? null;
+        let snapshot: SavedSongSummary | null = null;
+        const lists = queryClient.getQueriesData<SavedSongList>({
+          queryKey: getListSongsQueryKey(),
+        });
+        for (const [, value] of lists) {
+          const found = value?.items.find((s) => s.id === id);
+          if (found) {
+            snapshot = found;
+            break;
+          }
+        }
+        if (!snapshot) {
+          const starred = queryClient.getQueryData<SavedSongSummary[]>(
+            getListStarredSongsQueryKey(),
+          );
+          snapshot = starred?.find((s) => s.id === id) ?? null;
+        }
         const prevStarred = snapshot?.isStarred ?? false;
 
-        const toggle = (list?: SavedSong[]) =>
+        const toggleList = (data?: SavedSongList) =>
+          data
+            ? {
+                ...data,
+                items: data.items.map((s) => (s.id === id ? { ...s, isStarred: !s.isStarred } : s)),
+              }
+            : data;
+        const toggleArr = (list?: SavedSongSummary[]) =>
           list?.map((s) => (s.id === id ? { ...s, isStarred: !s.isStarred } : s));
-        queryClient.setQueryData<SavedSong[]>(getListSongsQueryKey(), toggle);
-        queryClient.setQueryData<SavedSong[]>(getListRecentSongsQueryKey(), toggle);
-        queryClient.setQueryData<SavedSong[]>(getListStarredSongsQueryKey(), (list) => {
+        queryClient.setQueriesData<SavedSongList>({ queryKey: getListSongsQueryKey() }, toggleList);
+        queryClient.setQueryData<SavedSongSummary[]>(getListRecentSongsQueryKey(), toggleArr);
+        queryClient.setQueryData<SavedSongSummary[]>(getListStarredSongsQueryKey(), (list) => {
           if (!list) return list;
           if (prevStarred) return list.filter((s) => s.id !== id);
           if (!snapshot) return list;
@@ -306,11 +346,21 @@ export function SongCardFull({
       onError: (err, { id }, context) => {
         if (!context) return;
         const { prevStarred, snapshot } = context;
-        const restore = (list?: SavedSong[]) =>
+        const restoreList = (data?: SavedSongList) =>
+          data
+            ? {
+                ...data,
+                items: data.items.map((s) => (s.id === id ? { ...s, isStarred: prevStarred } : s)),
+              }
+            : data;
+        const restoreArr = (list?: SavedSongSummary[]) =>
           list?.map((s) => (s.id === id ? { ...s, isStarred: prevStarred } : s));
-        queryClient.setQueryData<SavedSong[]>(getListSongsQueryKey(), restore);
-        queryClient.setQueryData<SavedSong[]>(getListRecentSongsQueryKey(), restore);
-        queryClient.setQueryData<SavedSong[]>(getListStarredSongsQueryKey(), (list) => {
+        queryClient.setQueriesData<SavedSongList>(
+          { queryKey: getListSongsQueryKey() },
+          restoreList,
+        );
+        queryClient.setQueryData<SavedSongSummary[]>(getListRecentSongsQueryKey(), restoreArr);
+        queryClient.setQueryData<SavedSongSummary[]>(getListStarredSongsQueryKey(), (list) => {
           if (!list) return list;
           if (prevStarred) {
             if (list.some((s) => s.id === id)) return list;
@@ -331,63 +381,79 @@ export function SongCardFull({
     },
   });
 
-  // Delete: optimistically mark isDeleted on the active list and strip from
-  // starred / recent lists. On error, restore the original cache snapshot for
-  // the affected song only.
+  // Delete: optimistically remove from the active list cache and strip from
+  // starred / recent lists. On error, restore the affected song only.
   const deleteMutation = useDeleteSong<
     Error,
     {
-      prevSong: SavedSong | null;
+      prevSong: SavedSongSummary | null;
+      activeIndex: number;
       wasInStarred: boolean;
       starredIndex: number;
-      recentSnapshot: SavedSong | null;
+      recentSnapshot: SavedSongSummary | null;
       recentIndex: number;
     }
   >({
     mutation: {
       onMutate: async ({ id }) => {
         await cancelSongLists();
-        const all = queryClient.getQueryData<SavedSong[]>(getListSongsQueryKey());
-        const starred = queryClient.getQueryData<SavedSong[]>(getListStarredSongsQueryKey());
-        const recent = queryClient.getQueryData<SavedSong[]>(getListRecentSongsQueryKey());
+        let prevSong: SavedSongSummary | null = null;
+        let activeIndex = -1;
+        const lists = queryClient.getQueriesData<SavedSongList>({
+          queryKey: getListSongsQueryKey(),
+        });
+        for (const [, value] of lists) {
+          const idx = value?.items.findIndex((s) => s.id === id) ?? -1;
+          if (idx >= 0 && value) {
+            prevSong = value.items[idx] ?? null;
+            activeIndex = idx;
+            break;
+          }
+        }
 
-        const prevSong = all?.find((s) => s.id === id) ?? null;
+        const starred = queryClient.getQueryData<SavedSongSummary[]>(getListStarredSongsQueryKey());
+        const recent = queryClient.getQueryData<SavedSongSummary[]>(getListRecentSongsQueryKey());
         const starredIndex = starred?.findIndex((s) => s.id === id) ?? -1;
         const wasInStarred = starredIndex >= 0;
         const recentIndex = recent?.findIndex((s) => s.id === id) ?? -1;
         const recentSnapshot = recentIndex >= 0 ? (recent?.[recentIndex] ?? null) : null;
 
-        queryClient.setQueryData<SavedSong[]>(getListSongsQueryKey(), (list) =>
-          list?.map((s) =>
-            s.id === id
-              ? {
-                  ...s,
-                  isDeleted: true,
-                  deletedAt: new Date().toISOString(),
-                  originalFolderId: s.folderId,
-                }
-              : s,
-          ),
+        queryClient.setQueriesData<SavedSongList>({ queryKey: getListSongsQueryKey() }, (data) =>
+          data
+            ? {
+                ...data,
+                items: data.items.filter((s) => s.id !== id),
+                total: Math.max(0, data.total - (data.items.some((s) => s.id === id) ? 1 : 0)),
+              }
+            : data,
         );
-        queryClient.setQueryData<SavedSong[]>(getListStarredSongsQueryKey(), (list) =>
+        queryClient.setQueryData<SavedSongSummary[]>(getListStarredSongsQueryKey(), (list) =>
           list?.filter((s) => s.id !== id),
         );
-        queryClient.setQueryData<SavedSong[]>(getListRecentSongsQueryKey(), (list) =>
+        queryClient.setQueryData<SavedSongSummary[]>(getListRecentSongsQueryKey(), (list) =>
           list?.filter((s) => s.id !== id),
         );
 
-        return { prevSong, wasInStarred, starredIndex, recentSnapshot, recentIndex };
+        return { prevSong, activeIndex, wasInStarred, starredIndex, recentSnapshot, recentIndex };
       },
       onError: (err, { id }, context) => {
         if (context?.prevSong) {
           const restored = context.prevSong;
-          queryClient.setQueryData<SavedSong[]>(getListSongsQueryKey(), (list) =>
-            list?.map((s) => (s.id === id ? restored : s)),
+          queryClient.setQueriesData<SavedSongList>(
+            { queryKey: getListSongsQueryKey() },
+            (data) => {
+              if (!data) return data;
+              if (data.items.some((s) => s.id === id)) return data;
+              const items = data.items.slice();
+              const idx = Math.min(context.activeIndex, items.length);
+              items.splice(idx, 0, restored);
+              return { ...data, items, total: data.total + 1 };
+            },
           );
         }
         if (context?.wasInStarred && context.prevSong) {
           const toReinsert = context.prevSong;
-          queryClient.setQueryData<SavedSong[]>(getListStarredSongsQueryKey(), (list) => {
+          queryClient.setQueryData<SavedSongSummary[]>(getListStarredSongsQueryKey(), (list) => {
             if (!list) return list;
             if (list.some((s) => s.id === id)) return list;
             const next = list.slice();
@@ -398,7 +464,7 @@ export function SongCardFull({
         }
         if (context?.recentSnapshot) {
           const toReinsert = context.recentSnapshot;
-          queryClient.setQueryData<SavedSong[]>(getListRecentSongsQueryKey(), (list) => {
+          queryClient.setQueryData<SavedSongSummary[]>(getListRecentSongsQueryKey(), (list) => {
             if (!list) return list;
             if (list.some((s) => s.id === id)) return list;
             const next = list.slice();
@@ -415,40 +481,74 @@ export function SongCardFull({
     },
   });
 
-  const studioPayload = {
-    id: song.id,
-    songTitle: song.songTitle,
-    keywordStyles: song.keywordStyles,
-    styleDescription: song.styleDescription,
-    lyrics: song.lyrics,
-    notes: song.notes,
-    excludeStyles: song.excludeStyles ?? "",
+  // Fetch the full song lazily for hand-off to other tools, sharing the cache
+  // with `useGetSong` so an already-expanded card doesn't refetch.
+  const ensureFullSong = async (): Promise<SavedSong> => {
+    return await queryClient.fetchQuery({
+      queryKey: getGetSongQueryKey(song.id),
+      queryFn: () => getSong(song.id),
+      staleTime: 30_000,
+    });
   };
 
-  const doOpenInStudio = () => {
+  const buildStudioPayload = (full: SavedSong) => ({
+    id: full.id,
+    songTitle: full.songTitle,
+    keywordStyles: full.keywordStyles,
+    styleDescription: full.styleDescription,
+    lyrics: full.lyrics,
+    notes: full.notes,
+    excludeStyles: full.excludeStyles ?? "",
+  });
+
+  const doOpenInStudio = async () => {
+    setNavLoading("studio");
     try {
-      sessionStorage.setItem(STUDIO_LOAD_KEY, JSON.stringify(studioPayload));
-      sessionStorage.removeItem(STUDIO_BRANCH_KEY);
-    } catch {}
-    touchMutation.mutate({ id: song.id });
-    navigate("/studio");
+      const full = await ensureFullSong();
+      try {
+        sessionStorage.setItem(STUDIO_LOAD_KEY, JSON.stringify(buildStudioPayload(full)));
+        sessionStorage.removeItem(STUDIO_BRANCH_KEY);
+      } catch {}
+      touchMutation.mutate({ id: song.id });
+      navigate("/studio");
+    } catch (err) {
+      toast({
+        title: "Failed to load song",
+        description: err instanceof Error ? err.message : String(err),
+        variant: "destructive",
+      });
+    } finally {
+      setNavLoading(null);
+    }
   };
 
   const handleOpenInStudio = () => {
     if (prefs.autoSave && hasUnsavedStudioContent()) {
       setShowOverwriteDialog(true);
     } else {
-      doOpenInStudio();
+      void doOpenInStudio();
     }
   };
 
-  const handleSwitchToBranch = (branchId: number) => {
+  const handleSwitchToBranch = async (branchId: number) => {
+    setNavLoading("studio");
     try {
-      sessionStorage.setItem(STUDIO_LOAD_KEY, JSON.stringify(studioPayload));
-      sessionStorage.setItem(STUDIO_BRANCH_KEY, String(branchId));
-    } catch {}
-    touchMutation.mutate({ id: song.id });
-    navigate("/studio");
+      const full = await ensureFullSong();
+      try {
+        sessionStorage.setItem(STUDIO_LOAD_KEY, JSON.stringify(buildStudioPayload(full)));
+        sessionStorage.setItem(STUDIO_BRANCH_KEY, String(branchId));
+      } catch {}
+      touchMutation.mutate({ id: song.id });
+      navigate("/studio");
+    } catch (err) {
+      toast({
+        title: "Failed to load song",
+        description: err instanceof Error ? err.message : String(err),
+        variant: "destructive",
+      });
+    } finally {
+      setNavLoading(null);
+    }
   };
 
   const handleDelete = () => {
@@ -505,56 +605,92 @@ export function SongCardFull({
     window.location.href = url;
   };
 
-  const handleOpenInLyricLens = () => {
+  const handleOpenInLyricLens = async () => {
+    setNavLoading("lens");
     try {
-      sessionStorage.setItem(
-        LENS_LOAD_KEY,
-        JSON.stringify({
-          id: song.id,
-          songTitle: song.songTitle,
-          keywordStyles: song.keywordStyles,
-          styleDescription: song.styleDescription,
-          lyrics: song.lyrics,
-          notes: song.notes,
-          excludeStyles: song.excludeStyles ?? "",
-        }),
-      );
-    } catch {}
-    navigate("/lyric-lens");
+      const full = await ensureFullSong();
+      try {
+        sessionStorage.setItem(
+          LENS_LOAD_KEY,
+          JSON.stringify({
+            id: full.id,
+            songTitle: full.songTitle,
+            keywordStyles: full.keywordStyles,
+            styleDescription: full.styleDescription,
+            lyrics: full.lyrics,
+            notes: full.notes,
+            excludeStyles: full.excludeStyles ?? "",
+          }),
+        );
+      } catch {}
+      navigate("/lyric-lens");
+    } catch (err) {
+      toast({
+        title: "Failed to load song",
+        description: err instanceof Error ? err.message : String(err),
+        variant: "destructive",
+      });
+    } finally {
+      setNavLoading(null);
+    }
   };
 
-  const handleOpenInRhymeSmith = () => {
+  const handleOpenInRhymeSmith = async () => {
+    setNavLoading("rhymesmith");
     try {
-      sessionStorage.setItem(
-        RHYMESMITH_LOAD_KEY,
-        JSON.stringify({
-          id: song.id,
-          songTitle: song.songTitle,
-          keywordStyles: song.keywordStyles,
-          styleDescription: song.styleDescription,
-          lyrics: song.lyrics,
-        }),
-      );
-    } catch {}
-    navigate("/lyric-lens/rhymesmith");
+      const full = await ensureFullSong();
+      try {
+        sessionStorage.setItem(
+          RHYMESMITH_LOAD_KEY,
+          JSON.stringify({
+            id: full.id,
+            songTitle: full.songTitle,
+            keywordStyles: full.keywordStyles,
+            styleDescription: full.styleDescription,
+            lyrics: full.lyrics,
+          }),
+        );
+      } catch {}
+      navigate("/lyric-lens/rhymesmith");
+    } catch (err) {
+      toast({
+        title: "Failed to load song",
+        description: err instanceof Error ? err.message : String(err),
+        variant: "destructive",
+      });
+    } finally {
+      setNavLoading(null);
+    }
   };
 
-  const handleViewOverview = () => {
+  const handleViewOverview = async () => {
+    setNavLoading("overview");
     try {
-      sessionStorage.setItem(
-        OVERVIEW_LOAD_KEY,
-        JSON.stringify({
-          id: song.id,
-          lyrics: song.lyrics,
-          songTitle: song.songTitle,
-          keywordStyles: song.keywordStyles,
-          styleDescription: song.styleDescription,
-          notes: song.notes,
-          excludeStyles: song.excludeStyles,
-        }),
-      );
-    } catch {}
-    navigate("/lyric-lens/overview");
+      const full = await ensureFullSong();
+      try {
+        sessionStorage.setItem(
+          OVERVIEW_LOAD_KEY,
+          JSON.stringify({
+            id: full.id,
+            lyrics: full.lyrics,
+            songTitle: full.songTitle,
+            keywordStyles: full.keywordStyles,
+            styleDescription: full.styleDescription,
+            notes: full.notes,
+            excludeStyles: full.excludeStyles,
+          }),
+        );
+      } catch {}
+      navigate("/lyric-lens/overview");
+    } catch (err) {
+      toast({
+        title: "Failed to load song",
+        description: err instanceof Error ? err.message : String(err),
+        variant: "destructive",
+      });
+    } finally {
+      setNavLoading(null);
+    }
   };
 
   const formattedDate = new Date(song.createdAt).toLocaleDateString(undefined, {
@@ -818,16 +954,21 @@ export function SongCardFull({
 
       {(expanded || isEditing) && (
         <div className="border-t border-border px-4 py-4">
-          {isEditing ? (
+          {fullSongLoading || !fullSong ? (
+            <div className="flex items-center justify-center py-6 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              Loading song…
+            </div>
+          ) : isEditing ? (
             <SongEditorForm
               initial={{
-                songTitle: song.songTitle,
-                keywordStyles: song.keywordStyles,
-                styleDescription: song.styleDescription,
-                lyrics: song.lyrics,
-                notes: song.notes,
-                excludeStyles: song.excludeStyles ?? "",
-                sunoUrl: song.sunoUrl ?? null,
+                songTitle: fullSong.songTitle,
+                keywordStyles: fullSong.keywordStyles,
+                styleDescription: fullSong.styleDescription,
+                lyrics: fullSong.lyrics,
+                notes: fullSong.notes,
+                excludeStyles: fullSong.excludeStyles ?? "",
+                sunoUrl: fullSong.sunoUrl ?? null,
               }}
               onSave={handleUpdate}
               onCancel={() => setIsEditing(false)}
@@ -835,15 +976,17 @@ export function SongCardFull({
             />
           ) : (
             <div className="space-y-4 text-sm">
-              {song.songTitle && <ReadField label="Song Title Options" value={song.songTitle} />}
-              {song.keywordStyles && (
-                <ReadField label="Style (Keywords)" value={song.keywordStyles} />
+              {fullSong.songTitle && (
+                <ReadField label="Song Title Options" value={fullSong.songTitle} />
               )}
-              {song.styleDescription && (
-                <ReadField label="Style (Description)" value={song.styleDescription} />
+              {fullSong.keywordStyles && (
+                <ReadField label="Style (Keywords)" value={fullSong.keywordStyles} />
               )}
-              {song.lyrics && <ReadField label="Lyrics" value={song.lyrics} />}
-              {song.notes && <ReadField label="Notes" value={song.notes} />}
+              {fullSong.styleDescription && (
+                <ReadField label="Style (Description)" value={fullSong.styleDescription} />
+              )}
+              {fullSong.lyrics && <ReadField label="Lyrics" value={fullSong.lyrics} />}
+              {fullSong.notes && <ReadField label="Notes" value={fullSong.notes} />}
             </div>
           )}
         </div>

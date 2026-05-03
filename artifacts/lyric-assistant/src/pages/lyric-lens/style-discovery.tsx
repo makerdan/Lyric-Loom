@@ -1,6 +1,13 @@
-import { useState, useEffect, useRef, useCallback } from "react";
-import { useListSongs, useListRecentSongs, useUpdateSong } from "@workspace/api-client-react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import {
+  useListSongs,
+  useListRecentSongs,
+  useUpdateSong,
+  useGetSong,
+  getGetSongQueryKey,
+} from "@workspace/api-client-react";
 import type { SavedSong } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Sparkles, Check, ChevronDown, ChevronRight, X, Undo2, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -129,12 +136,21 @@ function SkeletonChips({ count }: { count: number }) {
 
 export default function StyleDiscoveryPage() {
   const { data: recentSongs } = useListRecentSongs();
-  const { data: allSongs } = useListSongs();
+  const { data: allSongsData } = useListSongs({ limit: 200 });
+  const allSongs = useMemo(() => allSongsData?.items ?? [], [allSongsData]);
   const { mutate: updateSong } = useUpdateSong();
   const { toast } = useToast();
   const rateLimit = useRateLimit();
 
-  const [selectedSong, setSelectedSong] = useState<SavedSong | null>(null);
+  const queryClient = useQueryClient();
+  const [selectedSongId, setSelectedSongId] = useState<number | null>(null);
+  const { data: selectedSong } = useGetSong(selectedSongId ?? 0, {
+    query: {
+      queryKey: getGetSongQueryKey(selectedSongId ?? 0),
+      enabled: selectedSongId != null,
+      staleTime: 30_000,
+    },
+  });
   const [suggestions, setSuggestions] = useState<ScoredTerm[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [pendingRemovals, setPendingRemovals] = useState<Set<string>>(new Set());
@@ -151,14 +167,14 @@ export default function StyleDiscoveryPage() {
   }, [pendingRemovals]);
 
   useEffect(() => {
-    selectedSongRef.current = selectedSong;
+    selectedSongRef.current = selectedSong ?? null;
   }, [selectedSong]);
 
   useEffect(() => {
-    if (!selectedSong && recentSongs && recentSongs.length > 0) {
-      setSelectedSong(recentSongs[0]);
+    if (selectedSongId == null && recentSongs && recentSongs.length > 0) {
+      setSelectedSongId(recentSongs[0].id);
     }
-  }, [recentSongs, selectedSong]);
+  }, [recentSongs, selectedSongId]);
 
   const commitRemovals = useCallback(
     (song: SavedSong, removals: Set<string>) => {
@@ -183,15 +199,15 @@ export default function StyleDiscoveryPage() {
         },
         {
           onSuccess: () => {
-            setSelectedSong((prev) =>
-              prev && prev.id === song.id ? { ...prev, keywordStyles: newKeywordStyles } : prev,
+            queryClient.setQueryData<SavedSong>(getGetSongQueryKey(song.id), (prev) =>
+              prev ? { ...prev, keywordStyles: newKeywordStyles } : prev,
             );
             setFetchKey((k) => k + 1);
           },
         },
       );
     },
-    [updateSong],
+    [updateSong, queryClient],
   );
 
   useEffect(() => {
@@ -275,25 +291,24 @@ export default function StyleDiscoveryPage() {
       const current = selectedSong.keywordStyles.trim();
       const newKeywordStyles = current ? `${current}, ${term.keyword}` : term.keyword;
 
+      const song = selectedSong;
       updateSong(
         {
-          id: selectedSong.id,
+          id: song.id,
           data: {
-            songTitle: selectedSong.songTitle,
-            lyrics: selectedSong.lyrics,
+            songTitle: song.songTitle,
+            lyrics: song.lyrics,
             keywordStyles: newKeywordStyles,
-            styleDescription: selectedSong.styleDescription,
-            notes: selectedSong.notes,
-            excludeStyles: selectedSong.excludeStyles,
-            folderId: selectedSong.folderId,
+            styleDescription: song.styleDescription,
+            notes: song.notes,
+            excludeStyles: song.excludeStyles,
+            folderId: song.folderId,
           },
         },
         {
           onSuccess: () => {
-            setSelectedSong((prev) =>
-              prev && prev.id === selectedSong.id
-                ? { ...prev, keywordStyles: newKeywordStyles }
-                : prev,
+            queryClient.setQueryData<SavedSong>(getGetSongQueryKey(song.id), (prev) =>
+              prev ? { ...prev, keywordStyles: newKeywordStyles } : prev,
             );
           },
         },
@@ -301,7 +316,7 @@ export default function StyleDiscoveryPage() {
 
       setSuggestions((prev) => prev.map((t) => (t.id === term.id ? { ...t, active: true } : t)));
     },
-    [selectedSong, updateSong],
+    [selectedSong, updateSong, queryClient],
   );
 
   const handleToggleRemoval = useCallback((keyword: string) => {
@@ -323,9 +338,9 @@ export default function StyleDiscoveryPage() {
         commitRemovals(selectedSong, pendingRemovals);
         setPendingRemovals(new Set());
       }
-      const song = allSongs?.find((s) => String(s.id) === songId);
-      if (song) {
-        setSelectedSong(song);
+      const n = Number(songId);
+      if (Number.isFinite(n) && allSongs.some((s) => s.id === n)) {
+        setSelectedSongId(n);
         setSuggestions([]);
       }
     },
@@ -390,7 +405,7 @@ export default function StyleDiscoveryPage() {
               className="rounded-md border border-border bg-background text-sm px-3 py-1.5 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 max-w-[220px] truncate"
             >
               {!selectedSong && <option value="">— pick a song —</option>}
-              {(allSongs ?? []).map((s) => (
+              {allSongs.map((s) => (
                 <option key={s.id} value={String(s.id)}>
                   {s.songTitle || "Untitled"}
                 </option>

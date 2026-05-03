@@ -461,11 +461,131 @@ export const UpdateSettingsResponse = zod.object({
 });
 
 /**
- * @summary List saved songs
- */
-export const listSongsResponseBranchCountMin = 0;
+ * Returns a paginated, slim payload for the Library list. Excludes the
+heavy `lyrics` and `explainer` payloads — fetch `GET /songs/{id}` for
+full details when a song is opened. Supports full-text search across
+title, lyrics, keywordStyles, and styleDescription via the `q` param.
 
-export const ListSongsResponseItem = zod.object({
+ * @summary List saved songs (slim, paginated, searchable)
+ */
+export const listSongsQueryLimitMax = 200;
+
+export const ListSongsQueryParams = zod.object({
+  q: zod.coerce.string().optional().describe("Full-text search query."),
+  cursor: zod.coerce
+    .string()
+    .optional()
+    .describe(
+      "Opaque keyset cursor returned as `nextCursor` from a previous page.\nWhen supplied, the server returns rows that come after this cursor\nin the active sort order.\n",
+    ),
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(listSongsQueryLimitMax)
+    .optional()
+    .describe("Maximum number of items to return (default 50, max 200)."),
+  folderId: zod.coerce
+    .string()
+    .optional()
+    .describe(
+      "Restrict to songs in a specific folder (numeric id) or use the\nliteral string `unfiled` to return only songs with no folder.\n",
+    ),
+  starred: zod.coerce.boolean().optional().describe("When `true`, returns only starred songs."),
+  view: zod
+    .enum(["active", "trash"])
+    .optional()
+    .describe(
+      "High-level filter. `active` (default) returns non-deleted songs;\n`trash` returns soft-deleted songs.\n",
+    ),
+});
+
+export const listSongsResponseItemsItemBranchCountMin = 0;
+
+export const listSongsResponseTotalMin = 0;
+
+export const ListSongsResponse = zod
+  .object({
+    items: zod.array(
+      zod
+        .object({
+          id: zod.number(),
+          songTitle: zod.string(),
+          snippet: zod.string().describe("First ~150 chars of lyrics, with whitespace normalized."),
+          keywordStyles: zod.string(),
+          styleDescription: zod.string(),
+          notes: zod.string(),
+          excludeStyles: zod.string(),
+          createdAt: zod.coerce.date(),
+          folderId: zod.number().nullable(),
+          isStarred: zod.boolean(),
+          lastOpenedAt: zod.coerce.date().nullable(),
+          isDeleted: zod.boolean(),
+          deletedAt: zod.coerce.date().nullable(),
+          originalFolderId: zod.number().nullable(),
+          branchCount: zod.number().min(listSongsResponseItemsItemBranchCountMin),
+          explainerGeneratedAt: zod.coerce.date().nullable(),
+          sunoUrl: zod.string().nullable(),
+        })
+        .describe(
+          "Slim song shape returned by list endpoints. Excludes the heavy\n`lyrics` and `explainer` payloads — fetch `GET \/songs\/{id}` for the\nfull record when a song is opened.\n",
+        ),
+    ),
+    nextCursor: zod
+      .string()
+      .nullable()
+      .describe(
+        "Opaque cursor to pass back as `cursor` for the next page. `null`\nwhen this is the last page.\n",
+      ),
+    total: zod
+      .number()
+      .min(listSongsResponseTotalMin)
+      .describe("Total count of rows matching the active filters."),
+  })
+  .describe("Paginated wrapper around slim song summaries.");
+
+/**
+ * @summary Save a song to the workspace
+ */
+export const SaveSongBody = zod.object({
+  songTitle: zod.string(),
+  lyrics: zod.string(),
+  keywordStyles: zod.string(),
+  styleDescription: zod.string(),
+  notes: zod.string(),
+  excludeStyles: zod.string().optional(),
+  folderId: zod.number().nullish(),
+  draftSessionId: zod
+    .string()
+    .optional()
+    .describe(
+      "Client-generated UUID for the draft session. Any generation_records carrying this draftSessionId and not yet linked to a song will be claimed by the newly-saved song.",
+    ),
+  generationRecordId: zod
+    .number()
+    .nullish()
+    .describe(
+      "Optional ID of the most recent generation_record that produced these lyrics. The created song's main branch initial snapshot will be linked to this record.",
+    ),
+  sunoUrl: zod
+    .string()
+    .nullish()
+    .describe("Optional Suno song URL. Pass an empty string or null to clear."),
+});
+
+/**
+ * Returns the complete `SavedSong` (including `lyrics` and `explainer`)
+for a single song. Pair this with the slim list endpoint when a song
+is opened.
+
+ * @summary Fetch the full payload for a single saved song
+ */
+export const GetSongParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const getSongResponseBranchCountMin = 0;
+
+export const GetSongResponse = zod.object({
   id: zod.number(),
   songTitle: zod.string(),
   lyrics: zod.string(),
@@ -480,7 +600,7 @@ export const ListSongsResponseItem = zod.object({
   isDeleted: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
-  branchCount: zod.number().min(listSongsResponseBranchCountMin),
+  branchCount: zod.number().min(getSongResponseBranchCountMin),
   explainer: zod.union([
     zod
       .object({
@@ -520,36 +640,6 @@ export const ListSongsResponseItem = zod.object({
     .string()
     .nullable()
     .describe("Optional Suno song URL associated with this saved song."),
-});
-export const ListSongsResponse = zod.array(ListSongsResponseItem);
-
-/**
- * @summary Save a song to the workspace
- */
-export const SaveSongBody = zod.object({
-  songTitle: zod.string(),
-  lyrics: zod.string(),
-  keywordStyles: zod.string(),
-  styleDescription: zod.string(),
-  notes: zod.string(),
-  excludeStyles: zod.string().optional(),
-  folderId: zod.number().nullish(),
-  draftSessionId: zod
-    .string()
-    .optional()
-    .describe(
-      "Client-generated UUID for the draft session. Any generation_records carrying this draftSessionId and not yet linked to a song will be claimed by the newly-saved song.",
-    ),
-  generationRecordId: zod
-    .number()
-    .nullish()
-    .describe(
-      "Optional ID of the most recent generation_record that produced these lyrics. The created song's main branch initial snapshot will be linked to this record.",
-    ),
-  sunoUrl: zod
-    .string()
-    .nullish()
-    .describe("Optional Suno song URL. Pass an empty string or null to clear."),
 });
 
 /**
@@ -652,129 +742,63 @@ export const DeleteSongParams = zod.object({
 });
 
 /**
- * @summary List starred songs
+ * @summary List starred songs (slim shape)
  */
 export const listStarredSongsResponseBranchCountMin = 0;
 
-export const ListStarredSongsResponseItem = zod.object({
-  id: zod.number(),
-  songTitle: zod.string(),
-  lyrics: zod.string(),
-  keywordStyles: zod.string(),
-  styleDescription: zod.string(),
-  notes: zod.string(),
-  excludeStyles: zod.string(),
-  createdAt: zod.coerce.date(),
-  folderId: zod.number().nullable(),
-  isStarred: zod.boolean(),
-  lastOpenedAt: zod.coerce.date().nullable(),
-  isDeleted: zod.boolean(),
-  deletedAt: zod.coerce.date().nullable(),
-  originalFolderId: zod.number().nullable(),
-  branchCount: zod.number().min(listStarredSongsResponseBranchCountMin),
-  explainer: zod.union([
-    zod
-      .object({
-        songSummary: zod
-          .string()
-          .describe("A 2-3 sentence songwriter-voice summary of what the whole song is about."),
-        songFingerprint: zod
-          .string()
-          .describe(
-            "Stable hash of the section-label sequence used to detect structural staleness.",
-          ),
-        sections: zod.record(
-          zod.string(),
-          zod.object({
-            text: zod
-              .string()
-              .describe("≤60 word paragraph describing what this section is about."),
-            fingerprint: zod
-              .string()
-              .describe("Hash of the section's lines used to detect line-level staleness."),
-          }),
-        ),
-        lines: zod.record(
-          zod.string(),
-          zod.object({
-            paraphrase: zod.string().describe("≤20 word plain-English paraphrase of the line."),
-            quote: zod.string().describe("The line text at the time the paraphrase was generated."),
-          }),
-        ),
-        modelUsed: zod.string().optional(),
-      })
-      .describe("Plain-English explanation of a song at three zoom levels."),
-    zod.null(),
-  ]),
-  explainerGeneratedAt: zod.coerce.date().nullable(),
-  sunoUrl: zod
-    .string()
-    .nullable()
-    .describe("Optional Suno song URL associated with this saved song."),
-});
+export const ListStarredSongsResponseItem = zod
+  .object({
+    id: zod.number(),
+    songTitle: zod.string(),
+    snippet: zod.string().describe("First ~150 chars of lyrics, with whitespace normalized."),
+    keywordStyles: zod.string(),
+    styleDescription: zod.string(),
+    notes: zod.string(),
+    excludeStyles: zod.string(),
+    createdAt: zod.coerce.date(),
+    folderId: zod.number().nullable(),
+    isStarred: zod.boolean(),
+    lastOpenedAt: zod.coerce.date().nullable(),
+    isDeleted: zod.boolean(),
+    deletedAt: zod.coerce.date().nullable(),
+    originalFolderId: zod.number().nullable(),
+    branchCount: zod.number().min(listStarredSongsResponseBranchCountMin),
+    explainerGeneratedAt: zod.coerce.date().nullable(),
+    sunoUrl: zod.string().nullable(),
+  })
+  .describe(
+    "Slim song shape returned by list endpoints. Excludes the heavy\n`lyrics` and `explainer` payloads — fetch `GET \/songs\/{id}` for the\nfull record when a song is opened.\n",
+  );
 export const ListStarredSongsResponse = zod.array(ListStarredSongsResponseItem);
 
 /**
- * @summary List recently opened songs (last 10)
+ * @summary List recently opened songs (last 10, slim shape)
  */
 export const listRecentSongsResponseBranchCountMin = 0;
 
-export const ListRecentSongsResponseItem = zod.object({
-  id: zod.number(),
-  songTitle: zod.string(),
-  lyrics: zod.string(),
-  keywordStyles: zod.string(),
-  styleDescription: zod.string(),
-  notes: zod.string(),
-  excludeStyles: zod.string(),
-  createdAt: zod.coerce.date(),
-  folderId: zod.number().nullable(),
-  isStarred: zod.boolean(),
-  lastOpenedAt: zod.coerce.date().nullable(),
-  isDeleted: zod.boolean(),
-  deletedAt: zod.coerce.date().nullable(),
-  originalFolderId: zod.number().nullable(),
-  branchCount: zod.number().min(listRecentSongsResponseBranchCountMin),
-  explainer: zod.union([
-    zod
-      .object({
-        songSummary: zod
-          .string()
-          .describe("A 2-3 sentence songwriter-voice summary of what the whole song is about."),
-        songFingerprint: zod
-          .string()
-          .describe(
-            "Stable hash of the section-label sequence used to detect structural staleness.",
-          ),
-        sections: zod.record(
-          zod.string(),
-          zod.object({
-            text: zod
-              .string()
-              .describe("≤60 word paragraph describing what this section is about."),
-            fingerprint: zod
-              .string()
-              .describe("Hash of the section's lines used to detect line-level staleness."),
-          }),
-        ),
-        lines: zod.record(
-          zod.string(),
-          zod.object({
-            paraphrase: zod.string().describe("≤20 word plain-English paraphrase of the line."),
-            quote: zod.string().describe("The line text at the time the paraphrase was generated."),
-          }),
-        ),
-        modelUsed: zod.string().optional(),
-      })
-      .describe("Plain-English explanation of a song at three zoom levels."),
-    zod.null(),
-  ]),
-  explainerGeneratedAt: zod.coerce.date().nullable(),
-  sunoUrl: zod
-    .string()
-    .nullable()
-    .describe("Optional Suno song URL associated with this saved song."),
-});
+export const ListRecentSongsResponseItem = zod
+  .object({
+    id: zod.number(),
+    songTitle: zod.string(),
+    snippet: zod.string().describe("First ~150 chars of lyrics, with whitespace normalized."),
+    keywordStyles: zod.string(),
+    styleDescription: zod.string(),
+    notes: zod.string(),
+    excludeStyles: zod.string(),
+    createdAt: zod.coerce.date(),
+    folderId: zod.number().nullable(),
+    isStarred: zod.boolean(),
+    lastOpenedAt: zod.coerce.date().nullable(),
+    isDeleted: zod.boolean(),
+    deletedAt: zod.coerce.date().nullable(),
+    originalFolderId: zod.number().nullable(),
+    branchCount: zod.number().min(listRecentSongsResponseBranchCountMin),
+    explainerGeneratedAt: zod.coerce.date().nullable(),
+    sunoUrl: zod.string().nullable(),
+  })
+  .describe(
+    "Slim song shape returned by list endpoints. Excludes the heavy\n`lyrics` and `explainer` payloads — fetch `GET \/songs\/{id}` for the\nfull record when a song is opened.\n",
+  );
 export const ListRecentSongsResponse = zod.array(ListRecentSongsResponseItem);
 
 /**

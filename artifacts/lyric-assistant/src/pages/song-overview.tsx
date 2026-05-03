@@ -25,7 +25,7 @@ import { StructureGapsPanel } from "@/components/structure-gaps-panel";
 import { LyricExplainerPanel, type SongExplainer } from "@/components/lyric-explainer-panel";
 import { getAllMissingSections, insertSectionIntoLyrics } from "@/lib/suggest-section";
 import { cn } from "@/lib/utils";
-import { useListSongs, useUpdateSong } from "@workspace/api-client-react";
+import { useGetSong, useUpdateSong, getGetSongQueryKey } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { throwForAiResponse } from "@/lib/ai-error";
@@ -110,7 +110,13 @@ export default function SongOverviewPage() {
   const [explainerGeneratedAt, setExplainerGeneratedAt] = useState<string | null>(null);
 
   const updateSongMutation = useUpdateSong();
-  const { data: savedSongs = [] } = useListSongs();
+  const { data: currentFullSong } = useGetSong(songId ?? 0, {
+    query: {
+      queryKey: getGetSongQueryKey(songId ?? 0),
+      enabled: songId != null,
+      staleTime: 30_000,
+    },
+  });
 
   /** Hydrate explainer state from the saved-song record once it loads. */
   useEffect(() => {
@@ -119,11 +125,10 @@ export default function SongOverviewPage() {
       setExplainerGeneratedAt(null);
       return;
     }
-    const match = savedSongs.find((s) => s.id === songId);
-    if (!match) return;
-    setExplainer((match.explainer as SongExplainer | null | undefined) ?? null);
-    setExplainerGeneratedAt(match.explainerGeneratedAt ?? null);
-  }, [songId, savedSongs]);
+    if (!currentFullSong || currentFullSong.id !== songId) return;
+    setExplainer((currentFullSong.explainer as SongExplainer | null | undefined) ?? null);
+    setExplainerGeneratedAt(currentFullSong.explainerGeneratedAt ?? null);
+  }, [songId, currentFullSong]);
 
   const handleExplainerUpdate = useCallback(
     (next: SongExplainer | null, generatedAt: string | null) => {

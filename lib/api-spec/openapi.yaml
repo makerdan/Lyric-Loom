@@ -425,16 +425,66 @@ paths:
     get:
       operationId: listSongs
       tags: [songs]
-      summary: List saved songs
+      summary: List saved songs (slim, paginated, searchable)
+      description: |
+        Returns a paginated, slim payload for the Library list. Excludes the
+        heavy `lyrics` and `explainer` payloads — fetch `GET /songs/{id}` for
+        full details when a song is opened. Supports full-text search across
+        title, lyrics, keywordStyles, and styleDescription via the `q` param.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Full-text search query.
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          required: false
+          description: |
+            Opaque keyset cursor returned as `nextCursor` from a previous page.
+            When supplied, the server returns rows that come after this cursor
+            in the active sort order.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of items to return (default 50, max 200).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+        - name: folderId
+          in: query
+          required: false
+          description: |
+            Restrict to songs in a specific folder (numeric id) or use the
+            literal string `unfiled` to return only songs with no folder.
+          schema:
+            type: string
+        - name: starred
+          in: query
+          required: false
+          description: When `true`, returns only starred songs.
+          schema:
+            type: boolean
+        - name: view
+          in: query
+          required: false
+          description: |
+            High-level filter. `active` (default) returns non-deleted songs;
+            `trash` returns soft-deleted songs.
+          schema:
+            type: string
+            enum: [active, trash]
       responses:
         "200":
-          description: List of saved songs
+          description: Paginated list of slim song summaries
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/SavedSong"
+                $ref: "#/components/schemas/SavedSongList"
         "401":
           description: Unauthorized
           content:
@@ -466,6 +516,39 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 
   /songs/{id}:
+    get:
+      operationId: getSong
+      tags: [songs]
+      summary: Fetch the full payload for a single saved song
+      description: |
+        Returns the complete `SavedSong` (including `lyrics` and `explainer`)
+        for a single song. Pair this with the slim list endpoint when a song
+        is opened.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Full song detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedSong"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
     patch:
       operationId: updateSong
       tags: [songs]
@@ -531,7 +614,7 @@ paths:
     get:
       operationId: listStarredSongs
       tags: [songs]
-      summary: List starred songs
+      summary: List starred songs (slim shape)
       responses:
         "200":
           description: Starred songs
@@ -540,7 +623,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/SavedSong"
+                  $ref: "#/components/schemas/SavedSongSummary"
         "401":
           description: Unauthorized
           content:
@@ -552,7 +635,7 @@ paths:
     get:
       operationId: listRecentSongs
       tags: [songs]
-      summary: List recently opened songs (last 10)
+      summary: List recently opened songs (last 10, slim shape)
       responses:
         "200":
           description: Recent songs
@@ -561,7 +644,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/SavedSong"
+                  $ref: "#/components/schemas/SavedSongSummary"
         "401":
           description: Unauthorized
           content:
@@ -1928,6 +2011,94 @@ components:
         - explainer
         - explainerGeneratedAt
         - sunoUrl
+
+    SavedSongSummary:
+      type: object
+      description: |
+        Slim song shape returned by list endpoints. Excludes the heavy
+        `lyrics` and `explainer` payloads — fetch `GET /songs/{id}` for the
+        full record when a song is opened.
+      properties:
+        id:
+          type: integer
+        songTitle:
+          type: string
+        snippet:
+          type: string
+          description: First ~150 chars of lyrics, with whitespace normalized.
+        keywordStyles:
+          type: string
+        styleDescription:
+          type: string
+        notes:
+          type: string
+        excludeStyles:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        folderId:
+          type: ["integer", "null"]
+        isStarred:
+          type: boolean
+        lastOpenedAt:
+          type: ["string", "null"]
+          format: date-time
+        isDeleted:
+          type: boolean
+        deletedAt:
+          type: ["string", "null"]
+          format: date-time
+        originalFolderId:
+          type: ["integer", "null"]
+        branchCount:
+          type: integer
+          minimum: 0
+        explainerGeneratedAt:
+          type: ["string", "null"]
+          format: date-time
+        sunoUrl:
+          type: ["string", "null"]
+      required:
+        - id
+        - songTitle
+        - snippet
+        - keywordStyles
+        - styleDescription
+        - notes
+        - excludeStyles
+        - createdAt
+        - folderId
+        - isStarred
+        - lastOpenedAt
+        - isDeleted
+        - deletedAt
+        - originalFolderId
+        - branchCount
+        - explainerGeneratedAt
+        - sunoUrl
+
+    SavedSongList:
+      type: object
+      description: Paginated wrapper around slim song summaries.
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavedSongSummary"
+        nextCursor:
+          type: ["string", "null"]
+          description: |
+            Opaque cursor to pass back as `cursor` for the next page. `null`
+            when this is the last page.
+        total:
+          type: integer
+          minimum: 0
+          description: Total count of rows matching the active filters.
+      required:
+        - items
+        - nextCursor
+        - total
 
     SaveSongRequest:
       type: object

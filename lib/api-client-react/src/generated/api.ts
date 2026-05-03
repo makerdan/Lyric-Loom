@@ -34,12 +34,15 @@ import type {
   ImportKnowledgeDocBody,
   KnowledgeDoc,
   KnowledgeDocToggleResponse,
+  ListSongsParams,
   MoveSongRequest,
   NotFoundResponse,
   PatchTermVerifiedRequest,
   RestoreSnapshotResponse,
   SaveSongRequest,
   SavedSong,
+  SavedSongList,
+  SavedSongSummary,
   SongBranch,
   SongLineage,
   SongSnapshot,
@@ -1064,36 +1067,57 @@ export const useUpdateSettings = <TError = ErrorType<ErrorResponse>, TContext = 
 };
 
 /**
- * @summary List saved songs
+ * Returns a paginated, slim payload for the Library list. Excludes the
+heavy `lyrics` and `explainer` payloads — fetch `GET /songs/{id}` for
+full details when a song is opened. Supports full-text search across
+title, lyrics, keywordStyles, and styleDescription via the `q` param.
+
+ * @summary List saved songs (slim, paginated, searchable)
  */
-export const getListSongsUrl = () => {
-  return `/api/songs`;
+export const getListSongsUrl = (params?: ListSongsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/songs?${stringifiedParams}` : `/api/songs`;
 };
 
-export const listSongs = async (options?: RequestInit): Promise<SavedSong[]> => {
-  return customFetch<SavedSong[]>(getListSongsUrl(), {
+export const listSongs = async (
+  params?: ListSongsParams,
+  options?: RequestInit,
+): Promise<SavedSongList> => {
+  return customFetch<SavedSongList>(getListSongsUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getListSongsQueryKey = () => {
-  return [`/api/songs`] as const;
+export const getListSongsQueryKey = (params?: ListSongsParams) => {
+  return [`/api/songs`, ...(params ? [params] : [])] as const;
 };
 
 export const getListSongsQueryOptions = <
   TData = Awaited<ReturnType<typeof listSongs>>,
   TError = ErrorType<ErrorResponse>,
->(options?: {
-  query?: UseQueryOptions<Awaited<ReturnType<typeof listSongs>>, TError, TData>;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: ListSongsParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof listSongs>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getListSongsQueryKey();
+  const queryKey = queryOptions?.queryKey ?? getListSongsQueryKey(params);
 
   const queryFn: QueryFunction<Awaited<ReturnType<typeof listSongs>>> = ({ signal }) =>
-    listSongs({ signal, ...requestOptions });
+    listSongs(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof listSongs>>,
@@ -1106,17 +1130,20 @@ export type ListSongsQueryResult = NonNullable<Awaited<ReturnType<typeof listSon
 export type ListSongsQueryError = ErrorType<ErrorResponse>;
 
 /**
- * @summary List saved songs
+ * @summary List saved songs (slim, paginated, searchable)
  */
 
 export function useListSongs<
   TData = Awaited<ReturnType<typeof listSongs>>,
   TError = ErrorType<ErrorResponse>,
->(options?: {
-  query?: UseQueryOptions<Awaited<ReturnType<typeof listSongs>>, TError, TData>;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getListSongsQueryOptions(options);
+>(
+  params?: ListSongsParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof listSongs>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListSongsQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
@@ -1201,6 +1228,76 @@ export const useSaveSong = <TError = ErrorType<ErrorResponse>, TContext = unknow
 > => {
   return useMutation(getSaveSongMutationOptions(options));
 };
+
+/**
+ * Returns the complete `SavedSong` (including `lyrics` and `explainer`)
+for a single song. Pair this with the slim list endpoint when a song
+is opened.
+
+ * @summary Fetch the full payload for a single saved song
+ */
+export const getGetSongUrl = (id: number) => {
+  return `/api/songs/${id}`;
+};
+
+export const getSong = async (id: number, options?: RequestInit): Promise<SavedSong> => {
+  return customFetch<SavedSong>(getGetSongUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSongQueryKey = (id: number) => {
+  return [`/api/songs/${id}`] as const;
+};
+
+export const getGetSongQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSong>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getSong>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSongQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSong>>> = ({ signal }) =>
+    getSong(id, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSong>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSongQueryResult = NonNullable<Awaited<ReturnType<typeof getSong>>>;
+export type GetSongQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Fetch the full payload for a single saved song
+ */
+
+export function useGetSong<
+  TData = Awaited<ReturnType<typeof getSong>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getSong>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSongQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Update a saved song
@@ -1351,14 +1448,14 @@ export const useDeleteSong = <TError = ErrorType<ErrorResponse>, TContext = unkn
 };
 
 /**
- * @summary List starred songs
+ * @summary List starred songs (slim shape)
  */
 export const getListStarredSongsUrl = () => {
   return `/api/songs/starred`;
 };
 
-export const listStarredSongs = async (options?: RequestInit): Promise<SavedSong[]> => {
-  return customFetch<SavedSong[]>(getListStarredSongsUrl(), {
+export const listStarredSongs = async (options?: RequestInit): Promise<SavedSongSummary[]> => {
+  return customFetch<SavedSongSummary[]>(getListStarredSongsUrl(), {
     ...options,
     method: "GET",
   });
@@ -1393,7 +1490,7 @@ export type ListStarredSongsQueryResult = NonNullable<Awaited<ReturnType<typeof 
 export type ListStarredSongsQueryError = ErrorType<ErrorResponse>;
 
 /**
- * @summary List starred songs
+ * @summary List starred songs (slim shape)
  */
 
 export function useListStarredSongs<
@@ -1411,14 +1508,14 @@ export function useListStarredSongs<
 }
 
 /**
- * @summary List recently opened songs (last 10)
+ * @summary List recently opened songs (last 10, slim shape)
  */
 export const getListRecentSongsUrl = () => {
   return `/api/songs/recents`;
 };
 
-export const listRecentSongs = async (options?: RequestInit): Promise<SavedSong[]> => {
-  return customFetch<SavedSong[]>(getListRecentSongsUrl(), {
+export const listRecentSongs = async (options?: RequestInit): Promise<SavedSongSummary[]> => {
+  return customFetch<SavedSongSummary[]>(getListRecentSongsUrl(), {
     ...options,
     method: "GET",
   });
@@ -1453,7 +1550,7 @@ export type ListRecentSongsQueryResult = NonNullable<Awaited<ReturnType<typeof l
 export type ListRecentSongsQueryError = ErrorType<ErrorResponse>;
 
 /**
- * @summary List recently opened songs (last 10)
+ * @summary List recently opened songs (last 10, slim shape)
  */
 
 export function useListRecentSongs<

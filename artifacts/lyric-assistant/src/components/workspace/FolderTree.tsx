@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { ChevronRight, ChevronDown, MoreHorizontal, Filter } from "lucide-react";
-import type { Folder, SavedSong } from "@workspace/api-client-react";
+import type { Folder, SavedSongSummary } from "@workspace/api-client-react";
 import { ContextMenu, type ContextMenuEntry, type ContextMenuPosition } from "./ContextMenu";
 
 const EXPAND_KEY = "lyric-loom-folder-expand";
@@ -22,8 +22,8 @@ function saveExpanded(state: Record<number, boolean>) {
 
 export interface FolderTreeProps {
   folders: Folder[];
-  songs: SavedSong[];
-  renderSong: (song: SavedSong, folderId: number | null) => React.ReactNode;
+  songs: SavedSongSummary[];
+  renderSong: (song: SavedSongSummary, folderId: number | null) => React.ReactNode;
   onFolderEdit: (folder: Folder) => void;
   onFolderDelete: (folder: Folder) => void;
   onFolderMove: (folder: Folder) => void;

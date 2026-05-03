@@ -32,7 +32,10 @@ vi.mock("@workspace/api-client-react", () => ({
   setAuthTokenGetter: vi.fn(),
 
   // WorkspacePage
-  useListSongs: () => ({ data: [], isLoading: false }),
+  useListSongs: () => ({ data: { items: [], nextCursor: null, total: 0 }, isLoading: false }),
+  useGetSong: () => ({ data: undefined, isLoading: false }),
+  getGetSongQueryKey: (id: number) => ["/api/songs", id],
+  getSong: vi.fn().mockResolvedValue(undefined),
   useListFolders: () => ({ data: [], isLoading: false }),
   useListStarredSongs: () => ({ data: [] }),
   useListRecentSongs: () => ({ data: [] }),

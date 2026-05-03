@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { savedSongs, songBranches, songSnapshots, generationRecords } from "@workspace/db";
-import { eq, and, desc, isNotNull, inArray, count, isNull } from "drizzle-orm";
+import { eq, and, desc, isNotNull, inArray, count, isNull, or, lt, sql } from "drizzle-orm";
 import { z } from "zod";
-import { validateBody, validateParams } from "../middleware/validate";
+import { validateBody, validateParams, validateQuery } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
 
 const router = Router();
@@ -46,6 +46,93 @@ const SaveSongBodySchema = z.object({
 const IdParamsSchema = z.object({
   id: z.string().regex(/^\d+$/, "id must be a positive integer").transform(Number),
 });
+
+/**
+ * Slim shape returned by the paginated list endpoint and by /songs/starred and
+ * /songs/recents. Excludes the heavy `lyrics` and `explainer` blobs — callers
+ * fetch those via `GET /songs/:id` when a song is opened.
+ */
+export type SavedSongSummary = {
+  id: number;
+  songTitle: string;
+  snippet: string;
+  keywordStyles: string;
+  styleDescription: string;
+  notes: string;
+  excludeStyles: string;
+  createdAt: string;
+  folderId: number | null;
+  isStarred: boolean;
+  lastOpenedAt: string | null;
+  isDeleted: boolean;
+  deletedAt: string | null;
+  originalFolderId: number | null;
+  branchCount: number;
+  explainerGeneratedAt: string | null;
+  sunoUrl: string | null;
+};
+
+const SNIPPET_MAX_CHARS = 150;
+
+function buildSnippet(lyrics: string): string {
+  const normalized = lyrics.replace(/\s+/g, " ").trim();
+  if (normalized.length <= SNIPPET_MAX_CHARS) return normalized;
+  return normalized.slice(0, SNIPPET_MAX_CHARS).trimEnd() + "…";
+}
+
+export function formatSongSummary(
+  song: typeof savedSongs.$inferSelect,
+  branchCount?: number,
+): SavedSongSummary {
+  return {
+    id: song.id,
+    songTitle: song.songTitle,
+    snippet: buildSnippet(song.lyrics ?? ""),
+    keywordStyles: song.keywordStyles,
+    styleDescription: song.styleDescription,
+    notes: song.notes,
+    excludeStyles: song.excludeStyles,
+    createdAt: song.createdAt.toISOString(),
+    folderId: song.folderId,
+    isStarred: song.isStarred,
+    lastOpenedAt: song.lastOpenedAt?.toISOString() ?? null,
+    isDeleted: song.isDeleted,
+    deletedAt: song.deletedAt?.toISOString() ?? null,
+    originalFolderId: song.originalFolderId,
+    branchCount: branchCount ?? 0,
+    explainerGeneratedAt: song.explainerGeneratedAt?.toISOString() ?? null,
+    sunoUrl: song.sunoUrl ?? null,
+  };
+}
+
+/**
+ * Cursor encodes the (createdAt, id) of the last item on a page so the next
+ * page can keyset-seek past it. Opaque to clients — base64-encoded JSON.
+ */
+type ListCursor = { createdAt: string; id: number };
+
+function encodeCursor(c: ListCursor): string {
+  return Buffer.from(JSON.stringify(c), "utf8").toString("base64url");
+}
+
+function decodeCursor(raw: string): ListCursor | null {
+  try {
+    const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as unknown;
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      "createdAt" in parsed &&
+      "id" in parsed &&
+      typeof (parsed as ListCursor).createdAt === "string" &&
+      typeof (parsed as ListCursor).id === "number"
+    ) {
+      return parsed as ListCursor;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 export function formatSong(song: typeof savedSongs.$inferSelect, branchCount?: number) {
   return {
@@ -112,7 +199,7 @@ router.get("/songs/starred", async (req, res) => {
     )
     .orderBy(desc(savedSongs.createdAt));
   const branchCounts = await fetchBranchCounts(rows.map((r) => r.id));
-  res.json(rows.map((r) => formatSong(r, branchCounts.get(r.id))));
+  res.json(rows.map((r) => formatSongSummary(r, branchCounts.get(r.id))));
 });
 
 router.get("/songs/recents", async (req, res) => {
@@ -129,17 +216,109 @@ router.get("/songs/recents", async (req, res) => {
     .orderBy(desc(savedSongs.lastOpenedAt))
     .limit(10);
   const branchCounts = await fetchBranchCounts(rows.map((r) => r.id));
-  res.json(rows.map((r) => formatSong(r, branchCounts.get(r.id))));
+  res.json(rows.map((r) => formatSongSummary(r, branchCounts.get(r.id))));
 });
 
-router.get("/songs", async (req, res) => {
+const ListSongsQuerySchema = z.object({
+  q: z.string().trim().max(200).optional(),
+  cursor: z.string().max(512).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+  // folderId is "unfiled", a numeric string, or omitted.
+  folderId: z.string().max(32).optional(),
+  starred: z.coerce.boolean().optional(),
+  view: z.enum(["active", "trash"]).optional(),
+});
+
+const DEFAULT_LIST_LIMIT = 50;
+
+router.get("/songs", validateQuery(ListSongsQuerySchema), async (req, res) => {
+  const query = req.query as unknown as z.infer<typeof ListSongsQuerySchema>;
+  const limit = query.limit ?? DEFAULT_LIST_LIMIT;
+  const view = query.view ?? "active";
+  const cursor = query.cursor ? decodeCursor(query.cursor) : null;
+  const q = query.q?.trim() || undefined;
+
+  const conditions = [eq(savedSongs.userId, req.userId)];
+  conditions.push(eq(savedSongs.isDeleted, view === "trash"));
+
+  if (query.starred === true) {
+    conditions.push(eq(savedSongs.isStarred, true));
+  }
+
+  if (query.folderId !== undefined) {
+    if (query.folderId === "unfiled" || query.folderId === "null") {
+      conditions.push(isNull(savedSongs.folderId));
+    } else if (/^\d+$/.test(query.folderId)) {
+      conditions.push(eq(savedSongs.folderId, Number(query.folderId)));
+    } else {
+      res.status(400).json({ error: "folderId must be a positive integer or 'unfiled'." });
+      return;
+    }
+  }
+
+  if (q) {
+    // Postgres FTS via the generated `search_vector` column. plainto_tsquery
+    // tolerates punctuation and short queries — websearch_to_tsquery would be
+    // closer to a search-engine experience but is stricter about syntax.
+    conditions.push(sql`saved_songs.search_vector @@ plainto_tsquery('english', ${q})`);
+  }
+
+  if (cursor) {
+    // Keyset seek: rows strictly older than the cursor in (createdAt desc, id desc).
+    const cursorDate = new Date(cursor.createdAt);
+    if (Number.isNaN(cursorDate.getTime())) {
+      res.status(400).json({ error: "Invalid cursor." });
+      return;
+    }
+    conditions.push(
+      or(
+        lt(savedSongs.createdAt, cursorDate),
+        and(eq(savedSongs.createdAt, cursorDate), lt(savedSongs.id, cursor.id))!,
+      )!,
+    );
+  }
+
+  const where = and(...conditions);
+
+  // Run the page query and the total count concurrently. We fetch `limit + 1`
+  // rows so we can tell whether there's a next page without an extra round-trip.
+  const [rows, totalRows] = await Promise.all([
+    db
+      .select()
+      .from(savedSongs)
+      .where(where)
+      .orderBy(desc(savedSongs.createdAt), desc(savedSongs.id))
+      .limit(limit + 1),
+    db.select({ cnt: count() }).from(savedSongs).where(where),
+  ]);
+
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+  const branchCounts = await fetchBranchCounts(pageRows.map((r) => r.id));
+  const items = pageRows.map((r) => formatSongSummary(r, branchCounts.get(r.id)));
+
+  let nextCursor: string | null = null;
+  if (hasMore) {
+    const last = pageRows[pageRows.length - 1]!;
+    nextCursor = encodeCursor({ createdAt: last.createdAt.toISOString(), id: last.id });
+  }
+
+  res.json({ items, nextCursor, total: Number(totalRows[0]?.cnt ?? 0) });
+});
+
+router.get("/songs/:id", validateParams(IdParamsSchema), async (req, res) => {
+  const id = (req.params as unknown as { id: number }).id;
   const rows = await db
     .select()
     .from(savedSongs)
-    .where(and(eq(savedSongs.userId, req.userId), eq(savedSongs.isDeleted, false)))
-    .orderBy(desc(savedSongs.createdAt));
-  const branchCounts = await fetchBranchCounts(rows.map((r) => r.id));
-  res.json(rows.map((r) => formatSong(r, branchCounts.get(r.id))));
+    .where(and(eq(savedSongs.id, id), eq(savedSongs.userId, req.userId)))
+    .limit(1);
+  if (rows.length === 0) {
+    res.status(404).json({ error: "Song not found" });
+    return;
+  }
+  const branchCounts = await fetchBranchCounts([id]);
+  res.json(formatSong(rows[0]!, branchCounts.get(id)));
 });
 
 router.post("/songs", validateBody(SaveSongBodySchema), async (req, res) => {

@@ -34,7 +34,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
-import { useListSongs } from "@workspace/api-client-react";
+import { useListSongs, useGetSong, getGetSongQueryKey } from "@workspace/api-client-react";
 import { parseLyrics, SECTION_COLORS, type LyricLine, type LyricSection } from "@/lib/lyric-parser";
 import { analyzeLineFiveD, buildConnectionCountMap, type FiveDResult } from "@/lib/deconstructor";
 import { calculateSongCohesion, type SongCohesionResult } from "@/lib/cohesion-engine";
@@ -445,7 +445,8 @@ function DeconstructorContent({
 export function LyricLensPage() {
   const { getToken } = useAuth();
   const [, navigate] = useLocation();
-  const { data: songs = [] } = useListSongs();
+  const { data: songsData } = useListSongs({ limit: 200 });
+  const songs = useMemo(() => songsData?.items ?? [], [songsData]);
 
   const [inputMode, setInputMode] = useState<"library" | "paste">("paste");
   const [selectedSongId, setSelectedSongId] = useState<string>("");
@@ -519,15 +520,6 @@ export function LyricLensPage() {
     songMapTransformRef.current = t;
   }, []);
 
-  /* Active lyrics source */
-  const activeLyrics = useMemo(() => {
-    if (inputMode === "library" && selectedSongId) {
-      const song = songs.find((s) => String(s.id) === selectedSongId);
-      return song?.lyrics ?? "";
-    }
-    return pastedLyrics;
-  }, [inputMode, selectedSongId, pastedLyrics, songs]);
-
   /**
    * Numeric saved-song id for the currently-displayed song (library mode only).
    * When the user is in paste mode there is no saved record and per-line
@@ -539,6 +531,24 @@ export function LyricLensPage() {
     return Number.isFinite(n) ? n : null;
   }, [inputMode, selectedSongId]);
 
+  // Lazy-fetch the full song (lyrics + explainer) when the user picks
+  // one from their library. The list endpoint only returns slim summaries.
+  const { data: currentFullSong } = useGetSong(currentSongNumericId ?? 0, {
+    query: {
+      queryKey: getGetSongQueryKey(currentSongNumericId ?? 0),
+      enabled: currentSongNumericId != null,
+      staleTime: 30_000,
+    },
+  });
+
+  /* Active lyrics source */
+  const activeLyrics = useMemo(() => {
+    if (inputMode === "library" && currentSongNumericId != null) {
+      return currentFullSong?.lyrics ?? "";
+    }
+    return pastedLyrics;
+  }, [inputMode, currentSongNumericId, currentFullSong, pastedLyrics]);
+
   /**
    * Resolved explainer payload — uses an in-memory override after a per-section
    * refresh (so the user sees the new paraphrase immediately) and otherwise
@@ -549,9 +559,8 @@ export function LyricLensPage() {
     if (explainerOverride && explainerOverride.songId === currentSongNumericId) {
       return explainerOverride.explainer;
     }
-    const song = songs.find((s) => s.id === currentSongNumericId);
-    return (song?.explainer as SongExplainer | null | undefined) ?? null;
-  }, [currentSongNumericId, songs, explainerOverride]);
+    return (currentFullSong?.explainer as SongExplainer | null | undefined) ?? null;
+  }, [currentSongNumericId, currentFullSong, explainerOverride]);
 
   const parsed = useMemo(
     () => (activeLyrics.trim() ? parseLyrics(activeLyrics) : null),
@@ -1202,13 +1211,13 @@ export function LyricLensPage() {
                     </SelectTrigger>
                     <SelectContent>
                       {songs
-                        .filter((s) => !s.isDeleted && s.lyrics?.trim())
+                        .filter((s) => !s.isDeleted && s.snippet?.trim())
                         .map((s) => (
                           <SelectItem key={s.id} value={String(s.id)}>
                             {s.songTitle.split("\n")[0] || "Untitled"}
                           </SelectItem>
                         ))}
-                      {songs.filter((s) => !s.isDeleted && s.lyrics?.trim()).length === 0 && (
+                      {songs.filter((s) => !s.isDeleted && s.snippet?.trim()).length === 0 && (
                         <SelectItem value="__empty" disabled>
                           No songs with lyrics saved yet
                         </SelectItem>
