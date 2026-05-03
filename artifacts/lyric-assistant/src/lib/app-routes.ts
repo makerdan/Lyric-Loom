@@ -21,6 +21,7 @@ export const ROUTES = {
   STUDIO: "/studio",
   WORKSPACE: "/workspace",
   SONG_LINEAGE: "/song-lineage/:songId",
+  SONG_LINEAGE_PICKER: "/song-lineage",
   LYRIC_LENS: "/lyric-lens",
   RHYMESMITH: "/lyric-lens/rhymesmith",
   VARIANT_FORGE: "/lyric-lens/variant-forge",
@@ -85,6 +86,11 @@ export const PROTECTED_ROUTE_CONFIG: ProtectedRouteConfig[] = [
     path: ROUTES.SONG_LINEAGE,
     component: lazy(() => import("@/pages/song-lineage")),
     sidebar: false,
+  },
+  {
+    path: ROUTES.SONG_LINEAGE_PICKER,
+    component: lazy(() => import("@/pages/song-lineage-picker")),
+    sidebar: true,
   },
   {
     path: ROUTES.COVER_ART,
