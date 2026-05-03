@@ -40,7 +40,7 @@ import { analyzeLineFiveD, buildConnectionCountMap, type FiveDResult } from "@/l
 import { calculateSongCohesion, type SongCohesionResult } from "@/lib/cohesion-engine";
 import {
   makeLyricsHash,
-  loadCachedAnalysis,
+  loadCachedAnalysisWithLegacy,
   saveCachedAnalysis,
   clearCacheForLyrics,
   findAnalysisAcrossHashes,
@@ -596,7 +596,7 @@ export function LyricLensPage() {
     const ids = new Set<string>();
     for (const section of parsed.sections) {
       for (const line of section.lines) {
-        if (loadCachedAnalysis(lyricsHash, line.id)) {
+        if (loadCachedAnalysisWithLegacy(activeLyrics, lyricsHash, line.id)) {
           ids.add(line.id);
         }
       }
@@ -754,8 +754,8 @@ export function LyricLensPage() {
       const result = analyzeLineFiveD(line, section, parsed);
       setHeuristicResult(result);
 
-      /* Check cache first */
-      const cached = loadCachedAnalysis(lyricsHash, line.id);
+      /* Check cache first (transparently re-keys legacy hashes) */
+      const cached = loadCachedAnalysisWithLegacy(activeLyrics, lyricsHash, line.id);
       if (cached) {
         setSavedFromCache(true);
         setLiveAnalyzedLineIds((prev) => new Set([...prev, line.id]));

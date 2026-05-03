@@ -22,6 +22,9 @@ const mockHashLyrics = vi.fn((lyrics: string) => `hash-${lyrics.length}`);
 vi.mock("@/lib/evolve-cache", () => ({
   hashLyrics: (lyrics: string) => mockHashLyrics(lyrics),
   loadEvolveCache: (hash: string) => mockLoadEvolveCache(hash),
+  // Legacy-aware lookup delegates to the same mock so existing tests that
+  // configure mockLoadEvolveCache continue to work unchanged.
+  loadEvolveCacheWithLegacy: (_lyrics: string, hash: string) => mockLoadEvolveCache(hash),
   saveEvolveCache: (hash: string, suggestions: EvolveSuggestion[]) =>
     mockSaveEvolveCache(hash, suggestions),
   clearEvolveCache: (hash: string) => mockClearEvolveCache(hash),

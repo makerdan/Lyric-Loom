@@ -13,7 +13,12 @@ import {
 } from "@/components/ui/select";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { AI_MODEL_FALLBACK, MODEL_GROUPS, type EvolveModel } from "@/lib/evolve-models";
-import { hashLyrics, loadEvolveCache, saveEvolveCache, clearEvolveCache } from "@/lib/evolve-cache";
+import {
+  hashLyrics,
+  loadEvolveCacheWithLegacy,
+  saveEvolveCache,
+  clearEvolveCache,
+} from "@/lib/evolve-cache";
 import { isAiParseFailedError, throwForAiResponse } from "@/lib/ai-error";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 import { AiParseFailedBanner } from "@/components/ai-parse-failed-banner";
@@ -79,7 +84,7 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
   const lyricsHash = useMemo(() => hashLyrics(lyrics), [lyrics]);
 
   const [suggestions, setSuggestions] = useState<EvolveSuggestion[] | null>(() => {
-    const cached = loadEvolveCache(hashLyrics(lyrics));
+    const cached = loadEvolveCacheWithLegacy(lyrics, hashLyrics(lyrics));
     return cached?.suggestions ?? null;
   });
   const [loading, setLoading] = useState(false);
@@ -102,7 +107,7 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
   }, [prefs.defaultModel, hasUserSelectedModel]);
 
   useEffect(() => {
-    const cached = loadEvolveCache(lyricsHash);
+    const cached = loadEvolveCacheWithLegacy(lyrics, lyricsHash);
     if (cached && retryKey === 0) {
       setSuggestions(cached.suggestions);
       return;

@@ -1,4 +1,5 @@
 import type { EvolveSuggestion } from "@/components/evolve-panel";
+import { normalizeLyricsForHash, legacyNormalizeLyricsForHash } from "./normalize-lyrics";
 
 export interface CachedEvolveResult {
   suggestions: EvolveSuggestion[];
@@ -18,7 +19,15 @@ function hashString(s: string): string {
 }
 
 export function hashLyrics(lyrics: string): string {
-  return hashString(lyrics.trim().toLowerCase());
+  return hashString(normalizeLyricsForHash(lyrics));
+}
+
+/**
+ * Pre-normalization hash, used purely for backwards-compat cache lookup so
+ * existing cached suggestions aren't invalidated on first deploy.
+ */
+function legacyHashLyrics(lyrics: string): string {
+  return hashString(legacyNormalizeLyricsForHash(lyrics));
 }
 
 function cacheKey(lyricsHash: string): string {
@@ -30,6 +39,35 @@ export function loadEvolveCache(lyricsHash: string): CachedEvolveResult | null {
     const raw = localStorage.getItem(cacheKey(lyricsHash));
     if (!raw) return null;
     return JSON.parse(raw) as CachedEvolveResult;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Backwards-compat lookup. Tries the current hash first, then the legacy
+ * (pre-normalization) hash, transparently re-keying any hit under the new
+ * hash so future reads are O(1).
+ */
+export function loadEvolveCacheWithLegacy(
+  lyrics: string,
+  currentHash: string,
+): CachedEvolveResult | null {
+  const direct = loadEvolveCache(currentHash);
+  if (direct) return direct;
+  try {
+    const legacyHash = legacyHashLyrics(lyrics);
+    if (legacyHash === currentHash) return null;
+    const legacyRaw = localStorage.getItem(cacheKey(legacyHash));
+    if (!legacyRaw) return null;
+    const parsed = JSON.parse(legacyRaw) as CachedEvolveResult;
+    try {
+      localStorage.setItem(cacheKey(currentHash), legacyRaw);
+      localStorage.removeItem(cacheKey(legacyHash));
+    } catch {
+      /* keep legacy entry on storage failure */
+    }
+    return parsed;
   } catch {
     return null;
   }

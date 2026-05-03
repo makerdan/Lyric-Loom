@@ -1,4 +1,5 @@
 import type { FiveDResult } from "./deconstructor";
+import { normalizeLyricsForHash, legacyNormalizeLyricsForHash } from "./normalize-lyrics";
 
 export interface CachedAIEnrichment {
   literalMeaning?: string;
@@ -29,7 +30,15 @@ function hashString(s: string): string {
 }
 
 export function makeLyricsHash(lyrics: string): string {
-  return hashString(lyrics.trim().toLowerCase());
+  return hashString(normalizeLyricsForHash(lyrics));
+}
+
+/**
+ * Pre-normalization hash, used purely for backwards-compat cache lookup so
+ * we can transparently re-key entries written before normalization changed.
+ */
+function makeLegacyLyricsHash(lyrics: string): string {
+  return hashString(legacyNormalizeLyricsForHash(lyrics));
 }
 
 function cacheKey(lyricsHash: string, lineId: string): string {
@@ -39,8 +48,43 @@ function cacheKey(lyricsHash: string, lineId: string): string {
 export function loadCachedAnalysis(lyricsHash: string, lineId: string): CachedAnalysis | null {
   try {
     const raw = localStorage.getItem(cacheKey(lyricsHash, lineId));
-    if (!raw) return null;
-    return JSON.parse(raw) as CachedAnalysis;
+    if (raw) return JSON.parse(raw) as CachedAnalysis;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Backwards-compat lookup: tries the new normalized hash first, then the
+ * pre-normalization hash. On a legacy hit, the entry is re-keyed under the
+ * new hash so subsequent reads short-circuit.
+ *
+ * Callers that already know the current hash should pass `lyrics` so the
+ * helper can compute the legacy hash without redoing it themselves.
+ */
+export function loadCachedAnalysisWithLegacy(
+  lyrics: string,
+  currentHash: string,
+  lineId: string,
+): CachedAnalysis | null {
+  const direct = loadCachedAnalysis(currentHash, lineId);
+  if (direct) return direct;
+  try {
+    const legacyHash = makeLegacyLyricsHash(lyrics);
+    if (legacyHash === currentHash) return null;
+    const legacyRaw = localStorage.getItem(cacheKey(legacyHash, lineId));
+    if (!legacyRaw) return null;
+    const parsed = JSON.parse(legacyRaw) as CachedAnalysis;
+    // Re-key under the new hash and drop the stale legacy entry so we
+    // don't keep paying the scan on every line.
+    try {
+      localStorage.setItem(cacheKey(currentHash, lineId), legacyRaw);
+      localStorage.removeItem(cacheKey(legacyHash, lineId));
+    } catch {
+      /* storage full / unavailable — original entry remains under legacy */
+    }
+    return parsed;
   } catch {
     return null;
   }
