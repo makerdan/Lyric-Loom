@@ -351,14 +351,22 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
               size="sm"
               className="gap-1.5 h-8 text-xs shrink-0"
               onClick={runDeepPass}
-              disabled={deepLoading || fading}
+              disabled={deepLoading || fading || rateLimit.isLimited}
+              title={
+                rateLimit.isLimited ? `Rate limited — retry in ${rateLimit.remaining}s` : undefined
+              }
+              aria-label={
+                rateLimit.isLimited
+                  ? `Rate limited, retry in ${rateLimit.remaining} seconds`
+                  : undefined
+              }
             >
               {deepLoading ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
                 <Zap className="w-3.5 h-3.5" />
               )}
-              Go Deeper with AI
+              {rateLimit.isLimited ? `Retry in ${rateLimit.remaining}s` : "Go Deeper with AI"}
             </Button>
           </div>
         </div>

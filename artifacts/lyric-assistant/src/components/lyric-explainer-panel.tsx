@@ -238,14 +238,17 @@ export function LyricExplainerPanel({
             variant="outline"
             className="gap-1.5 mx-auto"
             onClick={() => void handleGenerateAll()}
-            disabled={allBusy || songId == null}
+            disabled={allBusy || songId == null || rateLimit.isLimited}
+            title={
+              rateLimit.isLimited ? `Rate limited — retry in ${rateLimit.remaining}s` : undefined
+            }
           >
             {allBusy ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
               <BookOpen className="w-3.5 h-3.5" />
             )}
-            Generate explainer
+            {rateLimit.isLimited ? `Retry in ${rateLimit.remaining}s` : "Generate explainer"}
           </Button>
           {err && (
             <div className="flex items-center gap-2 flex-wrap">
@@ -255,14 +258,19 @@ export function LyricExplainerPanel({
                 variant="outline"
                 className="h-7 gap-1 text-xs"
                 onClick={() => void handleGenerateAll()}
-                disabled={allBusy || songId == null}
+                disabled={allBusy || songId == null || rateLimit.isLimited}
+                title={
+                  rateLimit.isLimited
+                    ? `Rate limited — retry in ${rateLimit.remaining}s`
+                    : undefined
+                }
               >
                 {allBusy ? (
                   <Loader2 className="w-3 h-3 animate-spin" />
                 ) : (
                   <RefreshCw className="w-3 h-3" />
                 )}
-                Retry
+                {rateLimit.isLimited ? `Retry in ${rateLimit.remaining}s` : "Retry"}
               </Button>
             </div>
           )}
@@ -289,15 +297,19 @@ export function LyricExplainerPanel({
           variant="ghost"
           className="ml-auto h-7 gap-1 text-[11px] text-muted-foreground/70 hover:text-foreground"
           onClick={() => void handleGenerateAll()}
-          disabled={allBusy}
-          title="Regenerate the entire explainer from scratch"
+          disabled={allBusy || rateLimit.isLimited}
+          title={
+            rateLimit.isLimited
+              ? `Rate limited — retry in ${rateLimit.remaining}s`
+              : "Regenerate the entire explainer from scratch"
+          }
         >
           {allBusy ? (
             <Loader2 className="w-3 h-3 animate-spin" />
           ) : (
             <RefreshCw className="w-3 h-3" />
           )}
-          Regenerate
+          {rateLimit.isLimited ? `Retry in ${rateLimit.remaining}s` : "Regenerate"}
         </Button>
       </div>
 
@@ -456,14 +468,21 @@ export function LyricExplainerPanel({
                     variant="ghost"
                     className="h-7 gap-1 text-[11px] text-muted-foreground/70 hover:text-foreground"
                     onClick={() => void handleRegenerateSection(s.id)}
-                    disabled={sectionBusy || allBusy}
+                    disabled={sectionBusy || allBusy || rateLimit.isLimited}
+                    title={
+                      rateLimit.isLimited
+                        ? `Rate limited — retry in ${rateLimit.remaining}s`
+                        : undefined
+                    }
                   >
                     {sectionBusy ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
                     ) : (
                       <RefreshCw className="w-3 h-3" />
                     )}
-                    Refresh this section
+                    {rateLimit.isLimited
+                      ? `Retry in ${rateLimit.remaining}s`
+                      : "Refresh this section"}
                   </Button>
                 </div>
               )}
@@ -490,7 +509,10 @@ export function LyricExplainerPanel({
             variant="outline"
             className="h-7 gap-1 text-xs"
             onClick={() => void handleGenerateAll()}
-            disabled={allBusy || songId == null}
+            disabled={allBusy || songId == null || rateLimit.isLimited}
+            title={
+              rateLimit.isLimited ? `Rate limited — retry in ${rateLimit.remaining}s` : undefined
+            }
           >
             {allBusy ? (
               <Loader2 className="w-3 h-3 animate-spin" />

@@ -339,18 +339,20 @@ export default function SongOverviewPage() {
                 variant="outline"
                 className="gap-1.5 h-8 text-xs shrink-0"
                 onClick={() => void handleAnalyseArc()}
-                disabled={arcLoading}
+                disabled={arcLoading || rateLimit.isLimited}
               >
                 {arcLoading ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
                   <Sparkles className="w-3.5 h-3.5" />
                 )}
-                Analyse Arc
+                {rateLimit.isLimited ? `Retry in ${rateLimit.remaining}s` : "Analyse Arc"}
               </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom" className="text-xs max-w-[200px]">
-              AI reads your lyrics and assigns narrative roles to each section
+              {rateLimit.isLimited
+                ? `Rate limited — retry in ${rateLimit.remaining}s`
+                : "AI reads your lyrics and assigns narrative roles to each section"}
             </TooltipContent>
           </Tooltip>
         )}

@@ -562,8 +562,11 @@ export function VariantForgePage() {
 
             <Button
               onClick={handleForge}
-              disabled={isGenerating || !inputText.trim()}
+              disabled={isGenerating || !inputText.trim() || rateLimit.isLimited}
               className="gap-2 w-full sm:w-auto"
+              title={
+                rateLimit.isLimited ? `Rate limited — retry in ${rateLimit.remaining}s` : undefined
+              }
             >
               {isGenerating ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -572,7 +575,13 @@ export function VariantForgePage() {
               ) : (
                 <Wand2 className="w-4 h-4" />
               )}
-              {isGenerating ? "Forging variants…" : retryable ? "Forge Again" : "Forge Variants"}
+              {isGenerating
+                ? "Forging variants…"
+                : rateLimit.isLimited
+                  ? `Retry in ${rateLimit.remaining}s`
+                  : retryable
+                    ? "Forge Again"
+                    : "Forge Variants"}
             </Button>
 
             {generateError && !isGenerating && (

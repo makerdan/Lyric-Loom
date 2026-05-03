@@ -224,10 +224,13 @@ export function SuggestSectionModal({
             size="sm"
             className="gap-1.5"
             onClick={handleRegenerate}
-            disabled={loading}
+            disabled={loading || rateLimit.isLimited}
+            title={
+              rateLimit.isLimited ? `Rate limited — retry in ${rateLimit.remaining}s` : undefined
+            }
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            Regenerate
+            {rateLimit.isLimited ? `Retry in ${rateLimit.remaining}s` : "Regenerate"}
           </Button>
           <Button
             size="sm"
