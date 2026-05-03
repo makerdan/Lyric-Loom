@@ -4,7 +4,7 @@ import { ALLOWED_MODELS, KIMI_MODELS, POE_MODELS } from "@workspace/shared-confi
 import { requireAuth } from "../middleware/requireAuth";
 import { validateBody } from "../middleware/validate";
 import { aiRateLimit } from "../middleware/aiRateLimit";
-import { planGate } from "../middleware/planGate";
+import { planGate, refundQuotaIfConsumed } from "../middleware/planGate";
 import { AI_MODEL, type AllowedModel, getTokenCap } from "../lib/config";
 import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
@@ -129,10 +129,12 @@ router.post(
       aiClient = resolved.client;
     } catch (err) {
       if (err instanceof BYOKRequiredError) {
+        await refundQuotaIfConsumed(req, { route: "evolve", reason: "byok_required" });
         const { status, body } = byokErrorResponse(err);
         res.status(status).json(body);
         return;
       }
+      await refundQuotaIfConsumed(req, { route: "evolve", reason: "client_resolve_failed" });
       throw err;
     }
 
@@ -258,10 +260,12 @@ Rules:
       usedFallback = out.usedFallback;
     } catch (err) {
       if (err instanceof AiUnavailableError) {
+        await refundQuotaIfConsumed(req, { route: "evolve", reason: "ai_unavailable" });
         const { status, body: respBody } = aiUnavailableResponse(err, req);
         res.status(status).json(respBody);
         return;
       }
+      await refundQuotaIfConsumed(req, { route: "evolve", reason: "ai_call_failed" });
       logger.error({ err }, "evolve AI call failed");
       res.status(500).json({ error: "Evolve request failed. Please try again." });
       return;
@@ -273,6 +277,7 @@ Rules:
     } catch (err) {
       const detail = err instanceof AiJsonParseError ? err.detail : "unknown parse error";
       logger.warn({ detail, raw: raw.slice(0, 200) }, "Failed to parse evolve AI response as JSON");
+      await refundQuotaIfConsumed(req, { route: "evolve", reason: "ai_parse_failed" });
       res.status(502).json({ error: "ai_parse_failed", detail });
       return;
     }

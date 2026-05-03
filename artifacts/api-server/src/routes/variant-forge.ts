@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth";
 import { aiRateLimit } from "../middleware/aiRateLimit";
-import { planGate } from "../middleware/planGate";
+import { planGate, refundQuotaIfConsumed } from "../middleware/planGate";
 import { validateBody } from "../middleware/validate";
 import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
@@ -118,10 +118,15 @@ router.post(
       aiClient = resolved.client;
     } catch (err) {
       if (err instanceof BYOKRequiredError) {
+        await refundQuotaIfConsumed(req, { route: "variant-forge", reason: "byok_required" });
         const { status, body } = byokErrorResponse(err);
         res.status(status).json(body);
         return;
       }
+      await refundQuotaIfConsumed(req, {
+        route: "variant-forge",
+        reason: "client_resolve_failed",
+      });
       throw err;
     }
 
@@ -273,6 +278,19 @@ Return the rewritten lines as a JSON array with the same number of entries (${li
       const results = await Promise.all(requests);
       variants.push(...results);
       const partialFailure = results.some((r) => r.failed);
+      // Variant-forge charges 1 unit per requested flavor in planGate.weight.
+      // When some flavors degrade to original lines (failed=true) the user
+      // didn't actually receive AI-generated variants for those, so refund
+      // the proportional fraction of the consumed quota. If every flavor
+      // failed we refund the entire receipt.
+      const failedCount = results.filter((r) => r.failed).length;
+      if (failedCount > 0) {
+        await refundQuotaIfConsumed(req, {
+          route: "variant-forge",
+          reason: failedCount === results.length ? "all_flavors_failed" : "partial_flavors_failed",
+          partialRefund: failedCount,
+        });
+      }
       if (anyFallback) {
         res.setHeader(FALLBACK_HEADER, fallbackModelSeen);
       }
@@ -282,6 +300,7 @@ Return the rewritten lines as a JSON array with the same number of entries (${li
         ...(anyFallback ? { fallbackModel: fallbackModelSeen } : {}),
       });
     } catch (err) {
+      await refundQuotaIfConsumed(req, { route: "variant-forge", reason: "unexpected_error" });
       logger.error({ err }, "variant-forge: unexpected error");
       res.status(500).json({ error: "Variant generation failed. Please try again." });
     }

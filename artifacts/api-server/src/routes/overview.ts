@@ -6,7 +6,7 @@ import { eq, and } from "drizzle-orm";
 import { requireAuth } from "../middleware/requireAuth";
 import { validateBody } from "../middleware/validate";
 import { aiRateLimit } from "../middleware/aiRateLimit";
-import { planGate } from "../middleware/planGate";
+import { planGate, refundQuotaIfConsumed } from "../middleware/planGate";
 import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
 import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
@@ -129,10 +129,12 @@ Return JSON with roles for these section IDs: ${sections.map((s) => s.id).join("
     usedFallback = out.usedFallback;
   } catch (err) {
     if (err instanceof AiUnavailableError) {
+      await refundQuotaIfConsumed(req, { route: "overview/arc", reason: "ai_unavailable" });
       const { status, body } = aiUnavailableResponse(err, req);
       res.status(status).json(body);
       return;
     }
+    await refundQuotaIfConsumed(req, { route: "overview/arc", reason: "ai_call_failed" });
     logger.error({ err }, "overview/arc: AI call failed");
     res.status(500).json({ error: "Arc analysis failed. Please try again." });
     return;
@@ -144,11 +146,16 @@ Return JSON with roles for these section IDs: ${sections.map((s) => s.id).join("
   } catch (err) {
     const detail = err instanceof AiJsonParseError ? err.detail : "unknown parse error";
     logger.warn({ detail, raw: raw.slice(0, 200) }, "overview/arc: failed to parse AI JSON");
+    await refundQuotaIfConsumed(req, { route: "overview/arc", reason: "ai_parse_failed" });
     res.status(502).json({ error: "ai_parse_failed", detail });
     return;
   }
 
   if (!Array.isArray(parsed?.sections)) {
+    await refundQuotaIfConsumed(req, {
+      route: "overview/arc",
+      reason: "ai_response_missing_sections",
+    });
     res.status(502).json({
       error: "ai_parse_failed",
       detail: "AI response missing `sections` array",
@@ -756,20 +763,28 @@ async function handleExplainer(
   try {
     ({ raw, modelUsed, usedFallback } = await callExplainerAI(req.userId, body, scope));
   } catch (err) {
+    const routeLabel = scope.mode === "full" ? "overview/explainer" : "overview/explainer/section";
     if (err instanceof BYOKRequiredError) {
+      // BYOK errors are user-config issues, not AI failures — but the gate
+      // still consumed quota for the request that's being rejected, so the
+      // caller should not be charged.
+      await refundQuotaIfConsumed(req, { route: routeLabel, reason: "byok_required" });
       const { status, body: errBody } = byokErrorResponse(err);
       res.status(status).json(errBody);
       return;
     }
     if (err instanceof AiUnavailableError) {
+      await refundQuotaIfConsumed(req, { route: routeLabel, reason: "ai_unavailable" });
       const { status, body: errBody } = aiUnavailableResponse(err, req);
       res.status(status).json(errBody);
       return;
     }
     if (err instanceof AiJsonParseError) {
+      await refundQuotaIfConsumed(req, { route: routeLabel, reason: "ai_parse_failed" });
       res.status(502).json({ error: "ai_parse_failed", detail: err.detail });
       return;
     }
+    await refundQuotaIfConsumed(req, { route: routeLabel, reason: "ai_call_failed" });
     logger.error({ err, scope }, "overview/explainer: AI call failed");
     res.status(500).json({ error: "Explainer generation failed. Please try again." });
     return;
@@ -777,10 +792,12 @@ async function handleExplainer(
 
   const coverage = checkExplainerCoverage(body, scope, raw);
   if (!coverage.ok) {
+    const routeLabel = scope.mode === "full" ? "overview/explainer" : "overview/explainer/section";
     logger.warn(
       { scope, missing: coverage.missing },
       "overview/explainer: AI response missing required coverage",
     );
+    await refundQuotaIfConsumed(req, { route: routeLabel, reason: "incomplete_coverage" });
     res.status(422).json({
       error: `The AI response was incomplete (missing ${coverage.missing}). Please try again.`,
     });

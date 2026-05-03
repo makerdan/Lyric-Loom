@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import type { Feature } from "@workspace/shared-config";
-import { checkAndConsume } from "../lib/billing-service";
+import { checkAndConsume, refundConsumed, type ConsumedReceipt } from "../lib/billing-service";
 import { logger } from "../lib/logger";
 
 interface PlanGateOptions {
@@ -25,6 +25,10 @@ interface PlanGateOptions {
  * Sends HTTP 402 with a structured QuotaErrorBody when blocked.
  *
  * MUST be placed AFTER `requireAuth` so `req.userId` is populated.
+ *
+ * On success the receipt of what was charged is attached to the request as
+ * `req.aiQuotaConsumed` so failing routes can refund it via
+ * `refundQuotaIfConsumed`.
  */
 export function planGate(options: PlanGateOptions) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -58,6 +62,9 @@ export function planGate(options: PlanGateOptions) {
       }
       // Expose effective plan for downstream handlers if useful.
       (req as Request & { plan?: typeof result.plan }).plan = result.plan;
+      if (result.consumed) {
+        req.aiQuotaConsumed = result.consumed;
+      }
       next();
     } catch (err) {
       logger.error({ err, feature }, "planGate check failed");
@@ -65,3 +72,54 @@ export function planGate(options: PlanGateOptions) {
     }
   };
 }
+
+/**
+ * Refund the quota that planGate consumed for this request. Idempotent:
+ * once refunded the receipt is detached from the request so a second call
+ * (e.g. another error path firing after the first one already refunded) is
+ * a no-op. Call this from any AI-gated route catch path that returns a
+ * non-success status to the client (timeout, parse error, provider 5xx,
+ * upstream unavailable, incomplete coverage, etc).
+ *
+ * Logs userId/route/reason so refund activity is auditable. Failures while
+ * refunding are caught and logged but never propagated — refunding is a
+ * best-effort cleanup and must not turn a 502 into a 500.
+ */
+export async function refundQuotaIfConsumed(
+  req: Request,
+  opts: { route: string; reason: string; partialRefund?: number },
+): Promise<void> {
+  const consumed = req.aiQuotaConsumed;
+  if (!consumed) return;
+  // Detach BEFORE awaiting so a second concurrent call sees no receipt and
+  // skips the refund — this is what makes the helper idempotent under
+  // overlapping error paths.
+  delete req.aiQuotaConsumed;
+  try {
+    const result = await refundConsumed(consumed, { partialRefund: opts.partialRefund });
+    logger.info(
+      {
+        userId: consumed.userId,
+        route: opts.route,
+        reason: opts.reason,
+        counter: consumed.counter,
+        refundedUsage: result.refundedUsage,
+        refundedAddOns: result.refundedAddOns,
+      },
+      "ai quota refunded",
+    );
+  } catch (err) {
+    logger.error(
+      {
+        err,
+        userId: consumed.userId,
+        route: opts.route,
+        reason: opts.reason,
+        counter: consumed.counter,
+      },
+      "ai quota refund failed",
+    );
+  }
+}
+
+export type { ConsumedReceipt };

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { KIMI_MODELS, POE_MODELS } from "@workspace/shared-config";
 import { requireAuth } from "../middleware/requireAuth";
 import { aiRateLimit } from "../middleware/aiRateLimit";
-import { planGate } from "../middleware/planGate";
+import { planGate, refundQuotaIfConsumed } from "../middleware/planGate";
 import { validateBody } from "../middleware/validate";
 import { AI_MODEL, type AllowedModel, getTokenCap } from "../lib/config";
 import { logger } from "../lib/logger";
@@ -65,10 +65,12 @@ router.post(
       aiClient = resolved.client;
     } catch (err) {
       if (err instanceof BYOKRequiredError) {
+        await refundQuotaIfConsumed(req, { route: "deconstructor", reason: "byok_required" });
         const { status, body } = byokErrorResponse(err);
         res.status(status).json(body);
         return;
       }
+      await refundQuotaIfConsumed(req, { route: "deconstructor", reason: "client_resolve_failed" });
       throw err;
     }
 
@@ -210,10 +212,12 @@ Return ONLY the JSON object. No markdown. No preamble.`;
       usedFallback = out.usedFallback;
     } catch (err) {
       if (err instanceof AiUnavailableError) {
+        await refundQuotaIfConsumed(req, { route: "deconstructor", reason: "ai_unavailable" });
         const { status, body } = aiUnavailableResponse(err, req);
         res.status(status).json(body);
         return;
       }
+      await refundQuotaIfConsumed(req, { route: "deconstructor", reason: "ai_call_failed" });
       logger.error({ err }, "deconstructor AI call failed");
       res.status(500).json({ error: "Analysis request failed. Please try again." });
       return;
@@ -228,6 +232,7 @@ Return ONLY the JSON object. No markdown. No preamble.`;
         { detail, raw: raw.slice(0, 200) },
         "Failed to parse deconstructor AI response as JSON",
       );
+      await refundQuotaIfConsumed(req, { route: "deconstructor", reason: "ai_parse_failed" });
       res.status(502).json({ error: "ai_parse_failed", detail });
       return;
     }

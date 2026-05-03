@@ -124,11 +124,32 @@ export async function incrementUsage(
   return rows[0]?.count ?? weight;
 }
 
+/**
+ * Receipt of exactly what `checkAndConsume` charged the caller. Held by the
+ * route through `req.aiQuotaConsumed` so a downstream failure
+ * (timeout, parse error, provider 5xx) can refund the precise amount via
+ * `refundConsumed`. The receipt records the included-quota portion
+ * (`usageInc`) and every add-on credit row that was debited along with the
+ * exact amount taken from each one — so the refund reverses the same rows
+ * rather than crediting an arbitrary "newest" pack.
+ */
+export interface ConsumedReceipt {
+  userId: string;
+  counter: CounterType;
+  periodKey: string;
+  /** Amount that was added to usage_counters.count (in-quota portion). */
+  usageInc: number;
+  /** Add-on credit rows that were decremented, in the order they were taken. */
+  addOnDebits: Array<{ id: number; amount: number }>;
+}
+
 export interface CheckResult {
   allowed: boolean;
   error?: QuotaErrorBody;
   config: TierConfig;
   plan: ResolvedPlan;
+  /** Present only when checkAndConsume actually charged a counter. */
+  consumed?: ConsumedReceipt;
 }
 
 /**
@@ -218,6 +239,9 @@ export async function checkAndConsume(opts: {
   const planRequired: Tier =
     plan.tier === "free" ? "creator" : plan.tier === "creator" ? "pro" : "pro";
 
+  let receiptUsageInc = 0;
+  const receiptDebits: Array<{ id: number; amount: number }> = [];
+
   try {
     await db.transaction(async (tx) => {
       // Ensure the usage row exists, then SELECT ... FOR UPDATE to serialize
@@ -264,6 +288,7 @@ export async function checkAndConsume(opts: {
           .for("update");
 
         let needed = overage;
+        const debits: Array<{ id: number; amount: number }> = [];
         for (const c of credits) {
           if (needed <= 0) break;
           const take = Math.min(c.remaining, needed);
@@ -272,6 +297,7 @@ export async function checkAndConsume(opts: {
             .update(addOnCredits)
             .set({ remaining: sql`${addOnCredits.remaining} - ${take}` })
             .where(eq(addOnCredits.id, c.id));
+          debits.push({ id: c.id, amount: take });
           needed -= take;
         }
 
@@ -288,6 +314,10 @@ export async function checkAndConsume(opts: {
             upgradeUrl: "/pricing",
           });
         }
+        // Only record debits AFTER we've confirmed the transaction will
+        // commit (i.e. needed <= 0). On the QuotaBlockedError path the tx
+        // rolls back, so nothing was actually debited.
+        receiptDebits.push(...debits);
       }
 
       if (usageInc > 0 && usageRow) {
@@ -299,6 +329,7 @@ export async function checkAndConsume(opts: {
           })
           .where(eq(usageCounters.id, usageRow.id));
       }
+      receiptUsageInc = usageInc;
     });
   } catch (err) {
     if (err instanceof QuotaBlockedError) {
@@ -307,7 +338,119 @@ export async function checkAndConsume(opts: {
     throw err;
   }
 
-  return { allowed: true, config: cfg, plan };
+  const consumed: ConsumedReceipt | undefined =
+    receiptUsageInc > 0 || receiptDebits.length > 0
+      ? {
+          userId: opts.userId,
+          counter,
+          periodKey,
+          usageInc: receiptUsageInc,
+          addOnDebits: receiptDebits,
+        }
+      : undefined;
+
+  return { allowed: true, config: cfg, plan, consumed };
+}
+
+/**
+ * Reverses a `ConsumedReceipt` produced by `checkAndConsume`. Used by routes
+ * when the AI-gated work fails (timeout, parse error, provider 5xx) AFTER
+ * quota has already been charged.
+ *
+ * Guarantees:
+ *   - Atomic: usage decrement and add-on top-ups happen in one transaction.
+ *   - Safe under concurrency: usage row is locked FOR UPDATE; add-on credits
+ *     are clamped at the granted total so a refund can never push remaining
+ *     above the original grant (defends against duplicate refund calls).
+ *   - Usage decrement is clamped at 0 so a stale receipt never produces a
+ *     negative counter.
+ *   - `partialRefund` may be passed to refund only a fraction of the
+ *     receipt (used by routes like /variant-forge that fail per-flavor).
+ *
+ * Idempotency at the request level is the caller's responsibility — the
+ * planGate `refundQuotaIfConsumed` helper clears `req.aiQuotaConsumed`
+ * after refunding so a second call is a no-op.
+ */
+export async function refundConsumed(
+  consumed: ConsumedReceipt,
+  opts: { partialRefund?: number } = {},
+): Promise<{ refundedUsage: number; refundedAddOns: number }> {
+  const totalConsumed =
+    consumed.usageInc + consumed.addOnDebits.reduce((sum, d) => sum + d.amount, 0);
+  if (totalConsumed <= 0) return { refundedUsage: 0, refundedAddOns: 0 };
+
+  const partial = opts.partialRefund;
+  if (partial !== undefined && (partial <= 0 || !Number.isFinite(partial))) {
+    return { refundedUsage: 0, refundedAddOns: 0 };
+  }
+  // When partialRefund is set, refund add-on debits first (most expensive
+  // to the user) then usage. Clamp at totalConsumed.
+  let remaining = partial !== undefined ? Math.min(partial, totalConsumed) : totalConsumed;
+
+  const debitRefunds: Array<{ id: number; amount: number }> = [];
+  // Reverse the debits in LIFO order so a partial refund undoes the most
+  // recent decrements first — symmetric with how checkAndConsume took them.
+  for (let i = consumed.addOnDebits.length - 1; i >= 0; i--) {
+    if (remaining <= 0) break;
+    const d = consumed.addOnDebits[i]!;
+    const give = Math.min(d.amount, remaining);
+    if (give > 0) {
+      debitRefunds.push({ id: d.id, amount: give });
+      remaining -= give;
+    }
+  }
+
+  const usageRefund = Math.min(consumed.usageInc, remaining);
+
+  await db.transaction(async (tx) => {
+    if (usageRefund > 0) {
+      // Lock the row first to serialize against concurrent refunds and
+      // against a fresh checkAndConsume on the same counter. Clamp at 0
+      // so a stale or duplicated receipt cannot drive count negative.
+      const [usageRow] = await tx
+        .select()
+        .from(usageCounters)
+        .where(
+          and(
+            eq(usageCounters.userId, consumed.userId),
+            eq(usageCounters.periodKey, consumed.periodKey),
+            eq(usageCounters.counterType, consumed.counter),
+          ),
+        )
+        .for("update");
+      if (usageRow) {
+        const newCount = Math.max(0, usageRow.count - usageRefund);
+        await tx
+          .update(usageCounters)
+          .set({ count: newCount, updatedAt: sql`now()` })
+          .where(eq(usageCounters.id, usageRow.id));
+      }
+    }
+
+    for (const r of debitRefunds) {
+      // Lock the credit row, then clamp `remaining + r.amount` at `granted`
+      // so a duplicate refund (or a refund racing another writer) cannot
+      // grow the pack past its original size.
+      const [row] = await tx
+        .select()
+        .from(addOnCredits)
+        .where(eq(addOnCredits.id, r.id))
+        .for("update");
+      if (!row) continue;
+      const newRemaining = Math.min(row.granted, row.remaining + r.amount);
+      if (newRemaining !== row.remaining) {
+        await tx
+          .update(addOnCredits)
+          .set({ remaining: newRemaining })
+          .where(eq(addOnCredits.id, r.id));
+      }
+    }
+  });
+
+  return {
+    refundedUsage: usageRefund,
+    refundedAddOns: debitRefunds.reduce((s, r) => s + r.amount, 0),
+  };
 }
 
 export async function getBillingSnapshot(userId: string): Promise<{

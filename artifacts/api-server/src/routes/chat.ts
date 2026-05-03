@@ -6,7 +6,7 @@ import { validateBody } from "../middleware/validate";
 import { parseAiResponse, AiParseError } from "../lib/parse-ai-response";
 import { requireAuth } from "../middleware/requireAuth";
 import { aiRateLimit } from "../middleware/aiRateLimit";
-import { planGate } from "../middleware/planGate";
+import { planGate, refundQuotaIfConsumed } from "../middleware/planGate";
 import { getTokenCap } from "../lib/config";
 import { refineLyrics } from "../lib/refine-lyrics";
 import { logger } from "../lib/logger";
@@ -68,6 +68,13 @@ router.post(
   async (req, res) => {
     const result = await prepareChatRequest(req.userId, req.body as ChatRequestBody);
     if (!("ok" in result)) {
+      // BYOK / model-resolution / pre-flight failures happen AFTER planGate
+      // has already charged quota. Refund so the user isn't billed for a
+      // request that never reached the AI.
+      await refundQuotaIfConsumed(req, {
+        route: "chat",
+        reason: "prepare_request_failed",
+      });
       res.status(result.status).json(result.body);
       return;
     }
@@ -108,10 +115,12 @@ router.post(
       }
     } catch (err) {
       if (err instanceof AiUnavailableError) {
+        await refundQuotaIfConsumed(req, { route: "chat", reason: "ai_unavailable" });
         const { status, body } = aiUnavailableResponse(err, req);
         res.status(status).json(body);
         return;
       }
+      await refundQuotaIfConsumed(req, { route: "chat", reason: "ai_call_failed" });
       const msg = err instanceof Error ? err.message : "AI request failed";
       res.status(500).json({ error: msg });
       return;
@@ -192,6 +201,10 @@ router.post(
         ...(usedFallback ? { fallbackModel: activeModel } : {}),
       });
     } catch (err) {
+      await refundQuotaIfConsumed(req, {
+        route: "chat",
+        reason: err instanceof AiParseError ? "ai_parse_failed" : "post_processing_failed",
+      });
       if (err instanceof AiParseError) {
         res.status(500).json({ error: err.message });
       } else {
@@ -209,6 +222,10 @@ router.post(
   async (req, res) => {
     const prep = await prepareChatRequest(req.userId, req.body as ChatRequestBody);
     if (!("ok" in prep)) {
+      await refundQuotaIfConsumed(req, {
+        route: "chat/stream",
+        reason: "prepare_request_failed",
+      });
       res.status(prep.status).json(prep.body);
       return;
     }
@@ -289,12 +306,21 @@ router.post(
       }
     } catch (err) {
       if (clientClosed) {
-        // Client cancelled — silently end.
+        // Client cancelled mid-stream — refund the pre-charged quota since
+        // the user never received a usable response, then silently end.
+        await refundQuotaIfConsumed(req, {
+          route: "chat/stream",
+          reason: "client_cancelled",
+        });
         try {
           res.end();
         } catch {}
         return;
       }
+      await refundQuotaIfConsumed(req, {
+        route: "chat/stream",
+        reason: "ai_stream_failed",
+      });
       const msg = err instanceof Error ? err.message : "AI request failed";
       sendEvent("error", { error: msg });
       try {
@@ -383,6 +409,10 @@ router.post(
 
       sendEvent("done", { ...output, debugTerms, generationRecordId });
     } catch (err) {
+      await refundQuotaIfConsumed(req, {
+        route: "chat/stream",
+        reason: err instanceof AiParseError ? "ai_parse_failed" : "post_processing_failed",
+      });
       const msg =
         err instanceof AiParseError
           ? err.message

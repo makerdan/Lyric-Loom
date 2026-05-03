@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth";
 import { aiRateLimit } from "../middleware/aiRateLimit";
-import { planGate } from "../middleware/planGate";
+import { planGate, refundQuotaIfConsumed } from "../middleware/planGate";
 import { validateBody } from "../middleware/validate";
 import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
@@ -74,10 +74,12 @@ router.post(
       aiClient = resolved.client;
     } catch (err) {
       if (err instanceof BYOKRequiredError) {
+        await refundQuotaIfConsumed(req, { route: "rhymesmith", reason: "byok_required" });
         const { status, body } = byokErrorResponse(err);
         res.status(status).json(body);
         return;
       }
+      await refundQuotaIfConsumed(req, { route: "rhymesmith", reason: "client_resolve_failed" });
       throw err;
     }
 
@@ -164,10 +166,12 @@ Please enrich these suggestions and provide rhymingSynonyms, plainSynonyms, and 
       usedFallback = out.usedFallback;
     } catch (err) {
       if (err instanceof AiUnavailableError) {
+        await refundQuotaIfConsumed(req, { route: "rhymesmith", reason: "ai_unavailable" });
         const { status, body } = aiUnavailableResponse(err, req);
         res.status(status).json(body);
         return;
       }
+      await refundQuotaIfConsumed(req, { route: "rhymesmith", reason: "ai_call_failed" });
       logger.error({ err }, "rhymesmith AI call failed");
       res.status(500).json({ error: "AI enrichment failed. Please try again." });
       return;
@@ -182,6 +186,7 @@ Please enrich these suggestions and provide rhymingSynonyms, plainSynonyms, and 
         { detail, raw: raw.slice(0, 200) },
         "RhymeSmith: failed to parse AI JSON response",
       );
+      await refundQuotaIfConsumed(req, { route: "rhymesmith", reason: "ai_parse_failed" });
       res.status(502).json({ error: "ai_parse_failed", detail });
       return;
     }
