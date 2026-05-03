@@ -1,5 +1,15 @@
 import { useState } from "react";
-import { History, RotateCcw, Plus, Loader2, X, GitBranch, ChevronRight } from "lucide-react";
+import { Link } from "wouter";
+import {
+  History,
+  RotateCcw,
+  Plus,
+  Loader2,
+  X,
+  GitBranch,
+  ChevronRight,
+  Network,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -170,7 +180,17 @@ export function VersionHistoryPanel({
       {/* Branch name */}
       <div className="flex items-center gap-1.5 px-4 py-2 border-b border-border/30 shrink-0 bg-primary/5">
         <GitBranch className="w-3.5 h-3.5 text-primary shrink-0" />
-        <span className="text-xs font-semibold text-primary truncate">{branchName}</span>
+        <span className="text-xs font-semibold text-primary truncate flex-1">{branchName}</span>
+        {songId ? (
+          <Link
+            href={`/song-lineage/${songId}`}
+            className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-primary/80 hover:text-primary"
+            title="View full Song Lineage tree"
+          >
+            <Network className="w-3 h-3" />
+            Lineage
+          </Link>
+        ) : null}
       </div>
 
       {/* Snapshots */}

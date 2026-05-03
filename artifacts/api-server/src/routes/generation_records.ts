@@ -110,12 +110,58 @@ router.get("/songs/:songId/lineage", validateParams(SongIdParams), async (req, r
         branchId: songSnapshots.branchId,
         sequenceNumber: songSnapshots.sequenceNumber,
         label: songSnapshots.label,
+        lyrics: songSnapshots.lyrics,
         createdAt: songSnapshots.createdAt,
       })
       .from(songSnapshots)
       .innerJoin(songBranches, eq(songSnapshots.branchId, songBranches.id))
       .where(eq(songBranches.songId, songId)),
   ]);
+
+  // Infer a parent snapshot for non-main branches that don't have one
+  // recorded explicitly (legacy rows). Heuristic: among all snapshots on
+  // *other* branches that existed at or before this branch's createdAt,
+  // pick the most recent one — i.e. the snapshot of the "then-active"
+  // branch context at branch creation time. Deterministic tie-break: when
+  // two snapshots share the exact createdAt, prefer the one on the Main
+  // branch, then the lower snapshot id.
+  const inferredParent = new Map<number, number | null>();
+  for (const b of branches) {
+    if (b.isMain || b.parentSnapshotId != null) continue;
+    const branchTs = b.createdAt.getTime();
+    let best: { id: number; ts: number; isMain: boolean } | null = null;
+    for (const s of snapshots) {
+      if (s.branchId === b.id) continue;
+      const ts = s.createdAt.getTime();
+      if (ts > branchTs) continue;
+      const sBranch = branches.find((x) => x.id === s.branchId);
+      const isMain = sBranch?.isMain ?? false;
+      if (
+        !best ||
+        ts > best.ts ||
+        (ts === best.ts && isMain && !best.isMain) ||
+        (ts === best.ts && isMain === best.isMain && s.id < best.id)
+      ) {
+        best = { id: s.id, ts, isMain };
+      }
+    }
+    inferredParent.set(b.id, best?.id ?? null);
+  }
+
+  // Resolve the snapshot whose lyrics match the song's current lyrics so
+  // the client can highlight the "active" version. Prefer the most recent
+  // matching snapshot, falling back to null when nothing matches.
+  let currentSnapshotId: number | null = null;
+  let bestTs = -Infinity;
+  for (const s of snapshots) {
+    if (s.lyrics === song.lyrics) {
+      const ts = s.createdAt.getTime();
+      if (ts > bestTs) {
+        bestTs = ts;
+        currentSnapshotId = s.id;
+      }
+    }
+  }
 
   const nodes = [
     {
@@ -136,7 +182,8 @@ router.get("/songs/:songId/lineage", validateParams(SongIdParams), async (req, r
       branchId: b.id,
       snapshotId: null,
       recordId: null,
-      parentSnapshotId: b.parentSnapshotId ?? null,
+      parentSnapshotId: b.parentSnapshotId ?? inferredParent.get(b.id) ?? null,
+      isMain: b.isMain,
       createdAt: b.createdAt.toISOString(),
     })),
     ...snapshots.map((s) => ({
@@ -147,6 +194,7 @@ router.get("/songs/:songId/lineage", validateParams(SongIdParams), async (req, r
       branchId: s.branchId,
       snapshotId: s.id,
       recordId: null,
+      sequenceNumber: s.sequenceNumber,
       createdAt: s.createdAt.toISOString(),
     })),
     ...records.map((r) => ({
@@ -163,6 +211,7 @@ router.get("/songs/:songId/lineage", validateParams(SongIdParams), async (req, r
 
   res.json({
     songId,
+    currentSnapshotId,
     records: records.map(formatRecord),
     nodes,
   });

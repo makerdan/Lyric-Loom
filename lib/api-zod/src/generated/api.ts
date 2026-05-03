@@ -1409,6 +1409,12 @@ export const GetSongLineageParams = zod.object({
 
 export const GetSongLineageResponse = zod.object({
   songId: zod.number(),
+  currentSnapshotId: zod
+    .number()
+    .nullish()
+    .describe(
+      "ID of the snapshot whose lyrics match the song's current lyrics, used to highlight the active version. NULL if no snapshot matches.",
+    ),
   records: zod.array(
     zod
       .object({
@@ -1458,6 +1464,18 @@ export const GetSongLineageResponse = zod.object({
         .nullish()
         .describe(
           "For branch nodes, the snapshot this branch was forked from. NULL for non-branch nodes and for branches with no recorded fork point.",
+        ),
+      isMain: zod
+        .boolean()
+        .optional()
+        .describe(
+          "For branch nodes, whether this is the main branch. Omitted for other node kinds.",
+        ),
+      sequenceNumber: zod
+        .number()
+        .optional()
+        .describe(
+          "For snapshot nodes, the per-branch sequence number. Omitted for other node kinds.",
         ),
       createdAt: zod.coerce.date(),
     }),

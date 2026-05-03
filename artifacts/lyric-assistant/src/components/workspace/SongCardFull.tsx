@@ -715,6 +715,7 @@ export function SongCardFull({
     { label: "Duplicate", onClick: handleDuplicate },
     { label: "Move to Folder…", onClick: () => onMoveRequest(song) },
     { label: "View song lineage", onClick: () => setLineageOpen(true) },
+    { label: "View full Song Lineage tree", onClick: () => navigate(`/song-lineage/${song.id}`) },
     { separator: true },
     { label: "Export as .txt", onClick: () => handleExport("txt") },
     { label: "Export as .md", onClick: () => handleExport("md") },

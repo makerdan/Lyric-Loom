@@ -811,11 +811,20 @@ export interface SongLineageNode {
    * @nullable
    */
   parentSnapshotId?: number | null;
+  /** For branch nodes, whether this is the main branch. Omitted for other node kinds. */
+  isMain?: boolean;
+  /** For snapshot nodes, the per-branch sequence number. Omitted for other node kinds. */
+  sequenceNumber?: number;
   createdAt: string;
 }
 
 export interface SongLineage {
   songId: number;
+  /**
+   * ID of the snapshot whose lyrics match the song's current lyrics, used to highlight the active version. NULL if no snapshot matches.
+   * @nullable
+   */
+  currentSnapshotId?: number | null;
   records: GenerationRecord[];
   nodes: SongLineageNode[];
 }

@@ -1,0 +1,585 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link, useParams, useLocation } from "wouter";
+import {
+  ArrowLeft,
+  Camera,
+  ChevronRight,
+  GitBranch,
+  Loader2,
+  Music2,
+  RotateCcw,
+  Sparkles,
+  Star,
+  X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import {
+  getSong,
+  getSongLineage,
+  restoreSnapshot,
+  useGetSong,
+  useUpdateSong,
+  getGetSongQueryKey,
+  getListSongsQueryKey,
+  getListStarredSongsQueryKey,
+  getListRecentSongsQueryKey,
+  getListSnapshotsQueryKey,
+  type SongLineage,
+  type SongLineageNode,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+
+interface BranchLane {
+  id: number;
+  label: string;
+  isMain: boolean;
+  parentSnapshotId: number | null;
+  createdAt: string;
+  snapshots: SongLineageNode[];
+}
+
+const NODE_W = 132;
+const NODE_H = 56;
+const NODE_GAP_X = 24;
+const LANE_GAP_Y = 28;
+const LANE_PAD_X = 32;
+const LANE_PAD_Y = 18;
+
+function shortTime(iso: string): string {
+  const d = new Date(iso);
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function snapshotKindBadge(label: string): { text: string; tone: string } | null {
+  const lower = label.toLowerCase();
+  if (lower.includes("initial version"))
+    return { text: "Initial", tone: "bg-emerald-500/15 text-emerald-300" };
+  if (lower.includes("before switching"))
+    return { text: "Auto", tone: "bg-amber-500/15 text-amber-300" };
+  if (lower.includes("manual save point"))
+    return { text: "Manual", tone: "bg-sky-500/15 text-sky-300" };
+  return null;
+}
+
+export default function SongLineagePage() {
+  const params = useParams<{ songId: string }>();
+  const songId = Number(params.songId);
+  const validId = Number.isFinite(songId) && songId > 0;
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [, navigate] = useLocation();
+
+  const [lineage, setLineage] = useState<SongLineage | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const [selectedSnapshot, setSelectedSnapshot] = useState<SongLineageNode | null>(null);
+  const [selectedLyrics, setSelectedLyrics] = useState<string | null>(null);
+  const [snapshotLoading, setSnapshotLoading] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+
+  const { data: song } = useGetSong(songId, {
+    query: { queryKey: getGetSongQueryKey(songId), enabled: validId },
+  });
+
+  const updateSongMutation = useUpdateSong();
+
+  useEffect(() => {
+    if (!validId) {
+      setLoading(false);
+      setError("Invalid song id");
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    getSongLineage(songId)
+      .then((d) => {
+        if (!cancelled) setLineage(d as SongLineage);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load lineage");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [songId, validId, reloadKey]);
+
+  // Build per-branch lanes ordered by createdAt (main first, then by created).
+  const lanes = useMemo<BranchLane[]>(() => {
+    if (!lineage) return [];
+    const branchNodes = lineage.nodes.filter((n) => n.kind === "branch");
+    const snapshotNodes = lineage.nodes.filter((n) => n.kind === "snapshot");
+    const byBranch = new Map<number, SongLineageNode[]>();
+    for (const s of snapshotNodes) {
+      if (s.branchId == null) continue;
+      const list = byBranch.get(s.branchId) ?? [];
+      list.push(s);
+      byBranch.set(s.branchId, list);
+    }
+    for (const list of byBranch.values()) {
+      list.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    }
+    const result: BranchLane[] = branchNodes.map((b) => ({
+      id: b.id,
+      label: b.label,
+      isMain: b.isMain ?? false,
+      parentSnapshotId: b.parentSnapshotId ?? null,
+      createdAt: b.createdAt,
+      snapshots: byBranch.get(b.id) ?? [],
+    }));
+    result.sort((a, b) => {
+      if (a.isMain && !b.isMain) return -1;
+      if (!a.isMain && b.isMain) return 1;
+      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    });
+    return result;
+  }, [lineage]);
+
+  // Position lookup: snapshotId -> {laneIdx, slotIdx}
+  const snapshotPosition = useMemo(() => {
+    const map = new Map<number, { laneIdx: number; slotIdx: number }>();
+    lanes.forEach((lane, laneIdx) => {
+      lane.snapshots.forEach((s, slotIdx) => {
+        map.set(s.id, { laneIdx, slotIdx });
+      });
+    });
+    return map;
+  }, [lanes]);
+
+  const maxSlots = lanes.reduce((m, l) => Math.max(m, l.snapshots.length), 0);
+  const svgWidth =
+    LANE_PAD_X * 2 + Math.max(1, maxSlots) * NODE_W + Math.max(0, maxSlots - 1) * NODE_GAP_X;
+  const svgHeight =
+    LANE_PAD_Y * 2 + lanes.length * NODE_H + Math.max(0, lanes.length - 1) * LANE_GAP_Y;
+
+  const currentSnapshotId = lineage?.currentSnapshotId ?? null;
+  const activeBranchId = currentSnapshotId
+    ? snapshotPosition.get(currentSnapshotId)?.laneIdx !== undefined
+      ? lanes[snapshotPosition.get(currentSnapshotId)!.laneIdx]!.id
+      : null
+    : null;
+
+  function laneY(laneIdx: number): number {
+    return LANE_PAD_Y + laneIdx * (NODE_H + LANE_GAP_Y);
+  }
+  function slotX(slotIdx: number): number {
+    return LANE_PAD_X + slotIdx * (NODE_W + NODE_GAP_X);
+  }
+
+  async function handleSelect(snap: SongLineageNode) {
+    setSelectedSnapshot(snap);
+    setSelectedLyrics(null);
+    setSnapshotLoading(true);
+    try {
+      const data = await restoreSnapshot(snap.id);
+      setSelectedLyrics(data.lyrics);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to load snapshot";
+      toast({ title: "Failed to load snapshot", description: msg, variant: "destructive" });
+    } finally {
+      setSnapshotLoading(false);
+    }
+  }
+
+  async function handleRestore() {
+    if (!selectedSnapshot || selectedLyrics == null) return;
+    setRestoring(true);
+    try {
+      // Re-call the restore endpoint to canonically resolve the snapshot
+      // lyrics (single source of truth) and refetch the song to avoid
+      // overwriting unrelated fields with stale cached values.
+      const [restored, fresh] = await Promise.all([
+        restoreSnapshot(selectedSnapshot.id),
+        getSong(songId),
+      ]);
+      await updateSongMutation.mutateAsync({
+        id: songId,
+        data: {
+          songTitle: fresh.songTitle,
+          keywordStyles: fresh.keywordStyles,
+          styleDescription: fresh.styleDescription,
+          notes: fresh.notes,
+          excludeStyles: fresh.excludeStyles,
+          folderId: fresh.folderId,
+          sunoUrl: fresh.sunoUrl,
+          lyrics: restored.lyrics,
+        },
+      });
+      toast({ title: `Restored: ${selectedSnapshot.label}` });
+      // Refresh caches that reflect lyrics / branch state.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getGetSongQueryKey(songId) }),
+        queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListStarredSongsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListRecentSongsQueryKey() }),
+      ]);
+      if (selectedSnapshot.branchId != null) {
+        queryClient.invalidateQueries({
+          queryKey: getListSnapshotsQueryKey(selectedSnapshot.branchId),
+        });
+      }
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to restore snapshot";
+      toast({ title: "Failed to restore", description: msg, variant: "destructive" });
+    } finally {
+      setRestoring(false);
+    }
+  }
+
+  /* ---------- Render ---------- */
+
+  const songTitle = song?.songTitle?.split("\n")[0]?.trim() || "Untitled";
+  const hasAnySnapshots = lanes.some((l) => l.snapshots.length > 0);
+
+  return (
+    <div className="flex flex-col h-full min-h-0">
+      {/* Header */}
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-border/50 shrink-0">
+        <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
+          <Link href="/workspace" aria-label="Back to Song Library">
+            <ArrowLeft className="w-4 h-4" />
+          </Link>
+        </Button>
+        <div className="flex items-center gap-2 min-w-0">
+          <GitBranch className="w-4 h-4 text-primary shrink-0" />
+          <h1 className="text-sm font-semibold truncate">Song Lineage</h1>
+          <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+          <span className="text-sm text-muted-foreground truncate">{songTitle}</span>
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 text-xs gap-1.5"
+            onClick={() => navigate("/studio")}
+          >
+            <Music2 className="w-3.5 h-3.5" />
+            Open in Studio
+          </Button>
+        </div>
+      </div>
+
+      {/* Body */}
+      <div className="flex-1 min-h-0 flex">
+        <div className="flex-1 min-w-0 overflow-auto p-4">
+          {loading ? (
+            <div className="flex items-center justify-center py-16">
+              <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+            </div>
+          ) : error ? (
+            <div className="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
+              {error}
+            </div>
+          ) : !lineage || lanes.length === 0 ? (
+            <EmptyState reason="no-branches" />
+          ) : !hasAnySnapshots ? (
+            <EmptyState reason="no-snapshots" />
+          ) : (
+            <LineageCanvas
+              lanes={lanes}
+              snapshotPosition={snapshotPosition}
+              activeBranchId={activeBranchId}
+              currentSnapshotId={currentSnapshotId}
+              selectedId={selectedSnapshot?.id ?? null}
+              onSelect={handleSelect}
+              svgWidth={svgWidth}
+              svgHeight={svgHeight}
+              slotX={slotX}
+              laneY={laneY}
+            />
+          )}
+        </div>
+
+        {/* Side panel */}
+        {selectedSnapshot && (
+          <aside className="w-[360px] shrink-0 border-l border-border/50 bg-card/30 flex flex-col">
+            <div className="flex items-center gap-2 px-4 py-3 border-b border-border/40 shrink-0">
+              <Camera className="w-4 h-4 text-primary shrink-0" />
+              <span className="text-sm font-semibold flex-1 truncate">Snapshot</span>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-6 w-6"
+                onClick={() => {
+                  setSelectedSnapshot(null);
+                  setSelectedLyrics(null);
+                }}
+              >
+                <X className="w-3.5 h-3.5" />
+              </Button>
+            </div>
+            <div className="px-4 py-3 border-b border-border/30 space-y-1 shrink-0">
+              <div className="text-sm font-medium leading-snug break-words">
+                {selectedSnapshot.label}
+              </div>
+              <div className="text-[11px] text-muted-foreground">
+                {shortTime(selectedSnapshot.createdAt)}
+              </div>
+              {selectedSnapshot.branchId != null &&
+                (() => {
+                  const lane = lanes.find((l) => l.id === selectedSnapshot.branchId);
+                  return lane ? (
+                    <div className="text-[11px] text-muted-foreground inline-flex items-center gap-1">
+                      <GitBranch className="w-3 h-3" />
+                      <span className="truncate">{lane.label}</span>
+                      {lane.isMain && (
+                        <span className="ml-1 px-1.5 rounded-full bg-primary/15 text-primary text-[10px]">
+                          main
+                        </span>
+                      )}
+                    </div>
+                  ) : null;
+                })()}
+              {currentSnapshotId === selectedSnapshot.id && (
+                <div className="inline-flex items-center gap-1 text-[10px] text-amber-300 mt-1">
+                  <Star className="w-3 h-3 fill-current" />
+                  Current version
+                </div>
+              )}
+            </div>
+            <div className="flex-1 overflow-auto px-4 py-3">
+              {snapshotLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                </div>
+              ) : selectedLyrics == null ? (
+                <div className="text-xs text-muted-foreground italic">No lyrics available.</div>
+              ) : (
+                <pre className="whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-foreground">
+                  {selectedLyrics || "(empty)"}
+                </pre>
+              )}
+            </div>
+            <div className="border-t border-border/40 p-3 shrink-0 flex gap-2">
+              <Button
+                size="sm"
+                className="flex-1 h-8 text-xs gap-1.5"
+                disabled={
+                  restoring ||
+                  snapshotLoading ||
+                  selectedLyrics == null ||
+                  currentSnapshotId === selectedSnapshot.id
+                }
+                onClick={handleRestore}
+              >
+                {restoring ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <RotateCcw className="w-3 h-3" />
+                )}
+                {currentSnapshotId === selectedSnapshot.id ? "Already current" : "Restore"}
+              </Button>
+            </div>
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Canvas ---------- */
+
+function LineageCanvas({
+  lanes,
+  snapshotPosition,
+  activeBranchId,
+  currentSnapshotId,
+  selectedId,
+  onSelect,
+  svgWidth,
+  svgHeight,
+  slotX,
+  laneY,
+}: {
+  lanes: BranchLane[];
+  snapshotPosition: Map<number, { laneIdx: number; slotIdx: number }>;
+  activeBranchId: number | null;
+  currentSnapshotId: number | null;
+  selectedId: number | null;
+  onSelect: (snap: SongLineageNode) => void;
+  svgWidth: number;
+  svgHeight: number;
+  slotX: (n: number) => number;
+  laneY: (n: number) => number;
+}) {
+  return (
+    <div className="inline-block min-w-full">
+      <svg
+        width={svgWidth}
+        height={svgHeight}
+        role="img"
+        aria-label="Branch and snapshot tree"
+        className="block"
+      >
+        {/* Lane backgrounds */}
+        {lanes.map((lane, idx) => {
+          const y = laneY(idx);
+          const isActive = lane.id === activeBranchId;
+          return (
+            <g key={`lane-${lane.id}`}>
+              <rect
+                x={0}
+                y={y - 8}
+                width={svgWidth}
+                height={NODE_H + 16}
+                fill={isActive ? "rgba(124, 92, 255, 0.06)" : "transparent"}
+                stroke={isActive ? "rgba(124, 92, 255, 0.35)" : "rgba(255,255,255,0.05)"}
+                strokeWidth={1}
+                rx={6}
+              />
+              {/* Lane connector line */}
+              <line
+                x1={LANE_PAD_X}
+                y1={y + NODE_H / 2}
+                x2={svgWidth - LANE_PAD_X}
+                y2={y + NODE_H / 2}
+                stroke="currentColor"
+                strokeOpacity={0.12}
+                strokeDasharray={lane.isMain ? "0" : "4 4"}
+              />
+              {/* Lane label */}
+              <foreignObject x={4} y={y - 18} width={Math.min(280, svgWidth)} height={20}>
+                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground select-none">
+                  <GitBranch className="w-3 h-3 shrink-0" />
+                  <span className="truncate font-medium text-foreground/80">{lane.label}</span>
+                  {lane.isMain && (
+                    <span className="px-1.5 rounded-full bg-primary/15 text-primary text-[9px]">
+                      main
+                    </span>
+                  )}
+                  {isActive && (
+                    <span className="px-1.5 rounded-full bg-amber-500/15 text-amber-300 text-[9px]">
+                      active
+                    </span>
+                  )}
+                </div>
+              </foreignObject>
+            </g>
+          );
+        })}
+
+        {/* Branch -> parent connectors */}
+        {lanes.map((lane, idx) => {
+          if (lane.isMain || lane.parentSnapshotId == null) return null;
+          const pos = snapshotPosition.get(lane.parentSnapshotId);
+          if (pos == null) return null;
+          const parentX = slotX(pos.slotIdx) + NODE_W / 2;
+          const parentY = laneY(pos.laneIdx) + NODE_H / 2;
+          if (lane.snapshots.length === 0) return null;
+          const childX = slotX(0) + NODE_W / 2;
+          const childY = laneY(idx) + NODE_H / 2;
+          // Draw an L-shaped connector from parent to first snapshot.
+          const midX = Math.min(parentX, childX);
+          const path = `M ${parentX} ${parentY} L ${midX} ${parentY} L ${midX} ${childY} L ${childX} ${childY}`;
+          return (
+            <path
+              key={`conn-${lane.id}`}
+              d={path}
+              fill="none"
+              stroke="rgba(124, 92, 255, 0.55)"
+              strokeWidth={1.5}
+              strokeDasharray="3 3"
+            />
+          );
+        })}
+
+        {/* Snapshot nodes */}
+        {lanes.map((lane, laneIdx) =>
+          lane.snapshots.map((snap, slotIdx) => {
+            const x = slotX(slotIdx);
+            const y = laneY(laneIdx);
+            const isCurrent = snap.id === currentSnapshotId;
+            const isSelected = snap.id === selectedId;
+            const badge = snapshotKindBadge(snap.label);
+            return (
+              <g
+                key={`snap-${snap.id}`}
+                transform={`translate(${x},${y})`}
+                style={{ cursor: "pointer" }}
+                onClick={() => onSelect(snap)}
+                role="button"
+                aria-label={`Snapshot ${snap.label}`}
+              >
+                <rect
+                  x={0}
+                  y={0}
+                  width={NODE_W}
+                  height={NODE_H}
+                  rx={8}
+                  fill={isCurrent ? "rgba(245, 158, 11, 0.15)" : "rgba(124, 92, 255, 0.12)"}
+                  stroke={
+                    isSelected
+                      ? "#fbbf24"
+                      : isCurrent
+                        ? "rgba(245, 158, 11, 0.7)"
+                        : "rgba(124, 92, 255, 0.55)"
+                  }
+                  strokeWidth={isSelected ? 2 : 1.25}
+                />
+                <foreignObject x={6} y={4} width={NODE_W - 12} height={NODE_H - 8}>
+                  <div className="flex flex-col h-full gap-0.5 text-[11px] leading-tight overflow-hidden">
+                    <div className="flex items-center gap-1">
+                      <Sparkles className="w-3 h-3 text-primary shrink-0" />
+                      <span className="font-medium truncate text-foreground">
+                        {snap.sequenceNumber != null
+                          ? `#${snap.sequenceNumber}`
+                          : snap.label.split(" — ")[0]}
+                      </span>
+                      {badge && (
+                        <span className={`ml-auto px-1 rounded-sm text-[9px] ${badge.tone}`}>
+                          {badge.text}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-muted-foreground truncate text-[10px]">
+                      {snap.label.split(" — ").slice(1).join(" — ") || snap.label}
+                    </div>
+                    <div className="text-muted-foreground/80 text-[10px] mt-auto">
+                      {shortTime(snap.createdAt)}
+                    </div>
+                  </div>
+                </foreignObject>
+                {isCurrent && <circle cx={NODE_W - 6} cy={6} r={4} fill="#fbbf24" />}
+              </g>
+            );
+          }),
+        )}
+      </svg>
+    </div>
+  );
+}
+
+function EmptyState({ reason }: { reason: "no-branches" | "no-snapshots" }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-20 text-center text-sm text-muted-foreground">
+      <GitBranch className="w-8 h-8 mb-3 opacity-40" />
+      {reason === "no-branches" ? (
+        <>
+          <p className="font-medium text-foreground">No lineage yet</p>
+          <p className="mt-1 text-xs">
+            Open this song in Studio Session to create branches and snapshots.
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="font-medium text-foreground">No snapshots yet</p>
+          <p className="mt-1 text-xs">
+            Snapshots are created automatically as you generate or edit lyrics.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}

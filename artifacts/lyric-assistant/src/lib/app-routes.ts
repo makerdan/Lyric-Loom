@@ -20,6 +20,7 @@ import type { ComponentType } from "react";
 export const ROUTES = {
   STUDIO: "/studio",
   WORKSPACE: "/workspace",
+  SONG_LINEAGE: "/song-lineage/:songId",
   LYRIC_LENS: "/lyric-lens",
   RHYMESMITH: "/lyric-lens/rhymesmith",
   VARIANT_FORGE: "/lyric-lens/variant-forge",
@@ -79,6 +80,11 @@ export const PROTECTED_ROUTE_CONFIG: ProtectedRouteConfig[] = [
     path: ROUTES.WORKSPACE,
     component: lazy(() => import("@/pages/workspace")),
     sidebar: true,
+  },
+  {
+    path: ROUTES.SONG_LINEAGE,
+    component: lazy(() => import("@/pages/song-lineage")),
+    sidebar: false,
   },
   {
     path: ROUTES.COVER_ART,

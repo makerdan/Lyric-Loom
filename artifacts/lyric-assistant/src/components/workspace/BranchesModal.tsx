@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { GitBranch, Trash2, Loader2, History, LogIn } from "lucide-react";
+import { Link } from "wouter";
+import { GitBranch, Trash2, Loader2, History, LogIn, Network } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -82,6 +83,16 @@ export function BranchesModal({
             Branches — {songTitle.split("\n")[0]}
           </DialogTitle>
         </DialogHeader>
+
+        <Link
+          href={`/song-lineage/${songId}`}
+          onClick={onClose}
+          className="flex items-center gap-2 px-3 py-2 rounded-md border border-border/50 bg-primary/5 hover:bg-primary/10 text-xs text-primary transition-colors"
+        >
+          <Network className="w-3.5 h-3.5" />
+          <span className="font-medium">View full Song Lineage tree</span>
+          <span className="ml-auto text-muted-foreground">→</span>
+        </Link>
 
         <div className="space-y-2 max-h-80 overflow-y-auto">
           {isLoading ? (
