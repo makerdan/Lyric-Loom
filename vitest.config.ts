@@ -10,6 +10,7 @@ export default defineConfig({
           name: "api-server",
           include: ["artifacts/api-server/**/*.test.ts"],
           environment: "node",
+          setupFiles: ["./artifacts/api-server/vitest.setup.ts"],
         },
       },
       {

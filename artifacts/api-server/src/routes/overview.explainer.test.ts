@@ -107,6 +107,13 @@ vi.mock("@workspace/db", () => ({
     explainer: {},
     explainerGeneratedAt: {},
   },
+  byokKeys: {
+    id: {},
+    userId: {},
+    provider: {},
+    encryptedKey: {},
+    validatedAt: {},
+  },
 }));
 
 /* ------------------------------------------------------------------ */

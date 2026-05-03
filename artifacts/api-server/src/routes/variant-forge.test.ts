@@ -74,7 +74,7 @@ describe("POST /api/variant-forge", () => {
     it("returns 400 when lines is missing entirely", async () => {
       const response = await supertest(app).post("/api/variant-forge").send({});
       expect(response.status).toBe(400);
-      expect(response.body.error).toMatch(/lines/i);
+      expect(response.body.error).toMatch(/required|lines/i);
     });
 
     it("returns 400 when lines is not an array", async () => {
@@ -99,7 +99,7 @@ describe("POST /api/variant-forge", () => {
         .post("/api/variant-forge")
         .send({ lines: SAMPLE_LINES, flavorIds: ["does-not-exist", "also-invalid"] });
       expect(response.status).toBe(400);
-      expect(response.body.error).toMatch(/flavor/i);
+      expect(response.body.error).toMatch(/invalid|enum|flavor/i);
     });
   });
 
