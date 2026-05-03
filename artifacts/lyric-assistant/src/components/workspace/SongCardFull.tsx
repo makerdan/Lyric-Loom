@@ -258,10 +258,8 @@ export function SongCardFull({
   } | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const deleteMutation = useDeleteSong();
   const updateMutation = useUpdateSong();
   const duplicateMutation = useDuplicateSong();
-  const starMutation = useStarSong();
   const touchMutation = useTouchSong();
   const [, navigate] = useLocation();
   const prefs = useUserPreferences();
@@ -271,6 +269,151 @@ export function SongCardFull({
     queryClient.invalidateQueries({ queryKey: getListStarredSongsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListRecentSongsQueryKey() });
   };
+
+  const cancelSongLists = async () => {
+    await Promise.all([
+      queryClient.cancelQueries({ queryKey: getListSongsQueryKey() }),
+      queryClient.cancelQueries({ queryKey: getListStarredSongsQueryKey() }),
+      queryClient.cancelQueries({ queryKey: getListRecentSongsQueryKey() }),
+    ]);
+  };
+
+  // Star: optimistically toggle isStarred across all three caches.
+  // Item-level rollback so concurrent star toggles on different songs don't
+  // clobber each other.
+  const starMutation = useStarSong<Error, { prevStarred: boolean; snapshot: SavedSong | null }>({
+    mutation: {
+      onMutate: async ({ id }) => {
+        await cancelSongLists();
+        const all = queryClient.getQueryData<SavedSong[]>(getListSongsQueryKey());
+        const starred = queryClient.getQueryData<SavedSong[]>(getListStarredSongsQueryKey());
+        const snapshot = all?.find((s) => s.id === id) ?? starred?.find((s) => s.id === id) ?? null;
+        const prevStarred = snapshot?.isStarred ?? false;
+
+        const toggle = (list?: SavedSong[]) =>
+          list?.map((s) => (s.id === id ? { ...s, isStarred: !s.isStarred } : s));
+        queryClient.setQueryData<SavedSong[]>(getListSongsQueryKey(), toggle);
+        queryClient.setQueryData<SavedSong[]>(getListRecentSongsQueryKey(), toggle);
+        queryClient.setQueryData<SavedSong[]>(getListStarredSongsQueryKey(), (list) => {
+          if (!list) return list;
+          if (prevStarred) return list.filter((s) => s.id !== id);
+          if (!snapshot) return list;
+          return [{ ...snapshot, isStarred: true }, ...list];
+        });
+
+        return { prevStarred, snapshot };
+      },
+      onError: (err, { id }, context) => {
+        if (!context) return;
+        const { prevStarred, snapshot } = context;
+        const restore = (list?: SavedSong[]) =>
+          list?.map((s) => (s.id === id ? { ...s, isStarred: prevStarred } : s));
+        queryClient.setQueryData<SavedSong[]>(getListSongsQueryKey(), restore);
+        queryClient.setQueryData<SavedSong[]>(getListRecentSongsQueryKey(), restore);
+        queryClient.setQueryData<SavedSong[]>(getListStarredSongsQueryKey(), (list) => {
+          if (!list) return list;
+          if (prevStarred) {
+            if (list.some((s) => s.id === id)) return list;
+            if (!snapshot) return list;
+            return [{ ...snapshot, isStarred: true }, ...list];
+          }
+          return list.filter((s) => s.id !== id);
+        });
+        toast({
+          title: "Failed to update favorite",
+          description: err.message,
+          variant: "destructive",
+        });
+      },
+      onSettled: () => {
+        invalidateAll();
+      },
+    },
+  });
+
+  // Delete: optimistically mark isDeleted on the active list and strip from
+  // starred / recent lists. On error, restore the original cache snapshot for
+  // the affected song only.
+  const deleteMutation = useDeleteSong<
+    Error,
+    {
+      prevSong: SavedSong | null;
+      wasInStarred: boolean;
+      starredIndex: number;
+      recentSnapshot: SavedSong | null;
+      recentIndex: number;
+    }
+  >({
+    mutation: {
+      onMutate: async ({ id }) => {
+        await cancelSongLists();
+        const all = queryClient.getQueryData<SavedSong[]>(getListSongsQueryKey());
+        const starred = queryClient.getQueryData<SavedSong[]>(getListStarredSongsQueryKey());
+        const recent = queryClient.getQueryData<SavedSong[]>(getListRecentSongsQueryKey());
+
+        const prevSong = all?.find((s) => s.id === id) ?? null;
+        const starredIndex = starred?.findIndex((s) => s.id === id) ?? -1;
+        const wasInStarred = starredIndex >= 0;
+        const recentIndex = recent?.findIndex((s) => s.id === id) ?? -1;
+        const recentSnapshot = recentIndex >= 0 ? (recent?.[recentIndex] ?? null) : null;
+
+        queryClient.setQueryData<SavedSong[]>(getListSongsQueryKey(), (list) =>
+          list?.map((s) =>
+            s.id === id
+              ? {
+                  ...s,
+                  isDeleted: true,
+                  deletedAt: new Date().toISOString(),
+                  originalFolderId: s.folderId,
+                }
+              : s,
+          ),
+        );
+        queryClient.setQueryData<SavedSong[]>(getListStarredSongsQueryKey(), (list) =>
+          list?.filter((s) => s.id !== id),
+        );
+        queryClient.setQueryData<SavedSong[]>(getListRecentSongsQueryKey(), (list) =>
+          list?.filter((s) => s.id !== id),
+        );
+
+        return { prevSong, wasInStarred, starredIndex, recentSnapshot, recentIndex };
+      },
+      onError: (err, { id }, context) => {
+        if (context?.prevSong) {
+          const restored = context.prevSong;
+          queryClient.setQueryData<SavedSong[]>(getListSongsQueryKey(), (list) =>
+            list?.map((s) => (s.id === id ? restored : s)),
+          );
+        }
+        if (context?.wasInStarred && context.prevSong) {
+          const toReinsert = context.prevSong;
+          queryClient.setQueryData<SavedSong[]>(getListStarredSongsQueryKey(), (list) => {
+            if (!list) return list;
+            if (list.some((s) => s.id === id)) return list;
+            const next = list.slice();
+            const idx = Math.min(context.starredIndex, next.length);
+            next.splice(idx, 0, toReinsert);
+            return next;
+          });
+        }
+        if (context?.recentSnapshot) {
+          const toReinsert = context.recentSnapshot;
+          queryClient.setQueryData<SavedSong[]>(getListRecentSongsQueryKey(), (list) => {
+            if (!list) return list;
+            if (list.some((s) => s.id === id)) return list;
+            const next = list.slice();
+            const idx = Math.min(context.recentIndex, next.length);
+            next.splice(idx, 0, toReinsert);
+            return next;
+          });
+        }
+        toast({ title: "Failed to delete", description: err.message, variant: "destructive" });
+      },
+      onSettled: () => {
+        invalidateAll();
+      },
+    },
+  });
 
   const studioPayload = {
     id: song.id,
@@ -309,19 +452,10 @@ export function SongCardFull({
   };
 
   const handleDelete = () => {
-    deleteMutation.mutate(
-      { id: song.id },
-      {
-        onSuccess: () => {
-          toast({ title: "Song moved to Trash" });
-          announceRef.current?.(`${previewTitle} moved to Trash`);
-          invalidateAll();
-        },
-        onError: (err) => {
-          toast({ title: "Failed to delete", description: err.message, variant: "destructive" });
-        },
-      },
-    );
+    // Optimistic removal + toast; hook-level onError handles rollback + error toast.
+    toast({ title: "Song moved to Trash" });
+    announceRef.current?.(`${previewTitle} moved to Trash`);
+    deleteMutation.mutate({ id: song.id });
   };
 
   const handleUpdate = (fields: SongFormFields) => {
@@ -357,19 +491,13 @@ export function SongCardFull({
   };
 
   const handleStar = () => {
-    starMutation.mutate(
-      { id: song.id },
-      {
-        onSuccess: (updated) => {
-          announceRef.current?.(
-            updated.isStarred
-              ? `${previewTitle} added to Favorites`
-              : `${previewTitle} removed from Favorites`,
-          );
-          invalidateAll();
-        },
-      },
+    // Announce based on the optimistic next state (current is being toggled).
+    announceRef.current?.(
+      song.isStarred
+        ? `${previewTitle} removed from Favorites`
+        : `${previewTitle} added to Favorites`,
     );
+    starMutation.mutate({ id: song.id });
   };
 
   const handleExport = (format: "txt" | "md") => {

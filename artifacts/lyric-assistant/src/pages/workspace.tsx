@@ -261,9 +261,49 @@ export function WorkspacePage() {
   const createFolderMutation = useCreateFolder();
   const updateFolderMutation = useUpdateFolder();
   const deleteFolderMutation = useDeleteFolder();
-  const moveSongMutation = useMoveSong();
   const restoreTrashMutation = useRestoreFromTrash();
   const emptyTrashMutation = useEmptyTrash();
+
+  // Move song: optimistically update the song's folderId in all cached lists
+  // so it disappears from the source folder and appears in the destination
+  // immediately. Rollback only the affected song on error.
+  const moveSongMutation = useMoveSong<Error, { prevFolderId: number | null | undefined }>({
+    mutation: {
+      onMutate: async ({ id, data }) => {
+        await Promise.all([
+          queryClient.cancelQueries({ queryKey: getListSongsQueryKey() }),
+          queryClient.cancelQueries({ queryKey: getListStarredSongsQueryKey() }),
+          queryClient.cancelQueries({ queryKey: getListRecentSongsQueryKey() }),
+        ]);
+        const all = queryClient.getQueryData<SavedSong[]>(getListSongsQueryKey());
+        const prev = all?.find((s) => s.id === id);
+        const prevFolderId = prev?.folderId;
+
+        const apply = (list?: SavedSong[]) =>
+          list?.map((s) => (s.id === id ? { ...s, folderId: data.folderId } : s));
+        queryClient.setQueryData<SavedSong[]>(getListSongsQueryKey(), apply);
+        queryClient.setQueryData<SavedSong[]>(getListStarredSongsQueryKey(), apply);
+        queryClient.setQueryData<SavedSong[]>(getListRecentSongsQueryKey(), apply);
+
+        return { prevFolderId };
+      },
+      onError: (err, { id }, context) => {
+        if (context && context.prevFolderId !== undefined) {
+          const restore = (list?: SavedSong[]) =>
+            list?.map((s) => (s.id === id ? { ...s, folderId: context.prevFolderId! } : s));
+          queryClient.setQueryData<SavedSong[]>(getListSongsQueryKey(), restore);
+          queryClient.setQueryData<SavedSong[]>(getListStarredSongsQueryKey(), restore);
+          queryClient.setQueryData<SavedSong[]>(getListRecentSongsQueryKey(), restore);
+        }
+        toast({ title: "Failed to move song", description: err.message, variant: "destructive" });
+      },
+      onSettled: () => {
+        queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getListStarredSongsQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getListRecentSongsQueryKey() });
+      },
+    },
+  });
 
   /* Section open/close state */
   const [showNewForm, setShowNewForm] = useState(false);
@@ -447,19 +487,12 @@ export function WorkspacePage() {
   /* ---- Song move ---- */
   const handleMoveSongConfirm = (targetFolderId: number | null) => {
     if (!moveSongTarget) return;
-    moveSongMutation.mutate(
-      { id: moveSongTarget.id, data: { folderId: targetFolderId } },
-      {
-        onSuccess: () => {
-          toast({ title: "Song moved" });
-          setMoveSongTarget(null);
-          invalidateAll();
-        },
-        onError: (err) => {
-          toast({ title: "Failed to move song", description: err.message, variant: "destructive" });
-        },
-      },
-    );
+    const songId = moveSongTarget.id;
+    // Close dialog and toast immediately for instant feel; hook handles
+    // optimistic cache update, rollback, and error toast.
+    setMoveSongTarget(null);
+    toast({ title: "Song moved" });
+    moveSongMutation.mutate({ id: songId, data: { folderId: targetFolderId } });
   };
 
   /* ---- Trash operations ---- */
