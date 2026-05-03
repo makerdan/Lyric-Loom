@@ -193,6 +193,9 @@ describe("POST /api/deconstructor", () => {
         error: "ai_unavailable",
         fallbackModel: "Gemini-3.1-Pro",
       });
+      // Support correlation: requestId surfaces pino-http's req.id (or null
+      // in this minimal test app where pino-http isn't mounted).
+      expect(response.body).toHaveProperty("requestId");
       expect(response.body).not.toHaveProperty("stack");
       expect(JSON.stringify(response.body)).not.toContain("sk-secret-key-xyz");
       expect(JSON.stringify(response.body)).not.toContain("connection refused");

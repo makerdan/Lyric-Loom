@@ -1,4 +1,4 @@
-import type { Response } from "express";
+import type { Request, Response } from "express";
 import { KIMI_MODELS, POE_MODELS, modelProvider } from "@workspace/shared-config";
 import type { OpenAI } from "@workspace/integrations-openai-ai-server";
 import { resolveAiClient, BYOKRequiredError } from "./byok-resolver";
@@ -207,16 +207,27 @@ export function applyFallbackHeader(res: Response, modelUsed: string, usedFallba
   }
 }
 
-/** Standardised 502 response body for AiUnavailableError. */
-export function aiUnavailableResponse(err: AiUnavailableError): {
+/**
+ * Standardised 502 response body for AiUnavailableError. When `req` is
+ * provided we surface the pino-http request id (`req.id`) as `requestId`
+ * so support can correlate the failure with server logs.
+ */
+export function aiUnavailableResponse(
+  err: AiUnavailableError,
+  req?: Request,
+): {
   status: 502;
   body: {
     error: "ai_unavailable";
     detail: string;
     primaryModel: string;
     fallbackModel: string | null;
+    requestId: string | null;
   };
 } {
+  const rawId = (req as (Request & { id?: unknown }) | undefined)?.id;
+  const requestId =
+    typeof rawId === "string" ? rawId : typeof rawId === "number" ? String(rawId) : null;
   return {
     status: 502,
     body: {
@@ -224,6 +235,7 @@ export function aiUnavailableResponse(err: AiUnavailableError): {
       detail: err.message,
       primaryModel: err.primaryModel,
       fallbackModel: err.fallbackModel,
+      requestId,
     },
   };
 }

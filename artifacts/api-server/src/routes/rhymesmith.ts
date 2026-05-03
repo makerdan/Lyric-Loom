@@ -164,7 +164,7 @@ Please enrich these suggestions and provide rhymingSynonyms, plainSynonyms, and 
       usedFallback = out.usedFallback;
     } catch (err) {
       if (err instanceof AiUnavailableError) {
-        const { status, body } = aiUnavailableResponse(err);
+        const { status, body } = aiUnavailableResponse(err, req);
         res.status(status).json(body);
         return;
       }

@@ -258,7 +258,7 @@ Rules:
       usedFallback = out.usedFallback;
     } catch (err) {
       if (err instanceof AiUnavailableError) {
-        const { status, body: respBody } = aiUnavailableResponse(err);
+        const { status, body: respBody } = aiUnavailableResponse(err, req);
         res.status(status).json(respBody);
         return;
       }

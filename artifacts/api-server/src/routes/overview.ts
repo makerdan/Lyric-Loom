@@ -129,7 +129,7 @@ Return JSON with roles for these section IDs: ${sections.map((s) => s.id).join("
     usedFallback = out.usedFallback;
   } catch (err) {
     if (err instanceof AiUnavailableError) {
-      const { status, body } = aiUnavailableResponse(err);
+      const { status, body } = aiUnavailableResponse(err, req);
       res.status(status).json(body);
       return;
     }
@@ -762,7 +762,7 @@ async function handleExplainer(
       return;
     }
     if (err instanceof AiUnavailableError) {
-      const { status, body: errBody } = aiUnavailableResponse(err);
+      const { status, body: errBody } = aiUnavailableResponse(err, req);
       res.status(status).json(errBody);
       return;
     }
