@@ -18,6 +18,7 @@ import styleDiscoveryRouter from "./style-discovery";
 import branchesRouter from "./branches";
 import generationRecordsRouter from "./generation_records";
 import billingRouter from "./billing";
+import autosaveRouter from "./autosave";
 
 const router: IRouter = Router();
 
@@ -45,5 +46,6 @@ router.use(overviewRouter);
 router.use(styleDiscoveryRouter);
 router.use(branchesRouter);
 router.use(generationRecordsRouter);
+router.use(autosaveRouter);
 
 export default router;

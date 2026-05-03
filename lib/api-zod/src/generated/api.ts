@@ -1628,3 +1628,29 @@ export const GenerateVariantsResponse = zod.object({
     }),
   ),
 });
+
+/**
+ * @summary Get the current user's Studio autosave draft
+ */
+export const GetStudioAutosaveResponse = zod.object({
+  payload: zod
+    .union([zod.record(zod.string(), zod.unknown()), zod.null()])
+    .describe("Serialized Studio draft state (object). Null when no draft is stored."),
+  updatedAt: zod.coerce.date().nullable(),
+});
+
+/**
+ * @summary Replace the current user's Studio autosave draft
+ */
+export const PutStudioAutosaveBody = zod.object({
+  payload: zod
+    .record(zod.string(), zod.unknown())
+    .describe("Studio draft state to persist for the current user."),
+});
+
+export const PutStudioAutosaveResponse = zod.object({
+  payload: zod
+    .union([zod.record(zod.string(), zod.unknown()), zod.null()])
+    .describe("Serialized Studio draft state (object). Null when no draft is stored."),
+  updatedAt: zod.coerce.date().nullable(),
+});

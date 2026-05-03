@@ -43,6 +43,8 @@ import type {
   SongBranch,
   SongLineage,
   SongSnapshot,
+  StudioAutosavePutRequest,
+  StudioAutosaveResponse,
   SwitchBranchRequest,
   SwitchBranchResponse,
   Term,
@@ -3421,4 +3423,222 @@ export const useGenerateVariants = <
   TContext
 > => {
   return useMutation(getGenerateVariantsMutationOptions(options));
+};
+
+/**
+ * @summary Get the current user's Studio autosave draft
+ */
+export const getGetStudioAutosaveUrl = () => {
+  return `/api/autosave/studio`;
+};
+
+export const getStudioAutosave = async (options?: RequestInit): Promise<StudioAutosaveResponse> => {
+  return customFetch<StudioAutosaveResponse>(getGetStudioAutosaveUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetStudioAutosaveQueryKey = () => {
+  return [`/api/autosave/studio`] as const;
+};
+
+export const getGetStudioAutosaveQueryOptions = <
+  TData = Awaited<ReturnType<typeof getStudioAutosave>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getStudioAutosave>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetStudioAutosaveQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getStudioAutosave>>> = ({ signal }) =>
+    getStudioAutosave({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getStudioAutosave>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetStudioAutosaveQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getStudioAutosave>>
+>;
+export type GetStudioAutosaveQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get the current user's Studio autosave draft
+ */
+
+export function useGetStudioAutosave<
+  TData = Awaited<ReturnType<typeof getStudioAutosave>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getStudioAutosave>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetStudioAutosaveQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Replace the current user's Studio autosave draft
+ */
+export const getPutStudioAutosaveUrl = () => {
+  return `/api/autosave/studio`;
+};
+
+export const putStudioAutosave = async (
+  studioAutosavePutRequest: StudioAutosavePutRequest,
+  options?: RequestInit,
+): Promise<StudioAutosaveResponse> => {
+  return customFetch<StudioAutosaveResponse>(getPutStudioAutosaveUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(studioAutosavePutRequest),
+  });
+};
+
+export const getPutStudioAutosaveMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof putStudioAutosave>>,
+    TError,
+    { data: BodyType<StudioAutosavePutRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof putStudioAutosave>>,
+  TError,
+  { data: BodyType<StudioAutosavePutRequest> },
+  TContext
+> => {
+  const mutationKey = ["putStudioAutosave"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof putStudioAutosave>>,
+    { data: BodyType<StudioAutosavePutRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return putStudioAutosave(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PutStudioAutosaveMutationResult = NonNullable<
+  Awaited<ReturnType<typeof putStudioAutosave>>
+>;
+export type PutStudioAutosaveMutationBody = BodyType<StudioAutosavePutRequest>;
+export type PutStudioAutosaveMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Replace the current user's Studio autosave draft
+ */
+export const usePutStudioAutosave = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof putStudioAutosave>>,
+    TError,
+    { data: BodyType<StudioAutosavePutRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof putStudioAutosave>>,
+  TError,
+  { data: BodyType<StudioAutosavePutRequest> },
+  TContext
+> => {
+  return useMutation(getPutStudioAutosaveMutationOptions(options));
+};
+
+/**
+ * @summary Clear the current user's Studio autosave draft
+ */
+export const getDeleteStudioAutosaveUrl = () => {
+  return `/api/autosave/studio`;
+};
+
+export const deleteStudioAutosave = async (options?: RequestInit): Promise<void> => {
+  return customFetch<void>(getDeleteStudioAutosaveUrl(), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteStudioAutosaveMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteStudioAutosave>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteStudioAutosave>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["deleteStudioAutosave"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteStudioAutosave>>,
+    void
+  > = () => {
+    return deleteStudioAutosave(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteStudioAutosaveMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteStudioAutosave>>
+>;
+
+export type DeleteStudioAutosaveMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Clear the current user's Studio autosave draft
+ */
+export const useDeleteStudioAutosave = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteStudioAutosave>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<Awaited<ReturnType<typeof deleteStudioAutosave>>, TError, void, TContext> => {
+  return useMutation(getDeleteStudioAutosaveMutationOptions(options));
 };

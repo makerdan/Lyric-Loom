@@ -71,6 +71,13 @@
       "when": 1778025600000,
       "tag": "0009_add_parent_snapshot_to_branches",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1777779088333,
+      "tag": "0010_magical_the_executioner",
+      "breakpoints": true
     }
   ]
 }

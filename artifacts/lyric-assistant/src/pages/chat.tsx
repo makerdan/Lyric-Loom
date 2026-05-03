@@ -15,6 +15,9 @@ import {
   getListBranchesQueryKey,
   getSnapshotGenerationRecord,
   getSongLineage,
+  getStudioAutosave,
+  putStudioAutosave,
+  deleteStudioAutosave,
   type SongBranch,
 } from "@workspace/api-client-react";
 import type {
@@ -1898,14 +1901,55 @@ export function ChatPage() {
     // Intentionally empty deps — runs only on unmount
   }, []);
 
+  // ------------------------------------------------------------------
+  // Server-side Studio autosave
+  //
+  // The Studio draft is persisted to the user's account so it survives
+  // across devices and browser-storage clears.  localStorage is kept as a
+  // fast-restore cache and as an offline fallback when the server is
+  // unreachable.  Layout:
+  //
+  //   • Initial state: synchronous restore from localStorage (above).
+  //   • On mount: fetch the server copy and apply it if it is newer
+  //     than the local copy (timestamp comparison).
+  //   • Every change: debounced ~2.5s write to PUT /api/autosave/studio.
+  //     On success the localStorage fallback is cleared (server is
+  //     canonical); on failure we keep the localStorage copy so an
+  //     offline session is not lost.
+  //   • On save-as-song: DELETE the server copy and clear localStorage.
+  // ------------------------------------------------------------------
+
   const doAutoSave = useCallback(() => {
+    const payload = {
+      outputs,
+      notes,
+      interactions,
+      debugTerms,
+      debugPanelOpen,
+      savedAt: Date.now(),
+    };
+    let payloadStr: string;
     try {
-      localStorage.setItem(
-        AUTO_SAVE_KEY,
-        JSON.stringify({ outputs, notes, interactions, debugTerms, debugPanelOpen }),
-      );
-      setLastAutoSave(new Date());
+      payloadStr = JSON.stringify(payload);
+    } catch {
+      return;
+    }
+    // Always write to localStorage first as an offline-safe fallback.
+    try {
+      localStorage.setItem(AUTO_SAVE_KEY, payloadStr);
     } catch {}
+    setLastAutoSave(new Date());
+    // Then push to the server.  On success the local copy is dropped so
+    // the server stays canonical; on failure we keep the local fallback.
+    putStudioAutosave({ payload })
+      .then(() => {
+        try {
+          localStorage.removeItem(AUTO_SAVE_KEY);
+        } catch {}
+      })
+      .catch(() => {
+        /* keep localStorage fallback */
+      });
   }, [outputs, notes, interactions, debugTerms, debugPanelOpen]);
 
   const doAutoSaveRef = useRef(doAutoSave);
@@ -1913,11 +1957,88 @@ export function ChatPage() {
     doAutoSaveRef.current = doAutoSave;
   }, [doAutoSave]);
 
+  // Debounced autosave: schedule a write ~2.5s after the most recent edit.
   useEffect(() => {
     if (!prefs.autoSave) return;
-    const id = setInterval(() => doAutoSaveRef.current(), 30000);
-    return () => clearInterval(id);
-  }, [prefs.autoSave]);
+    const t = setTimeout(() => doAutoSaveRef.current?.(), 2500);
+    return () => clearTimeout(t);
+  }, [prefs.autoSave, outputs, notes, interactions, debugTerms, debugPanelOpen]);
+
+  // Restore-on-mount: fetch the server copy and merge with newer local.
+  useEffect(() => {
+    if (!prefs.autoSave) return;
+    if (peekStudioLoad()) return; // a Song-Library load takes precedence
+    let cancelled = false;
+    (async () => {
+      try {
+        const server = await getStudioAutosave();
+        if (cancelled) return;
+        let localSavedAt = 0;
+        let localPayload: unknown = null;
+        try {
+          const raw = localStorage.getItem(AUTO_SAVE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw) as { savedAt?: unknown };
+            localPayload = parsed;
+            localSavedAt = typeof parsed?.savedAt === "number" ? parsed.savedAt : 0;
+          }
+        } catch {}
+        const serverUpdatedAt = server.updatedAt ? Date.parse(server.updatedAt) : 0;
+
+        if (server.payload && serverUpdatedAt >= localSavedAt) {
+          // Server copy wins — apply it to the in-memory state.
+          const p = server.payload as {
+            outputs?: OutputFields;
+            notes?: string;
+            interactions?: Interaction[];
+            debugTerms?: DebugTerm[];
+            debugPanelOpen?: boolean;
+          };
+          if (p.outputs) {
+            const rawTitle = p.outputs.songTitle ?? "";
+            const firstTitle = rawTitle.split("\n").filter(Boolean)[0] ?? rawTitle;
+            setOutputs({
+              ...p.outputs,
+              songTitle: firstTitle,
+              excludeStyles: p.outputs.excludeStyles ?? "",
+            });
+            setTitleOptions(rawTitle.split("\n").filter(Boolean));
+          }
+          if (typeof p.notes === "string") setNotes(p.notes);
+          if (Array.isArray(p.interactions)) {
+            setInteractions(
+              p.interactions.map((ix) =>
+                ix.status === "loading" ? { ...ix, status: "error" as const } : ix,
+              ),
+            );
+          }
+          if (Array.isArray(p.debugTerms)) setDebugTerms(p.debugTerms);
+          if (typeof p.debugPanelOpen === "boolean") setDebugPanelOpen(p.debugPanelOpen);
+          if (serverUpdatedAt > 0) setLastAutoSave(new Date(serverUpdatedAt));
+          // Server is authoritative now — drop the stale local copy.
+          try {
+            localStorage.removeItem(AUTO_SAVE_KEY);
+          } catch {}
+        } else if (!server.payload && localPayload) {
+          // One-time best-effort upload: server has no draft but we do.
+          try {
+            await putStudioAutosave({ payload: localPayload as Record<string, unknown> });
+            try {
+              localStorage.removeItem(AUTO_SAVE_KEY);
+            } catch {}
+          } catch {
+            /* keep local fallback */
+          }
+        }
+      } catch {
+        /* offline / unauthenticated — local fallback already applied */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
@@ -2343,6 +2464,7 @@ export function ChatPage() {
             toast({ title: "Song updated in Workspace" });
             queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
             localStorage.removeItem(AUTO_SAVE_KEY);
+            void deleteStudioAutosave().catch(() => {});
             setSavedFeedback(true);
             setTimeout(() => setSavedFeedback(false), 2000);
             markStudioSaved();
@@ -2364,6 +2486,7 @@ export function ChatPage() {
             toast({ title: "Song saved to Song Library" });
             queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
             localStorage.removeItem(AUTO_SAVE_KEY);
+            void deleteStudioAutosave().catch(() => {});
             setSavedFeedback(true);
             setTimeout(() => setSavedFeedback(false), 2000);
             markStudioSaved();

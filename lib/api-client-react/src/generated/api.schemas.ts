@@ -768,6 +768,28 @@ export interface SongLineage {
 }
 
 /**
+ * Serialized Studio draft state (object). Null when no draft is stored.
+ */
+export type StudioAutosaveResponsePayload = { [key: string]: unknown } | null;
+
+export interface StudioAutosaveResponse {
+  /** Serialized Studio draft state (object). Null when no draft is stored. */
+  payload: StudioAutosaveResponsePayload;
+  /** @nullable */
+  updatedAt: string | null;
+}
+
+/**
+ * Studio draft state to persist for the current user.
+ */
+export type StudioAutosavePutRequestPayload = { [key: string]: unknown };
+
+export interface StudioAutosavePutRequest {
+  /** Studio draft state to persist for the current user. */
+  payload: StudioAutosavePutRequestPayload;
+}
+
+/**
  * Unauthorized
  */
 export type UnauthorizedResponse = ErrorResponse;

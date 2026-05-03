@@ -36,6 +36,11 @@ vi.mock("@workspace/api-client-react", () => ({
   listSnapshots: vi.fn().mockResolvedValue([]),
   getListSongsQueryKey: () => ["songs"],
   getListBranchesQueryKey: () => ["branches"],
+  getStudioAutosave: vi.fn().mockResolvedValue({ payload: null, updatedAt: null }),
+  putStudioAutosave: vi
+    .fn()
+    .mockResolvedValue({ payload: {}, updatedAt: new Date().toISOString() }),
+  deleteStudioAutosave: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("@/hooks/use-toast", () => ({
@@ -171,24 +176,35 @@ describe("ChatPage — auto-save interval", () => {
     flags.autoSave = false;
   });
 
-  it("writes to localStorage after 30 s and again after another 30 s when autoSave is on", () => {
+  // The debounced autosave fires ~2.5s after the most recent edit, then
+  // pushes to the server (which on success clears the localStorage
+  // fallback).  These tests assert the localStorage-fallback write, not
+  // the server PUT.
+  const DEBOUNCE_MS = 2500;
+
+  it("writes to localStorage after ~2.5 s when autoSave is on, and reschedules on subsequent edits", () => {
     flags.autoSave = true;
     const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
 
     render(<ChatPage />);
 
-    // No auto-save calls before the first tick
+    // No auto-save calls before the debounce elapses
     expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(0);
 
     act(() => {
-      vi.advanceTimersByTime(30_000);
+      vi.advanceTimersByTime(DEBOUNCE_MS);
     });
     expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(1);
 
+    // Editing a tracked Studio field reschedules the debounce window —
+    // another write should land after another DEBOUNCE_MS.
+    fireEvent.change(screen.getByTestId("input-notes"), { target: { value: "edit" } });
     act(() => {
-      vi.advanceTimersByTime(30_000);
+      vi.advanceTimersByTime(DEBOUNCE_MS);
     });
-    expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(2);
+    expect(
+      setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY).length,
+    ).toBeGreaterThanOrEqual(2);
   });
 
   it("does not write to localStorage when autoSave is off", () => {
@@ -203,13 +219,13 @@ describe("ChatPage — auto-save interval", () => {
     expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(0);
   });
 
-  it("stops firing after the component unmounts (interval is cleared)", () => {
+  it("stops firing after the component unmounts (debounce timer is cleared)", () => {
     flags.autoSave = true;
     const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
     const { unmount } = render(<ChatPage />);
 
     act(() => {
-      vi.advanceTimersByTime(30_000);
+      vi.advanceTimersByTime(DEBOUNCE_MS);
     });
     expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(1);
 
@@ -217,7 +233,7 @@ describe("ChatPage — auto-save interval", () => {
     setItemSpy.mockClear(); // only count calls that happen after unmount
 
     act(() => {
-      vi.advanceTimersByTime(30_000);
+      vi.advanceTimersByTime(DEBOUNCE_MS * 4);
     });
     expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(0);
   });

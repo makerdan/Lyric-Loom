@@ -22,6 +22,8 @@ tags:
     description: Saved songs workspace
   - name: branches
     description: Song version control (branches and snapshots)
+  - name: autosave
+    description: Per-user Studio draft autosave
 
 paths:
   /healthz:
@@ -1297,6 +1299,67 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /autosave/studio:
+    get:
+      operationId: getStudioAutosave
+      tags: [autosave]
+      summary: Get the current user's Studio autosave draft
+      responses:
+        "200":
+          description: Studio autosave (payload may be null when no draft is stored)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudioAutosaveResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      operationId: putStudioAutosave
+      tags: [autosave]
+      summary: Replace the current user's Studio autosave draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StudioAutosavePutRequest"
+      responses:
+        "200":
+          description: Updated Studio autosave
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudioAutosaveResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Payload too large
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteStudioAutosave
+      tags: [autosave]
+      summary: Clear the current user's Studio autosave draft
+      responses:
+        "204":
+          description: Cleared
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   responses:
     Unauthorized:
@@ -2436,3 +2499,29 @@ components:
         - songId
         - records
         - nodes
+
+    StudioAutosaveResponse:
+      type: object
+      properties:
+        payload:
+          description: Serialized Studio draft state (object). Null when no draft is stored.
+          oneOf:
+            - type: object
+              additionalProperties: true
+            - type: "null"
+        updatedAt:
+          type: ["string", "null"]
+          format: date-time
+      required:
+        - payload
+        - updatedAt
+
+    StudioAutosavePutRequest:
+      type: object
+      properties:
+        payload:
+          type: object
+          additionalProperties: true
+          description: Studio draft state to persist for the current user.
+      required:
+        - payload

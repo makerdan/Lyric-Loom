@@ -54,6 +54,13 @@ app.use(
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 
 app.use(cors({ credentials: true, origin: true }));
+
+// Studio autosave drafts can be up to 256 KB.  Body-parser stops at the
+// first matching middleware (it sets `req._body`), so mounting a larger
+// JSON parser scoped to this route BEFORE the default 100 KB parser lets
+// the autosave handler enforce its own logical cap and return a clean 413.
+app.use("/api/autosave/studio", express.json({ limit: "1mb" }));
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
