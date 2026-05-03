@@ -56,6 +56,8 @@ import { isAiParseFailedError, throwForAiResponse } from "@/lib/ai-error";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 import { AiParseFailedBanner } from "@/components/ai-parse-failed-banner";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
+import { useEditHistory } from "@/hooks/use-edit-history";
 import { buildSongMetadata } from "@/lib/evolve-utils";
 import { analyzeFlow, lineSyllables } from "@/lib/flow-analyzer";
 import type { SongExplainer } from "@/components/lyric-explainer-panel";
@@ -463,6 +465,7 @@ export function LyricLensPage() {
   // including deleting non-empty baseline lyrics down to "" — so we compare
   // against the baseline directly rather than gating on non-empty input.
   const pastedLyricsBaselineRef = useRef<string>(pastedLyrics);
+  const pastedLyricsTextareaRef = useRef<HTMLTextAreaElement>(null);
   useUnsavedChangesGuard(inputMode === "paste" && pastedLyrics !== pastedLyricsBaselineRef.current);
   const [songTitle, setSongTitle] = useState("");
 
@@ -971,6 +974,118 @@ export function LyricLensPage() {
     }
   };
 
+  // ─── Lens edit history + keyboard shortcuts ────────────────────────
+  // Coalesced undo/redo for the pasted lyrics textarea (paste mode only).
+  const lyricsHistory = useEditHistory(pastedLyrics, setPastedLyrics);
+
+  /**
+   * Cmd/Ctrl+S — "save edits". The Lens itself doesn't own a save endpoint;
+   * the closest thing to "save these lyrics" is to hand them off to Studio,
+   * where the user has the full save / branch / version-history toolkit.
+   * In library mode there's nothing to save (lyrics aren't editable), so we
+   * fall through to a friendly toast.
+   */
+  const handleLensSave = useCallback(() => {
+    if (inputMode === "paste" && pastedLyrics.trim()) {
+      try {
+        sessionStorage.setItem(
+          "lyric-loom-studio-load",
+          JSON.stringify({
+            songTitle: songTitle || "",
+            keywordStyles: "",
+            styleDescription: "",
+            lyrics: pastedLyrics,
+            notes: "",
+          }),
+        );
+      } catch {}
+      pastedLyricsBaselineRef.current = pastedLyrics;
+      toast({
+        title: "Lyrics handed off to Studio",
+        description: "Open Studio to save them to your Song Library.",
+      });
+      navigate("/studio");
+      return;
+    }
+    toast({
+      title: "Nothing to save",
+      description:
+        inputMode === "library"
+          ? "Library lyrics are read-only here. Open the song in Studio to edit."
+          : "Paste some lyrics first.",
+    });
+  }, [inputMode, pastedLyrics, songTitle, toast, navigate]);
+
+  /** Cmd/Ctrl+Enter — re-run the analysis on whichever line is selected. */
+  const handleLensAnalyzeShortcut = useCallback(() => {
+    if (!selectedLine) {
+      toast({
+        title: "No line selected",
+        description: "Click a lyric line to analyze it.",
+      });
+      return;
+    }
+    void handleLineClick(selectedLine.line, selectedLine.section);
+  }, [selectedLine, handleLineClick, toast]);
+
+  // Undo/redo only target the pasted lyrics textarea — when focus is in
+  // some other input (search box, song title, etc.) we let the browser's
+  // native undo run instead of hijacking it.
+  const isPastedLyricsFocused = () =>
+    !!pastedLyricsTextareaRef.current && document.activeElement === pastedLyricsTextareaRef.current;
+
+  // Save / analyze shortcuts are global on the Lens page so they fire
+  // from any of its editing fields (pasted lyrics, song title…). We bow
+  // out only when focus is inside an overlay surface that floats on top
+  // of the Lens (command palette, dialogs, popovers, comboboxes) so
+  // those overlays' own keystrokes — and the user's typing in their
+  // search boxes — keep working.
+  const isLensTextInputFocused = () => {
+    const el = document.activeElement;
+    if (!(el instanceof HTMLElement)) return false;
+    return !!el.closest(
+      '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"], [data-radix-popper-content-wrapper], [data-cmdk-root]',
+    );
+  };
+
+  useKeyboardShortcuts([
+    {
+      key: "s",
+      ctrlOrMeta: true,
+      handler: () => {
+        if (isLensTextInputFocused()) return false;
+        handleLensSave();
+        return true;
+      },
+    },
+    {
+      key: "Enter",
+      ctrlOrMeta: true,
+      handler: () => {
+        if (isLensTextInputFocused()) return false;
+        handleLensAnalyzeShortcut();
+        return true;
+      },
+    },
+    {
+      key: "z",
+      ctrlOrMeta: true,
+      handler: () => {
+        if (inputMode !== "paste" || !isPastedLyricsFocused()) return false;
+        return lyricsHistory.undo();
+      },
+    },
+    {
+      key: "z",
+      ctrlOrMeta: true,
+      shift: true,
+      handler: () => {
+        if (inputMode !== "paste" || !isPastedLyricsFocused()) return false;
+        return lyricsHistory.redo();
+      },
+    },
+  ]);
+
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
       {/* ---- ARIA live region ---- */}
@@ -1104,6 +1219,7 @@ export function LyricLensPage() {
 
                 {inputMode === "paste" && (
                   <textarea
+                    ref={pastedLyricsTextareaRef}
                     value={pastedLyrics}
                     onChange={(e) => {
                       setPastedLyrics(e.target.value);

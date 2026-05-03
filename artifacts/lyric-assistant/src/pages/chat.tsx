@@ -105,6 +105,8 @@ import { determineMissingSection } from "@/lib/suggest-section";
 import { VersionHistoryPanel } from "@/components/version-history-panel";
 import { BranchSelector } from "@/components/branch-selector";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
+import { useEditHistory } from "@/hooks/use-edit-history";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 
 type Interaction = {
@@ -2241,6 +2243,12 @@ export function ChatPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    return submitPrompt();
+  };
+
+  // Core submit pipeline factored out so both the form's onSubmit/Enter path
+  // and the Cmd/Ctrl+Enter shortcut share one codepath (no synthetic events).
+  const submitPrompt = async () => {
     if (!input.trim() || isGenerating) return;
     // Hard-gate at the submit source so the Enter-key path also respects
     // the rate-limit countdown — the disabled button alone is not enough.
@@ -2639,6 +2647,77 @@ export function ChatPage() {
     }
   };
 
+  // ─── Lyrics undo/redo + Studio shortcuts ───────────────────────────
+  // Coalesced edit history for the lyrics textarea so Cmd/Ctrl+Z rolls back
+  // bursts of typing as a single step (the history is capped at 100 states).
+  const setLyricsValue = useCallback(
+    (next: string) => setOutputs((prev) => ({ ...prev, lyrics: next })),
+    [],
+  );
+  const lyricsHistory = useEditHistory(outputs.lyrics, setLyricsValue);
+
+  // Undo/redo only target the lyrics textarea — when focus is elsewhere
+  // (prompt box, style fields, an unrelated form), we let the browser's
+  // native undo run instead of hijacking it.
+  const isLyricsFocused = () =>
+    !!lyricsTextareaRef.current && document.activeElement === lyricsTextareaRef.current;
+
+  // Save / generate shortcuts are global on the Studio page so they fire
+  // from any composer field (prompt, lyrics, style, notes, title…). We
+  // bow out only when focus is inside an overlay surface that floats on
+  // top of Studio (command palette, dialogs, popovers, comboboxes) so
+  // those overlays' own keystrokes — and the user's typing in their
+  // search boxes — keep working.
+  const isUnrelatedInputFocused = () => {
+    const el = document.activeElement;
+    if (!(el instanceof HTMLElement)) return false;
+    return !!el.closest(
+      '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"], [data-radix-popper-content-wrapper], [data-cmdk-root]',
+    );
+  };
+
+  useKeyboardShortcuts([
+    {
+      key: "s",
+      ctrlOrMeta: true,
+      handler: () => {
+        if (isUnrelatedInputFocused()) return false;
+        if (saveSongMutation.isPending || updateSongMutation.isPending || isGenerating) {
+          return false;
+        }
+        handleSaveSong();
+        return true;
+      },
+    },
+    {
+      key: "Enter",
+      ctrlOrMeta: true,
+      handler: () => {
+        if (isUnrelatedInputFocused()) return false;
+        if (!input.trim() || isGenerating) return false;
+        void submitPrompt();
+        return true;
+      },
+    },
+    {
+      key: "z",
+      ctrlOrMeta: true,
+      handler: () => {
+        if (!isLyricsFocused()) return false;
+        return lyricsHistory.undo();
+      },
+    },
+    {
+      key: "z",
+      ctrlOrMeta: true,
+      shift: true,
+      handler: () => {
+        if (!isLyricsFocused()) return false;
+        return lyricsHistory.redo();
+      },
+    },
+  ]);
+
   const handleSendToVariantForge = () => {
     if (!outputs.lyrics.trim()) {
       toast({ title: "Generate some lyrics first before sending to Variant Forge" });
@@ -2975,7 +3054,7 @@ export function ChatPage() {
                     placeholder="Describe the vibe, genre, or theme..."
                     className="min-h-[180px] max-h-[600px] w-full rounded-xl pr-28 py-4 bg-card border-2 border-border shadow-sm focus-visible:ring-primary text-base"
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
+                      if (e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
                         e.preventDefault();
                         void handleSubmit(e);
                       }

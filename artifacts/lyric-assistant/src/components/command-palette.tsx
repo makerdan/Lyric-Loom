@@ -36,7 +36,11 @@ interface HelpCommand {
 const HELP_COMMANDS: HelpCommand[] = [
   { label: "Help: Open Help Center", section: "welcome", icon: HelpCircle },
   { label: "Help: Walkthroughs", section: "walkthroughs", icon: PlayCircle },
-  { label: "Help: Keyboard Shortcuts", section: "shortcuts", icon: Keyboard },
+  {
+    label: "Help: Keyboard Shortcuts (Ctrl+S, Ctrl+Enter, Ctrl+Z…)",
+    section: "shortcuts",
+    icon: Keyboard,
+  },
   { label: "Help: Deconstructor", section: "deconstructor", icon: Microscope },
   { label: "Help: RhymeSmith", section: "rhymesmith", icon: FlaskConical },
   { label: "Help: Variant Forge", section: "variant-forge", icon: GitBranch },
