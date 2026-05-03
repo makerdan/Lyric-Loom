@@ -16,13 +16,7 @@ export type CoverArtCapability =
   | "bg-removal"
   | "style-transfer";
 
-export type CoverArtProvider =
-  | "flux"
-  | "google"
-  | "openai"
-  | "stability"
-  | "playground"
-  | "kling";
+export type CoverArtProvider = "flux" | "google" | "openai" | "stability" | "playground" | "kling";
 
 export interface CoverArtModel {
   id: string;

@@ -1,14 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  ImageIcon,
-  Sparkles,
-  Upload,
-  Loader2,
-  Trash2,
-  Download,
-  Wand2,
-  Check,
-} from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { ImageIcon, Sparkles, Upload, Loader2, Trash2, Download, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,7 +19,6 @@ import {
   uploadCover,
   deleteAsset,
   lyricToPrompt,
-  type CoverArtModel,
   type CoverArtAsset,
 } from "@/lib/cover-art-api";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -212,9 +202,7 @@ function GenerateTab() {
             <Button
               onClick={() => generateMutation.mutate()}
               disabled={
-                generateMutation.isPending ||
-                prompt.trim().length < 3 ||
-                Boolean(modelLocked)
+                generateMutation.isPending || prompt.trim().length < 3 || Boolean(modelLocked)
               }
             >
               {generateMutation.isPending ? (
@@ -312,8 +300,7 @@ function EditTab() {
         Coming soon: crop, rotate, filters, AI background swap, upscale, and style transfer.
       </p>
       <p className="mt-3">
-        For now, generate or upload covers and attach them to a branch from the song's context
-        menu.
+        For now, generate or upload covers and attach them to a branch from the song's context menu.
       </p>
     </div>
   );
@@ -422,7 +409,11 @@ function AssetCard({
               className="inline-flex items-center justify-center h-6 w-6 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
               title="Delete"
             >
-              {deleting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
+              {deleting ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <Trash2 className="h-3 w-3" />
+              )}
             </button>
           </div>
         </div>
@@ -433,6 +424,3 @@ function AssetCard({
 
 /* Re-export to keep nav happy */
 export default CoverArtPage;
-
-// Suppress unused-import warning for `Check` (kept for future Edit-tab work).
-void Check;

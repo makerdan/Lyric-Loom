@@ -11,9 +11,17 @@ import { db } from "@workspace/db";
 import { coverArtAssets } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
+// Mock requireAuth to honor X-Test-User header (so individual tests can opt
+// into authenticated vs. unauthenticated behavior). When the header is
+// missing we return 401 just like the real Clerk-backed middleware.
 vi.mock("../middleware/requireAuth", () => ({
-  requireAuth: (req: express.Request, _res: express.Response, next: express.NextFunction) => {
-    req.userId = (req.headers["x-test-user"] as string) || "test-user-cover-art";
+  requireAuth: (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const u = req.headers["x-test-user"] as string | undefined;
+    if (!u) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    req.userId = u;
     next();
   },
 }));
@@ -106,6 +114,22 @@ describe("Library list & ownership isolation", () => {
   });
 });
 
+describe("Auth gating", () => {
+  it.each([
+    ["GET", "/cover-art/models"],
+    ["GET", "/cover-art/assets"],
+    ["DELETE", "/cover-art/assets/1"],
+    ["POST", "/cover-art/generate"],
+    ["POST", "/cover-art/lyric-prompt"],
+    ["GET", "/cover-art/branches/1/cover"],
+    ["PUT", "/cover-art/branches/1/cover"],
+    ["DELETE", "/cover-art/branches/1/cover"],
+  ])("returns 401 on %s %s without auth header", async (method, path) => {
+    const r = await request(app)[method.toLowerCase() as "get"](path);
+    expect(r.status).toBe(401);
+  });
+});
+
 describe("POST /cover-art/lyric-prompt", () => {
   it("returns a non-empty prompt drawing from lyrics", async () => {
     const r = await request(app)
@@ -114,7 +138,8 @@ describe("POST /cover-art/lyric-prompt", () => {
       .send({
         songTitle: "Neon Rain",
         styleKeywords: "lo-fi, dreamy",
-        lyrics: "[Verse 1]\nSilent rain on neon streets, midnight glow and broken beats\nMemory fades like morning steam, walking through a fever dream",
+        lyrics:
+          "[Verse 1]\nSilent rain on neon streets, midnight glow and broken beats\nMemory fades like morning steam, walking through a fever dream",
       });
     expect(r.status).toBe(200);
     expect(typeof r.body.prompt).toBe("string");

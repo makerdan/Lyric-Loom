@@ -212,6 +212,7 @@ Three-tier subscription model: **Free** (10 lyric gens/mo), **Creator $9/mo** ($
 - `lib/shared-config/src/billing.ts` — `TIER_CONFIG` (single source of truth for limits, features, allowed models, prices), `ADD_ON_PACKS` (top-up credit packs), `currentPeriodKey()`, `QuotaErrorBody` type. Each feature has an explicit `{ allowed, counter, weight }` gate. Free tier sets `allowed: false` on Pro-only features (`evolve_deep_pass`, `cover_art`, etc).
 
 ## Cover Art Studio
+
 - Frontend: `artifacts/lyric-assistant/src/pages/cover-art.tsx` (Generate / Edit / Library tabs), `src/lib/cover-art-api.ts` (hand-rolled client — not codegen).
 - Backend: `artifacts/api-server/src/routes/cover-art.ts` (models / assets / generate / lyric-prompt / branch attach), `routes/storage.ts` (presigned upload + auth-and-ownership-gated GET), `lib/poe-image.ts` (Poe OpenAI-compat client wrapper), `lib/cover-art-models.ts` (model registry: FLUX, Imagen, GPT-Image, DALL·E, SD/SDXL, Playground, Kling, with tier + cost).
 - DB: `lib/db/src/schema/cover_art.ts` — `cover_art_assets` (user-owned with soft-delete) and `branch_covers` (per-branch attachment, branchId PK).

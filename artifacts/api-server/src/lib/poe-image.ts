@@ -61,19 +61,14 @@ export async function generateCoverArt(opts: {
       messages: [{ role: "user", content: userText }],
     });
   } catch (err) {
-    throw new PoeImageGenerationError(
-      `Image provider "${opts.poeBot}" rejected the request.`,
-      err,
-    );
+    throw new PoeImageGenerationError(`Image provider "${opts.poeBot}" rejected the request.`, err);
   }
 
   const text = completion.choices?.[0]?.message?.content ?? "";
   const md = MARKDOWN_IMAGE_RE.exec(text);
   const url = md?.[1] ?? URL_RE.exec(text)?.[0];
   if (!url) {
-    throw new PoeImageGenerationError(
-      `Image provider "${opts.poeBot}" returned no image URL.`,
-    );
+    throw new PoeImageGenerationError(`Image provider "${opts.poeBot}" returned no image URL.`);
   }
 
   let resp;
@@ -83,9 +78,7 @@ export async function generateCoverArt(opts: {
     throw new PoeImageGenerationError("Failed to fetch generated image bytes.", err);
   }
   if (!resp.ok) {
-    throw new PoeImageGenerationError(
-      `Image fetch failed: ${resp.status} ${resp.statusText}`,
-    );
+    throw new PoeImageGenerationError(`Image fetch failed: ${resp.status} ${resp.statusText}`);
   }
   const arrayBuf = await resp.arrayBuffer();
   return {

@@ -87,7 +87,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
     ],
     quotas: {
       lyric_generation: 10,
-      cover_art: 0,
+      cover_art: 10,
       kb_storage_mb: 5,
       deep_pass: 0,
       variant_forge_run: 0,
@@ -107,7 +107,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
       style_discovery: { allowed: true, counter: "style_discovery", weight: 1 },
       help: { allowed: true, counter: "help", weight: 1 },
       knowledge_upload: { allowed: true, counter: "kb_storage_mb", weight: 1 },
-      cover_art: { allowed: false, counter: "cover_art", weight: 1 },
+      cover_art: { allowed: true, counter: "cover_art", weight: 1 },
       suno_send: { allowed: false },
       byok: { allowed: false },
       song_branches: { allowed: false },

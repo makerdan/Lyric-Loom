@@ -11,7 +11,11 @@ const objectStorageService = new ObjectStorageService();
 
 const RequestUploadBody = z.object({
   name: z.string().min(1).max(255),
-  size: z.number().int().positive().max(10 * 1024 * 1024),
+  size: z
+    .number()
+    .int()
+    .positive()
+    .max(10 * 1024 * 1024),
   contentType: z.enum(["image/png", "image/jpeg", "image/webp"]),
 });
 

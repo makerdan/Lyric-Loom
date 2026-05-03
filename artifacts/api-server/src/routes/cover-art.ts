@@ -19,22 +19,13 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
 import { and, eq, desc, isNull, lt } from "drizzle-orm";
 import { db } from "@workspace/db";
-import {
-  coverArtAssets,
-  branchCovers,
-  songBranches,
-  savedSongs,
-} from "@workspace/db";
+import { coverArtAssets, branchCovers, songBranches, savedSongs } from "@workspace/db";
 import { requireAuth } from "../middleware/requireAuth";
 import { planGate, refundQuotaIfConsumed } from "../middleware/planGate";
 import { validateBody, validateParams, validateQuery } from "../middleware/validate";
 import { resolvePlan } from "../lib/billing-service";
 import { ObjectStorageService } from "../lib/objectStorage";
-import {
-  COVER_ART_MODELS,
-  getCoverArtModel,
-  modelAllowedForTier,
-} from "../lib/cover-art-models";
+import { COVER_ART_MODELS, getCoverArtModel, modelAllowedForTier } from "../lib/cover-art-models";
 import {
   generateCoverArt,
   PoeImageUnavailableError,
@@ -52,7 +43,9 @@ function buildAssetView(row: typeof coverArtAssets.$inferSelect) {
     id: row.id,
     storageKey: row.storageKey,
     url: storageKeyToUrl(row.storageKey),
-    thumbUrl: row.thumbStorageKey ? storageKeyToUrl(row.thumbStorageKey) : storageKeyToUrl(row.storageKey),
+    thumbUrl: row.thumbStorageKey
+      ? storageKeyToUrl(row.thumbStorageKey)
+      : storageKeyToUrl(row.storageKey),
     mimeType: row.mimeType,
     width: row.width,
     height: row.height,
@@ -76,7 +69,13 @@ async function assertOwnsAsset(userId: string, assetId: number) {
   const [row] = await db
     .select()
     .from(coverArtAssets)
-    .where(and(eq(coverArtAssets.id, assetId), eq(coverArtAssets.userId, userId), isNull(coverArtAssets.deletedAt)))
+    .where(
+      and(
+        eq(coverArtAssets.id, assetId),
+        eq(coverArtAssets.userId, userId),
+        isNull(coverArtAssets.deletedAt),
+      ),
+    )
     .limit(1);
   return row ?? null;
 }
@@ -121,10 +120,7 @@ router.get(
   validateQuery(ListAssetsQuery),
   async (req: Request, res: Response) => {
     const { limit, cursor } = req.query as unknown as z.infer<typeof ListAssetsQuery>;
-    const conditions = [
-      eq(coverArtAssets.userId, req.userId!),
-      isNull(coverArtAssets.deletedAt),
-    ];
+    const conditions = [eq(coverArtAssets.userId, req.userId!), isNull(coverArtAssets.deletedAt)];
     if (cursor) conditions.push(lt(coverArtAssets.id, cursor));
     const rows = await db
       .select()
@@ -192,10 +188,7 @@ router.delete(
       res.status(404).json({ error: "Cover art not found." });
       return;
     }
-    await db
-      .update(coverArtAssets)
-      .set({ deletedAt: new Date() })
-      .where(eq(coverArtAssets.id, id));
+    await db.update(coverArtAssets).set({ deletedAt: new Date() }).where(eq(coverArtAssets.id, id));
     res.status(204).end();
   },
 );
@@ -205,13 +198,24 @@ router.delete(
 const GenerateBody = z.object({
   modelId: z.string().min(1),
   prompt: z.string().min(3).max(2000),
-  aspectRatio: z.string().regex(/^\d+:\d+$/).default("1:1"),
+  aspectRatio: z
+    .string()
+    .regex(/^\d+:\d+$/)
+    .default("1:1"),
 });
 
 router.post(
   "/cover-art/generate",
   validateBody(GenerateBody),
-  planGate({ feature: "cover_art" }),
+  planGate({
+    feature: "cover_art",
+    // Per-model credit weighting: premium models cost more cover_art units.
+    weight: (req) => {
+      const id = (req.body as { modelId?: string } | undefined)?.modelId;
+      const m = id ? getCoverArtModel(id) : undefined;
+      return m?.costCredits ?? 1;
+    },
+  }),
   async (req: Request, res: Response) => {
     const body = req.body as z.infer<typeof GenerateBody>;
     const model = getCoverArtModel(body.modelId);
@@ -222,7 +226,10 @@ router.post(
     }
     const plan = await resolvePlan(req.userId!);
     if (!modelAllowedForTier(model, plan.tier)) {
-      await refundQuotaIfConsumed(req, { route: "/cover-art/generate", reason: "model_not_allowed" });
+      await refundQuotaIfConsumed(req, {
+        route: "/cover-art/generate",
+        reason: "model_not_allowed",
+      });
       res.status(402).json({
         code: "model_not_allowed",
         message: `Model ${model.displayName} requires the ${model.minPlanTier} plan.`,
@@ -233,7 +240,10 @@ router.post(
       return;
     }
     if (!model.capabilities.includes("generate")) {
-      await refundQuotaIfConsumed(req, { route: "/cover-art/generate", reason: "no_generate_capability" });
+      await refundQuotaIfConsumed(req, {
+        route: "/cover-art/generate",
+        reason: "no_generate_capability",
+      });
       res.status(400).json({ error: `${model.displayName} does not support generation.` });
       return;
     }
@@ -248,13 +258,15 @@ router.post(
     } catch (err) {
       await refundQuotaIfConsumed(req, {
         route: "/cover-art/generate",
-        reason: err instanceof PoeImageUnavailableError ? "provider_unconfigured" : "provider_error",
+        reason:
+          err instanceof PoeImageUnavailableError ? "provider_unconfigured" : "provider_error",
       });
       if (err instanceof PoeImageUnavailableError) {
         res.status(503).json({ error: err.message });
         return;
       }
-      const detail = err instanceof PoeImageGenerationError ? err.message : "Image generation failed.";
+      const detail =
+        err instanceof PoeImageGenerationError ? err.message : "Image generation failed.";
       req.log.error({ err }, "cover-art generation failed");
       res.status(502).json({ error: detail });
       return;
@@ -274,7 +286,10 @@ router.post(
       }
       storageKey = objectStorage.normalizeObjectEntityPath(uploadURL);
     } catch (err) {
-      await refundQuotaIfConsumed(req, { route: "/cover-art/generate", reason: "storage_upload_failed" });
+      await refundQuotaIfConsumed(req, {
+        route: "/cover-art/generate",
+        reason: "storage_upload_failed",
+      });
       req.log.error({ err }, "cover-art storage upload failed");
       res.status(502).json({ error: "Failed to store generated image." });
       return;
@@ -345,10 +360,53 @@ router.post(
 );
 
 const STOPWORDS = new Set([
-  "this","that","with","from","they","them","were","have","been","into","your","what","when","where",
-  "would","could","should","there","their","about","just","like","only","over","than","then","very",
-  "also","because","while","which","whose","being","still","every","gonna","wanna","yeah","ohhh","oooh",
-  "verse","chorus","bridge","outro","intro","pre-chorus","prechorus",
+  "this",
+  "that",
+  "with",
+  "from",
+  "they",
+  "them",
+  "were",
+  "have",
+  "been",
+  "into",
+  "your",
+  "what",
+  "when",
+  "where",
+  "would",
+  "could",
+  "should",
+  "there",
+  "their",
+  "about",
+  "just",
+  "like",
+  "only",
+  "over",
+  "than",
+  "then",
+  "very",
+  "also",
+  "because",
+  "while",
+  "which",
+  "whose",
+  "being",
+  "still",
+  "every",
+  "gonna",
+  "wanna",
+  "yeah",
+  "ohhh",
+  "oooh",
+  "verse",
+  "chorus",
+  "bridge",
+  "outro",
+  "intro",
+  "pre-chorus",
+  "prechorus",
 ]);
 
 /* ----- GET /cover-art/branches/:branchId/cover ----- */
