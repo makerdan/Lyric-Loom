@@ -9,6 +9,16 @@ const { flags, mockToast, mockSaveMutate, mockSendMutate } = vi.hoisted(() => ({
   mockSendMutate: vi.fn(),
 }));
 
+vi.mock("@clerk/react", () => ({
+  useAuth: () => ({ getToken: async () => null, isSignedIn: true, isLoaded: true }),
+  useUser: () => ({ user: null, isLoaded: true, isSignedIn: false }),
+  useClerk: () => ({ signOut: async () => {} }),
+}));
+
+vi.mock("@/lib/stream-chat", () => ({
+  streamChatMessage: vi.fn(async () => {}),
+}));
+
 vi.mock("@workspace/api-client-react", () => ({
   useSendChatMessage: () => ({
     get isPending() {

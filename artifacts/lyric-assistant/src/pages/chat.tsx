@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
+import { useAuth } from "@clerk/react";
+import { streamChatMessage, type StreamedChatResponse } from "@/lib/stream-chat";
 import {
   useSendChatMessage,
   useSaveSong,
@@ -17,7 +19,6 @@ import {
 } from "@workspace/api-client-react";
 import type {
   ChatMessage,
-  ChatResponse,
   ChatRequestModel,
   ChatAttachment,
   DebugTerm,
@@ -45,6 +46,7 @@ import {
   Info,
   GitBranch,
   History,
+  Square,
 } from "lucide-react";
 import {
   ContextMenu,
@@ -1757,6 +1759,26 @@ export function ChatPage() {
 
   const sendMessageMutation = useSendChatMessage();
   const saveSongMutation = useSaveSong();
+  const { getToken } = useAuth();
+  const [isStreaming, setIsStreaming] = useState(false);
+  const streamAbortRef = useRef<AbortController | null>(null);
+  const isGenerating = isStreaming || sendMessageMutation.isPending;
+
+  useEffect(() => {
+    return () => {
+      try {
+        streamAbortRef.current?.abort();
+      } catch {}
+    };
+  }, []);
+
+  const cancelStreaming = useCallback(() => {
+    try {
+      streamAbortRef.current?.abort();
+    } catch {}
+    streamAbortRef.current = null;
+    setIsStreaming(false);
+  }, []);
 
   // Stable client-generated ID for the unsaved draft session. Generation
   // records produced under this id will be linked back to the song the moment
@@ -1960,7 +1982,7 @@ export function ChatPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || sendMessageMutation.isPending) return;
+    if (!input.trim() || isGenerating) return;
 
     setShowNewChatConfirm(false);
 
@@ -2019,10 +2041,25 @@ export function ChatPage() {
       return;
     }
 
-    const doSend = () =>
-      sendMessageMutation.mutate(
-        {
-          data: {
+    const doSend = async () => {
+      const controller = new AbortController();
+      streamAbortRef.current = controller;
+      setIsStreaming(true);
+
+      const liveToggles = togglesRef.current;
+      let scrolled = false;
+      const triggerScroll = () => {
+        if (scrolled || hasScrolledRef.current) return;
+        scrolled = true;
+        hasScrolledRef.current = true;
+        setTimeout(() => {
+          lyricsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 80);
+      };
+
+      try {
+        await streamChatMessage(
+          {
             message: newInteraction.prompt,
             history,
             model: selectedModel,
@@ -2039,77 +2076,136 @@ export function ChatPage() {
             branchId: branchIdRef.current ?? null,
             parentRecordId: latestGenerationRecordIdRef.current ?? null,
           },
-        },
-        {
-          onSuccess: (response: ChatResponse) => {
-            setAttachments((prev) => {
-              const captured = new Set(capturedAttachments.map((a) => a.id));
-              prev.forEach((a) => {
-                if (captured.has(a.id) && a.previewUrl) URL.revokeObjectURL(a.previewUrl);
+          {
+            onDelta: (delta) => {
+              setOutputs((prev) => {
+                const next = { ...prev };
+                if (liveToggles.songTitle && typeof delta.songTitle === "string") {
+                  next.songTitle = delta.songTitle;
+                }
+                if (liveToggles.keywordStyles && typeof delta.keywordStyles === "string") {
+                  next.keywordStyles = delta.keywordStyles;
+                }
+                if (liveToggles.lyrics && typeof delta.lyrics === "string") {
+                  next.lyrics = delta.lyrics;
+                }
+                if (liveToggles.styleDescription && typeof delta.styleDescription === "string") {
+                  next.styleDescription = delta.styleDescription;
+                }
+                if (liveToggles.excludeStyles && typeof delta.excludeStyles === "string") {
+                  next.excludeStyles = delta.excludeStyles;
+                }
+                return next;
               });
-              return prev.filter((a) => !captured.has(a.id));
-            });
-            const allTitlesArr = [response.songTitle, ...(response.alternativeTitles ?? [])].filter(
-              Boolean,
-            );
-            const primaryTitle = allTitlesArr[0] ?? "";
-            const snapshot: OutputFields = {
-              songTitle: primaryTitle,
-              keywordStyles: response.keywordStyles,
-              lyrics: response.lyrics,
-              styleDescription: response.styleDescription,
-              excludeStyles: response.excludeStyles ?? "",
-            };
-            setInteractions((prev) =>
-              prev.map((ix) =>
-                ix.id === newInteraction.id
-                  ? { ...ix, status: "complete", responseSnapshot: snapshot }
-                  : ix,
-              ),
-            );
-            const liveToggles = togglesRef.current;
-            if (liveToggles.songTitle) {
-              setTitleOptions(allTitlesArr);
-              setSelectedTitleIndex(0);
-            }
-            setOutputs((prev) => ({
-              songTitle: liveToggles.songTitle ? primaryTitle : prev.songTitle,
-              keywordStyles: liveToggles.keywordStyles
-                ? response.keywordStyles
-                : prev.keywordStyles,
-              lyrics: liveToggles.lyrics ? response.lyrics : prev.lyrics,
-              styleDescription: liveToggles.styleDescription
-                ? response.styleDescription
-                : prev.styleDescription,
-              excludeStyles: liveToggles.excludeStyles
-                ? (response.excludeStyles ?? "")
-                : prev.excludeStyles,
-            }));
-            const incoming = response.debugTerms ?? [];
-            setDebugTerms(incoming);
-            setDebugPanelOpen(incoming.length > 0);
-            if (response.generationRecordId != null) {
-              setLatestGenerationRecordId(response.generationRecordId);
-            }
-            if (!hasScrolledRef.current) {
-              hasScrolledRef.current = true;
-              setTimeout(() => {
-                lyricsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-              }, 80);
-            }
+              if (
+                liveToggles.lyrics &&
+                typeof delta.lyrics === "string" &&
+                delta.lyrics.length > 0
+              ) {
+                triggerScroll();
+              }
+            },
+            onDone: (response: StreamedChatResponse) => {
+              setAttachments((prev) => {
+                const captured = new Set(capturedAttachments.map((a) => a.id));
+                prev.forEach((a) => {
+                  if (captured.has(a.id) && a.previewUrl) URL.revokeObjectURL(a.previewUrl);
+                });
+                return prev.filter((a) => !captured.has(a.id));
+              });
+              const allTitlesArr = [
+                response.songTitle,
+                ...(response.alternativeTitles ?? []),
+              ].filter(Boolean);
+              const primaryTitle = allTitlesArr[0] ?? "";
+              const snapshot: OutputFields = {
+                songTitle: primaryTitle,
+                keywordStyles: response.keywordStyles,
+                lyrics: response.lyrics,
+                styleDescription: response.styleDescription,
+                excludeStyles: response.excludeStyles ?? "",
+              };
+              setInteractions((prev) =>
+                prev.map((ix) =>
+                  ix.id === newInteraction.id
+                    ? { ...ix, status: "complete", responseSnapshot: snapshot }
+                    : ix,
+                ),
+              );
+              if (liveToggles.songTitle) {
+                setTitleOptions(allTitlesArr);
+                setSelectedTitleIndex(0);
+              }
+              setOutputs((prev) => ({
+                songTitle: liveToggles.songTitle ? primaryTitle : prev.songTitle,
+                keywordStyles: liveToggles.keywordStyles
+                  ? response.keywordStyles
+                  : prev.keywordStyles,
+                lyrics: liveToggles.lyrics ? response.lyrics : prev.lyrics,
+                styleDescription: liveToggles.styleDescription
+                  ? response.styleDescription
+                  : prev.styleDescription,
+                excludeStyles: liveToggles.excludeStyles
+                  ? (response.excludeStyles ?? "")
+                  : prev.excludeStyles,
+              }));
+              const incoming = response.debugTerms ?? [];
+              setDebugTerms(incoming);
+              setDebugPanelOpen(incoming.length > 0);
+              if (response.generationRecordId != null) {
+                setLatestGenerationRecordId(response.generationRecordId);
+              }
+              triggerScroll();
+              // Trigger auto-save once the final result lands.
+              try {
+                doAutoSaveRef.current?.();
+              } catch {}
+            },
+            onError: (message) => {
+              setInteractions((prev) =>
+                prev.map((ix) => (ix.id === newInteraction.id ? { ...ix, status: "error" } : ix)),
+              );
+              toast({
+                title: "Error generating song",
+                description: message || "An unexpected error occurred",
+                variant: "destructive",
+              });
+            },
           },
-          onError: (error) => {
-            setInteractions((prev) =>
-              prev.map((ix) => (ix.id === newInteraction.id ? { ...ix, status: "error" } : ix)),
-            );
-            toast({
-              title: "Error generating song",
-              description: error.message || "An unexpected error occurred",
-              variant: "destructive",
-            });
+          {
+            signal: controller.signal,
+            getAuthToken: async () => {
+              try {
+                return await getToken();
+              } catch {
+                return null;
+              }
+            },
           },
-        },
-      );
+        );
+      } catch (err) {
+        if (controller.signal.aborted) {
+          // User cancelled — leave any partial output in place, mark interaction errored.
+          setInteractions((prev) =>
+            prev.map((ix) => (ix.id === newInteraction.id ? { ...ix, status: "error" } : ix)),
+          );
+        } else {
+          setInteractions((prev) =>
+            prev.map((ix) => (ix.id === newInteraction.id ? { ...ix, status: "error" } : ix)),
+          );
+          toast({
+            title: "Error generating song",
+            description: err instanceof Error ? err.message : "An unexpected error occurred",
+            variant: "destructive",
+          });
+        }
+      } finally {
+        if (streamAbortRef.current === controller) {
+          streamAbortRef.current = null;
+        }
+        setIsStreaming(false);
+      }
+    };
 
     if (activeBranchId != null && outputs.lyrics.trim()) {
       createSnapshot(activeBranchId, {
@@ -2311,7 +2407,7 @@ export function ChatPage() {
   };
 
   const doNewChat = () => {
-    if (sendMessageMutation.isPending) return;
+    if (isGenerating) return;
     setInteractions([]);
     setDebugTerms([]);
     setDebugPanelOpen(false);
@@ -2408,7 +2504,7 @@ export function ChatPage() {
                       size="sm"
                       onClick={doNewChat}
                       className="text-xs h-7 px-2"
-                      disabled={sendMessageMutation.isPending}
+                      disabled={isGenerating}
                     >
                       Confirm
                     </Button>
@@ -2422,7 +2518,7 @@ export function ChatPage() {
                       size="sm"
                       onClick={() => setShowNewChatConfirm(false)}
                       className="text-xs h-7 px-2"
-                      disabled={sendMessageMutation.isPending}
+                      disabled={isGenerating}
                     >
                       Cancel
                     </Button>
@@ -2438,7 +2534,7 @@ export function ChatPage() {
                     size="sm"
                     onClick={handleNewChat}
                     className="gap-1.5 text-xs h-8 !border-border"
-                    disabled={sendMessageMutation.isPending}
+                    disabled={isGenerating}
                   >
                     <Plus className="h-3.5 w-3.5" />
                     New Chat
@@ -2642,7 +2738,7 @@ export function ChatPage() {
                           type="button"
                           size="icon"
                           variant="ghost"
-                          disabled={sendMessageMutation.isPending}
+                          disabled={isGenerating}
                           className="absolute right-14 bottom-2 h-10 w-10 rounded-lg"
                           aria-label="Attach file"
                         >
@@ -2671,7 +2767,7 @@ export function ChatPage() {
                           type="button"
                           size="icon"
                           variant="ghost"
-                          disabled={sendMessageMutation.isPending}
+                          disabled={isGenerating}
                           className="absolute right-14 bottom-2 h-10 w-10 rounded-lg"
                           aria-label="Attach file"
                           onClick={() => fileInputRef.current?.click()}
@@ -2683,25 +2779,30 @@ export function ChatPage() {
                     </Tooltip>
                   )}
 
-                  {/* Send button */}
+                  {/* Send / Stop button */}
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
-                        type="submit"
+                        type={isStreaming ? "button" : "submit"}
                         size="icon"
-                        disabled={!input.trim() || sendMessageMutation.isPending}
+                        disabled={isStreaming ? false : !input.trim() || isGenerating}
+                        onClick={isStreaming ? cancelStreaming : undefined}
                         className="absolute right-2 bottom-2 h-10 w-10 rounded-lg shadow-md"
-                        aria-label="Send message"
-                        data-testid="button-send"
+                        aria-label={isStreaming ? "Stop generating" : "Send message"}
+                        data-testid={isStreaming ? "button-stop" : "button-send"}
                       >
-                        {sendMessageMutation.isPending ? (
+                        {isStreaming ? (
+                          <Square className="h-3.5 w-3.5 fill-current" />
+                        ) : isGenerating ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
                           <Send className="h-4 w-4" />
                         )}
                       </Button>
                     </TooltipTrigger>
-                    <TooltipContent side="left">Send (Enter)</TooltipContent>
+                    <TooltipContent side="left">
+                      {isStreaming ? "Stop generating" : "Send (Enter)"}
+                    </TooltipContent>
                   </Tooltip>
                 </form>
 
@@ -2718,7 +2819,7 @@ export function ChatPage() {
                         variant="ghost"
                         size="sm"
                         className="gap-1.5 text-xs text-muted-foreground/70 hover:text-foreground h-7 px-2"
-                        disabled={sendMessageMutation.isPending}
+                        disabled={isGenerating}
                         onClick={() => {
                           const currentLyrics = outputs.lyrics.trim();
                           if (!currentLyrics) {
@@ -2769,7 +2870,7 @@ export function ChatPage() {
                         <Button
                           variant="outline"
                           className="gap-2 !border-border/90"
-                          disabled={sendMessageMutation.isPending}
+                          disabled={isGenerating}
                         >
                           <X className="h-4 w-4" />
                           Clear All
@@ -2810,7 +2911,7 @@ export function ChatPage() {
                     minHeight="min-h-[104px]"
                     spellCheck={prefs.spellcheck}
                     showWordCount={prefs.showWordCount}
-                    disabled={sendMessageMutation.isPending}
+                    disabled={isGenerating}
                     maxChars={1000}
                     textareaRef={keywordsTextareaRef}
                   />
@@ -2827,7 +2928,7 @@ export function ChatPage() {
                     minHeight="min-h-[128px]"
                     spellCheck={prefs.spellcheck}
                     showWordCount={prefs.showWordCount}
-                    disabled={sendMessageMutation.isPending}
+                    disabled={isGenerating}
                     maxChars={1000}
                     textareaRef={styleDescTextareaRef}
                   />
@@ -2918,7 +3019,7 @@ export function ChatPage() {
                       spellCheck={prefs.spellcheck}
                       showWordCount={prefs.showWordCount}
                       textareaClassName="pb-16 md:pb-24"
-                      disabled={sendMessageMutation.isPending}
+                      disabled={isGenerating}
                       textareaRef={lyricsTextareaRef}
                       maxChars={LYRICS_CHAR_LIMIT}
                       onOverLimitCopy={showLyricsLimitWarning}
@@ -2951,7 +3052,7 @@ export function ChatPage() {
                       setSelectedTitleIndex(null);
                       clearOutput("songTitle");
                     }}
-                    disabled={sendMessageMutation.isPending}
+                    disabled={isGenerating}
                   />
 
                   {/* Notes — manual, no live toggle */}
@@ -2966,7 +3067,7 @@ export function ChatPage() {
                     minHeight="min-h-[100px]"
                     spellCheck={prefs.spellcheck}
                     hideLive
-                    disabled={sendMessageMutation.isPending}
+                    disabled={isGenerating}
                   />
 
                   {prefs.showExcludeStyles && (
@@ -2982,7 +3083,7 @@ export function ChatPage() {
                       testId="excludeStyles"
                       maxChars={1000}
                       spellCheck={false}
-                      disabled={sendMessageMutation.isPending}
+                      disabled={isGenerating}
                     />
                   )}
 
@@ -2995,7 +3096,7 @@ export function ChatPage() {
                             <Button
                               variant="outline"
                               className="gap-2 !border-border/90"
-                              disabled={sendMessageMutation.isPending}
+                              disabled={isGenerating}
                             >
                               <X className="h-4 w-4" />
                               Clear All
@@ -3027,7 +3128,7 @@ export function ChatPage() {
                             variant="outline"
                             className="gap-2 !border-border/90"
                             onClick={handleSendToVariantForge}
-                            disabled={sendMessageMutation.isPending}
+                            disabled={isGenerating}
                           >
                             <GitBranch className="h-4 w-4" />
                             Variant Forge
@@ -3043,7 +3144,7 @@ export function ChatPage() {
                             variant="outline"
                             className="gap-2 !border-border/90"
                             onClick={() => setSunoModalOpen(true)}
-                            disabled={sendMessageMutation.isPending}
+                            disabled={isGenerating}
                           >
                             <ExternalLink className="h-4 w-4" />
                             Send to Suno
@@ -3057,7 +3158,7 @@ export function ChatPage() {
                             variant="outline"
                             className="gap-2 !border-border/90"
                             onClick={handleCopySong}
-                            disabled={sendMessageMutation.isPending}
+                            disabled={isGenerating}
                           >
                             <span className="relative flex items-center h-4 w-4">
                               <Copy
@@ -3080,7 +3181,7 @@ export function ChatPage() {
                             disabled={
                               saveSongMutation.isPending ||
                               updateSongMutation.isPending ||
-                              sendMessageMutation.isPending
+                              isGenerating
                             }
                           >
                             <span className="relative flex items-center h-4 w-4">
