@@ -1,4 +1,5 @@
-import { useState, useCallback, useMemo, useEffect } from "react";
+import { useState, useCallback, useMemo, useEffect, useRef } from "react";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useLocation } from "wouter";
 import {
   GitBranch,
@@ -210,6 +211,15 @@ export function VariantForgePage() {
     return persisted?.hasGenerated ?? false;
   });
 
+  // Variant Forge dirty tracking — guard navigation when the user has either
+  // edited the input lyrics away from what was loaded or already generated
+  // variants they haven't merged back into Studio. Baseline is the input text
+  // at mount; resets on explicit clear.
+  const inputBaselineRef = useRef<string>(inputText);
+  useUnsavedChangesGuard(
+    hasGenerated || (inputText.trim() !== "" && inputText !== inputBaselineRef.current),
+  );
+
   useEffect(() => {
     saveForgeState({
       inputText,
@@ -228,6 +238,7 @@ export function VariantForgePage() {
     setVariants([]);
     setCheckedLines({});
     setHasGenerated(false);
+    inputBaselineRef.current = "";
   };
 
   const originalLines = useMemo(() => inputText.split("\n"), [inputText]);

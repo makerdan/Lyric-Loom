@@ -99,6 +99,7 @@ import { parseLyrics, type SectionType } from "@/lib/lyric-parser";
 import { determineMissingSection } from "@/lib/suggest-section";
 import { VersionHistoryPanel } from "@/components/version-history-panel";
 import { BranchSelector } from "@/components/branch-selector";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 
 type Interaction = {
   id: string;
@@ -1576,6 +1577,22 @@ export function ChatPage() {
     }
     return "";
   });
+  // Studio dirty tracking: snapshot of the editable surface (outputs + notes)
+  // captured at mount and reset whenever the user saves the song or starts a
+  // fresh draft. Wired into NavigationGuardContext via useUnsavedChangesGuard
+  // so sidebar nav and tab close prompt before discarding edits.
+  const [savedSnapshot, setSavedSnapshot] = useState<string>(() =>
+    JSON.stringify({ outputs, notes }),
+  );
+  const currentSnapshot = JSON.stringify({ outputs, notes });
+  useUnsavedChangesGuard(currentSnapshot !== savedSnapshot);
+  const markStudioSaved = useCallback(
+    (nextOutputs: OutputFields = outputs, nextNotes: string = notes) => {
+      setSavedSnapshot(JSON.stringify({ outputs: nextOutputs, notes: nextNotes }));
+    },
+    [outputs, notes],
+  );
+
   const [titleOptions, setTitleOptions] = useState<string[]>(() => {
     const loaded = peekStudioLoad();
     if (loaded) return loaded.songTitle.split("\n").filter(Boolean);
@@ -2184,6 +2201,7 @@ export function ChatPage() {
             localStorage.removeItem(AUTO_SAVE_KEY);
             setSavedFeedback(true);
             setTimeout(() => setSavedFeedback(false), 2000);
+            markStudioSaved();
           },
           onError: (err) => {
             toast({
@@ -2204,6 +2222,7 @@ export function ChatPage() {
             localStorage.removeItem(AUTO_SAVE_KEY);
             setSavedFeedback(true);
             setTimeout(() => setSavedFeedback(false), 2000);
+            markStudioSaved();
           },
           onError: (err) => {
             toast({
@@ -2242,16 +2261,20 @@ export function ChatPage() {
   };
 
   const handleClearAll = () => {
-    setOutputs({
+    const emptyOutputs: OutputFields = {
       keywordStyles: "",
       styleDescription: "",
       lyrics: "",
       songTitle: "",
       excludeStyles: "",
-    });
+    };
+    setOutputs(emptyOutputs);
     setTitleOptions([]);
     setSelectedTitleIndex(null);
     setNotes("");
+    // Treat an explicit clear as the new "saved" baseline so the user isn't
+    // re-prompted just for emptying the editor.
+    markStudioSaved(emptyOutputs, "");
   };
 
   const handleNewChat = () => {

@@ -54,6 +54,7 @@ import { ConnectionMapView } from "@/components/connection-map-view";
 import { EvolvePanel } from "@/components/evolve-panel";
 import { isAiParseFailedError, throwForAiResponse } from "@/lib/ai-error";
 import { AiParseFailedBanner } from "@/components/ai-parse-failed-banner";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { buildSongMetadata } from "@/lib/evolve-utils";
 import { analyzeFlow, lineSyllables } from "@/lib/flow-analyzer";
 import type { SongExplainer } from "@/components/lyric-explainer-panel";
@@ -455,6 +456,16 @@ export function LyricLensPage() {
     } catch {}
     return "";
   });
+  // Lens dirty tracking — pasted lyrics are the only editable surface here.
+  // Baseline is whatever the page loaded with (incoming Studio lyrics or
+  // empty); subsequent manual edits flip the guard on so the user is warned
+  // before navigating away or closing the tab.
+  const pastedLyricsBaselineRef = useRef<string>(pastedLyrics);
+  useUnsavedChangesGuard(
+    inputMode === "paste" &&
+      pastedLyrics !== pastedLyricsBaselineRef.current &&
+      pastedLyrics.trim() !== "",
+  );
   const [songTitle, setSongTitle] = useState("");
 
   const [selectedLine, setSelectedLine] = useState<SelectedLine | null>(null);
