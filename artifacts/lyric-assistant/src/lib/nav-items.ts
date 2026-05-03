@@ -25,8 +25,8 @@ export const navItems: AppNavItem[] = [
   { href: "/lyric-lens/rhymesmith", label: "RhymeSmith Toolkit", icon: FlaskConical },
   { href: "/lyric-lens/variant-forge", label: "Variant Forge", icon: GitBranch },
   { href: "/lyric-lens/style-discovery", label: "Style Discovery", icon: Sparkles },
+  { href: "/workspace/lineage", label: "Song Lineage", icon: GitBranch, exact: true },
   { href: "/cover-art", label: "Cover Art", icon: ImageIcon },
-  { href: "/song-lineage", label: "Song Lineage", icon: GitBranch, exact: true },
   { href: "/knowledge", label: "Knowledge Base", icon: Library },
   { href: "/terms", label: "Music Terms Database", icon: BookOpen },
 ];

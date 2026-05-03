@@ -21,7 +21,7 @@ export const ROUTES = {
   STUDIO: "/studio",
   WORKSPACE: "/workspace",
   SONG_LINEAGE: "/song-lineage/:songId",
-  SONG_LINEAGE_PICKER: "/song-lineage",
+  SONG_LINEAGE_PICKER: "/workspace/lineage",
   LYRIC_LENS: "/lyric-lens",
   RHYMESMITH: "/lyric-lens/rhymesmith",
   VARIANT_FORGE: "/lyric-lens/variant-forge",
