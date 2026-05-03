@@ -106,12 +106,8 @@
           "name": "messages_conversation_id_conversations_id_fk",
           "tableFrom": "messages",
           "tableTo": "conversations",
-          "columnsFrom": [
-            "conversation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["conversation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -406,12 +402,8 @@
           "name": "user_verified_terms_term_id_terms_id_fk",
           "tableFrom": "user_verified_terms",
           "tableTo": "terms",
-          "columnsFrom": [
-            "term_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["term_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -717,9 +709,7 @@
         "user_settings_user_id_unique": {
           "name": "user_settings_user_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id"
-          ]
+          "columns": ["user_id"]
         }
       },
       "policies": {},
@@ -985,12 +975,8 @@
           "name": "saved_songs_folder_id_folders_id_fk",
           "tableFrom": "saved_songs",
           "tableTo": "folders",
-          "columnsFrom": [
-            "folder_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["folder_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1095,12 +1081,8 @@
           "name": "song_branches_song_id_saved_songs_id_fk",
           "tableFrom": "song_branches",
           "tableTo": "saved_songs",
-          "columnsFrom": [
-            "song_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["song_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1108,12 +1090,8 @@
           "name": "song_branches_parent_snapshot_id_song_snapshots_id_fk",
           "tableFrom": "song_branches",
           "tableTo": "song_snapshots",
-          "columnsFrom": [
-            "parent_snapshot_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["parent_snapshot_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1188,12 +1166,8 @@
           "name": "song_snapshots_branch_id_song_branches_id_fk",
           "tableFrom": "song_snapshots",
           "tableTo": "song_branches",
-          "columnsFrom": [
-            "branch_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["branch_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1370,12 +1344,8 @@
           "name": "generation_records_song_id_saved_songs_id_fk",
           "tableFrom": "generation_records",
           "tableTo": "saved_songs",
-          "columnsFrom": [
-            "song_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["song_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1383,12 +1353,8 @@
           "name": "generation_records_branch_id_song_branches_id_fk",
           "tableFrom": "generation_records",
           "tableTo": "song_branches",
-          "columnsFrom": [
-            "branch_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["branch_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -1396,12 +1362,8 @@
           "name": "generation_records_snapshot_id_song_snapshots_id_fk",
           "tableFrom": "generation_records",
           "tableTo": "song_snapshots",
-          "columnsFrom": [
-            "snapshot_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["snapshot_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -1409,12 +1371,8 @@
           "name": "generation_records_parent_record_id_generation_records_id_fk",
           "tableFrom": "generation_records",
           "tableTo": "generation_records",
-          "columnsFrom": [
-            "parent_record_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["parent_record_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1516,9 +1474,7 @@
         "add_on_credits_session_unique": {
           "name": "add_on_credits_session_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "stripe_checkout_session_id"
-          ]
+          "columns": ["stripe_checkout_session_id"]
         }
       },
       "policies": {},
@@ -1562,9 +1518,7 @@
         "billing_events_stripe_event_unique": {
           "name": "billing_events_stripe_event_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "stripe_event_id"
-          ]
+          "columns": ["stripe_event_id"]
         }
       },
       "policies": {},
@@ -1645,10 +1599,7 @@
         "byok_keys_user_provider_unique": {
           "name": "byok_keys_user_provider_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id",
-            "provider"
-          ]
+          "columns": ["user_id", "provider"]
         }
       },
       "policies": {},
@@ -1794,9 +1745,7 @@
         "subscriptions_user_id_unique": {
           "name": "subscriptions_user_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id"
-          ]
+          "columns": ["user_id"]
         }
       },
       "policies": {},
@@ -1875,11 +1824,7 @@
         "usage_counters_user_period_type_unique": {
           "name": "usage_counters_user_period_type_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id",
-            "period_key",
-            "counter_type"
-          ]
+          "columns": ["user_id", "period_key", "counter_type"]
         }
       },
       "policies": {},
@@ -1930,9 +1875,7 @@
         "studio_autosave_user_id_unique": {
           "name": "studio_autosave_user_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id"
-          ]
+          "columns": ["user_id"]
         }
       },
       "policies": {},
@@ -1944,12 +1887,7 @@
     "public.folder_sort_order": {
       "name": "folder_sort_order",
       "schema": "public",
-      "values": [
-        "name_asc",
-        "name_desc",
-        "newest",
-        "oldest"
-      ]
+      "values": ["name_asc", "name_desc", "newest", "oldest"]
     }
   },
   "schemas": {},
