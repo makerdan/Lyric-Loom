@@ -2121,8 +2121,41 @@ export function ChatPage() {
           } catch {}
         } else if (localPayload && localSavedAt > serverUpdatedAt) {
           // Local copy is newer than the server (or the server has none).
-          // Upload it best-effort so the server catches up immediately;
-          // we don't wait for the next debounced edit.
+          // Apply it to in-memory Studio state immediately so the editor
+          // reflects the user's last edits, then sync up to the server.
+          const p = localPayload as {
+            outputs?: OutputFields;
+            notes?: string;
+            interactions?: Interaction[];
+            debugTerms?: DebugTerm[];
+            debugPanelOpen?: boolean;
+            input?: string;
+            selectedModel?: ChatRequestModel;
+          };
+          if (p.outputs) {
+            const rawTitle = p.outputs.songTitle ?? "";
+            const firstTitle = rawTitle.split("\n").filter(Boolean)[0] ?? rawTitle;
+            setOutputs({
+              ...p.outputs,
+              songTitle: firstTitle,
+              excludeStyles: p.outputs.excludeStyles ?? "",
+            });
+            setTitleOptions(rawTitle.split("\n").filter(Boolean));
+          }
+          if (typeof p.notes === "string") setNotes(p.notes);
+          if (Array.isArray(p.interactions)) {
+            setInteractions(
+              p.interactions.map((ix) =>
+                ix.status === "loading" ? { ...ix, status: "error" as const } : ix,
+              ),
+            );
+          }
+          if (Array.isArray(p.debugTerms)) setDebugTerms(p.debugTerms);
+          if (typeof p.debugPanelOpen === "boolean") setDebugPanelOpen(p.debugPanelOpen);
+          if (typeof p.input === "string") setInput(p.input);
+          if (typeof p.selectedModel === "string") setSelectedModel(p.selectedModel);
+          if (localSavedAt > 0) setLastAutoSave(new Date(localSavedAt));
+          // Best-effort sync to server; keep local fallback on failure.
           try {
             await putStudioAutosave({ payload: localPayload as Record<string, unknown> });
             try {
@@ -2141,7 +2174,6 @@ export function ChatPage() {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
