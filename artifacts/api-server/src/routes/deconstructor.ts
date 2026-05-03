@@ -10,6 +10,12 @@ import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
 import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
 import { extractJsonFromAiResponse, AiJsonParseError } from "../lib/extract-json";
+import {
+  runAiCompletion,
+  AiUnavailableError,
+  aiUnavailableResponse,
+  applyFallbackHeader,
+} from "../lib/ai-call";
 
 const router = Router();
 
@@ -120,89 +126,116 @@ Return ONLY the JSON object. No markdown. No preamble.`;
 
     logger.info({ lineLength: line.length, sectionType }, "deconstructor analysis requested");
 
+    let raw: string;
+    let modelUsed: string;
+    let usedFallback: boolean;
     try {
-      const completion = await aiClient.chat.completions.create({
-        model: selectedModel,
-        max_completion_tokens: getTokenCap(selectedModel, "refine"),
-        ...(useCompatMode
-          ? { response_format: { type: "json_object" } }
-          : {
-              response_format: {
-                type: "json_schema",
-                json_schema: {
-                  name: "deconstructor_response",
-                  strict: true,
-                  schema: {
-                    type: "object",
-                    properties: {
-                      literalMeaning: { type: "string" },
-                      metaphorEngine: {
+      const out = await runAiCompletion<string>({
+        userId: req.userId,
+        primaryModel: selectedModel,
+        primaryClient: aiClient,
+        primaryUseCompatMode: useCompatMode,
+        label: "deconstructor",
+        makeRequest: async ({ client, model, useCompatMode: compat }) => {
+          const completion = await client.chat.completions.create({
+            model,
+            max_completion_tokens: getTokenCap(selectedModel, "refine"),
+            ...(compat
+              ? { response_format: { type: "json_object" } }
+              : {
+                  response_format: {
+                    type: "json_schema",
+                    json_schema: {
+                      name: "deconstructor_response",
+                      strict: true,
+                      schema: {
                         type: "object",
                         properties: {
-                          deviceType: { type: "string" },
-                          explanation: { type: "string" },
+                          literalMeaning: { type: "string" },
+                          metaphorEngine: {
+                            type: "object",
+                            properties: {
+                              deviceType: { type: "string" },
+                              explanation: { type: "string" },
+                            },
+                            required: ["deviceType", "explanation"],
+                            additionalProperties: false,
+                          },
+                          literaryDevices: { type: "array", items: { type: "string" } },
+                          emotionalContribution: {
+                            type: "object",
+                            properties: {
+                              mood: { type: "string" },
+                              intensity: { type: "number" },
+                              role: {
+                                type: "string",
+                                enum: ["Anchor", "Pivot", "Builder", "Release"],
+                              },
+                            },
+                            required: ["mood", "intensity", "role"],
+                            additionalProperties: false,
+                          },
+                          cohesion: {
+                            type: "object",
+                            properties: {
+                              score: { type: "number" },
+                              summary: { type: "string" },
+                            },
+                            required: ["score", "summary"],
+                            additionalProperties: false,
+                          },
                         },
-                        required: ["deviceType", "explanation"],
-                        additionalProperties: false,
-                      },
-                      literaryDevices: { type: "array", items: { type: "string" } },
-                      emotionalContribution: {
-                        type: "object",
-                        properties: {
-                          mood: { type: "string" },
-                          intensity: { type: "number" },
-                          role: { type: "string", enum: ["Anchor", "Pivot", "Builder", "Release"] },
-                        },
-                        required: ["mood", "intensity", "role"],
-                        additionalProperties: false,
-                      },
-                      cohesion: {
-                        type: "object",
-                        properties: {
-                          score: { type: "number" },
-                          summary: { type: "string" },
-                        },
-                        required: ["score", "summary"],
+                        required: [
+                          "literalMeaning",
+                          "metaphorEngine",
+                          "literaryDevices",
+                          "emotionalContribution",
+                          "cohesion",
+                        ],
                         additionalProperties: false,
                       },
                     },
-                    required: [
-                      "literalMeaning",
-                      "metaphorEngine",
-                      "literaryDevices",
-                      "emotionalContribution",
-                      "cohesion",
-                    ],
-                    additionalProperties: false,
                   },
-                },
-              },
-            }),
-        messages: [
-          { role: useCompatMode ? "system" : "developer", content: systemPrompt },
-          { role: "user", content: userMessage },
-        ],
+                }),
+            messages: [
+              { role: compat ? "system" : "developer", content: systemPrompt },
+              { role: "user", content: userMessage },
+            ],
+          });
+          return completion.choices[0]?.message?.content ?? "";
+        },
       });
-
-      const raw = completion.choices[0]?.message?.content ?? "";
-      let parsed: unknown;
-      try {
-        parsed = extractJsonFromAiResponse(raw);
-      } catch (err) {
-        const detail = err instanceof AiJsonParseError ? err.detail : "unknown parse error";
-        logger.warn(
-          { detail, raw: raw.slice(0, 200) },
-          "Failed to parse deconstructor AI response as JSON",
-        );
-        res.status(502).json({ error: "ai_parse_failed", detail });
+      raw = out.result;
+      modelUsed = out.modelUsed;
+      usedFallback = out.usedFallback;
+    } catch (err) {
+      if (err instanceof AiUnavailableError) {
+        const { status, body } = aiUnavailableResponse(err);
+        res.status(status).json(body);
         return;
       }
-
-      res.json(parsed);
-    } catch (err) {
       logger.error({ err }, "deconstructor AI call failed");
       res.status(500).json({ error: "Analysis request failed. Please try again." });
+      return;
     }
+
+    let parsed: unknown;
+    try {
+      parsed = extractJsonFromAiResponse(raw);
+    } catch (err) {
+      const detail = err instanceof AiJsonParseError ? err.detail : "unknown parse error";
+      logger.warn(
+        { detail, raw: raw.slice(0, 200) },
+        "Failed to parse deconstructor AI response as JSON",
+      );
+      res.status(502).json({ error: "ai_parse_failed", detail });
+      return;
+    }
+
+    applyFallbackHeader(res, modelUsed, usedFallback);
+    res.json(
+      usedFallback ? { ...(parsed as Record<string, unknown>), fallbackModel: modelUsed } : parsed,
+    );
   },
 );
 

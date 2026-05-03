@@ -2,6 +2,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import supertest from "supertest";
 import express from "express";
 
+// Ensure server-side fallback (Poe) is considered configured by byok-resolver.
+// The actual Poe client is mocked below.
+process.env.POE_API_KEY = process.env.POE_API_KEY || "test-poe-key";
+
 vi.mock("../middleware/requireAuth", () => ({
   requireAuth: vi.fn((req: express.Request, res: express.Response, next: express.NextFunction) => {
     (req as express.Request & { userId: string }).userId = "test-user-123";
@@ -38,6 +42,7 @@ const VALID_AI_RESPONSE = {
 
 const { default: deconstructorRouter } = await import("./deconstructor.js");
 const { requireAuth } = await import("../middleware/requireAuth.js");
+const { resetBreaker } = await import("../lib/ai-circuit-breaker.js");
 
 const app = express();
 app.use(express.json());
@@ -46,6 +51,7 @@ app.use("/api", deconstructorRouter);
 describe("POST /api/deconstructor", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetBreaker();
     vi.mocked(requireAuth).mockImplementation(
       (req: express.Request, _res: express.Response, next: express.NextFunction) => {
         (req as express.Request & { userId: string }).userId = "test-user-123";
@@ -161,28 +167,35 @@ describe("POST /api/deconstructor", () => {
   });
 
   describe("AI provider error handling", () => {
-    it("returns 500 when the AI client throws", async () => {
+    it("falls back to Gemini-3.1-Pro when the primary AI client throws", async () => {
+      // Primary throws once, fallback (next call) succeeds.
       mockCreate.mockRejectedValueOnce(new Error("Upstream connection refused"));
 
       const response = await supertest(app)
         .post("/api/deconstructor")
         .send({ line: "Walk through the night" });
 
-      expect(response.status).toBe(500);
-      expect(typeof response.body.error).toBe("string");
+      expect(response.status).toBe(200);
+      expect(response.headers["x-ai-fallback"]).toBe("Gemini-3.1-Pro");
+      expect(response.body.fallbackModel).toBe("Gemini-3.1-Pro");
+      expect(response.body.literalMeaning).toBe(VALID_AI_RESPONSE.literalMeaning);
     });
 
-    it("does not leak provider error messages or stack traces to the client", async () => {
-      mockCreate.mockRejectedValueOnce(new Error("sk-secret-key-xyz connection refused"));
+    it("returns 502 ai_unavailable when both primary and fallback fail", async () => {
+      mockCreate.mockRejectedValue(new Error("sk-secret-key-xyz connection refused"));
 
       const response = await supertest(app)
         .post("/api/deconstructor")
         .send({ line: "Walk through the night" });
 
-      expect(response.status).toBe(500);
+      expect(response.status).toBe(502);
+      expect(response.body).toMatchObject({
+        error: "ai_unavailable",
+        fallbackModel: "Gemini-3.1-Pro",
+      });
       expect(response.body).not.toHaveProperty("stack");
-      expect(response.body.error).not.toContain("sk-secret-key-xyz");
-      expect(response.body.error).not.toContain("connection refused");
+      expect(JSON.stringify(response.body)).not.toContain("sk-secret-key-xyz");
+      expect(JSON.stringify(response.body)).not.toContain("connection refused");
     });
 
     it("returns 502 ai_parse_failed when the AI responds with malformed JSON", async () => {

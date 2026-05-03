@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import supertest from "supertest";
 import express from "express";
 
+process.env.POE_API_KEY = process.env.POE_API_KEY || "test-poe-key";
+
 vi.mock("../middleware/requireAuth", () => ({
   requireAuth: vi.fn((req: express.Request, _res: express.Response, next: express.NextFunction) => {
     (req as express.Request & { userId: string }).userId = "test-user-123";
@@ -17,6 +19,9 @@ vi.mock("@workspace/integrations-openai-ai-server", () => ({
   createMoonshotClient: vi.fn(() => ({
     chat: { completions: { create: mockCreate } },
   })),
+  createPoeClient: vi.fn(() => ({
+    chat: { completions: { create: mockCreate } },
+  })),
 }));
 
 const SAMPLE_LINES = ["Walk through the night", "Stars align in the sky"];
@@ -29,6 +34,7 @@ function makeAiResponse(lines: string[], thematicAlignment = 75) {
 
 const { default: variantForgeRouter } = await import("./variant-forge.js");
 const { requireAuth } = await import("../middleware/requireAuth.js");
+const { resetBreaker } = await import("../lib/ai-circuit-breaker.js");
 
 const app = express();
 app.use(express.json());
@@ -37,6 +43,7 @@ app.use("/api", variantForgeRouter);
 describe("POST /api/variant-forge", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetBreaker();
     vi.mocked(requireAuth).mockImplementation(
       (req: express.Request, _res: express.Response, next: express.NextFunction) => {
         (req as express.Request & { userId: string }).userId = "test-user-123";

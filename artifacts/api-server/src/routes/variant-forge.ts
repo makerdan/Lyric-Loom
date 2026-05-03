@@ -9,6 +9,7 @@ import { sanitizeUserInput } from "../lib/sanitize-input";
 import { computeSyllableConsistency, computeRhymeStrength } from "../lib/variant-metrics";
 import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
 import { extractJsonFromAiResponse, AiJsonParseError } from "../lib/extract-json";
+import { runAiCompletion, AiUnavailableError, FALLBACK_HEADER } from "../lib/ai-call";
 
 const VARIANT_FORGE_MODEL = "gpt-4o-mini";
 
@@ -150,6 +151,9 @@ Rules:
       };
     }> = [];
 
+    let anyFallback = false;
+    let fallbackModelSeen = "";
+
     const requests = flavors.map(async (flavor) => {
       const userMessage = `TRANSFORMATION: ${flavor.instruction}
 
@@ -160,18 +164,50 @@ Song title: ${songTitle}
 
 Return the rewritten lines as a JSON array with the same number of entries (${lines.length}) plus your thematicAlignment score.`;
 
+      let raw: string;
       try {
-        const completion = await aiClient.chat.completions.create({
-          model: VARIANT_FORGE_MODEL,
-          messages: [
-            { role: "developer", content: systemPrompt },
-            { role: "user", content: userMessage },
-          ],
-          response_format: { type: "json_object" },
-          max_completion_tokens: 2048,
+        const out = await runAiCompletion<string>({
+          userId: req.userId,
+          primaryModel: VARIANT_FORGE_MODEL,
+          primaryClient: aiClient,
+          label: `variant-forge:${flavor.id}`,
+          makeRequest: async ({ client, model, useCompatMode }) => {
+            const completion = await client.chat.completions.create({
+              model,
+              messages: [
+                { role: useCompatMode ? "system" : "developer", content: systemPrompt },
+                { role: "user", content: userMessage },
+              ],
+              response_format: { type: "json_object" },
+              max_completion_tokens: 2048,
+            });
+            return completion.choices[0]?.message?.content ?? "{}";
+          },
         });
+        raw = out.result;
+        if (out.usedFallback) {
+          anyFallback = true;
+          fallbackModelSeen = out.modelUsed;
+        }
+      } catch (err) {
+        if (err instanceof AiUnavailableError) {
+          logger.warn(
+            { flavorId: flavor.id, primary: err.primaryModel, fallback: err.fallbackModel },
+            "variant-forge: AI unavailable for flavor; degrading to original lines",
+          );
+        } else {
+          logger.error({ err, flavorId: flavor.id }, "variant-forge: AI call failed for flavor");
+        }
+        return {
+          flavorId: flavor.id,
+          flavorName: flavor.name,
+          lines: [...lines],
+          failed: true,
+          metrics: { syllableConsistency: 100, rhymeStrength: 50, thematicAlignment: 50 },
+        };
+      }
 
-        const raw = completion.choices[0]?.message?.content ?? "{}";
+      try {
         let parsed: { lines?: unknown; thematicAlignment?: unknown };
         let parseFailed = false;
         try {
@@ -237,7 +273,14 @@ Return the rewritten lines as a JSON array with the same number of entries (${li
       const results = await Promise.all(requests);
       variants.push(...results);
       const partialFailure = results.some((r) => r.failed);
-      res.json({ variants, partialFailure });
+      if (anyFallback) {
+        res.setHeader(FALLBACK_HEADER, fallbackModelSeen);
+      }
+      res.json({
+        variants,
+        partialFailure,
+        ...(anyFallback ? { fallbackModel: fallbackModelSeen } : {}),
+      });
     } catch (err) {
       logger.error({ err }, "variant-forge: unexpected error");
       res.status(500).json({ error: "Variant generation failed. Please try again." });

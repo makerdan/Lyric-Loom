@@ -12,6 +12,12 @@ import { refineLyrics } from "../lib/refine-lyrics";
 import { logger } from "../lib/logger";
 import { prepareChatRequest, type ChatRequestBody } from "../lib/prepare-chat-request";
 import { parsePartialChatJson } from "../lib/parse-partial-chat-json";
+import {
+  runAiCompletion,
+  AiUnavailableError,
+  aiUnavailableResponse,
+  applyFallbackHeader,
+} from "../lib/ai-call";
 
 const router = Router();
 
@@ -68,21 +74,49 @@ router.post(
     const p = result.prepared;
 
     let raw: string;
+    let activeClient = p.aiClient;
+    let activeModel: string = p.selectedModel;
+    let usedFallback = false;
     try {
-      const completion = await p.aiClient.chat.completions.create({
-        model: p.selectedModel,
-        max_completion_tokens: getTokenCap(p.selectedModel, "chat"),
-        ...buildJsonResponseFormat(p.useCompatMode),
-        messages: p.messages as unknown as Parameters<
-          typeof p.aiClient.chat.completions.create
-        >[0]["messages"],
+      const out = await runAiCompletion<string>({
+        userId: req.userId,
+        primaryModel: p.selectedModel,
+        primaryClient: p.aiClient,
+        primaryUseCompatMode: p.useCompatMode,
+        label: "chat",
+        makeRequest: async ({ client, model, useCompatMode: compat }) => {
+          const completion = await client.chat.completions.create({
+            model,
+            max_completion_tokens: getTokenCap(p.selectedModel, "chat"),
+            ...buildJsonResponseFormat(compat),
+            messages: p.messages as unknown as Parameters<
+              typeof client.chat.completions.create
+            >[0]["messages"],
+          });
+          return completion.choices[0]?.message?.content ?? "";
+        },
       });
-      raw = completion.choices[0]?.message?.content ?? "";
+      raw = out.result;
+      activeModel = out.modelUsed;
+      usedFallback = out.usedFallback;
+      if (usedFallback) {
+        // Refine + any subsequent calls in this request need to use the
+        // fallback client too so we don't immediately retrip the primary.
+        const { resolveAiClient } = await import("../lib/byok-resolver");
+        const resolved = await resolveAiClient({ userId: req.userId, model: activeModel });
+        activeClient = resolved.client;
+      }
     } catch (err) {
+      if (err instanceof AiUnavailableError) {
+        const { status, body } = aiUnavailableResponse(err);
+        res.status(status).json(body);
+        return;
+      }
       const msg = err instanceof Error ? err.message : "AI request failed";
       res.status(500).json({ error: msg });
       return;
     }
+    applyFallbackHeader(res, activeModel, usedFallback);
 
     try {
       const output = parseAiResponse(raw);
@@ -97,12 +131,7 @@ router.post(
           .join("\n");
 
         try {
-          output.lyrics = await refineLyrics(
-            output.lyrics,
-            songContext,
-            p.aiClient,
-            p.selectedModel,
-          );
+          output.lyrics = await refineLyrics(output.lyrics, songContext, activeClient, activeModel);
         } catch (refineErr) {
           logger.warn({ err: refineErr }, "refineLyrics failed — using original lyrics");
         }
@@ -127,7 +156,7 @@ router.post(
           snapshotId: null,
           parentRecordId: body.parentRecordId ?? null,
           prompt: p.message,
-          model: p.selectedModel,
+          model: activeModel,
           settings: {
             tone: p.toneDisplay,
             genre: p.genreDisplay,
@@ -156,7 +185,12 @@ router.post(
         return;
       }
 
-      res.json({ ...output, debugTerms, generationRecordId });
+      res.json({
+        ...output,
+        debugTerms,
+        generationRecordId,
+        ...(usedFallback ? { fallbackModel: activeModel } : {}),
+      });
     } catch (err) {
       if (err instanceof AiParseError) {
         res.status(500).json({ error: err.message });

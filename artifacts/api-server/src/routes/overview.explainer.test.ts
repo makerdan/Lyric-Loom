@@ -21,6 +21,7 @@ import express from "express";
 
 process.env.SKIP_PLAN_GATE = "1";
 process.env.MOONSHOT_API_KEY = "test-moonshot-key";
+process.env.POE_API_KEY = process.env.POE_API_KEY || "test-poe-key";
 
 /* ------------------------------------------------------------------ */
 /* Auth mock                                                           */
@@ -122,6 +123,7 @@ vi.mock("@workspace/db", () => ({
 
 const { default: overviewRouter } = await import("./overview.js");
 const { requireAuth } = await import("../middleware/requireAuth.js");
+const { resetBreaker } = await import("../lib/ai-circuit-breaker.js");
 
 const app = express();
 app.use(express.json());
@@ -197,6 +199,7 @@ function ownedSongRow(extras: Record<string, unknown> = {}) {
 describe("POST /api/overview/explainer (full)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetBreaker();
     vi.mocked(requireAuth).mockImplementation(
       (req: express.Request, _res: express.Response, next: express.NextFunction) => {
         (req as express.Request & { userId: string }).userId = TEST_USER;
@@ -308,6 +311,7 @@ describe("POST /api/overview/explainer (full)", () => {
 describe("POST /api/overview/explainer/section (single section)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetBreaker();
     vi.mocked(requireAuth).mockImplementation(
       (req: express.Request, _res: express.Response, next: express.NextFunction) => {
         (req as express.Request & { userId: string }).userId = TEST_USER;

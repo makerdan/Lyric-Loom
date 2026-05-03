@@ -11,6 +11,12 @@ import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
 import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
 import { extractJsonFromAiResponse, AiJsonParseError } from "../lib/extract-json";
+import {
+  runAiCompletion,
+  AiUnavailableError,
+  aiUnavailableResponse,
+  applyFallbackHeader,
+} from "../lib/ai-call";
 
 // See rhymesmith.ts for the kimi-k2.5 vs kimi-k2-5 split.
 const OVERVIEW_CATALOG_MODEL = "kimi-k2.5";
@@ -94,56 +100,78 @@ Rules:
 
 Return JSON with roles for these section IDs: ${sections.map((s) => s.id).join(", ")}`;
 
+  let raw: string;
+  let modelUsed: string;
+  let usedFallback: boolean;
   try {
-    const completion = await aiClient.chat.completions.create({
-      model: OVERVIEW_API_MODEL,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userMessage },
-      ],
-      temperature: 0.3,
-      max_tokens: 800,
+    const out = await runAiCompletion<string>({
+      userId: req.userId,
+      primaryModel: OVERVIEW_CATALOG_MODEL,
+      primaryClient: aiClient,
+      primaryUseCompatMode: true,
+      label: "overview/arc",
+      makeRequest: async ({ client, model }) => {
+        const apiModel = model === OVERVIEW_CATALOG_MODEL ? OVERVIEW_API_MODEL : model;
+        const completion = await client.chat.completions.create({
+          model: apiModel,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userMessage },
+          ],
+          temperature: 0.3,
+          max_tokens: 800,
+        });
+        return completion.choices[0]?.message?.content ?? "";
+      },
     });
-
-    const raw = completion.choices[0]?.message?.content ?? "";
-
-    let parsed: { sections: Array<{ id: string; role: string; rationale: string }> };
-    try {
-      parsed = extractJsonFromAiResponse<typeof parsed>(raw);
-    } catch (err) {
-      const detail = err instanceof AiJsonParseError ? err.detail : "unknown parse error";
-      logger.warn({ detail, raw: raw.slice(0, 200) }, "overview/arc: failed to parse AI JSON");
-      res.status(502).json({ error: "ai_parse_failed", detail });
-      return;
-    }
-
-    if (!Array.isArray(parsed?.sections)) {
-      res.status(502).json({
-        error: "ai_parse_failed",
-        detail: "AI response missing `sections` array",
-      });
-      return;
-    }
-
-    const result = parsed.sections
-      .filter(
-        (s) =>
-          typeof s.id === "string" &&
-          typeof s.role === "string" &&
-          VALID_ROLES.has(s.role) &&
-          typeof s.rationale === "string",
-      )
-      .map((s) => ({
-        id: s.id,
-        role: s.role,
-        rationale: s.rationale.slice(0, 120),
-      }));
-
-    res.json({ sections: result });
+    raw = out.result;
+    modelUsed = out.modelUsed;
+    usedFallback = out.usedFallback;
   } catch (err) {
+    if (err instanceof AiUnavailableError) {
+      const { status, body } = aiUnavailableResponse(err);
+      res.status(status).json(body);
+      return;
+    }
     logger.error({ err }, "overview/arc: AI call failed");
     res.status(500).json({ error: "Arc analysis failed. Please try again." });
+    return;
   }
+
+  let parsed: { sections: Array<{ id: string; role: string; rationale: string }> };
+  try {
+    parsed = extractJsonFromAiResponse<typeof parsed>(raw);
+  } catch (err) {
+    const detail = err instanceof AiJsonParseError ? err.detail : "unknown parse error";
+    logger.warn({ detail, raw: raw.slice(0, 200) }, "overview/arc: failed to parse AI JSON");
+    res.status(502).json({ error: "ai_parse_failed", detail });
+    return;
+  }
+
+  if (!Array.isArray(parsed?.sections)) {
+    res.status(502).json({
+      error: "ai_parse_failed",
+      detail: "AI response missing `sections` array",
+    });
+    return;
+  }
+
+  const result = parsed.sections
+    .filter(
+      (s) =>
+        typeof s.id === "string" &&
+        typeof s.role === "string" &&
+        VALID_ROLES.has(s.role) &&
+        typeof s.rationale === "string",
+    )
+    .map((s) => ({
+      id: s.id,
+      role: s.role,
+      rationale: s.rationale.slice(0, 120),
+    }));
+
+  applyFallbackHeader(res, modelUsed, usedFallback);
+  res.json(usedFallback ? { sections: result, fallbackModel: modelUsed } : { sections: result });
 });
 
 /* ------------------------------------------------------------------ */
@@ -291,36 +319,65 @@ ${existingSnippet || "(no lyrics yet)"}
 ${styleContext ? `\n${styleContext}\n` : ""}
 Write a ${capitalLabel} section that fits naturally into this song. Return JSON only.`;
 
+    let raw: string;
+    let modelUsed: string;
+    let usedFallback: boolean;
     try {
-      const completion = await aiClient.chat.completions.create({
-        model: OVERVIEW_API_MODEL,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userMessage },
-        ],
-        temperature: 0.7,
-        max_tokens: 400,
+      const out = await runAiCompletion<string>({
+        userId: req.userId,
+        primaryModel: OVERVIEW_CATALOG_MODEL,
+        primaryClient: aiClient,
+        primaryUseCompatMode: true,
+        label: "overview/suggest-section",
+        makeRequest: async ({ client, model }) => {
+          const apiModel = model === OVERVIEW_CATALOG_MODEL ? OVERVIEW_API_MODEL : model;
+          const completion = await client.chat.completions.create({
+            model: apiModel,
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: userMessage },
+            ],
+            temperature: 0.7,
+            max_tokens: 400,
+          });
+          return completion.choices[0]?.message?.content ?? "";
+        },
       });
-
-      const raw = completion.choices[0]?.message?.content ?? "";
-
-      let parsed: { lines: string[] };
-      try {
-        parsed = extractJsonFromAiResponse<typeof parsed>(raw);
-        if (!Array.isArray(parsed?.lines) || parsed.lines.length === 0) {
-          throw new Error("Invalid lines array");
-        }
-        const validLines = parsed.lines
-          .filter((l): l is string => typeof l === "string" && l.trim().length > 0)
-          .slice(0, 8);
-        if (validLines.length === 0) throw new Error("No valid lines");
-        res.json({ label: capitalLabel, lines: validLines });
-      } catch {
-        logger.warn({ raw }, "overview/suggest-section: failed to parse AI JSON, using template");
-        res.json({ label: capitalLabel, lines: templateLines });
-      }
+      raw = out.result;
+      modelUsed = out.modelUsed;
+      usedFallback = out.usedFallback;
     } catch (err) {
+      if (err instanceof AiUnavailableError) {
+        // Soft-fail: suggest-section degrades to template lines when AI is down.
+        logger.warn(
+          { primary: err.primaryModel, fallback: err.fallbackModel },
+          "overview/suggest-section: AI unavailable, using template",
+        );
+        res.json({ label: capitalLabel, lines: templateLines });
+        return;
+      }
       logger.error({ err }, "overview/suggest-section: AI call failed, using template");
+      res.json({ label: capitalLabel, lines: templateLines });
+      return;
+    }
+
+    try {
+      const parsed = extractJsonFromAiResponse<{ lines: string[] }>(raw);
+      if (!Array.isArray(parsed?.lines) || parsed.lines.length === 0) {
+        throw new Error("Invalid lines array");
+      }
+      const validLines = parsed.lines
+        .filter((l): l is string => typeof l === "string" && l.trim().length > 0)
+        .slice(0, 8);
+      if (validLines.length === 0) throw new Error("No valid lines");
+      applyFallbackHeader(res, modelUsed, usedFallback);
+      res.json(
+        usedFallback
+          ? { label: capitalLabel, lines: validLines, fallbackModel: modelUsed }
+          : { label: capitalLabel, lines: validLines },
+      );
+    } catch {
+      logger.warn({ raw }, "overview/suggest-section: failed to parse AI JSON, using template");
       res.json({ label: capitalLabel, lines: templateLines });
     }
   },
@@ -463,25 +520,35 @@ async function callExplainerAI(
   userId: string,
   body: ExplainerBody,
   scope: { mode: "full" } | { mode: "section"; sectionId: string },
-): Promise<{ raw: RawExplainerResponse; modelUsed: string }> {
+): Promise<{ raw: RawExplainerResponse; modelUsed: string; usedFallback: boolean }> {
   const { client: aiClient } = await resolveAiClient({
     userId,
     model: OVERVIEW_CATALOG_MODEL,
   });
-  const modelUsed = OVERVIEW_API_MODEL;
   const { system, user } = buildExplainerPrompt(body.songTitle ?? "", body.sections, scope);
 
-  const completion = await aiClient.chat.completions.create({
-    model: modelUsed,
-    messages: [
-      { role: "system", content: system },
-      { role: "user", content: user },
-    ],
-    temperature: 0.4,
-    max_tokens: scope.mode === "full" ? 1800 : 600,
+  const out = await runAiCompletion<string>({
+    userId,
+    primaryModel: OVERVIEW_CATALOG_MODEL,
+    primaryClient: aiClient,
+    primaryUseCompatMode: true,
+    label: scope.mode === "full" ? "overview/explainer" : "overview/explainer/section",
+    makeRequest: async ({ client, model }) => {
+      const apiModel = model === OVERVIEW_CATALOG_MODEL ? OVERVIEW_API_MODEL : model;
+      const completion = await client.chat.completions.create({
+        model: apiModel,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+        temperature: 0.4,
+        max_tokens: scope.mode === "full" ? 1800 : 600,
+      });
+      return completion.choices[0]?.message?.content ?? "";
+    },
   });
 
-  const text = completion.choices[0]?.message?.content ?? "";
+  const text = out.result;
   let parsed: RawExplainerResponse;
   try {
     parsed = extractJsonFromAiResponse<RawExplainerResponse>(text);
@@ -491,11 +558,9 @@ async function callExplainerAI(
       { detail, text: text.slice(0, 200) },
       "overview/explainer: invalid JSON in AI response",
     );
-    // Re-throw as AiJsonParseError so the route handler maps it to a
-    // structured 502 ai_parse_failed response.
     throw new AiJsonParseError(detail);
   }
-  return { raw: parsed, modelUsed };
+  return { raw: parsed, modelUsed: out.modelUsed, usedFallback: out.usedFallback };
 }
 
 function checkExplainerCoverage(
@@ -687,11 +752,17 @@ async function handleExplainer(
 
   let raw: RawExplainerResponse;
   let modelUsed: string;
+  let usedFallback: boolean;
   try {
-    ({ raw, modelUsed } = await callExplainerAI(req.userId, body, scope));
+    ({ raw, modelUsed, usedFallback } = await callExplainerAI(req.userId, body, scope));
   } catch (err) {
     if (err instanceof BYOKRequiredError) {
       const { status, body: errBody } = byokErrorResponse(err);
+      res.status(status).json(errBody);
+      return;
+    }
+    if (err instanceof AiUnavailableError) {
+      const { status, body: errBody } = aiUnavailableResponse(err);
       res.status(status).json(errBody);
       return;
     }
@@ -726,9 +797,11 @@ async function handleExplainer(
     .set({ explainer: merged, explainerGeneratedAt: generatedAt })
     .where(and(eq(savedSongs.id, body.songId), eq(savedSongs.userId, req.userId)));
 
+  applyFallbackHeader(res, modelUsed, usedFallback);
   res.json({
     explainer: merged,
     generatedAt: generatedAt.toISOString(),
+    ...(usedFallback ? { fallbackModel: modelUsed } : {}),
   });
 }
 

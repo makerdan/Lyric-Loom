@@ -8,6 +8,12 @@ import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
 import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
 import { extractJsonFromAiResponse, AiJsonParseError } from "../lib/extract-json";
+import {
+  runAiCompletion,
+  AiUnavailableError,
+  aiUnavailableResponse,
+  applyFallbackHeader,
+} from "../lib/ai-call";
 
 // Catalog ID → drives the resolver to pick the moonshot client. The actual
 // model string sent to the Moonshot API (`kimi-k2-5`) is what their endpoint
@@ -125,38 +131,63 @@ Local internal rhymes to re-score: ${internalList || "none"}
 
 Please enrich these suggestions and provide rhymingSynonyms, plainSynonyms, and sampleLines.`;
 
+    let raw: string;
+    let modelUsed: string;
+    let usedFallback: boolean;
     try {
-      const response = await aiClient.chat.completions.create({
-        model: RHYMESMITH_API_MODEL,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userMessage },
-        ],
-        response_format: { type: "json_object" },
-        max_tokens: 2048,
-        temperature: 0.7,
+      const out = await runAiCompletion<string>({
+        userId: req.userId,
+        primaryModel: RHYMESMITH_CATALOG_MODEL,
+        primaryClient: aiClient,
+        primaryUseCompatMode: true,
+        label: "rhymesmith",
+        makeRequest: async ({ client, model, useCompatMode: _compat }) => {
+          // RHYMESMITH uses the moonshot API model id which differs from the
+          // catalog id. When falling back to Poe, use the fallback model id
+          // (the wrapper passes it via `model`).
+          const apiModel = model === RHYMESMITH_CATALOG_MODEL ? RHYMESMITH_API_MODEL : model;
+          const response = await client.chat.completions.create({
+            model: apiModel,
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: userMessage },
+            ],
+            response_format: { type: "json_object" },
+            max_tokens: 2048,
+            temperature: 0.7,
+          });
+          return response.choices[0]?.message?.content ?? "{}";
+        },
       });
-
-      const raw = response.choices[0]?.message?.content ?? "{}";
-
-      let parsed: Record<string, unknown>;
-      try {
-        parsed = extractJsonFromAiResponse<Record<string, unknown>>(raw);
-      } catch (err) {
-        const detail = err instanceof AiJsonParseError ? err.detail : "unknown parse error";
-        logger.warn(
-          { detail, raw: raw.slice(0, 200) },
-          "RhymeSmith: failed to parse AI JSON response",
-        );
-        res.status(502).json({ error: "ai_parse_failed", detail });
+      raw = out.result;
+      modelUsed = out.modelUsed;
+      usedFallback = out.usedFallback;
+    } catch (err) {
+      if (err instanceof AiUnavailableError) {
+        const { status, body } = aiUnavailableResponse(err);
+        res.status(status).json(body);
         return;
       }
-
-      res.json(parsed);
-    } catch (err) {
       logger.error({ err }, "rhymesmith AI call failed");
       res.status(500).json({ error: "AI enrichment failed. Please try again." });
+      return;
     }
+
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = extractJsonFromAiResponse<Record<string, unknown>>(raw);
+    } catch (err) {
+      const detail = err instanceof AiJsonParseError ? err.detail : "unknown parse error";
+      logger.warn(
+        { detail, raw: raw.slice(0, 200) },
+        "RhymeSmith: failed to parse AI JSON response",
+      );
+      res.status(502).json({ error: "ai_parse_failed", detail });
+      return;
+    }
+
+    applyFallbackHeader(res, modelUsed, usedFallback);
+    res.json(usedFallback ? { ...parsed, fallbackModel: modelUsed } : parsed);
   },
 );
 
