@@ -1926,6 +1926,8 @@ export function ChatPage() {
       interactions,
       debugTerms,
       debugPanelOpen,
+      input,
+      selectedModel,
       savedAt: Date.now(),
     };
     let payloadStr: string;
@@ -1950,7 +1952,7 @@ export function ChatPage() {
       .catch(() => {
         /* keep localStorage fallback */
       });
-  }, [outputs, notes, interactions, debugTerms, debugPanelOpen]);
+  }, [outputs, notes, interactions, debugTerms, debugPanelOpen, input, selectedModel]);
 
   const doAutoSaveRef = useRef(doAutoSave);
   useEffect(() => {
@@ -1962,7 +1964,7 @@ export function ChatPage() {
     if (!prefs.autoSave) return;
     const t = setTimeout(() => doAutoSaveRef.current?.(), 2500);
     return () => clearTimeout(t);
-  }, [prefs.autoSave, outputs, notes, interactions, debugTerms, debugPanelOpen]);
+  }, [prefs.autoSave, outputs, notes, interactions, debugTerms, debugPanelOpen, input, selectedModel]);
 
   // Restore-on-mount: fetch the server copy and merge with newer local.
   useEffect(() => {
@@ -1993,6 +1995,8 @@ export function ChatPage() {
             interactions?: Interaction[];
             debugTerms?: DebugTerm[];
             debugPanelOpen?: boolean;
+            input?: string;
+            selectedModel?: ChatRequestModel;
           };
           if (p.outputs) {
             const rawTitle = p.outputs.songTitle ?? "";
@@ -2014,6 +2018,8 @@ export function ChatPage() {
           }
           if (Array.isArray(p.debugTerms)) setDebugTerms(p.debugTerms);
           if (typeof p.debugPanelOpen === "boolean") setDebugPanelOpen(p.debugPanelOpen);
+          if (typeof p.input === "string") setInput(p.input);
+          if (typeof p.selectedModel === "string") setSelectedModel(p.selectedModel);
           if (serverUpdatedAt > 0) setLastAutoSave(new Date(serverUpdatedAt));
           // Server is authoritative now — drop the stale local copy.
           try {
