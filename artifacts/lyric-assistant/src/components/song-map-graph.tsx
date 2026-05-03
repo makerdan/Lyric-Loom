@@ -330,6 +330,13 @@ export function SongMapGraph({
     (node: SimNode) => {
       recentClickRef.current = true;
       setClickedId(node.lineId);
+      // Touch devices don't fire mouseenter, so surface the tooltip on tap too.
+      setTooltip({
+        x: node.x,
+        y: node.y,
+        text: node.text,
+        section: node.sectionLabel,
+      });
       onNodeClick(node.line, node.section);
       setTimeout(() => {
         recentClickRef.current = false;
@@ -580,7 +587,7 @@ export function SongMapGraph({
   return (
     <div className="relative w-full" style={{ touchAction: "none", userSelect: "none" }}>
       {/* Toolbar */}
-      <div className="flex items-center justify-end gap-1.5 mb-2">
+      <div className="flex items-center justify-end gap-1.5 mb-2 flex-wrap">
         <button
           onClick={() => setShowList((v) => !v)}
           title={showList ? "Show graph view" : "Show accessible list view"}
@@ -597,18 +604,20 @@ export function SongMapGraph({
         <button
           onClick={reLayout}
           title="Re-layout — shuffle node positions"
+          aria-label="Re-layout"
           className="flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded border border-border/50 bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         >
           <Shuffle className="w-3 h-3" />
-          Re-layout
+          <span className="hidden sm:inline">Re-layout</span>
         </button>
         <button
           onClick={resetView}
-          title="Reset view to default"
+          title="Fit to view — reset pan and zoom"
+          aria-label="Fit to view"
           className="flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded border border-border/50 bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         >
           <RotateCcw className="w-3 h-3" />
-          Reset view
+          <span className="hidden sm:inline">Fit</span>
         </button>
         <button
           onClick={zoomOut}
