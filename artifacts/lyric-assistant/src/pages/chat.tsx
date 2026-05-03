@@ -1919,7 +1919,15 @@ export function ChatPage() {
   //   • On save-as-song: DELETE the server copy and clear localStorage.
   // ------------------------------------------------------------------
 
+  // Monotonic revision counter — every autosave write gets a higher rev,
+  // and the local fallback is cleared only when the *latest* in-flight PUT
+  // succeeds.  This prevents an older request that succeeds after a newer
+  // one failed from wiping the offline-fallback for unsynced edits.
+  const autoSaveRevRef = useRef(0);
+  const lastAckedRevRef = useRef(0);
+
   const doAutoSave = useCallback(() => {
+    const rev = ++autoSaveRevRef.current;
     const payload = {
       outputs,
       notes,
@@ -1929,6 +1937,7 @@ export function ChatPage() {
       input,
       selectedModel,
       savedAt: Date.now(),
+      rev,
     };
     let payloadStr: string;
     try {
@@ -1941,16 +1950,20 @@ export function ChatPage() {
       localStorage.setItem(AUTO_SAVE_KEY, payloadStr);
     } catch {}
     setLastAutoSave(new Date());
-    // Then push to the server.  On success the local copy is dropped so
-    // the server stays canonical; on failure we keep the local fallback.
+    // Then push to the server.  Only clear the local fallback when this
+    // ack is for the most-recent revision AND no later edit has bumped
+    // the revision counter past it.
     putStudioAutosave({ payload })
       .then(() => {
+        if (rev < lastAckedRevRef.current) return;
+        lastAckedRevRef.current = rev;
+        if (rev !== autoSaveRevRef.current) return;
         try {
           localStorage.removeItem(AUTO_SAVE_KEY);
         } catch {}
       })
       .catch(() => {
-        /* keep localStorage fallback */
+        /* keep localStorage fallback for the next retry */
       });
   }, [outputs, notes, interactions, debugTerms, debugPanelOpen, input, selectedModel]);
 
@@ -1964,7 +1977,42 @@ export function ChatPage() {
     if (!prefs.autoSave) return;
     const t = setTimeout(() => doAutoSaveRef.current?.(), 2500);
     return () => clearTimeout(t);
-  }, [prefs.autoSave, outputs, notes, interactions, debugTerms, debugPanelOpen, input, selectedModel]);
+  }, [
+    prefs.autoSave,
+    outputs,
+    notes,
+    interactions,
+    debugTerms,
+    debugPanelOpen,
+    input,
+    selectedModel,
+  ]);
+
+  // Reconnect retry: when the browser comes back online, flush any
+  // unsynced local fallback to the server without waiting for a new edit.
+  useEffect(() => {
+    if (!prefs.autoSave) return;
+    const onOnline = () => {
+      try {
+        const raw = localStorage.getItem(AUTO_SAVE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        putStudioAutosave({ payload: parsed })
+          .then(() => {
+            try {
+              localStorage.removeItem(AUTO_SAVE_KEY);
+            } catch {}
+          })
+          .catch(() => {
+            /* still offline / server unhappy — keep fallback */
+          });
+      } catch {
+        /* unparseable fallback — leave it for restore logic to handle */
+      }
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [prefs.autoSave]);
 
   // Restore-on-mount: fetch the server copy and merge with newer local.
   useEffect(() => {
