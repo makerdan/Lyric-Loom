@@ -1945,6 +1945,11 @@ export function ChatPage() {
   // one failed from wiping the offline-fallback for unsynced edits.
   const autoSaveRevRef = useRef(0);
   const lastAckedRevRef = useRef(0);
+  // Hydration gate: PUTs are blocked until restore-on-mount has completed
+  // (or has been definitively skipped).  Without this, the debounced
+  // writer can fire ~2.5s after mount with default/empty state and
+  // overwrite a real server draft before it finishes loading.
+  const [hydrated, setHydrated] = useState(false);
 
   const doAutoSave = useCallback(() => {
     const rev = ++autoSaveRevRef.current;
@@ -1993,11 +1998,15 @@ export function ChatPage() {
   }, [doAutoSave]);
 
   // Debounced autosave: schedule a write ~2.5s after the most recent edit.
+  // Gated on `hydrated` so we never PUT the initial default state before
+  // restore-on-mount has had a chance to populate it from the server.
   useEffect(() => {
     if (!prefs.autoSave) return;
+    if (!hydrated) return;
     const t = setTimeout(() => doAutoSaveRef.current?.(), 2500);
     return () => clearTimeout(t);
   }, [
+    hydrated,
     prefs.autoSave,
     outputs,
     notes,
@@ -2040,8 +2049,18 @@ export function ChatPage() {
   const didRestoreRef = useRef(false);
   useEffect(() => {
     if (didRestoreRef.current) return;
-    if (!prefs.autoSave) return;
-    if (peekStudioLoad()) return; // a Song-Library load takes precedence
+    if (!prefs.autoSave) {
+      // Autosave disabled — no restore to wait for; open the gate so the
+      // (no-op) debounced writer respects user choice without blocking.
+      setHydrated(true);
+      return;
+    }
+    if (peekStudioLoad()) {
+      // A Song-Library load takes precedence; nothing to restore.
+      didRestoreRef.current = true;
+      setHydrated(true);
+      return;
+    }
     didRestoreRef.current = true;
     let cancelled = false;
     (async () => {
@@ -2113,6 +2132,8 @@ export function ChatPage() {
         }
       } catch {
         /* offline / unauthenticated — local fallback already applied */
+      } finally {
+        if (!cancelled) setHydrated(true);
       }
     })();
     return () => {

@@ -182,7 +182,7 @@ describe("ChatPage — auto-save interval", () => {
   // the server PUT.
   const DEBOUNCE_MS = 2500;
 
-  it("writes to localStorage after ~2.5 s when autoSave is on, and reschedules on subsequent edits", () => {
+  it("writes to localStorage after ~2.5 s when autoSave is on, and reschedules on subsequent edits", async () => {
     flags.autoSave = true;
     const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
 
@@ -190,6 +190,13 @@ describe("ChatPage — auto-save interval", () => {
 
     // No auto-save calls before the debounce elapses
     expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(0);
+
+    // Flush the restore-on-mount promise so the hydration gate opens
+    // before the debounced writer is allowed to schedule.
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
 
     act(() => {
       vi.advanceTimersByTime(DEBOUNCE_MS);
@@ -219,10 +226,16 @@ describe("ChatPage — auto-save interval", () => {
     expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(0);
   });
 
-  it("stops firing after the component unmounts (debounce timer is cleared)", () => {
+  it("stops firing after the component unmounts (debounce timer is cleared)", async () => {
     flags.autoSave = true;
     const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
     const { unmount } = render(<ChatPage />);
+
+    // Flush hydration before scheduling the debounced writer.
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
 
     act(() => {
       vi.advanceTimersByTime(DEBOUNCE_MS);
