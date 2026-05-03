@@ -25,6 +25,8 @@ import {
 import { parseLyrics } from "@/lib/lyric-parser";
 import { analyzeSingability, type SingabilityIssue } from "@/lib/singability-engine";
 import { SingabilityPanel } from "@/components/singability-panel";
+import { isAiParseFailedError, throwForAiResponse } from "@/lib/ai-error";
+import { AiParseFailedBanner } from "@/components/ai-parse-failed-banner";
 import { cn } from "@/lib/utils";
 
 const RHYMESMITH_LOAD_KEY = "lyric-loom-rhymesmith-load";
@@ -331,6 +333,12 @@ export default function RhymeSmithPage() {
   const [localResult, setLocalResult] = useState<RhymeToolkitResult | null>(null);
   const [aiResult, setAiResult] = useState<AiEnriched | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
+  const [aiParseFailed, setAiParseFailed] = useState(false);
+  const lastAiRequestRef = useRef<{
+    word: string;
+    lineText: string;
+    result: RhymeToolkitResult;
+  } | null>(null);
   const [lineHighlight, setLineHighlight] = useState<{
     top: number;
     height: number;
@@ -360,8 +368,10 @@ export default function RhymeSmithPage() {
 
   const fireAiEnrichment = useCallback(
     async (word: string, lineText: string, result: RhymeToolkitResult) => {
+      lastAiRequestRef.current = { word, lineText, result };
       setAiLoading(true);
       setAiResult(null);
+      setAiParseFailed(false);
       try {
         const token = await getToken();
         const resp = await fetch("/api/rhymesmith", {
@@ -385,14 +395,27 @@ export default function RhymeSmithPage() {
         if (resp.ok) {
           const data = (await resp.json()) as AiEnriched;
           setAiResult(data);
+        } else {
+          await throwForAiResponse(resp, "AI request failed");
         }
-      } catch {
+      } catch (err) {
+        if (isAiParseFailedError(err)) {
+          setAiParseFailed(true);
+        }
+        // Non-parse errors are silently swallowed (legacy behaviour) —
+        // the user still has the local rhyme toolkit.
       } finally {
         setAiLoading(false);
       }
     },
     [getToken, songTitle, styleKeywords],
   );
+
+  const handleRetryAi = useCallback(() => {
+    const last = lastAiRequestRef.current;
+    if (!last) return;
+    void fireAiEnrichment(last.word, last.lineText, last.result);
+  }, [fireAiEnrichment]);
 
   const handleDoubleClick = useCallback(
     (e: React.MouseEvent<HTMLTextAreaElement>) => {
@@ -649,6 +672,10 @@ export default function RhymeSmithPage() {
                 </span>
               )}
             </div>
+          )}
+
+          {selection && aiParseFailed && !aiLoading && (
+            <AiParseFailedBanner onRetry={handleRetryAi} />
           )}
 
           <div className="relative flex-1 min-h-0 flex flex-col">

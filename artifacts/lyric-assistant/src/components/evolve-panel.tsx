@@ -14,6 +14,8 @@ import {
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { AI_MODEL_FALLBACK, MODEL_GROUPS, type EvolveModel } from "@/lib/evolve-models";
 import { hashLyrics, loadEvolveCache, saveEvolveCache, clearEvolveCache } from "@/lib/evolve-cache";
+import { isAiParseFailedError, throwForAiResponse } from "@/lib/ai-error";
+import { AiParseFailedBanner } from "@/components/ai-parse-failed-banner";
 
 export interface EvolveSuggestion {
   type: "Structure" | "Motif" | "Rhyme" | "Emotion" | "Imagery";
@@ -80,8 +82,10 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [parseFailed, setParseFailed] = useState(false);
   const [deepLoading, setDeepLoading] = useState(false);
   const [deepError, setDeepError] = useState<string | null>(null);
+  const [deepParseFailed, setDeepParseFailed] = useState(false);
   const [selectedModel, setSelectedModel] = useState<EvolveModel>(defaultModel);
   const [hasUserSelectedModel, setHasUserSelectedModel] = useState(false);
   const [fading, setFading] = useState(false);
@@ -107,6 +111,7 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
 
     setLoading(true);
     setError(null);
+    setParseFailed(false);
 
     getToken()
       .then((token) =>
@@ -122,8 +127,7 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
       )
       .then(async (res) => {
         if (!res.ok) {
-          const err = await res.json().catch(() => ({ error: "Request failed" }));
-          throw new Error((err as { error: string }).error ?? "Request failed");
+          await throwForAiResponse(res, "Request failed");
         }
         return res.json() as Promise<{ suggestions: EvolveSuggestion[] }>;
       })
@@ -136,7 +140,12 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
       })
       .catch((err) => {
         if (!abort.signal.aborted) {
-          setError(err instanceof Error ? err.message : "Analysis failed. Please try again.");
+          if (isAiParseFailedError(err)) {
+            setParseFailed(true);
+            setError(null);
+          } else {
+            setError(err instanceof Error ? err.message : "Analysis failed. Please try again.");
+          }
         }
       })
       .finally(() => {
@@ -156,6 +165,7 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
     clearEvolveCache(lyricsHash);
     setSuggestions(null);
     setError(null);
+    setParseFailed(false);
     setRetryKey((k) => k + 1);
   }, [lyricsHash]);
 
@@ -163,6 +173,7 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
     if (!suggestions) return;
     setDeepLoading(true);
     setDeepError(null);
+    setDeepParseFailed(false);
     setFading(true);
 
     await new Promise((r) => setTimeout(r, 280));
@@ -184,8 +195,7 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
         }),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ error: "Request failed" }));
-        throw new Error((err as { error: string }).error ?? "Request failed");
+        await throwForAiResponse(res, "Request failed");
       }
       const data = (await res.json()) as { suggestions: EvolveSuggestion[] };
       const updated = data.suggestions ?? suggestions;
@@ -194,7 +204,11 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
       saveEvolveCache(lyricsHash, updated);
     } catch (err) {
       setFading(false);
-      setDeepError(err instanceof Error ? err.message : "Deep pass failed. Please try again.");
+      if (isAiParseFailedError(err)) {
+        setDeepParseFailed(true);
+      } else {
+        setDeepError(err instanceof Error ? err.message : "Deep pass failed. Please try again.");
+      }
     } finally {
       setDeepLoading(false);
     }
@@ -246,7 +260,17 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
           </>
         )}
 
-        {error && !loading && (
+        {parseFailed && !loading && (
+          <AiParseFailedBanner
+            onRetry={() => {
+              setParseFailed(false);
+              setSuggestions(null);
+              setRetryKey((k) => k + 1);
+            }}
+          />
+        )}
+
+        {error && !loading && !parseFailed && (
           <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
             {error}
             <Button
@@ -277,7 +301,16 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
 
       {suggestions && (
         <div className="shrink-0 border-t border-border/40 px-4 py-3 space-y-3">
-          {deepError && (
+          {deepParseFailed && (
+            <AiParseFailedBanner
+              testId="ai-parse-failed-banner-deep"
+              onRetry={() => {
+                setDeepParseFailed(false);
+                void runDeepPass();
+              }}
+            />
+          )}
+          {deepError && !deepParseFailed && (
             <p className="text-xs text-destructive/80 bg-destructive/10 rounded px-2 py-1">
               {deepError}
             </p>

@@ -52,6 +52,8 @@ import { AppErrorBoundary } from "@/components/app-error-boundary";
 import { CohesionMeter } from "@/components/cohesion-meter";
 import { ConnectionMapView } from "@/components/connection-map-view";
 import { EvolvePanel } from "@/components/evolve-panel";
+import { isAiParseFailedError, throwForAiResponse } from "@/lib/ai-error";
+import { AiParseFailedBanner } from "@/components/ai-parse-failed-banner";
 import { buildSongMetadata } from "@/lib/evolve-utils";
 import { analyzeFlow, lineSyllables } from "@/lib/flow-analyzer";
 import type { SongExplainer } from "@/components/lyric-explainer-panel";
@@ -72,6 +74,8 @@ interface AIEnrichment {
   cohesion?: { score: number; summary: string };
   loading: boolean;
   error?: string;
+  /** Set when the server returned 502 ai_parse_failed. UI shows a friendly retry banner. */
+  parseFailed?: boolean;
 }
 
 interface SelectedLine {
@@ -170,6 +174,7 @@ function DeconstructorContent({
   onRefreshPlainEnglish,
   refreshingPlainEnglish,
   canGeneratePlainEnglish,
+  onRetryAi,
 }: {
   result: FiveDResult;
   ai: AIEnrichment;
@@ -182,6 +187,8 @@ function DeconstructorContent({
   onRefreshPlainEnglish?: () => void;
   refreshingPlainEnglish?: boolean;
   canGeneratePlainEnglish?: boolean;
+  /** Re-run the AI enrichment for the currently selected line. */
+  onRetryAi?: () => void;
 }) {
   const em = ai.emotionalContribution ?? result.dimensions.emotionalContribution;
   const cohScore = ai.cohesion?.score ?? result.cohesion.score;
@@ -416,7 +423,9 @@ function DeconstructorContent({
         </div>
       </div>
 
-      {ai.error && (
+      {ai.parseFailed && onRetryAi && <AiParseFailedBanner onRetry={onRetryAi} />}
+
+      {ai.error && !ai.parseFailed && (
         <p className="text-xs text-destructive/80 bg-destructive/10 rounded px-2 py-1">
           AI enrichment unavailable: {ai.error}
         </p>
@@ -761,8 +770,7 @@ export function LyricLensPage() {
         });
 
         if (!response.ok) {
-          const err = await response.json().catch(() => ({ error: "Request failed" }));
-          throw new Error((err as { error: string }).error ?? "AI request failed");
+          await throwForAiResponse(response, "AI request failed");
         }
 
         const data = (await response.json()) as {
@@ -801,10 +809,14 @@ export function LyricLensPage() {
         }
       } catch (err) {
         if (!abort.signal.aborted) {
-          setAiEnrichment({
-            loading: false,
-            error: err instanceof Error ? err.message : "Unknown error",
-          });
+          if (isAiParseFailedError(err)) {
+            setAiEnrichment({ loading: false, parseFailed: true });
+          } else {
+            setAiEnrichment({
+              loading: false,
+              error: err instanceof Error ? err.message : "Unknown error",
+            });
+          }
         }
       }
     },
@@ -1386,6 +1398,7 @@ export function LyricLensPage() {
                   onRefreshPlainEnglish={handleRefreshPlainEnglish}
                   refreshingPlainEnglish={refreshingPlainEnglish}
                   canGeneratePlainEnglish={currentSongNumericId != null}
+                  onRetryAi={() => handleLineClick(selectedLine.line, selectedLine.section)}
                 />
               ) : (
                 <ConnectionMapView
@@ -1468,6 +1481,7 @@ export function LyricLensPage() {
                   onRefreshPlainEnglish={handleRefreshPlainEnglish}
                   refreshingPlainEnglish={refreshingPlainEnglish}
                   canGeneratePlainEnglish={currentSongNumericId != null}
+                  onRetryAi={() => handleLineClick(selectedLine.line, selectedLine.section)}
                 />
               ) : (
                 <ConnectionMapView
