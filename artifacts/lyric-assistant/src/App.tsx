@@ -20,6 +20,7 @@ import { Layout } from "@/components/layout";
 import { HelpWindow, defaultHelpGeometry, type HelpGeometry } from "@/components/help-window";
 import { UserPreferencesProvider } from "@/contexts/UserPreferencesContext";
 import { NavigationGuardProvider } from "@/contexts/NavigationGuardContext";
+import { RateLimitProvider } from "@/contexts/RateLimitContext";
 import { PaywallProvider } from "@/contexts/PaywallContext";
 import { PaywallRegistrar } from "@/components/paywall-registrar";
 import { UpgradeRequiredModal } from "@/components/upgrade-required-modal";
@@ -405,14 +406,16 @@ function ClerkProviderWithRoutes() {
           <ClerkQueryClientCacheInvalidator />
           <UserPreferencesProvider>
             <NavigationGuardProvider>
-              <PaywallProvider>
-                <PaywallRegistrar />
-                <TooltipProvider>
-                  <Router />
-                  <UpgradeRequiredModal />
-                  <Toaster />
-                </TooltipProvider>
-              </PaywallProvider>
+              <RateLimitProvider>
+                <PaywallProvider>
+                  <PaywallRegistrar />
+                  <TooltipProvider>
+                    <Router />
+                    <UpgradeRequiredModal />
+                    <Toaster />
+                  </TooltipProvider>
+                </PaywallProvider>
+              </RateLimitProvider>
             </NavigationGuardProvider>
           </UserPreferencesProvider>
         </QueryClientProvider>

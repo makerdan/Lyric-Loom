@@ -112,6 +112,19 @@ export async function streamChatMessage(
     } catch {
       parsed = text;
     }
+    if (response.status === 429) {
+      const { RateLimitedError } = await import("./rate-limit-error");
+      const body = (parsed ?? {}) as { retryAfterSeconds?: unknown; limit?: unknown };
+      const headerSeconds = Number(response.headers.get("Retry-After"));
+      const seconds =
+        typeof body.retryAfterSeconds === "number" && body.retryAfterSeconds > 0
+          ? Math.ceil(body.retryAfterSeconds)
+          : Number.isFinite(headerSeconds) && headerSeconds > 0
+            ? Math.ceil(headerSeconds)
+            : 60;
+      const limit = typeof body.limit === "number" ? body.limit : undefined;
+      throw new RateLimitedError(seconds, limit);
+    }
     const message =
       (parsed && typeof parsed === "object" && "error" in (parsed as Record<string, unknown>)
         ? String((parsed as Record<string, unknown>).error)

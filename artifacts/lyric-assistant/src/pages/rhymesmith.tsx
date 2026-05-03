@@ -26,6 +26,7 @@ import { parseLyrics } from "@/lib/lyric-parser";
 import { analyzeSingability, type SingabilityIssue } from "@/lib/singability-engine";
 import { SingabilityPanel } from "@/components/singability-panel";
 import { isAiParseFailedError, throwForAiResponse } from "@/lib/ai-error";
+import { useRateLimit } from "@/contexts/RateLimitContext";
 import { AiParseFailedBanner } from "@/components/ai-parse-failed-banner";
 import { cn } from "@/lib/utils";
 
@@ -324,6 +325,7 @@ function CategoryGrid({
 export default function RhymeSmithPage() {
   const { getToken } = useAuth();
   const { toast } = useToast();
+  const rateLimit = useRateLimit();
 
   const [lyrics, setLyrics] = useState("");
   const [songTitle, setSongTitle] = useState<string | undefined>();
@@ -401,14 +403,23 @@ export default function RhymeSmithPage() {
       } catch (err) {
         if (isAiParseFailedError(err)) {
           setAiParseFailed(true);
+        } else {
+          const rate = rateLimit.tripFromError(err);
+          if (rate) {
+            toast({
+              title: "Rate limited",
+              description: `Too many AI requests — retry in ${rate.retryAfterSeconds}s.`,
+              variant: "destructive",
+            });
+          }
+          // Other non-parse errors are silently swallowed (legacy behaviour) —
+          // the user still has the local rhyme toolkit.
         }
-        // Non-parse errors are silently swallowed (legacy behaviour) —
-        // the user still has the local rhyme toolkit.
       } finally {
         setAiLoading(false);
       }
     },
-    [getToken, songTitle, styleKeywords],
+    [getToken, songTitle, styleKeywords, rateLimit, toast],
   );
 
   const handleRetryAi = useCallback(() => {

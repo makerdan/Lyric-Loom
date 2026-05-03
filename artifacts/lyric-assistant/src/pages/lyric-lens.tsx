@@ -53,6 +53,7 @@ import { CohesionMeter } from "@/components/cohesion-meter";
 import { ConnectionMapView } from "@/components/connection-map-view";
 import { EvolvePanel } from "@/components/evolve-panel";
 import { isAiParseFailedError, throwForAiResponse } from "@/lib/ai-error";
+import { useRateLimit } from "@/contexts/RateLimitContext";
 import { AiParseFailedBanner } from "@/components/ai-parse-failed-banner";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { buildSongMetadata } from "@/lib/evolve-utils";
@@ -502,6 +503,7 @@ export function LyricLensPage() {
   );
 
   const { toast } = useToast();
+  const rateLimit = useRateLimit();
 
   const lineRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const analysisAbortRef = useRef<AbortController | null>(null);
@@ -688,8 +690,7 @@ export function LyricLensPage() {
         }),
       });
       if (!resp.ok) {
-        const err = (await resp.json().catch(() => ({}))) as { error?: string };
-        throw new Error(err.error ?? `Request failed (${resp.status})`);
+        await throwForAiResponse(resp, "Request failed");
       }
       const data = (await resp.json()) as {
         explainer: SongExplainer;
@@ -700,16 +701,25 @@ export function LyricLensPage() {
         explainer: data.explainer,
       });
     } catch (e) {
-      const message = e instanceof Error ? e.message : "Unknown error";
-      toast({
-        title: "Plain-English refresh failed",
-        description: message,
-        variant: "destructive",
-      });
+      const rate = rateLimit.tripFromError(e);
+      if (rate) {
+        toast({
+          title: "Rate limited",
+          description: `Too many AI requests — retry in ${rate.retryAfterSeconds}s.`,
+          variant: "destructive",
+        });
+      } else {
+        const message = e instanceof Error ? e.message : "Unknown error";
+        toast({
+          title: "Plain-English refresh failed",
+          description: message,
+          variant: "destructive",
+        });
+      }
     } finally {
       setRefreshingPlainEnglish(false);
     }
-  }, [selectedLine, parsed, currentSongNumericId, songTitle, getToken, toast]);
+  }, [selectedLine, parsed, currentSongNumericId, songTitle, getToken, toast, rateLimit]);
 
   /**
    * Merge the live AI enrichment with the persisted plain-English paraphrase
@@ -817,7 +827,13 @@ export function LyricLensPage() {
         }
       } catch (err) {
         if (!abort.signal.aborted) {
-          if (isAiParseFailedError(err)) {
+          const rate = rateLimit.tripFromError(err);
+          if (rate) {
+            setAiEnrichment({
+              loading: false,
+              error: `Rate limited — retry in ${rate.retryAfterSeconds}s.`,
+            });
+          } else if (isAiParseFailedError(err)) {
             setAiEnrichment({ loading: false, parseFailed: true });
           } else {
             setAiEnrichment({
@@ -828,7 +844,7 @@ export function LyricLensPage() {
         }
       }
     },
-    [parsed, activeLyrics, lyricsHash, songTitle, getToken],
+    [parsed, activeLyrics, lyricsHash, songTitle, getToken, rateLimit],
   );
 
   /* Stop read-aloud when lyrics change */

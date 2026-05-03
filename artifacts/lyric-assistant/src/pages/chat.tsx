@@ -102,6 +102,7 @@ import { determineMissingSection } from "@/lib/suggest-section";
 import { VersionHistoryPanel } from "@/components/version-history-panel";
 import { BranchSelector } from "@/components/branch-selector";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { useRateLimit } from "@/contexts/RateLimitContext";
 
 type Interaction = {
   id: string;
@@ -1698,6 +1699,7 @@ export function ChatPage() {
   const warnedSongsRef = useRef<Set<string>>(new Set());
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const rateLimit = useRateLimit();
 
   useEffect(() => {
     if (autoSaveErrorRef.current) {
@@ -1983,6 +1985,16 @@ export function ChatPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || isGenerating) return;
+    // Hard-gate at the submit source so the Enter-key path also respects
+    // the rate-limit countdown — the disabled button alone is not enough.
+    if (rateLimit.isLimited) {
+      toast({
+        title: "Rate limited",
+        description: `Too many AI requests — retry in ${rateLimit.remaining}s.`,
+        variant: "destructive",
+      });
+      return;
+    }
 
     setShowNewChatConfirm(false);
 
@@ -2171,6 +2183,8 @@ export function ChatPage() {
                 variant: "destructive",
               });
             },
+            // Note: 429s thrown from streamChatMessage land in the outer catch,
+            // not here — see RateLimitedError branch below.
           },
           {
             signal: controller.signal,
@@ -2193,11 +2207,20 @@ export function ChatPage() {
           setInteractions((prev) =>
             prev.map((ix) => (ix.id === newInteraction.id ? { ...ix, status: "error" } : ix)),
           );
-          toast({
-            title: "Error generating song",
-            description: err instanceof Error ? err.message : "An unexpected error occurred",
-            variant: "destructive",
-          });
+          const rate = rateLimit.tripFromError(err);
+          if (rate) {
+            toast({
+              title: "Rate limited",
+              description: `Too many AI requests — retry in ${rate.retryAfterSeconds}s.`,
+              variant: "destructive",
+            });
+          } else {
+            toast({
+              title: "Error generating song",
+              description: err instanceof Error ? err.message : "An unexpected error occurred",
+              variant: "destructive",
+            });
+          }
         }
       } finally {
         if (streamAbortRef.current === controller) {
@@ -2785,10 +2808,18 @@ export function ChatPage() {
                       <Button
                         type={isStreaming ? "button" : "submit"}
                         size="icon"
-                        disabled={isStreaming ? false : !input.trim() || isGenerating}
+                        disabled={
+                          isStreaming ? false : !input.trim() || isGenerating || rateLimit.isLimited
+                        }
                         onClick={isStreaming ? cancelStreaming : undefined}
                         className="absolute right-2 bottom-2 h-10 w-10 rounded-lg shadow-md"
-                        aria-label={isStreaming ? "Stop generating" : "Send message"}
+                        aria-label={
+                          isStreaming
+                            ? "Stop generating"
+                            : rateLimit.isLimited
+                              ? `Rate limited — retry in ${rateLimit.remaining}s`
+                              : "Send message"
+                        }
                         data-testid={isStreaming ? "button-stop" : "button-send"}
                       >
                         {isStreaming ? (
@@ -2801,7 +2832,11 @@ export function ChatPage() {
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent side="left">
-                      {isStreaming ? "Stop generating" : "Send (Enter)"}
+                      {isStreaming
+                        ? "Stop generating"
+                        : rateLimit.isLimited
+                          ? `Rate limited — retry in ${rateLimit.remaining}s`
+                          : "Send (Enter)"}
                     </TooltipContent>
                   </Tooltip>
                 </form>

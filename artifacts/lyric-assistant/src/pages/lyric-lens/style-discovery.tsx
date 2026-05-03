@@ -4,6 +4,8 @@ import type { SavedSong } from "@workspace/api-client-react";
 import { Sparkles, Check, ChevronDown, ChevronRight, X, Undo2, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { throwForAiResponse } from "@/lib/ai-error";
+import { useRateLimit } from "@/contexts/RateLimitContext";
 
 interface ScoredTerm {
   id: number;
@@ -130,6 +132,7 @@ export default function StyleDiscoveryPage() {
   const { data: allSongs } = useListSongs();
   const { mutate: updateSong } = useUpdateSong();
   const { toast } = useToast();
+  const rateLimit = useRateLimit();
 
   const [selectedSong, setSelectedSong] = useState<SavedSong | null>(null);
   const [suggestions, setSuggestions] = useState<ScoredTerm[]>([]);
@@ -212,32 +215,43 @@ export default function StyleDiscoveryPage() {
     let cancelled = false;
     setIsLoading(true);
 
-    fetch("/api/style-discovery/suggest", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        songId: selectedSong.id,
-        keywordStyles: selectedSong.keywordStyles,
-        lyrics: selectedSong.lyrics,
-      }),
-    })
-      .then((r) => r.json())
-      .then((data: { terms: ScoredTerm[] }) => {
+    (async () => {
+      try {
+        const resp = await fetch("/api/style-discovery/suggest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            songId: selectedSong.id,
+            keywordStyles: selectedSong.keywordStyles,
+            lyrics: selectedSong.lyrics,
+          }),
+        });
+        if (!resp.ok) {
+          await throwForAiResponse(resp, "Request failed");
+        }
+        const data = (await resp.json()) as { terms: ScoredTerm[] };
         if (!cancelled) setSuggestions(data.terms ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setSuggestions([]);
+      } catch (e) {
+        if (cancelled) return;
+        setSuggestions([]);
+        const rate = rateLimit.tripFromError(e);
+        if (rate) {
+          toast({
+            title: "Rate limited",
+            description: `Too many AI requests — retry in ${rate.retryAfterSeconds}s.`,
+            variant: "destructive",
+          });
+        } else {
           toast({
             title: "Couldn't load suggestions",
             description: "Something went wrong fetching style suggestions. Please try again.",
             variant: "destructive",
           });
         }
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setIsLoading(false);
-      });
+      }
+    })();
 
     return () => {
       cancelled = true;
@@ -246,7 +260,14 @@ export default function StyleDiscoveryPage() {
     // to control when the fetch fires. Adding the full object would cause refetches on
     // every identity change even when the underlying data has not changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedSong?.id, selectedSong?.keywordStyles, selectedSong?.lyrics, fetchKey, toast]);
+  }, [
+    selectedSong?.id,
+    selectedSong?.keywordStyles,
+    selectedSong?.lyrics,
+    fetchKey,
+    toast,
+    rateLimit,
+  ]);
 
   const handleAddTerm = useCallback(
     (term: ScoredTerm) => {

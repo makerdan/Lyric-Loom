@@ -11,6 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { SectionType } from "@/lib/lyric-parser";
 import type { MissingSectionEntry } from "@/lib/suggest-section";
+import { throwForAiResponse } from "@/lib/ai-error";
+import { useRateLimit } from "@/contexts/RateLimitContext";
+import { useToast } from "@/hooks/use-toast";
 
 export interface SuggestSectionModalProps {
   open: boolean;
@@ -46,7 +49,7 @@ async function fetchAiLines(
     }),
   });
   if (!resp.ok) {
-    throw new Error("Request failed");
+    await throwForAiResponse(resp, "Request failed");
   }
   return resp.json() as Promise<{ label: string; lines: string[] }>;
 }
@@ -66,6 +69,8 @@ export function SuggestSectionModal({
   const [lines, setLines] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const rateLimit = useRateLimit();
+  const { toast } = useToast();
 
   const doGenerate = useCallback(
     async (currentMode: "quick" | "ai", currentEntry: MissingSectionEntry) => {
@@ -86,14 +91,24 @@ export function SuggestSectionModal({
           songId,
         );
         setLines(result.lines);
-      } catch {
-        setError("AI generation failed — showing template instead.");
+      } catch (e) {
+        const rate = rateLimit.tripFromError(e);
+        if (rate) {
+          setError(`Rate limited — retry in ${rate.retryAfterSeconds}s.`);
+          toast({
+            title: "Rate limited",
+            description: `Too many AI requests — retry in ${rate.retryAfterSeconds}s.`,
+            variant: "destructive",
+          });
+        } else {
+          setError("AI generation failed — showing template instead.");
+        }
         setLines([...currentEntry.templateLines]);
       } finally {
         setLoading(false);
       }
     },
-    [lyrics, keywordStyles, styleDescription, getToken, songId],
+    [lyrics, keywordStyles, styleDescription, getToken, songId, rateLimit, toast],
   );
 
   useEffect(() => {

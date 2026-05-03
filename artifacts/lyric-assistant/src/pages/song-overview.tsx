@@ -28,6 +28,8 @@ import { cn } from "@/lib/utils";
 import { useListSongs, useUpdateSong } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
+import { throwForAiResponse } from "@/lib/ai-error";
+import { useRateLimit } from "@/contexts/RateLimitContext";
 import type { SectionType } from "@/lib/lyric-parser";
 
 const OVERVIEW_LOAD_KEY = "lyric-loom-overview-load";
@@ -85,6 +87,7 @@ export default function SongOverviewPage() {
   const { getToken } = useAuth();
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const rateLimit = useRateLimit();
 
   const [lyrics, setLyrics] = useState("");
   const [songTitle, setSongTitle] = useState<string | undefined>();
@@ -201,9 +204,7 @@ export default function SongOverviewPage() {
       });
 
       if (!resp.ok) {
-        const err = (await resp.json().catch(() => ({}))) as { error?: string };
-        setArcError(err.error ?? "Unknown error");
-        return;
+        await throwForAiResponse(resp, "Request failed");
       }
 
       const data = (await resp.json()) as {
@@ -216,12 +217,17 @@ export default function SongOverviewPage() {
           return match ? { ...s, role: match.role, rationale: match.rationale, source: "ai" } : s;
         }),
       );
-    } catch {
-      setArcError("Request failed — check your connection.");
+    } catch (e) {
+      const rate = rateLimit.tripFromError(e);
+      if (rate) {
+        setArcError(`Rate limited — retry in ${rate.retryAfterSeconds}s.`);
+      } else {
+        setArcError(e instanceof Error ? e.message : "Request failed — check your connection.");
+      }
     } finally {
       setArcLoading(false);
     }
-  }, [parsed, arcSections, getToken]);
+  }, [parsed, arcSections, getToken, rateLimit]);
 
   const handleInsertSection = useCallback(
     (sectionType: SectionType, label: string, lines: string[]) => {

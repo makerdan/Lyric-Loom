@@ -15,6 +15,7 @@ import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { AI_MODEL_FALLBACK, MODEL_GROUPS, type EvolveModel } from "@/lib/evolve-models";
 import { hashLyrics, loadEvolveCache, saveEvolveCache, clearEvolveCache } from "@/lib/evolve-cache";
 import { isAiParseFailedError, throwForAiResponse } from "@/lib/ai-error";
+import { useRateLimit } from "@/contexts/RateLimitContext";
 import { AiParseFailedBanner } from "@/components/ai-parse-failed-banner";
 
 export interface EvolveSuggestion {
@@ -71,6 +72,7 @@ function SkeletonCard() {
 export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
   const { getToken } = useAuth();
   const prefs = useUserPreferences();
+  const rateLimit = useRateLimit();
 
   const defaultModel = (prefs.defaultModel as EvolveModel | null) ?? AI_MODEL_FALLBACK;
 
@@ -140,7 +142,10 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
       })
       .catch((err) => {
         if (!abort.signal.aborted) {
-          if (isAiParseFailedError(err)) {
+          const rate = rateLimit.tripFromError(err);
+          if (rate) {
+            setError(`Rate limited — retry in ${rate.retryAfterSeconds}s.`);
+          } else if (isAiParseFailedError(err)) {
             setParseFailed(true);
             setError(null);
           } else {
@@ -204,7 +209,10 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
       saveEvolveCache(lyricsHash, updated);
     } catch (err) {
       setFading(false);
-      if (isAiParseFailedError(err)) {
+      const rate = rateLimit.tripFromError(err);
+      if (rate) {
+        setDeepError(`Rate limited — retry in ${rate.retryAfterSeconds}s.`);
+      } else if (isAiParseFailedError(err)) {
         setDeepParseFailed(true);
       } else {
         setDeepError(err instanceof Error ? err.message : "Deep pass failed. Please try again.");
@@ -212,7 +220,7 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
     } finally {
       setDeepLoading(false);
     }
-  }, [suggestions, getToken, lyrics, metadata, selectedModel, lyricsHash]);
+  }, [suggestions, getToken, lyrics, metadata, selectedModel, lyricsHash, rateLimit]);
 
   return (
     <div className="flex flex-col h-full">

@@ -43,6 +43,12 @@ export async function throwForAiResponse(
   res: Response,
   fallback = "Request failed",
 ): Promise<never> {
+  // Handle 429 rate-limit before consuming the body so the helper can also
+  // read the Retry-After header from the original Response.
+  if (res.status === 429) {
+    const { rateLimitErrorFromResponse } = await import("./rate-limit-error");
+    throw await rateLimitErrorFromResponse(res);
+  }
   let body: { error?: unknown } = {};
   try {
     body = (await res.json()) as { error?: unknown };

@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
+import { useRateLimit } from "@/contexts/RateLimitContext";
 import {
   useSaveSong,
   useGenerateVariants,
@@ -162,6 +163,7 @@ function SkeletonCard() {
 export function VariantForgePage() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const rateLimit = useRateLimit();
   const queryClient = useQueryClient();
 
   const [inputText, setInputText] = useState<string>(() => {
@@ -254,11 +256,20 @@ export function VariantForgePage() {
         setHasGenerated(true);
       },
       onError: (err) => {
-        toast({
-          title: "Variant generation failed",
-          description: err instanceof Error ? err.message : "Unknown error",
-          variant: "destructive",
-        });
+        const rate = rateLimit.tripFromError(err);
+        if (rate) {
+          toast({
+            title: "Rate limited",
+            description: `Too many AI requests — retry in ${rate.retryAfterSeconds}s.`,
+            variant: "destructive",
+          });
+        } else {
+          toast({
+            title: "Variant generation failed",
+            description: err instanceof Error ? err.message : "Unknown error",
+            variant: "destructive",
+          });
+        }
       },
     },
   });

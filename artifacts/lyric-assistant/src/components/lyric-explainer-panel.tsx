@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import type { ParsedLyrics } from "@/lib/lyric-parser";
 import { songFingerprint, sectionFingerprint } from "@/lib/explainer-fingerprints";
+import { throwForAiResponse } from "@/lib/ai-error";
+import { useRateLimit } from "@/contexts/RateLimitContext";
 
 export interface ExplainerSectionEntry {
   text: string;
@@ -68,6 +70,7 @@ export function LyricExplainerPanel({
 }: LyricExplainerPanelProps) {
   const { toast } = useToast();
   const [, navigate] = useLocation();
+  const rateLimit = useRateLimit();
 
   const [busy, setBusy] = useState<"all" | string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -131,25 +134,35 @@ export function LyricExplainerPanel({
           body: JSON.stringify(body),
         });
         if (!resp.ok) {
-          const errBody = (await resp.json().catch(() => ({}))) as { error?: string };
-          throw new Error(errBody.error ?? `Request failed (${resp.status})`);
+          await throwForAiResponse(resp, "Request failed");
         }
         const data = (await resp.json()) as ExplainerResponse;
         return data;
       } catch (e) {
-        const message = e instanceof Error ? e.message : "Unknown error";
-        setErr(message);
-        toast({
-          title: "Explainer generation failed",
-          description: message,
-          variant: "destructive",
-        });
+        const rate = rateLimit.tripFromError(e);
+        if (rate) {
+          const message = `Rate limited — retry in ${rate.retryAfterSeconds}s.`;
+          setErr(message);
+          toast({
+            title: "Rate limited",
+            description: message,
+            variant: "destructive",
+          });
+        } else {
+          const message = e instanceof Error ? e.message : "Unknown error";
+          setErr(message);
+          toast({
+            title: "Explainer generation failed",
+            description: message,
+            variant: "destructive",
+          });
+        }
         return null;
       } finally {
         setBusy(null);
       }
     },
-    [songId, songTitle, parsed.sections, getToken, toast],
+    [songId, songTitle, parsed.sections, getToken, toast, rateLimit],
   );
 
   const handleGenerateAll = useCallback(async () => {
