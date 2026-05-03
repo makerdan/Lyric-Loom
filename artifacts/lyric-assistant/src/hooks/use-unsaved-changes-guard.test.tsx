@@ -4,15 +4,35 @@ import { useState } from "react";
 import { NavigationGuardProvider, useNavigationGuard } from "@/contexts/NavigationGuardContext";
 import { useUnsavedChangesGuard } from "./use-unsaved-changes-guard";
 
-function Harness({ initialDirty = false }: { initialDirty?: boolean }) {
+function Harness({
+  initialDirty = false,
+  surfaceLabel,
+  onBeforeNavigate,
+  suppressInAppGuard,
+}: {
+  initialDirty?: boolean;
+  surfaceLabel?: string;
+  onBeforeNavigate?: () => void;
+  suppressInAppGuard?: boolean;
+}) {
   const [dirty, setDirty] = useState(initialDirty);
-  useUnsavedChangesGuard(dirty);
-  const { isDirty } = useNavigationGuard();
+  useUnsavedChangesGuard(
+    dirty,
+    surfaceLabel,
+    onBeforeNavigate || suppressInAppGuard !== undefined
+      ? { onBeforeNavigate, suppressInAppGuard }
+      : undefined,
+  );
+  const { isDirty, surfaceLabel: ctxLabel, runBeforeNavigate } = useNavigationGuard();
   return (
     <div>
       <span data-testid="dirty">{isDirty ? "yes" : "no"}</span>
+      <span data-testid="label">{ctxLabel ?? "(none)"}</span>
       <button data-testid="toggle" onClick={() => setDirty((d) => !d)}>
         toggle
+      </button>
+      <button data-testid="run-before" onClick={() => runBeforeNavigate()}>
+        run-before
       </button>
     </div>
   );
@@ -97,5 +117,75 @@ describe("useUnsavedChangesGuard", () => {
     const event = new Event("beforeunload", { cancelable: true });
     const prevented = !window.dispatchEvent(event);
     expect(prevented).toBe(true);
+  });
+
+  it("suppresses the in-app guard but keeps beforeunload firing when suppressInAppGuard is set", () => {
+    const { getByTestId } = renderWithGuard(
+      <Harness initialDirty={true} suppressInAppGuard={true} />,
+    );
+    // Context dirtiness is gated off so the sidebar dialog won't open…
+    expect(getByTestId("dirty").textContent).toBe("no");
+    // …but the beforeunload safety net is still wired from the real dirty flag.
+    const event = new Event("beforeunload", { cancelable: true });
+    const prevented = !window.dispatchEvent(event);
+    expect(prevented).toBe(true);
+  });
+
+  it("propagates surfaceLabel into NavigationGuardContext and clears it on unmount", () => {
+    function Probe() {
+      const { surfaceLabel } = useNavigationGuard();
+      return <span data-testid="probe-label">{surfaceLabel ?? "(none)"}</span>;
+    }
+    function Toggleable({ mounted }: { mounted: boolean }) {
+      return (
+        <NavigationGuardProvider>
+          {mounted && <Harness surfaceLabel="Studio Session" />}
+          <Probe />
+        </NavigationGuardProvider>
+      );
+    }
+    const { getByTestId, rerender } = render(<Toggleable mounted={true} />);
+    expect(getByTestId("probe-label").textContent).toBe("Studio Session");
+    rerender(<Toggleable mounted={false} />);
+    expect(getByTestId("probe-label").textContent).toBe("(none)");
+  });
+
+  it("invokes registered onBeforeNavigate when runBeforeNavigate fires", () => {
+    const flush = vi.fn();
+    const { getByTestId } = renderWithGuard(<Harness onBeforeNavigate={flush} />);
+    act(() => {
+      getByTestId("run-before").click();
+    });
+    expect(flush).toHaveBeenCalledTimes(1);
+  });
+
+  it("unregisters onBeforeNavigate on unmount", () => {
+    const flush = vi.fn();
+    function Probe() {
+      const { runBeforeNavigate } = useNavigationGuard();
+      return (
+        <button data-testid="probe-run" onClick={() => runBeforeNavigate()}>
+          run
+        </button>
+      );
+    }
+    function Toggleable({ mounted }: { mounted: boolean }) {
+      return (
+        <NavigationGuardProvider>
+          {mounted && <Harness onBeforeNavigate={flush} />}
+          <Probe />
+        </NavigationGuardProvider>
+      );
+    }
+    const { getByTestId, rerender } = render(<Toggleable mounted={true} />);
+    act(() => {
+      getByTestId("probe-run").click();
+    });
+    expect(flush).toHaveBeenCalledTimes(1);
+    rerender(<Toggleable mounted={false} />);
+    act(() => {
+      getByTestId("probe-run").click();
+    });
+    expect(flush).toHaveBeenCalledTimes(1);
   });
 });

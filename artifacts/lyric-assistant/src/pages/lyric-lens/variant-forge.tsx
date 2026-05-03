@@ -219,7 +219,7 @@ export function VariantForgePage() {
   // text at mount and is reset by explicit Clear and Load-from-Session;
   // any drift from the baseline (including deletions to "") counts as dirty.
   const inputBaselineRef = useRef<string>(inputText);
-  useUnsavedChangesGuard(hasGenerated || inputText !== inputBaselineRef.current);
+  useUnsavedChangesGuard(hasGenerated || inputText !== inputBaselineRef.current, "Variant Forge");
 
   useEffect(() => {
     saveForgeState({

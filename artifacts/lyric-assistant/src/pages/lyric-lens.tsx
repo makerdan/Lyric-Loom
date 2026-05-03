@@ -468,7 +468,10 @@ export function LyricLensPage() {
   // against the baseline directly rather than gating on non-empty input.
   const pastedLyricsBaselineRef = useRef<string>(pastedLyrics);
   const pastedLyricsTextareaRef = useRef<HTMLTextAreaElement>(null);
-  useUnsavedChangesGuard(inputMode === "paste" && pastedLyrics !== pastedLyricsBaselineRef.current);
+  useUnsavedChangesGuard(
+    inputMode === "paste" && pastedLyrics !== pastedLyricsBaselineRef.current,
+    "Lyric Lens",
+  );
   const [songTitle, setSongTitle] = useState("");
 
   const [selectedLine, setSelectedLine] = useState<SelectedLine | null>(null);

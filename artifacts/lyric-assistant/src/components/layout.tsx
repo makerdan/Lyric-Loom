@@ -255,8 +255,16 @@ export function Layout({
 }) {
   const [location, navigate] = useLocation();
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const { isDirty, setIsDirty, pendingHref, setPendingHref, guardDialogOpen, setGuardDialogOpen } =
-    useNavigationGuard();
+  const {
+    isDirty,
+    setIsDirty,
+    pendingHref,
+    setPendingHref,
+    guardDialogOpen,
+    setGuardDialogOpen,
+    surfaceLabel,
+    runBeforeNavigate,
+  } = useNavigationGuard();
 
   const handleGuardedNav = useCallback(
     (href: string, e: React.MouseEvent) => {
@@ -264,9 +272,13 @@ export function Layout({
         e.preventDefault();
         setPendingHref(href);
         setGuardDialogOpen(true);
+      } else {
+        // Not dirty: let the Link navigate naturally, but first give any
+        // registered surface (e.g. autosave) a chance to flush pending writes.
+        runBeforeNavigate();
       }
     },
-    [isDirty, setPendingHref, setGuardDialogOpen],
+    [isDirty, setPendingHref, setGuardDialogOpen, runBeforeNavigate],
   );
 
   const confirmNavigation = useCallback(() => {
@@ -546,7 +558,8 @@ export function Layout({
           <AlertDialogHeader>
             <AlertDialogTitle>Unsaved changes</AlertDialogTitle>
             <AlertDialogDescription>
-              You have unsaved changes in Settings. If you leave now, your changes will be lost.
+              You have unsaved changes in {surfaceLabel ?? "this page"}. If you leave now, your
+              changes will be lost.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

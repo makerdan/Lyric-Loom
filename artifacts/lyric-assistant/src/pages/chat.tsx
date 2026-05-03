@@ -1591,7 +1591,24 @@ export function ChatPage() {
     JSON.stringify({ outputs, notes }),
   );
   const currentSnapshot = JSON.stringify({ outputs, notes });
-  useUnsavedChangesGuard(currentSnapshot !== savedSnapshot);
+  const studioDirty = currentSnapshot !== savedSnapshot;
+  // flushAutosaveRef is populated below; the closure here only reads
+  // `.current` at navigation time, by which point the ref is initialized.
+  const flushAutosaveRef = useRef<(() => void) | null>(null);
+  const studioBeforeNavigate = useCallback(() => {
+    flushAutosaveRef.current?.();
+  }, []);
+  // With autosave on we suppress only the in-app sidebar/palette dialog —
+  // pending edits are flushed silently on navigation (see flushAutosave
+  // below). The `beforeunload` listener keeps firing from the real
+  // `studioDirty` flag so closing the tab / hitting refresh still warns
+  // before unsynced edits are dropped. Without autosave the dialog fires
+  // as before, but now reads "Studio Session" instead of the stale
+  // hard-coded "Settings" label.
+  useUnsavedChangesGuard(studioDirty, "Studio Session", {
+    onBeforeNavigate: studioBeforeNavigate,
+    suppressInAppGuard: prefs.autoSave,
+  });
   const markStudioSaved = useCallback(
     (nextOutputs: OutputFields = outputs, nextNotes: string = notes) => {
       setSavedSnapshot(JSON.stringify({ outputs: nextOutputs, notes: nextNotes }));
@@ -1968,12 +1985,24 @@ export function ChatPage() {
 
   // Debounced autosave: schedule a write ~2.5s after the most recent edit.
   // Gated on `hydrated` so we never PUT the initial default state before
-  // restore-on-mount has had a chance to populate it from the server.
+  // restore-on-mount has had a chance to populate it from the server. The
+  // pending timeout is held in a ref so flushAutosave can cancel + run it
+  // synchronously on navigation intent.
+  const autosaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (!prefs.autoSave) return;
     if (!hydrated) return;
-    const t = setTimeout(() => doAutoSaveRef.current?.(), 2500);
-    return () => clearTimeout(t);
+    if (autosaveTimeoutRef.current) clearTimeout(autosaveTimeoutRef.current);
+    autosaveTimeoutRef.current = setTimeout(() => {
+      autosaveTimeoutRef.current = null;
+      doAutoSaveRef.current?.();
+    }, 2500);
+    return () => {
+      if (autosaveTimeoutRef.current) {
+        clearTimeout(autosaveTimeoutRef.current);
+        autosaveTimeoutRef.current = null;
+      }
+    };
   }, [
     hydrated,
     prefs.autoSave,
@@ -1985,6 +2014,27 @@ export function ChatPage() {
     input,
     selectedModel,
   ]);
+
+  // Flush any pending debounced autosave immediately. Called from the
+  // NavigationGuard before-navigate hook (sidebar / palette nav) and on
+  // unmount (back button, route change) so server + localStorage are up to
+  // date before the route changes.
+  const flushAutosave = useCallback(() => {
+    if (!prefs.autoSave) return;
+    if (autosaveTimeoutRef.current) {
+      clearTimeout(autosaveTimeoutRef.current);
+      autosaveTimeoutRef.current = null;
+      doAutoSaveRef.current?.();
+    }
+  }, [prefs.autoSave]);
+  useEffect(() => {
+    flushAutosaveRef.current = flushAutosave;
+  }, [flushAutosave]);
+  useEffect(() => {
+    return () => {
+      flushAutosaveRef.current?.();
+    };
+  }, []);
 
   // Reconnect retry: when the browser comes back online, flush any
   // unsynced local fallback to the server without waiting for a new edit.
