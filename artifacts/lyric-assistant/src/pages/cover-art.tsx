@@ -42,7 +42,8 @@ export function CoverArtPage() {
           <ImageIcon className="w-7 h-7 text-primary" />
           <div>
             <h1 className="text-3xl font-bold tracking-tight">
-              <span>Cover Art</span> <span className="text-muted-foreground font-medium">Studio</span>
+              <span>Cover Art</span>{" "}
+              <span className="text-muted-foreground font-medium">Studio</span>
             </h1>
             <p className="text-sm text-muted-foreground">
               Upload, generate, and manage cover art for your songs.

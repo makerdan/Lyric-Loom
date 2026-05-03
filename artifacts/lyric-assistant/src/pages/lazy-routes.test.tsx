@@ -113,9 +113,27 @@ vi.mock("@tanstack/react-query", () => ({
     setQueryData: vi.fn(),
     clear: vi.fn(),
   }),
-  useQuery: () => ({ data: undefined, isLoading: false, isError: false, error: null, refetch: vi.fn() }),
-  useMutation: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false, isError: false, isSuccess: false, reset: vi.fn() }),
-  useInfiniteQuery: () => ({ data: undefined, isLoading: false, hasNextPage: false, fetchNextPage: vi.fn() }),
+  useQuery: () => ({
+    data: undefined,
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+  useMutation: () => ({
+    mutate: vi.fn(),
+    mutateAsync: vi.fn(),
+    isPending: false,
+    isError: false,
+    isSuccess: false,
+    reset: vi.fn(),
+  }),
+  useInfiniteQuery: () => ({
+    data: undefined,
+    isLoading: false,
+    hasNextPage: false,
+    fetchNextPage: vi.fn(),
+  }),
 }));
 
 vi.mock("@clerk/react", () => ({
