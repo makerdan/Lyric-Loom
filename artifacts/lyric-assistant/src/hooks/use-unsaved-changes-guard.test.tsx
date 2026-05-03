@@ -45,16 +45,27 @@ describe("useUnsavedChangesGuard", () => {
     expect(getByTestId("dirty").textContent).toBe("no");
   });
 
-  it("clears the guard on unmount", () => {
-    const { getByTestId, unmount } = renderWithGuard(<Harness initialDirty={true} />);
-    expect(getByTestId("dirty").textContent).toBe("yes");
-    // After unmount, mount a fresh probe under the same provider tree —
-    // re-rendering the harness shows the provider is still dirty until cleanup ran.
-    unmount();
-    // A new render gets a fresh provider, but the contract we care about is
-    // that the cleanup callback called setIsDirty(false). Since provider is
-    // unmounted with the harness, we instead verify by spying on add/remove
-    // listener that beforeunload was unregistered (covered below).
+  it("clears the guard on unmount of the consuming component", () => {
+    // Mount a sibling probe under the SAME provider so we can observe the
+    // provider's `isDirty` value before and after the consumer unmounts.
+    function Probe() {
+      const { isDirty } = useNavigationGuard();
+      return <span data-testid="probe">{isDirty ? "yes" : "no"}</span>;
+    }
+    function Toggleable({ mounted }: { mounted: boolean }) {
+      return (
+        <NavigationGuardProvider>
+          {mounted && <Harness initialDirty={true} />}
+          <Probe />
+        </NavigationGuardProvider>
+      );
+    }
+
+    const { getByTestId, rerender } = render(<Toggleable mounted={true} />);
+    expect(getByTestId("probe").textContent).toBe("yes");
+
+    rerender(<Toggleable mounted={false} />);
+    expect(getByTestId("probe").textContent).toBe("no");
   });
 
   it("registers and unregisters a beforeunload handler only while dirty", () => {

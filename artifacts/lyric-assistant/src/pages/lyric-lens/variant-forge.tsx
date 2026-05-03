@@ -301,6 +301,9 @@ export function VariantForgePage() {
       setSectionLabel("");
       setVariants([]);
       setHasGenerated(false);
+      // Loaded lyrics are the new "clean" baseline — without this, the page
+      // would immediately appear dirty just because the input changed.
+      inputBaselineRef.current = lyrics;
     } else {
       toast({ title: "No lyrics found in Studio Session", variant: "destructive" });
     }

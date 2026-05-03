@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { useLocation } from "wouter";
+import { useGuardedNavigate } from "@/contexts/NavigationGuardContext";
 import {
   HelpCircle,
   Keyboard,
@@ -45,14 +45,16 @@ const HELP_COMMANDS: HelpCommand[] = [
 ];
 
 export function CommandPalette({ open, onClose, onOpenHelp }: CommandPaletteProps) {
-  const [, navigate] = useLocation();
+  const guardedNavigate = useGuardedNavigate();
 
   const handleSelect = useCallback(
     (href: string) => {
-      navigate(href);
+      // Close first so the dialog doesn't trap focus over the unsaved-changes
+      // alert that may open immediately afterward.
       onClose();
+      guardedNavigate(href);
     },
-    [navigate, onClose],
+    [guardedNavigate, onClose],
   );
 
   const handleHelpSelect = useCallback(

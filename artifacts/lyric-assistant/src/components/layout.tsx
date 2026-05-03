@@ -255,8 +255,14 @@ export function Layout({
 }) {
   const [location, navigate] = useLocation();
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const { isDirty, setIsDirty, pendingHref, setPendingHref } = useNavigationGuard();
-  const [guardDialogOpen, setGuardDialogOpen] = useState(false);
+  const {
+    isDirty,
+    setIsDirty,
+    pendingHref,
+    setPendingHref,
+    guardDialogOpen,
+    setGuardDialogOpen,
+  } = useNavigationGuard();
 
   const handleGuardedNav = useCallback(
     (href: string, e: React.MouseEvent) => {
@@ -266,21 +272,49 @@ export function Layout({
         setGuardDialogOpen(true);
       }
     },
-    [isDirty, setPendingHref],
+    [isDirty, setPendingHref, setGuardDialogOpen],
   );
 
   const confirmNavigation = useCallback(() => {
+    const target = pendingHref;
     setIsDirty(false);
     setGuardDialogOpen(false);
-    if (pendingHref) {
-      navigate(pendingHref);
+    if (target === "__BACK__") {
+      // popstate-confirm path: dirty cleared, the back-button intent now
+      // proceeds without the guard re-arming.
+      window.history.back();
+    } else if (target) {
+      navigate(target);
     }
-  }, [setIsDirty, pendingHref, navigate]);
+  }, [setIsDirty, pendingHref, navigate, setGuardDialogOpen]);
 
   const cancelNavigation = useCallback(() => {
     setPendingHref(null);
     setGuardDialogOpen(false);
-  }, [setPendingHref]);
+  }, [setPendingHref, setGuardDialogOpen]);
+
+  // Browser back/forward guard. When dirty, push a sentinel entry so the
+  // first popstate lands here; capture it, restore the sentinel, and surface
+  // the same AlertDialog used for sidebar/command-palette navigation.
+  useEffect(() => {
+    if (!isDirty) return;
+    const currentPath =
+      window.location.pathname + window.location.search + window.location.hash;
+    window.history.pushState({ navGuard: true }, "", currentPath);
+    const onPop = () => {
+      window.history.pushState({ navGuard: true }, "", currentPath);
+      setPendingHref("__BACK__");
+      setGuardDialogOpen(true);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      // Pop the sentinel we added so history isn't permanently bloated.
+      if (window.history.state && (window.history.state as { navGuard?: boolean }).navGuard) {
+        window.history.back();
+      }
+    };
+  }, [isDirty, setPendingHref, setGuardDialogOpen]);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
