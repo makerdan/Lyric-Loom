@@ -1508,13 +1508,33 @@ export function ChatPage() {
         return pending;
       }
     } catch {}
+    if (prefs.autoSave && !peekStudioLoad()) {
+      try {
+        const saved = localStorage.getItem(AUTO_SAVE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved) as { input?: unknown };
+          if (typeof parsed.input === "string") return parsed.input;
+        }
+      } catch {}
+    }
     return "";
   });
   const [attachments, setAttachments] = useState<AttachmentFile[]>([]);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
-  const [selectedModel, setSelectedModel] = useState<ChatRequestModel>(
-    DEFAULT_MODEL as ChatRequestModel,
-  );
+  const [selectedModel, setSelectedModel] = useState<ChatRequestModel>(() => {
+    if (prefs.autoSave && !peekStudioLoad()) {
+      try {
+        const saved = localStorage.getItem(AUTO_SAVE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved) as { selectedModel?: unknown };
+          if (typeof parsed.selectedModel === "string") {
+            return parsed.selectedModel as ChatRequestModel;
+          }
+        }
+      } catch {}
+    }
+    return DEFAULT_MODEL as ChatRequestModel;
+  });
   const [interactions, setInteractions] = useState<Interaction[]>(() => {
     if (peekStudioLoad()) return [];
     if (prefs.autoSave) {
@@ -2015,9 +2035,14 @@ export function ChatPage() {
   }, [prefs.autoSave]);
 
   // Restore-on-mount: fetch the server copy and merge with newer local.
+  // Runs once per session, but waits for `prefs.autoSave` to become true
+  // (settings load asynchronously, so the first render may see false).
+  const didRestoreRef = useRef(false);
   useEffect(() => {
+    if (didRestoreRef.current) return;
     if (!prefs.autoSave) return;
     if (peekStudioLoad()) return; // a Song-Library load takes precedence
+    didRestoreRef.current = true;
     let cancelled = false;
     (async () => {
       try {
@@ -2073,8 +2098,10 @@ export function ChatPage() {
           try {
             localStorage.removeItem(AUTO_SAVE_KEY);
           } catch {}
-        } else if (!server.payload && localPayload) {
-          // One-time best-effort upload: server has no draft but we do.
+        } else if (localPayload && localSavedAt > serverUpdatedAt) {
+          // Local copy is newer than the server (or the server has none).
+          // Upload it best-effort so the server catches up immediately;
+          // we don't wait for the next debounced edit.
           try {
             await putStudioAutosave({ payload: localPayload as Record<string, unknown> });
             try {
@@ -2091,8 +2118,7 @@ export function ChatPage() {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [prefs.autoSave]);
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
