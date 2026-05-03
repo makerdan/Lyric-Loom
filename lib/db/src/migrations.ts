@@ -7809,4 +7809,53 @@ export async function applyCustomMigrations(): Promise<void> {
     CREATE INDEX IF NOT EXISTS saved_songs_user_created_id_idx
     ON saved_songs (user_id, created_at DESC, id DESC)
   `);
+
+  // ───────── Cover Art Studio (Task #374 / #410) ─────────
+  // The cover-art schema (lib/db/src/schema/cover_art.ts) was introduced with
+  // a drizzle-kit generated migration (drizzle/0011_cheerful_karma.sql), but
+  // this project does not run drizzle migrations at boot — the api-server
+  // only runs applyCustomMigrations(). Without these statements the cover-art
+  // route fails in production with `relation "cover_art_assets" does not
+  // exist`. Statements are idempotent so reruns and dev (where the tables
+  // already exist) are safe.
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS cover_art_assets (
+      id serial PRIMARY KEY,
+      user_id text NOT NULL,
+      storage_key text NOT NULL,
+      thumb_storage_key text,
+      mime_type text NOT NULL DEFAULT 'image/png',
+      width integer,
+      height integer,
+      source_type text NOT NULL,
+      parent_asset_id integer,
+      model_id text,
+      prompt text,
+      cost_credits integer NOT NULL DEFAULT 0,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      deleted_at timestamptz
+    )
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS cover_art_assets_user_id_idx
+    ON cover_art_assets (user_id)
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS cover_art_assets_user_created_idx
+    ON cover_art_assets (user_id, created_at)
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS branch_covers (
+      branch_id integer PRIMARY KEY
+        REFERENCES song_branches(id) ON DELETE CASCADE,
+      asset_id integer NOT NULL
+        REFERENCES cover_art_assets(id) ON DELETE CASCADE,
+      attached_at timestamptz NOT NULL DEFAULT now()
+    )
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS branch_covers_asset_id_idx
+    ON branch_covers (asset_id)
+  `);
 }
