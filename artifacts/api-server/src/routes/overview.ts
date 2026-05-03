@@ -112,17 +112,16 @@ Return JSON with roles for these section IDs: ${sections.map((s) => s.id).join("
       parsed = extractJsonFromAiResponse<typeof parsed>(raw);
     } catch (err) {
       const detail = err instanceof AiJsonParseError ? err.detail : "unknown parse error";
-      logger.error({ raw, detail }, "overview/arc: failed to parse AI JSON");
-      res
-        .status(422)
-        .json({ error: "The AI returned a response that could not be parsed. Please try again." });
+      logger.warn({ detail, raw: raw.slice(0, 200) }, "overview/arc: failed to parse AI JSON");
+      res.status(502).json({ error: "ai_parse_failed", detail });
       return;
     }
 
     if (!Array.isArray(parsed?.sections)) {
-      res
-        .status(422)
-        .json({ error: "The AI returned a response that could not be parsed. Please try again." });
+      res.status(502).json({
+        error: "ai_parse_failed",
+        detail: "AI response missing `sections` array",
+      });
       return;
     }
 
@@ -488,8 +487,13 @@ async function callExplainerAI(
     parsed = extractJsonFromAiResponse<RawExplainerResponse>(text);
   } catch (err) {
     const detail = err instanceof AiJsonParseError ? err.detail : "unknown parse error";
-    logger.error({ text, detail }, "overview/explainer: invalid JSON in AI response");
-    throw new Error("The AI returned a response that could not be parsed.");
+    logger.warn(
+      { detail, text: text.slice(0, 200) },
+      "overview/explainer: invalid JSON in AI response",
+    );
+    // Re-throw as AiJsonParseError so the route handler maps it to a
+    // structured 502 ai_parse_failed response.
+    throw new AiJsonParseError(detail);
   }
   return { raw: parsed, modelUsed };
 }
@@ -691,12 +695,11 @@ async function handleExplainer(
       res.status(status).json(errBody);
       return;
     }
-    const message = err instanceof Error ? err.message : "AI explainer failed";
-    logger.error({ err, scope }, "overview/explainer: AI call failed");
-    if (message.includes("could not be parsed")) {
-      res.status(422).json({ error: message });
+    if (err instanceof AiJsonParseError) {
+      res.status(502).json({ error: "ai_parse_failed", detail: err.detail });
       return;
     }
+    logger.error({ err, scope }, "overview/explainer: AI call failed");
     res.status(500).json({ error: "Explainer generation failed. Please try again." });
     return;
   }

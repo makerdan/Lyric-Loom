@@ -177,8 +177,17 @@ Return the rewritten lines as a JSON array with the same number of entries (${li
         try {
           parsed = extractJsonFromAiResponse<{ lines?: unknown; thematicAlignment?: unknown }>(raw);
         } catch (err) {
+          // Variant-forge intentionally degrades per-flavor instead of
+          // failing the entire request: when one flavor's AI response
+          // can't be parsed we fall back to the original lines for that
+          // flavor and surface `partialFailure: true` to the client, so
+          // the user still gets the variants that did parse. This is why
+          // a parse failure here does NOT return 502 ai_parse_failed.
           const detail = err instanceof AiJsonParseError ? err.detail : "unknown parse error";
-          logger.warn({ flavorId: flavor.id, detail }, "variant-forge: failed to parse AI JSON");
+          logger.warn(
+            { flavorId: flavor.id, detail },
+            "variant-forge: failed to parse AI JSON; falling back to original lines",
+          );
           parsed = {};
           parseFailed = true;
         }
