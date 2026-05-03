@@ -213,12 +213,11 @@ export function VariantForgePage() {
 
   // Variant Forge dirty tracking — guard navigation when the user has either
   // edited the input lyrics away from what was loaded or already generated
-  // variants they haven't merged back into Studio. Baseline is the input text
-  // at mount; resets on explicit clear.
+  // variants they haven't merged back into Studio. Baseline is the input
+  // text at mount and is reset by explicit Clear and Load-from-Session;
+  // any drift from the baseline (including deletions to "") counts as dirty.
   const inputBaselineRef = useRef<string>(inputText);
-  useUnsavedChangesGuard(
-    hasGenerated || (inputText.trim() !== "" && inputText !== inputBaselineRef.current),
-  );
+  useUnsavedChangesGuard(hasGenerated || inputText !== inputBaselineRef.current);
 
   useEffect(() => {
     saveForgeState({

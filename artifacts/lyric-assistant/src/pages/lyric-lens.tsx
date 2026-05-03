@@ -458,13 +458,12 @@ export function LyricLensPage() {
   });
   // Lens dirty tracking — pasted lyrics are the only editable surface here.
   // Baseline is whatever the page loaded with (incoming Studio lyrics or
-  // empty); subsequent manual edits flip the guard on so the user is warned
-  // before navigating away or closing the tab.
+  // empty). Any deviation from that baseline counts as an unsaved edit —
+  // including deleting non-empty baseline lyrics down to "" — so we compare
+  // against the baseline directly rather than gating on non-empty input.
   const pastedLyricsBaselineRef = useRef<string>(pastedLyrics);
   useUnsavedChangesGuard(
-    inputMode === "paste" &&
-      pastedLyrics !== pastedLyricsBaselineRef.current &&
-      pastedLyrics.trim() !== "",
+    inputMode === "paste" && pastedLyrics !== pastedLyricsBaselineRef.current,
   );
   const [songTitle, setSongTitle] = useState("");
 

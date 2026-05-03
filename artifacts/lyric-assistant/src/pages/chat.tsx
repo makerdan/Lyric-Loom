@@ -1719,7 +1719,14 @@ export function ChatPage() {
       ch = new BroadcastChannel(STUDIO_SYNC_CHANNEL);
       ch.onmessage = (e: MessageEvent<{ lyrics?: string }>) => {
         if (typeof e.data?.lyrics === "string") {
-          setOutputs((prev) => ({ ...prev, lyrics: e.data.lyrics! }));
+          const incoming = e.data.lyrics;
+          setOutputs((prev) => {
+            const next = { ...prev, lyrics: incoming };
+            // External load (e.g. Send to Studio from another tab) — reset
+            // the dirty baseline so the user is not prompted for a load.
+            markStudioSaved(next, notes);
+            return next;
+          });
         }
       };
     } catch {}
@@ -1792,7 +1799,11 @@ export function ChatPage() {
                 .then((snaps) => {
                   const latest = snaps[0];
                   if (latest) {
-                    setOutputs((prev) => ({ ...prev, lyrics: latest.lyrics }));
+                    setOutputs((prev) => {
+                      const next = { ...prev, lyrics: latest.lyrics };
+                      markStudioSaved(next, notes);
+                      return next;
+                    });
                   }
                 })
                 .catch(() => {});
@@ -2319,7 +2330,11 @@ export function ChatPage() {
                   linkedRecordId: number | null,
                 ) => {
                   setActiveBranchId(branch.id);
-                  setOutputs((prev) => ({ ...prev, lyrics: latestLyrics }));
+                  const nextOutputs = { ...outputs, lyrics: latestLyrics };
+                  setOutputs(nextOutputs);
+                  // Branch switch is a load, not an edit — reset the dirty
+                  // baseline so we don't immediately prompt the user.
+                  markStudioSaved(nextOutputs, notes);
                   setLatestGenerationRecordId(linkedRecordId);
                   queryClient.invalidateQueries({
                     queryKey: getListBranchesQueryKey(loadedSongId),

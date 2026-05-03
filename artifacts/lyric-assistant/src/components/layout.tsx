@@ -255,14 +255,8 @@ export function Layout({
 }) {
   const [location, navigate] = useLocation();
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const {
-    isDirty,
-    setIsDirty,
-    pendingHref,
-    setPendingHref,
-    guardDialogOpen,
-    setGuardDialogOpen,
-  } = useNavigationGuard();
+  const { isDirty, setIsDirty, pendingHref, setPendingHref, guardDialogOpen, setGuardDialogOpen } =
+    useNavigationGuard();
 
   const handleGuardedNav = useCallback(
     (href: string, e: React.MouseEvent) => {
@@ -293,27 +287,23 @@ export function Layout({
     setGuardDialogOpen(false);
   }, [setPendingHref, setGuardDialogOpen]);
 
-  // Browser back/forward guard. When dirty, push a sentinel entry so the
-  // first popstate lands here; capture it, restore the sentinel, and surface
-  // the same AlertDialog used for sidebar/command-palette navigation.
+  // Browser back/forward guard. While dirty, intercept popstate by
+  // re-pushing the user's current URL so they stay put, then surface the
+  // same AlertDialog used for sidebar / command-palette navigation. We do
+  // NOT pre-push a sentinel — that approach left orphan history entries
+  // after confirmed navigations. Each captured back press pushes exactly
+  // one entry, which is consumed by `history.back()` in confirmNavigation.
   useEffect(() => {
     if (!isDirty) return;
-    const currentPath =
+    const guardedPath =
       window.location.pathname + window.location.search + window.location.hash;
-    window.history.pushState({ navGuard: true }, "", currentPath);
     const onPop = () => {
-      window.history.pushState({ navGuard: true }, "", currentPath);
+      window.history.pushState(null, "", guardedPath);
       setPendingHref("__BACK__");
       setGuardDialogOpen(true);
     };
     window.addEventListener("popstate", onPop);
-    return () => {
-      window.removeEventListener("popstate", onPop);
-      // Pop the sentinel we added so history isn't permanently bloated.
-      if (window.history.state && (window.history.state as { navGuard?: boolean }).navGuard) {
-        window.history.back();
-      }
-    };
+    return () => window.removeEventListener("popstate", onPop);
   }, [isDirty, setPendingHref, setGuardDialogOpen]);
 
   useEffect(() => {
