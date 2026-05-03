@@ -9,6 +9,7 @@ import { AI_MODEL, type AllowedModel, getTokenCap } from "../lib/config";
 import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
 import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
+import { extractJsonFromAiResponse, AiJsonParseError } from "../lib/extract-json";
 
 const router = Router();
 
@@ -186,13 +187,14 @@ Return ONLY the JSON object. No markdown. No preamble.`;
       const raw = completion.choices[0]?.message?.content ?? "";
       let parsed: unknown;
       try {
-        parsed = JSON.parse(raw);
-      } catch {
+        parsed = extractJsonFromAiResponse(raw);
+      } catch (err) {
+        const detail = err instanceof AiJsonParseError ? err.detail : "unknown parse error";
         logger.warn(
-          { raw: raw.slice(0, 200) },
+          { detail, raw: raw.slice(0, 200) },
           "Failed to parse deconstructor AI response as JSON",
         );
-        res.status(500).json({ error: "AI returned an invalid response format." });
+        res.status(502).json({ error: "ai_parse_failed", detail });
         return;
       }
 

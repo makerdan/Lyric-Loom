@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { extractJsonFromAiResponse, AiJsonParseError } from "./extract-json";
 
 const ChatOutputSchema = z
   .object({
@@ -27,8 +28,11 @@ export function parseAiResponse(raw: string): ChatOutput {
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw);
-  } catch {
+    parsed = extractJsonFromAiResponse(raw);
+  } catch (err) {
+    if (err instanceof AiJsonParseError) {
+      throw new AiParseError(`AI returned non-JSON: ${err.detail}`);
+    }
     throw new AiParseError(`AI returned non-JSON: ${raw.slice(0, 100)}`);
   }
 

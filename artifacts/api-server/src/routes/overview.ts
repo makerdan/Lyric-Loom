@@ -10,6 +10,7 @@ import { planGate } from "../middleware/planGate";
 import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
 import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
+import { extractJsonFromAiResponse, AiJsonParseError } from "../lib/extract-json";
 
 // See rhymesmith.ts for the kimi-k2.5 vs kimi-k2-5 split.
 const OVERVIEW_CATALOG_MODEL = "kimi-k2.5";
@@ -108,11 +109,10 @@ Return JSON with roles for these section IDs: ${sections.map((s) => s.id).join("
 
     let parsed: { sections: Array<{ id: string; role: string; rationale: string }> };
     try {
-      const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) throw new Error("No JSON object found");
-      parsed = JSON.parse(jsonMatch[0]) as typeof parsed;
-    } catch {
-      logger.error({ raw }, "overview/arc: failed to parse AI JSON");
+      parsed = extractJsonFromAiResponse<typeof parsed>(raw);
+    } catch (err) {
+      const detail = err instanceof AiJsonParseError ? err.detail : "unknown parse error";
+      logger.error({ raw, detail }, "overview/arc: failed to parse AI JSON");
       res
         .status(422)
         .json({ error: "The AI returned a response that could not be parsed. Please try again." });
@@ -307,9 +307,7 @@ Write a ${capitalLabel} section that fits naturally into this song. Return JSON 
 
       let parsed: { lines: string[] };
       try {
-        const jsonMatch = raw.match(/\{[\s\S]*\}/);
-        if (!jsonMatch) throw new Error("No JSON found");
-        parsed = JSON.parse(jsonMatch[0]) as typeof parsed;
+        parsed = extractJsonFromAiResponse<typeof parsed>(raw);
         if (!Array.isArray(parsed?.lines) || parsed.lines.length === 0) {
           throw new Error("Invalid lines array");
         }
@@ -485,16 +483,12 @@ async function callExplainerAI(
   });
 
   const text = completion.choices[0]?.message?.content ?? "";
-  const jsonMatch = text.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) {
-    logger.error({ text }, "overview/explainer: no JSON object in AI response");
-    throw new Error("The AI returned a response that could not be parsed.");
-  }
   let parsed: RawExplainerResponse;
   try {
-    parsed = JSON.parse(jsonMatch[0]) as RawExplainerResponse;
-  } catch {
-    logger.error({ text }, "overview/explainer: invalid JSON in AI response");
+    parsed = extractJsonFromAiResponse<RawExplainerResponse>(text);
+  } catch (err) {
+    const detail = err instanceof AiJsonParseError ? err.detail : "unknown parse error";
+    logger.error({ text, detail }, "overview/explainer: invalid JSON in AI response");
     throw new Error("The AI returned a response that could not be parsed.");
   }
   return { raw: parsed, modelUsed };

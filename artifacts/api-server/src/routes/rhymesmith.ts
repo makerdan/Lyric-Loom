@@ -7,6 +7,7 @@ import { validateBody } from "../middleware/validate";
 import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
 import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
+import { extractJsonFromAiResponse, AiJsonParseError } from "../lib/extract-json";
 
 // Catalog ID → drives the resolver to pick the moonshot client. The actual
 // model string sent to the Moonshot API (`kimi-k2-5`) is what their endpoint
@@ -140,10 +141,14 @@ Please enrich these suggestions and provide rhymingSynonyms, plainSynonyms, and 
 
       let parsed: Record<string, unknown>;
       try {
-        parsed = JSON.parse(raw) as Record<string, unknown>;
-      } catch {
-        logger.error("RhymeSmith: failed to parse AI JSON response");
-        res.status(500).json({ error: "AI returned malformed response." });
+        parsed = extractJsonFromAiResponse<Record<string, unknown>>(raw);
+      } catch (err) {
+        const detail = err instanceof AiJsonParseError ? err.detail : "unknown parse error";
+        logger.warn(
+          { detail, raw: raw.slice(0, 200) },
+          "RhymeSmith: failed to parse AI JSON response",
+        );
+        res.status(502).json({ error: "ai_parse_failed", detail });
         return;
       }
 

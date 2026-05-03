@@ -8,6 +8,7 @@ import { logger } from "../lib/logger";
 import { sanitizeUserInput } from "../lib/sanitize-input";
 import { computeSyllableConsistency, computeRhymeStrength } from "../lib/variant-metrics";
 import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
+import { extractJsonFromAiResponse, AiJsonParseError } from "../lib/extract-json";
 
 const VARIANT_FORGE_MODEL = "gpt-4o-mini";
 
@@ -174,9 +175,10 @@ Return the rewritten lines as a JSON array with the same number of entries (${li
         let parsed: { lines?: unknown; thematicAlignment?: unknown };
         let parseFailed = false;
         try {
-          parsed = JSON.parse(raw) as { lines?: unknown; thematicAlignment?: unknown };
-        } catch {
-          logger.warn({ flavorId: flavor.id }, "variant-forge: failed to parse AI JSON");
+          parsed = extractJsonFromAiResponse<{ lines?: unknown; thematicAlignment?: unknown }>(raw);
+        } catch (err) {
+          const detail = err instanceof AiJsonParseError ? err.detail : "unknown parse error";
+          logger.warn({ flavorId: flavor.id, detail }, "variant-forge: failed to parse AI JSON");
           parsed = {};
           parseFailed = true;
         }

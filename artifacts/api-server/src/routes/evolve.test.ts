@@ -327,7 +327,7 @@ describe("POST /api/evolve", () => {
       expect(response.body.error).not.toContain("connection refused");
     });
 
-    it("returns 500 with a safe message when the AI responds with malformed JSON", async () => {
+    it("returns 502 ai_parse_failed when the AI responds with malformed JSON", async () => {
       mockCreate.mockResolvedValueOnce({
         choices: [{ message: { content: "not valid json }{{{" } }],
       });
@@ -336,13 +336,27 @@ describe("POST /api/evolve", () => {
         .post("/api/evolve")
         .send({ lyrics: "Walk through the night\nInto the dark" });
 
-      expect(response.status).toBe(500);
-      expect(response.body).toMatchObject({
-        error: "AI returned an invalid response format.",
-      });
+      expect(response.status).toBe(502);
+      expect(response.body).toMatchObject({ error: "ai_parse_failed" });
+      expect(typeof response.body.detail).toBe("string");
     });
 
-    it("returns 500 when AI response content is empty", async () => {
+    it("recovers when the AI wraps JSON in markdown fences and prose", async () => {
+      const fenced =
+        "Here you go:\n```json\n" + JSON.stringify(VALID_AI_RESPONSE) + "\n```\nThanks!";
+      mockCreate.mockResolvedValueOnce({
+        choices: [{ message: { content: fenced } }],
+      });
+
+      const response = await supertest(app)
+        .post("/api/evolve")
+        .send({ lyrics: "Walk through the night\nInto the dark" });
+
+      expect(response.status).toBe(200);
+      expect(Array.isArray(response.body.suggestions)).toBe(true);
+    });
+
+    it("returns 502 ai_parse_failed when AI response content is empty", async () => {
       mockCreate.mockResolvedValueOnce({
         choices: [{ message: { content: "" } }],
       });
@@ -351,8 +365,8 @@ describe("POST /api/evolve", () => {
         .post("/api/evolve")
         .send({ lyrics: "Walk through the night\nInto the dark" });
 
-      expect(response.status).toBe(500);
-      expect(response.body).toHaveProperty("error");
+      expect(response.status).toBe(502);
+      expect(response.body).toMatchObject({ error: "ai_parse_failed" });
     });
   });
 });
