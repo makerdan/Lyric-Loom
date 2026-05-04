@@ -1,5 +1,6 @@
 import { type Request, type Response, type NextFunction } from "express";
 import { z } from "zod";
+import { logger } from "../lib/logger";
 
 type AnyZodSchema = z.ZodTypeAny;
 
@@ -11,6 +12,10 @@ export function validateBody<T extends AnyZodSchema>(schema: T) {
     >;
     if (!result.success) {
       const firstMessage = result.error.issues[0]?.message ?? result.error.message;
+      logger.warn(
+        { method: req.method, url: req.url, issues: result.error.issues },
+        "request body validation failed",
+      );
       res.status(400).json({
         error: firstMessage,
       });
@@ -25,6 +30,10 @@ export function validateQuery<T extends AnyZodSchema>(schema: T) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const result = schema.safeParse(req.query) as z.SafeParseReturnType<z.input<T>, z.output<T>>;
     if (!result.success) {
+      logger.warn(
+        { method: req.method, url: req.url, issues: result.error.issues },
+        "request query validation failed",
+      );
       res.status(400).json({
         error: result.error.message,
       });
@@ -39,6 +48,10 @@ export function validateParams<T extends AnyZodSchema>(schema: T) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const result = schema.safeParse(req.params) as z.SafeParseReturnType<z.input<T>, z.output<T>>;
     if (!result.success) {
+      logger.warn(
+        { method: req.method, url: req.url, issues: result.error.issues },
+        "request params validation failed",
+      );
       res.status(400).json({
         error: result.error.message,
       });
