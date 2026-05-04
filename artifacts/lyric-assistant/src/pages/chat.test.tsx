@@ -318,3 +318,79 @@ describe("SendToSunoModal — field limit enforcement", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("SendToSunoModal — content matches Studio Session output", () => {
+  const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
+
+  const loadStudio = (songTitle: string, keywordStyles: string, lyrics: string) =>
+    sessionStorage.setItem(
+      STUDIO_LOAD_KEY,
+      JSON.stringify({
+        songTitle,
+        keywordStyles,
+        styleDescription: "",
+        lyrics,
+        notes: "",
+      }),
+    );
+
+  const openSunoModal = () =>
+    fireEvent.click(screen.getByRole("button", { name: /send to suno/i }));
+
+  it("Song Title field in the popup matches the first title option shown in the Studio", () => {
+    loadStudio("Midnight Rain", "indie pop dreamy", "Some lyrics here");
+    render(<ChatPage />);
+    openSunoModal();
+
+    const studioTitleValue = (screen.getByTestId("title-option-0") as HTMLInputElement).value;
+    expect(studioTitleValue).toBe("Midnight Rain");
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent(studioTitleValue);
+  });
+
+  it("Style of Music field in the popup matches the Studio keywords textarea", () => {
+    loadStudio("Test Song", "dark folk acoustic fingerpicking", "Some lyrics here");
+    render(<ChatPage />);
+    openSunoModal();
+
+    const studioKeywords = (screen.getByTestId("input-keywords") as HTMLTextAreaElement).value;
+    expect(studioKeywords).toBe("dark folk acoustic fingerpicking");
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent(studioKeywords);
+  });
+
+  it("Lyrics field in the popup matches the Studio lyrics textarea", () => {
+    loadStudio("Test Song", "pop synth", "Verse one\nChorus here\nVerse two");
+    render(<ChatPage />);
+    openSunoModal();
+
+    const studioLyrics = (screen.getByTestId("input-lyrics") as HTMLTextAreaElement).value;
+    expect(studioLyrics).toBe("Verse one\nChorus here\nVerse two");
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("Verse one");
+    expect(dialog).toHaveTextContent("Chorus here");
+    expect(dialog).toHaveTextContent("Verse two");
+  });
+
+  it("popup fields show only the placeholder when all Studio output fields are empty", () => {
+    loadStudio("", "", "");
+    render(<ChatPage />);
+    openSunoModal();
+
+    // Studio output fields confirm they are empty
+    expect((screen.getByTestId("input-keywords") as HTMLTextAreaElement).value).toBe("");
+    expect((screen.getByTestId("input-lyrics") as HTMLTextAreaElement).value).toBe("");
+    // No title options are rendered when the title is empty
+    expect(screen.queryByTestId("title-option-0")).not.toBeInTheDocument();
+
+    // Each empty SunoFieldRow renders an em-dash placeholder — no stray output text appears
+    const dialog = screen.getByRole("dialog");
+    const placeholders = Array.from(dialog.querySelectorAll("span")).filter(
+      (s) => s.textContent === "—",
+    );
+    expect(placeholders.length).toBeGreaterThanOrEqual(3);
+  });
+});
