@@ -556,6 +556,7 @@ function DebugTermsPanel({
   onToggle,
   onAppendKeyword,
   onRemoveKeyword,
+  onRefactorStyle,
   hasGenerated,
 }: {
   debugTerms: DebugTerm[];
@@ -564,6 +565,7 @@ function DebugTermsPanel({
   onToggle: () => void;
   onAppendKeyword: (keyword: string) => void;
   onRemoveKeyword: (keyword: string) => void;
+  onRefactorStyle?: () => Promise<void>;
   hasGenerated: boolean;
 }) {
   const [justAdded, setJustAdded] = useState<Set<number>>(new Set());
@@ -571,6 +573,7 @@ function DebugTermsPanel({
   const [filter, setFilter] = useState<"all" | "matched" | "unmatched">("all");
   const [groupByType, setGroupByType] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+  const [isRefactoring, setIsRefactoring] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -854,6 +857,31 @@ function DebugTermsPanel({
               </div>
             );
           })()}
+
+          {usedCount > 0 && onRefactorStyle && (
+            <div className="pt-1 border-t border-border/40">
+              <button
+                type="button"
+                disabled={isRefactoring}
+                onClick={async () => {
+                  setIsRefactoring(true);
+                  try {
+                    await onRefactorStyle();
+                  } finally {
+                    setIsRefactoring(false);
+                  }
+                }}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-mono border border-primary/30 text-primary/70 hover:text-primary hover:border-primary/50 hover:bg-primary/5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isRefactoring ? (
+                  <Loader2 className="w-3 h-3 shrink-0 animate-spin" />
+                ) : (
+                  <Sparkles className="w-3 h-3 shrink-0" />
+                )}
+                {isRefactoring ? "Refactoring…" : "Refactor Style Description"}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -1142,7 +1170,7 @@ const LYRICS_CHAR_LIMIT = 5000;
 const LYRICS_OVER_LIMIT_DESCRIPTION =
   "Your lyrics exceed the limit. They may be truncated or rejected when pasted into Suno.";
 
-const SUNO_STYLE_LIMIT = 120;
+const SUNO_STYLE_LIMIT = 1000;
 
 function SunoFieldRow({
   label,
@@ -3620,6 +3648,28 @@ export function ChatPage() {
                         .join(", "),
                     }))
                   }
+                  onRefactorStyle={async () => {
+                    const current = outputs.keywordStyles;
+                    if (!current.trim()) return;
+                    const headers: Record<string, string> = {
+                      "Content-Type": "application/json",
+                    };
+                    try {
+                      const token = await getToken();
+                      if (token) headers["Authorization"] = `Bearer ${token}`;
+                    } catch {}
+                    const res = await fetch("/api/style/refactor", {
+                      method: "POST",
+                      headers,
+                      credentials: "include",
+                      body: JSON.stringify({ keywordStyles: current }),
+                    });
+                    if (!res.ok) throw new Error("Refactor failed");
+                    const data = (await res.json()) as { keywordStyles: string };
+                    if (data.keywordStyles) {
+                      setOutputs((prev) => ({ ...prev, keywordStyles: data.keywordStyles }));
+                    }
+                  }}
                 />
               </div>
             </div>

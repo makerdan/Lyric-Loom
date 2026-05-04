@@ -21,6 +21,7 @@ import billingRouter from "./billing";
 import autosaveRouter from "./autosave";
 import storageRouter from "./storage";
 import coverArtRouter from "./cover-art";
+import styleRefactorRouter from "./style-refactor";
 
 const router: IRouter = Router();
 
@@ -51,5 +52,6 @@ router.use(generationRecordsRouter);
 router.use(autosaveRouter);
 router.use(storageRouter);
 router.use(coverArtRouter);
+router.use(styleRefactorRouter);
 
 export default router;

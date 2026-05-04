@@ -254,7 +254,7 @@ describe("ChatPage — auto-save interval", () => {
 
 describe("SendToSunoModal — field limit enforcement", () => {
   const STUDIO_LOAD_KEY = "lyric-loom-studio-load";
-  const SUNO_STYLE_LIMIT = 120;
+  const SUNO_STYLE_LIMIT = 1000;
   const LYRICS_CHAR_LIMIT = 5000;
 
   const loadStudio = (keywordStyles: string, lyrics: string) =>
@@ -272,29 +272,27 @@ describe("SendToSunoModal — field limit enforcement", () => {
   const openSunoModal = () =>
     fireEvent.click(screen.getByRole("button", { name: /send to suno/i }));
 
-  it("shows the over-limit warning and truncated counter when Style of Music exceeds 120 chars", () => {
-    // 121 characters — one over the limit
+  it("shows the over-limit warning and truncated counter when Style of Music exceeds 1000 chars", () => {
+    // 1001 characters — one over the limit
     loadStudio("A".repeat(SUNO_STYLE_LIMIT + 1), "Short lyrics");
     render(<ChatPage />);
     openSunoModal();
 
     // The over-limit warning for the style field
-    expect(screen.getByText(/suno caps style at 120 characters/i)).toBeInTheDocument();
+    expect(screen.getByText(/suno caps style at 1000 characters/i)).toBeInTheDocument();
 
-    // The character counter should show the source length (121) vs the limit
-    expect(screen.getByText(/121.*120 chars/)).toBeInTheDocument();
+    // The character counter shows "1,001 / 1,000 chars" (toLocaleString formatting)
+    expect(screen.getByText(/1,001.*1,000 chars/)).toBeInTheDocument();
   });
 
-  it("displays only the first 120 characters in the Style of Music field", () => {
-    const style121 = "X".repeat(SUNO_STYLE_LIMIT) + "Y"; // 121st char is "Y"
-    loadStudio(style121, "Short lyrics");
+  it("displays only the first 1000 characters in the Style of Music field", () => {
+    const styleOver = "X".repeat(SUNO_STYLE_LIMIT) + "Y"; // 1001st char is "Y"
+    loadStudio(styleOver, "Short lyrics");
     render(<ChatPage />);
     openSunoModal();
 
     // The displayed value must be truncated — "Y" should not appear in the modal body
-    // (we look specifically inside the modal content area)
-    const warning = screen.getByText(/suno caps style at 120 characters/i);
-    // The truncated block sibling should NOT contain the 121st character
+    const warning = screen.getByText(/suno caps style at 1000 characters/i);
     expect(warning.closest("[role='dialog']")).not.toHaveTextContent("Y");
   });
 
@@ -314,7 +312,7 @@ describe("SendToSunoModal — field limit enforcement", () => {
     render(<ChatPage />);
     openSunoModal();
 
-    expect(screen.queryByText(/suno caps style at 120 characters/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/suno caps style at 1000 characters/i)).not.toBeInTheDocument();
     expect(
       screen.queryByText(/they may be truncated or rejected when pasted into suno/i),
     ).not.toBeInTheDocument();
