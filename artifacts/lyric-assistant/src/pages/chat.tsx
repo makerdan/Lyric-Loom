@@ -436,33 +436,7 @@ function OutputBox({
           {label}
         </label>
 
-        {/* Center: prominent Copy button */}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-7 gap-1.5 px-3 text-xs font-medium shrink-0"
-              onClick={handleCopy}
-              aria-label="Copy"
-              data-testid={`btn-copy-${testId}`}
-              disabled={disabled}
-            >
-              <span className="relative flex items-center h-3.5 w-3.5">
-                <Copy
-                  className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 ${copied ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
-                />
-                <Check
-                  className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 text-primary ${copied ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
-                />
-              </span>
-              {copied ? "Copied!" : "Copy"}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top">Copy {label}</TooltipContent>
-        </Tooltip>
-
-        {/* Right: secondary controls */}
+        {/* Right: all controls in one row */}
         <div className="flex items-center gap-1 shrink-0">
           {!hideLive && (
             <>
@@ -496,6 +470,29 @@ function OutputBox({
               </Button>
             </TooltipTrigger>
             <TooltipContent side="top">Clear</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                className="h-6 gap-1 px-2 text-xs font-medium shrink-0"
+                onClick={handleCopy}
+                aria-label="Copy"
+                data-testid={`btn-copy-${testId}`}
+                disabled={disabled}
+              >
+                <span className="relative flex items-center h-3.5 w-3.5">
+                  <Copy
+                    className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 ${copied ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
+                  />
+                  <Check
+                    className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 text-primary ${copied ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
+                  />
+                </span>
+                {copied ? "Copied!" : "Copy"}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top">Copy {label}</TooltipContent>
           </Tooltip>
         </div>
       </div>
