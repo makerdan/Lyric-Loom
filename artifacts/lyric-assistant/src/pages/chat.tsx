@@ -873,6 +873,7 @@ function DebugTermsPanel({
             <div className="pt-1 border-t border-border">
               <button
                 type="button"
+                data-testid="btn-refactor-style"
                 disabled={isRefactoring}
                 onClick={async () => {
                   setIsRefactoring(true);
@@ -3586,16 +3587,24 @@ export function ChatPage() {
                       const token = await getToken();
                       if (token) headers["Authorization"] = `Bearer ${token}`;
                     } catch {}
-                    const res = await fetch("/api/style/refactor", {
-                      method: "POST",
-                      headers,
-                      credentials: "include",
-                      body: JSON.stringify({ keywordStyles: current }),
-                    });
-                    if (!res.ok) throw new Error("Refactor failed");
-                    const data = (await res.json()) as { keywordStyles: string };
-                    if (data.keywordStyles) {
-                      setOutputs((prev) => ({ ...prev, keywordStyles: data.keywordStyles }));
+                    try {
+                      const res = await fetch("/api/style/refactor", {
+                        method: "POST",
+                        headers,
+                        credentials: "include",
+                        body: JSON.stringify({ keywordStyles: current }),
+                      });
+                      if (!res.ok) throw new Error("Refactor failed");
+                      const data = (await res.json()) as { keywordStyles: string };
+                      if (data.keywordStyles) {
+                        setOutputs((prev) => ({ ...prev, keywordStyles: data.keywordStyles }));
+                      }
+                    } catch {
+                      toast({
+                        title: "Failed to refactor style",
+                        description: "Something went wrong — please try again.",
+                        variant: "destructive",
+                      });
                     }
                   }}
                 />

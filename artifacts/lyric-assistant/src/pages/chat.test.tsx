@@ -394,3 +394,92 @@ describe("SendToSunoModal — content matches Studio Session output", () => {
     expect(placeholders.length).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe("DebugTermsPanel — Refactor Style Description button", () => {
+  const AUTO_SAVE_KEY = "lyric-loom-autosave";
+
+  const loadWithDebugTerms = (keywordStyles: string, debugTerms: unknown[]) =>
+    localStorage.setItem(
+      AUTO_SAVE_KEY,
+      JSON.stringify({
+        outputs: {
+          songTitle: "",
+          keywordStyles,
+          styleDescription: "",
+          lyrics: "",
+          excludeStyles: "",
+        },
+        debugTerms,
+      }),
+    );
+
+  const openDebugPanel = () =>
+    fireEvent.click(screen.getByRole("button", { name: /toggle debug terms panel/i }));
+
+  const sampleTerm = { id: 1, keyword: "pop", category: null, tier: null, elementType: null };
+
+  beforeEach(() => {
+    flags.autoSave = true;
+  });
+
+  afterEach(() => {
+    flags.autoSave = false;
+    vi.unstubAllGlobals();
+  });
+
+  it("does not render the button when no keyword chips are matched (usedCount === 0)", () => {
+    loadWithDebugTerms("", [sampleTerm]);
+    render(<ChatPage />);
+    openDebugPanel();
+
+    expect(screen.queryByTestId("btn-refactor-style")).not.toBeInTheDocument();
+  });
+
+  it("renders the button when at least one chip is matched (usedCount > 0)", () => {
+    loadWithDebugTerms("pop", [sampleTerm]);
+    render(<ChatPage />);
+    openDebugPanel();
+
+    expect(screen.getByTestId("btn-refactor-style")).toBeInTheDocument();
+  });
+
+  it("calls POST /api/style/refactor and updates the keywords textarea on success", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ keywordStyles: "refactored, style" }),
+      }),
+    );
+
+    loadWithDebugTerms("pop", [sampleTerm]);
+    render(<ChatPage />);
+    openDebugPanel();
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("btn-refactor-style"));
+    });
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      "/api/style/refactor",
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect((screen.getByTestId("input-keywords") as HTMLTextAreaElement).value).toBe(
+      "refactored, style",
+    );
+  });
+
+  it("shows a destructive toast when the refactor endpoint returns a non-200 response", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }));
+
+    loadWithDebugTerms("pop", [sampleTerm]);
+    render(<ChatPage />);
+    openDebugPanel();
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("btn-refactor-style"));
+    });
+
+    expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" }));
+  });
+});
