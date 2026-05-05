@@ -45,13 +45,54 @@ const mockRunAiCompletion = vi.fn();
 vi.mock("../lib/ai-call", () => ({
   runAiCompletion: (...args: unknown[]) => mockRunAiCompletion(...args),
   AiUnavailableError: class AiUnavailableError extends Error {
-    constructor(opts: { message: string }) {
-      super(opts.message);
+    readonly primaryModel: string;
+    readonly fallbackModel: string | null;
+    readonly primaryError: unknown;
+    readonly fallbackError: unknown;
+    constructor(opts: {
+      primaryModel?: string;
+      fallbackModel?: string | null;
+      primaryError?: unknown;
+      fallbackError?: unknown;
+      message?: string;
+      detail?: string;
+    }) {
+      super(opts.message ?? opts.detail ?? "AI unavailable");
       this.name = "AiUnavailableError";
+      this.primaryModel = opts.primaryModel ?? "gpt-4o-mini";
+      this.fallbackModel = opts.fallbackModel ?? "Gemini-3.1-Pro";
+      this.primaryError = opts.primaryError ?? null;
+      this.fallbackError = opts.fallbackError ?? null;
     }
   },
-  aiUnavailableResponse: vi.fn(() => ({ status: 502, body: { error: "AI unavailable" } })),
-  applyFallbackHeader: vi.fn(),
+  aiUnavailableResponse: vi.fn(() => ({
+    status: 502,
+    body: { error: "ai_unavailable", fallbackModel: "Gemini-3.1-Pro", requestId: null },
+  })),
+  applyFallbackHeader: vi.fn(
+    (res: import("express").Response, model: string, usedFallback: boolean) => {
+      if (usedFallback) res.setHeader("X-AI-Fallback", model);
+    },
+  ),
+}));
+
+/* ------------------------------------------------------------------ */
+/* byok-resolver mock — needed when usedFallback=true causes the route */
+/* to re-resolve the fallback client via a dynamic import              */
+/* ------------------------------------------------------------------ */
+
+vi.mock("../lib/byok-resolver", () => ({
+  resolveAiClient: vi.fn(async () => ({
+    client: { chat: { completions: { create: vi.fn() } } },
+    model: "Gemini-3.1-Pro",
+  })),
+  BYOKRequiredError: class BYOKRequiredError extends Error {
+    constructor(message: string) {
+      super(message);
+      this.name = "BYOKRequiredError";
+    }
+  },
+  byokErrorResponse: vi.fn(() => ({ status: 402, body: { error: "byok_required" } })),
 }));
 
 /* ------------------------------------------------------------------ */
@@ -299,6 +340,53 @@ describe("POST /api/chat", () => {
 
       expect(res.status).toBe(500);
       expect(res.body).toHaveProperty("error");
+    });
+  });
+
+  /* ---------------------------------------------------------------- */
+  /* AI provider error handling                                        */
+  /* ---------------------------------------------------------------- */
+
+  describe("AI provider error handling", () => {
+    beforeEach(() => {
+      mockPrepareChatRequest.mockResolvedValue(MOCK_PREPARED);
+      mockParseAiResponse.mockReturnValue(MOCK_PARSED_OUTPUT);
+    });
+
+    it("returns 200 with X-AI-Fallback header and fallbackModel when runAiCompletion signals fallback", async () => {
+      mockRunAiCompletion.mockResolvedValueOnce({
+        ...MOCK_AI_RESULT,
+        usedFallback: true,
+        modelUsed: "Gemini-3.1-Pro",
+      });
+
+      const res = await supertest(app).post("/api/chat").send(VALID_BODY);
+
+      expect(res.status).toBe(200);
+      expect(res.headers["x-ai-fallback"]).toBe("Gemini-3.1-Pro");
+      expect(res.body.fallbackModel).toBe("Gemini-3.1-Pro");
+      expect(res.body.songTitle).toBe("Rain on the Delta");
+    });
+
+    it("returns 502 ai_unavailable when runAiCompletion throws AiUnavailableError", async () => {
+      const { AiUnavailableError } = await import("../lib/ai-call.js");
+      mockRunAiCompletion.mockRejectedValueOnce(
+        new AiUnavailableError({
+          primaryModel: "gpt-4o-mini",
+          fallbackModel: "Gemini-3.1-Pro",
+          primaryError: new Error("primary down"),
+          fallbackError: new Error("fallback down"),
+          detail: "All providers down",
+        }),
+      );
+
+      const res = await supertest(app).post("/api/chat").send(VALID_BODY);
+
+      expect(res.status).toBe(502);
+      expect(res.body).toMatchObject({
+        error: "ai_unavailable",
+        fallbackModel: "Gemini-3.1-Pro",
+      });
     });
   });
 

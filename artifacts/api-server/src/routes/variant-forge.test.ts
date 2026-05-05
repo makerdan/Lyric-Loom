@@ -254,6 +254,45 @@ describe("POST /api/variant-forge", () => {
   });
 
   /* ------------------------------------------------------------------ */
+  /* Per-flavor fallback + outage assertions                             */
+  /* ------------------------------------------------------------------ */
+
+  describe("AI provider error handling — per-flavor fallback", () => {
+    it("returns 200 with X-AI-Fallback header and fallbackModel when primary throws for a flavor", async () => {
+      // Primary throws once; fallback (Poe / Gemini) call succeeds.
+      mockCreate.mockRejectedValueOnce(new Error("Primary upstream timeout"));
+
+      const response = await supertest(app)
+        .post("/api/variant-forge")
+        .send({ lines: SAMPLE_LINES, flavorIds: ["metaphorical"] });
+
+      expect(response.status).toBe(200);
+      expect(response.headers["x-ai-fallback"]).toBe("Gemini-3.1-Pro");
+      expect(response.body.fallbackModel).toBe("Gemini-3.1-Pro");
+      // The variant should contain AI-generated lines (fallback succeeded).
+      expect(response.body.variants).toHaveLength(1);
+      expect(response.body.variants[0].flavorId).toBe("metaphorical");
+    });
+
+    it("degrades to original lines (200) per-flavor when both primary and fallback fail — no fallback header set", async () => {
+      // Reject all calls so neither primary nor Poe fallback succeeds.
+      mockCreate.mockRejectedValue(new Error("All AI providers down"));
+
+      const response = await supertest(app)
+        .post("/api/variant-forge")
+        .send({ lines: SAMPLE_LINES, flavorIds: ["darker"] });
+
+      // Variant-forge degrades gracefully: still 200 with original lines.
+      expect(response.status).toBe(200);
+      const variant = response.body.variants[0];
+      expect(variant.lines).toEqual(SAMPLE_LINES);
+      // No fallback header when no flavor succeeded via the fallback path.
+      expect(response.headers["x-ai-fallback"]).toBeUndefined();
+      expect(response.body.fallbackModel).toBeUndefined();
+    });
+  });
+
+  /* ------------------------------------------------------------------ */
   /* Metric computation (via API response)                               */
   /* ------------------------------------------------------------------ */
 
