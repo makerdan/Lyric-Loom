@@ -76,7 +76,7 @@ export function CohesionMeter({ result }: CohesionMeterProps) {
 
   return (
     <div
-      className="rounded-lg border border-border/60 bg-card/40 divide-y divide-border/40"
+      className="rounded-lg border border-border bg-card/40 divide-y divide-border/40"
       aria-label="Song Cohesion Meter"
     >
       {/* Header row: gauge + label + summary */}

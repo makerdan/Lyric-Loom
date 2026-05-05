@@ -37,7 +37,7 @@ export function ReadAloudBar({
 }: ReadAloudBarProps) {
   if (!isSupported) {
     return (
-      <div className="shrink-0 border-t border-border/40 px-4 py-2">
+      <div className="shrink-0 border-t border-border px-4 py-2">
         <p className="text-xs text-muted-foreground/40">
           Read-aloud is not available in this browser.
         </p>
@@ -54,7 +54,7 @@ export function ReadAloudBar({
 
   return (
     <div
-      className="shrink-0 border-t border-border/40 px-4 py-2 flex items-center gap-2 bg-card/20"
+      className="shrink-0 border-t border-border px-4 py-2 flex items-center gap-2 bg-card/20"
       role="toolbar"
       aria-label="Read-aloud controls"
     >

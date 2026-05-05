@@ -46,7 +46,7 @@ const TYPE_COLORS: Record<EvolveSuggestion["type"], string> = {
 function SuggestionCard({ suggestion, fading }: { suggestion: EvolveSuggestion; fading: boolean }) {
   return (
     <div
-      className={`rounded-lg border border-border/60 bg-card/50 p-4 space-y-2 transition-opacity duration-300 ${fading ? "opacity-0" : "opacity-100"}`}
+      className={`rounded-lg border border-border bg-card/50 p-4 space-y-2 transition-opacity duration-300 ${fading ? "opacity-0" : "opacity-100"}`}
     >
       <div className="flex items-start gap-2 flex-wrap">
         <span
@@ -63,7 +63,7 @@ function SuggestionCard({ suggestion, fading }: { suggestion: EvolveSuggestion; 
 
 function SkeletonCard() {
   return (
-    <div className="rounded-lg border border-border/60 bg-card/50 p-4 space-y-2 animate-pulse">
+    <div className="rounded-lg border border-border bg-card/50 p-4 space-y-2 animate-pulse">
       <div className="h-4 w-20 bg-white/10 rounded" />
       <div className="h-4 w-3/4 bg-white/10 rounded" />
       <div className="space-y-1.5">
@@ -229,7 +229,7 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="shrink-0 flex items-center justify-between px-4 py-2.5 border-b border-border/40">
+      <div className="shrink-0 flex items-center justify-between px-4 py-2.5 border-b border-border">
         <div className="flex items-center gap-2">
           <Button
             size="icon"
@@ -323,7 +323,7 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
       </div>
 
       {suggestions && (
-        <div className="shrink-0 border-t border-border/40 px-4 py-3 space-y-3">
+        <div className="shrink-0 border-t border-border px-4 py-3 space-y-3">
           {deepParseFailed && (
             <AiParseFailedBanner
               testId="ai-parse-failed-banner-deep"

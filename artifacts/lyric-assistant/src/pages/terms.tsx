@@ -632,7 +632,7 @@ export function TermsPage() {
                         {term.subElement && (
                           <Badge
                             variant="outline"
-                            className="text-[10px] text-foreground/70 border-border/50"
+                            className="text-[10px] text-foreground/70 border-border"
                           >
                             {term.subElement}
                           </Badge>

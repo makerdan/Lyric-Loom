@@ -167,9 +167,9 @@ export function VersionHistoryPanel({
   };
 
   return (
-    <div className="flex flex-col h-full w-[320px] shrink-0 border-l border-border/50 bg-card/30">
+    <div className="flex flex-col h-full w-[320px] shrink-0 border-l border-border bg-card/30">
       {/* Header */}
-      <div className="flex items-center gap-2 px-4 py-3 border-b border-border/40 shrink-0">
+      <div className="flex items-center gap-2 px-4 py-3 border-b border-border shrink-0">
         <History className="w-4 h-4 text-primary shrink-0" />
         <span className="text-sm font-semibold flex-1 truncate">Version History</span>
         <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={onClose}>
@@ -178,7 +178,7 @@ export function VersionHistoryPanel({
       </div>
 
       {/* Branch name */}
-      <div className="flex items-center gap-1.5 px-4 py-2 border-b border-border/30 shrink-0 bg-primary/5">
+      <div className="flex items-center gap-1.5 px-4 py-2 border-b border-border shrink-0 bg-primary/5">
         <GitBranch className="w-3.5 h-3.5 text-primary shrink-0" />
         <span className="text-xs font-semibold text-primary truncate flex-1">{branchName}</span>
         {songId ? (
@@ -208,7 +208,7 @@ export function VersionHistoryPanel({
             {snapshots.map((snap) => (
               <div
                 key={snap.id}
-                className="rounded-md border border-border/40 bg-background/50 p-3 space-y-2"
+                className="rounded-md border border-border bg-background/50 p-3 space-y-2"
                 onContextMenu={(e) => {
                   e.preventDefault();
                   const sid = snap.id;
@@ -321,7 +321,7 @@ export function VersionHistoryPanel({
       </div>
 
       {/* Save point form */}
-      <div className="border-t border-border/40 p-3 space-y-2 shrink-0">
+      <div className="border-t border-border p-3 space-y-2 shrink-0">
         {showSaveForm ? (
           <div className="space-y-2">
             <input

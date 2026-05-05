@@ -870,7 +870,7 @@ function DebugTermsPanel({
           })()}
 
           {usedCount > 0 && onRefactorStyle && (
-            <div className="pt-1 border-t border-border/40">
+            <div className="pt-1 border-t border-border">
               <button
                 type="button"
                 disabled={isRefactoring}
@@ -2731,7 +2731,7 @@ export function ChatPage() {
       <div className="flex flex-col h-full relative">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[300px] bg-primary/5 rounded-full blur-[120px] pointer-events-none" />
 
-        <header className="h-16 flex items-center px-8 border-b border-border/50 backdrop-blur-md sticky top-0 z-10 shrink-0 bg-background/80">
+        <header className="h-16 flex items-center px-8 border-b border-border backdrop-blur-md sticky top-0 z-10 shrink-0 bg-background/80">
           <h1 className="text-xl font-semibold flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-primary" />
             Studio Session
@@ -2915,7 +2915,7 @@ export function ChatPage() {
 
                       {interaction.status === "complete" && (
                         <div className="flex justify-end">
-                          <span className="text-[10px] font-mono text-muted-foreground/60 bg-muted/30 border border-border/40 rounded-full px-2 py-0.5">
+                          <span className="text-[10px] font-mono text-muted-foreground/60 bg-muted/30 border border-border rounded-full px-2 py-0.5">
                             {interaction.model}
                           </span>
                         </div>
@@ -3211,7 +3211,7 @@ export function ChatPage() {
                       <AlertDialogTrigger asChild>
                         <Button
                           variant="outline"
-                          className="gap-2 !border-border/90"
+                          className="gap-2 !border-border"
                           disabled={isGenerating}
                         >
                           <X className="h-4 w-4" />
@@ -3439,7 +3439,7 @@ export function ChatPage() {
                           <AlertDialogTrigger asChild>
                             <Button
                               variant="outline"
-                              className="gap-2 !border-border/90"
+                              className="gap-2 !border-border"
                               disabled={isGenerating}
                             >
                               <X className="h-4 w-4" />
@@ -3472,7 +3472,7 @@ export function ChatPage() {
                         <TooltipTrigger asChild>
                           <Button
                             variant="outline"
-                            className="gap-2 !border-border/90"
+                            className="gap-2 !border-border"
                             onClick={handleSendToVariantForge}
                             disabled={isGenerating}
                           >
@@ -3488,7 +3488,7 @@ export function ChatPage() {
                         <TooltipTrigger asChild>
                           <Button
                             variant="outline"
-                            className="gap-2 !border-border/90"
+                            className="gap-2 !border-border"
                             onClick={() => setSunoModalOpen(true)}
                             disabled={isGenerating}
                           >
@@ -3502,7 +3502,7 @@ export function ChatPage() {
                         <TooltipTrigger asChild>
                           <Button
                             variant="outline"
-                            className="gap-2 !border-border/90"
+                            className="gap-2 !border-border"
                             onClick={handleCopySong}
                             disabled={isGenerating}
                           >

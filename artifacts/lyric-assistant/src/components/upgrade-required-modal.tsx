@@ -47,7 +47,7 @@ export function UpgradeRequiredModal() {
         </DialogHeader>
 
         {isQuota && current.limit !== undefined && current.used !== undefined ? (
-          <div className="rounded-md border border-border/60 bg-background/40 p-3 text-sm">
+          <div className="rounded-md border border-border bg-background/40 p-3 text-sm">
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground">Used this month</span>
               <span className="font-medium">

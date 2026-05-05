@@ -139,7 +139,7 @@ function MetricBadge({ label, value, color }: { label: string; value: number; co
 
 function SkeletonCard() {
   return (
-    <div className="rounded-xl border border-border/40 bg-card/50 p-4 space-y-3 animate-pulse">
+    <div className="rounded-xl border border-border bg-card/50 p-4 space-y-3 animate-pulse">
       <div className="flex items-center gap-2">
         <div className="h-5 w-28 bg-white/10 rounded-full" />
       </div>
@@ -465,7 +465,7 @@ export function VariantForgePage() {
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
       {/* Header */}
-      <div className="shrink-0 px-4 pt-5 pb-3 border-b border-border/40">
+      <div className="shrink-0 px-4 pt-5 pb-3 border-b border-border">
         <div className="max-w-6xl mx-auto space-y-0.5">
           <h1 className="text-lg font-bold flex items-center gap-2">
             <GitBranch className="w-5 h-5 text-primary" />
@@ -632,7 +632,7 @@ export function VariantForgePage() {
                       return (
                         <div
                           key={variant.flavorId}
-                          className="rounded-xl border border-border/40 bg-card/50 p-4 flex flex-col gap-3"
+                          className="rounded-xl border border-border bg-card/50 p-4 flex flex-col gap-3"
                         >
                           {/* Card header */}
                           <div className="flex items-center justify-between gap-2">
@@ -744,7 +744,7 @@ export function VariantForgePage() {
 
       {/* Sticky Merge Panel */}
       {hasGenerated && !isGenerating && (
-        <div className="shrink-0 border-t border-border/60 bg-card/80 backdrop-blur-sm px-4 pt-3 pb-3">
+        <div className="shrink-0 border-t border-border bg-card/80 backdrop-blur-sm px-4 pt-3 pb-3">
           <div className="max-w-6xl mx-auto flex flex-col gap-2">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">
@@ -791,7 +791,7 @@ export function VariantForgePage() {
                 </Button>
               </div>
             </div>
-            <pre className="w-full max-h-28 overflow-y-auto rounded-md border border-border/50 bg-background/60 px-3 py-2 text-xs font-mono text-foreground/80 whitespace-pre-wrap leading-relaxed">
+            <pre className="w-full max-h-28 overflow-y-auto rounded-md border border-border bg-background/60 px-3 py-2 text-xs font-mono text-foreground/80 whitespace-pre-wrap leading-relaxed">
               {mergedText || <span className="text-muted-foreground/50 italic">No lyrics yet</span>}
             </pre>
           </div>

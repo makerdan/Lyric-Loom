@@ -11,7 +11,7 @@ const LETTER_COLORS: Record<number, string> = {
   6: "bg-emerald-500/80 text-white border-emerald-400/50",
   7: "bg-pink-500/80 text-white border-pink-400/50",
 };
-const GREY_CHIP = "bg-muted/60 text-muted-foreground border-border/50";
+const GREY_CHIP = "bg-muted/60 text-muted-foreground border-border";
 
 function getLastWord(text: string): string {
   const words = text.trim().split(/\s+/);
@@ -73,7 +73,7 @@ export function RhymeSchemeMapView({ rhymeMap }: RhymeSchemeMapProps) {
       </div>
 
       {/* Letter legend */}
-      <div className="flex flex-wrap gap-1.5 pt-1 border-t border-border/30">
+      <div className="flex flex-wrap gap-1.5 pt-1 border-t border-border">
         {Object.entries(LETTER_COLORS).map(([idx, cls]) => {
           const letter = String.fromCharCode(65 + Number(idx));
           return (
@@ -89,11 +89,11 @@ export function RhymeSchemeMapView({ rhymeMap }: RhymeSchemeMapProps) {
 
       {/* Summary bar */}
       <div className="flex flex-wrap gap-2 pt-0.5">
-        <span className="inline-flex items-center gap-1 text-[11px] bg-muted/30 rounded-full px-2 py-0.5 border border-border/40">
+        <span className="inline-flex items-center gap-1 text-[11px] bg-muted/30 rounded-full px-2 py-0.5 border border-border">
           <span className="text-muted-foreground/60">Density</span>
           <span className="font-semibold text-foreground/80">{rhymeMap.overallDensity}%</span>
         </span>
-        <span className="inline-flex items-center gap-1 text-[11px] bg-muted/30 rounded-full px-2 py-0.5 border border-border/40">
+        <span className="inline-flex items-center gap-1 text-[11px] bg-muted/30 rounded-full px-2 py-0.5 border border-border">
           <span className="text-muted-foreground/60">Pattern</span>
           <span className="font-semibold text-foreground/80">{rhymeMap.dominantPattern}</span>
         </span>

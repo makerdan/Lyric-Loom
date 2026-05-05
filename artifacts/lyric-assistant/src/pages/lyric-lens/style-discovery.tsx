@@ -444,7 +444,7 @@ export default function StyleDiscoveryPage() {
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto">
-          <div className="px-6 pt-5 pb-3 sticky top-0 bg-background z-10 border-b border-border/50">
+          <div className="px-6 pt-5 pb-3 sticky top-0 bg-background z-10 border-b border-border">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
               <input
@@ -551,7 +551,7 @@ export default function StyleDiscoveryPage() {
                       </button>
 
                       {isOpen && (
-                        <div className="px-4 py-3 bg-background border-t border-border/50">
+                        <div className="px-4 py-3 bg-background border-t border-border">
                           {isLoading ? (
                             <SkeletonChips count={8} />
                           ) : visibleTerms.length === 0 ? (

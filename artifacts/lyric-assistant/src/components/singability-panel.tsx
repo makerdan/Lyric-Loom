@@ -47,7 +47,7 @@ export function SingabilityPanel({ report, onIssueClick }: SingabilityPanelProps
   return (
     <div className="flex flex-col h-full overflow-hidden">
       {/* Score header */}
-      <div className="px-4 pt-4 pb-3 border-b border-border/40 shrink-0 space-y-2.5">
+      <div className="px-4 pt-4 pb-3 border-b border-border shrink-0 space-y-2.5">
         <div className="flex items-end gap-3">
           <span className={`text-5xl font-black leading-none tabular-nums ${scoreColor}`}>
             {report.score}
@@ -119,7 +119,7 @@ export function SingabilityPanel({ report, onIssueClick }: SingabilityPanelProps
       </div>
 
       {/* Legend */}
-      <div className="shrink-0 px-4 py-2 border-t border-border/30 flex items-center gap-3">
+      <div className="shrink-0 px-4 py-2 border-t border-border flex items-center gap-3">
         {(["high", "medium", "low"] as const).map((sev) => (
           <span key={sev} className="flex items-center gap-1 text-[10px] text-muted-foreground/40">
             <span

@@ -595,7 +595,7 @@ export function SongMapGraph({
           className={`flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded border transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
             showList
               ? "border-primary/50 bg-primary/10 text-primary"
-              : "border-border/50 bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5"
+              : "border-border bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5"
           }`}
         >
           <List className="w-3 h-3" />
@@ -605,7 +605,7 @@ export function SongMapGraph({
           onClick={reLayout}
           title="Re-layout — shuffle node positions"
           aria-label="Re-layout"
-          className="flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded border border-border/50 bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded border border-border bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         >
           <Shuffle className="w-3 h-3" />
           <span className="hidden sm:inline">Re-layout</span>
@@ -614,7 +614,7 @@ export function SongMapGraph({
           onClick={resetView}
           title="Fit to view — reset pan and zoom"
           aria-label="Fit to view"
-          className="flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded border border-border/50 bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded border border-border bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         >
           <RotateCcw className="w-3 h-3" />
           <span className="hidden sm:inline">Fit</span>
@@ -624,7 +624,7 @@ export function SongMapGraph({
           title="Zoom out"
           aria-label="Zoom out"
           disabled={transform.scale <= MIN_SCALE}
-          className="flex items-center justify-center w-6 h-6 rounded border border-border/50 bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40 disabled:pointer-events-none"
+          className="flex items-center justify-center w-6 h-6 rounded border border-border bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40 disabled:pointer-events-none"
         >
           <ZoomOut className="w-3 h-3" />
         </button>
@@ -633,7 +633,7 @@ export function SongMapGraph({
           title="Zoom in"
           aria-label="Zoom in"
           disabled={transform.scale >= MAX_SCALE}
-          className="flex items-center justify-center w-6 h-6 rounded border border-border/50 bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40 disabled:pointer-events-none"
+          className="flex items-center justify-center w-6 h-6 rounded border border-border bg-card/60 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40 disabled:pointer-events-none"
         >
           <ZoomIn className="w-3 h-3" />
         </button>
@@ -823,13 +823,13 @@ export function SongMapGraph({
 
       {/* Accessible list view */}
       {showList && (
-        <div className="mt-3 rounded-md border border-border/50 bg-card/40 overflow-auto max-h-72">
+        <div className="mt-3 rounded-md border border-border bg-card/40 overflow-auto max-h-72">
           {edges.length === 0 ? (
             <p className="text-xs text-muted-foreground px-3 py-2">No connections found.</p>
           ) : (
             <table className="w-full text-xs border-collapse" aria-label="Song connections list">
               <thead>
-                <tr className="border-b border-border/50">
+                <tr className="border-b border-border">
                   <th className="text-left px-3 py-1.5 text-muted-foreground font-semibold uppercase tracking-wide">
                     From
                   </th>
@@ -849,7 +849,7 @@ export function SongMapGraph({
                   return (
                     <tr
                       key={i}
-                      className="border-b border-border/30 last:border-0 hover:bg-white/5 transition-colors"
+                      className="border-b border-border last:border-0 hover:bg-white/5 transition-colors"
                     >
                       <td className="px-3 py-1.5 max-w-[200px]">
                         <span className="text-muted-foreground mr-1">{src.sectionLabel}:</span>

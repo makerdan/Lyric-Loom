@@ -168,7 +168,7 @@ function SuggestionCard({
         "group rounded-md border transition-all duration-150 px-3 py-2 space-y-1.5",
         isHovered
           ? "border-primary/40 bg-primary/5"
-          : "border-border/50 bg-card/40 hover:border-border hover:bg-card/70",
+          : "border-border bg-card/40 hover:border-border hover:bg-card/70",
       )}
       onMouseEnter={() => onHover(suggestion.word)}
       onMouseLeave={() => onHover(null)}
@@ -253,7 +253,7 @@ function SuggestionCard({
       </div>
 
       {isHovered && sampleLine && (
-        <p className="text-[11px] text-muted-foreground/80 italic leading-relaxed border-t border-border/30 pt-1.5">
+        <p className="text-[11px] text-muted-foreground/80 italic leading-relaxed border-t border-border pt-1.5">
           "{sampleLine}"
         </p>
       )}
@@ -594,7 +594,7 @@ export default function RhymeSmithPage() {
   return (
     <div className="flex flex-col h-full bg-background">
       {/* Header */}
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-border/60 shrink-0">
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
         <Link
           href="/lyric-lens"
           className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
@@ -651,7 +651,7 @@ export default function RhymeSmithPage() {
       {/* Body */}
       <div className="flex flex-1 overflow-hidden">
         {/* Left: Lyrics editor */}
-        <div className="flex flex-col w-[45%] min-w-[280px] border-r border-border/60 p-4 gap-3">
+        <div className="flex flex-col w-[45%] min-w-[280px] border-r border-border p-4 gap-3">
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Lyrics
@@ -696,7 +696,7 @@ export default function RhymeSmithPage() {
               onChange={(e) => setLyrics(e.target.value)}
               onDoubleClick={handleDoubleClick}
               placeholder={`Paste your lyrics here…\n\nDouble-click any word to open the rhyme toolkit for that word.`}
-              className="h-full resize-none font-mono text-sm leading-relaxed bg-card/30 border-border/50 focus:border-primary/40 selection:bg-amber-500/30"
+              className="h-full resize-none font-mono text-sm leading-relaxed bg-card/30 border-border focus:border-primary/40 selection:bg-amber-500/30"
               spellCheck={false}
             />
 

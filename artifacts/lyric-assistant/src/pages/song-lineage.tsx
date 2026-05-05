@@ -246,7 +246,7 @@ export default function SongLineagePage() {
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* Header */}
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-border/50 shrink-0">
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
         <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
           <Link href="/workspace" aria-label="Back to Song Library">
             <ArrowLeft className="w-4 h-4" />
@@ -304,8 +304,8 @@ export default function SongLineagePage() {
 
         {/* Side panel */}
         {selectedSnapshot && (
-          <aside className="w-[360px] shrink-0 border-l border-border/50 bg-card/30 flex flex-col">
-            <div className="flex items-center gap-2 px-4 py-3 border-b border-border/40 shrink-0">
+          <aside className="w-[360px] shrink-0 border-l border-border bg-card/30 flex flex-col">
+            <div className="flex items-center gap-2 px-4 py-3 border-b border-border shrink-0">
               <Camera className="w-4 h-4 text-primary shrink-0" />
               <span className="text-sm font-semibold flex-1 truncate">Snapshot</span>
               <Button
@@ -320,7 +320,7 @@ export default function SongLineagePage() {
                 <X className="w-3.5 h-3.5" />
               </Button>
             </div>
-            <div className="px-4 py-3 border-b border-border/30 space-y-1 shrink-0">
+            <div className="px-4 py-3 border-b border-border space-y-1 shrink-0">
               <div className="text-sm font-medium leading-snug break-words">
                 {selectedSnapshot.label}
               </div>
@@ -362,7 +362,7 @@ export default function SongLineagePage() {
                 </pre>
               )}
             </div>
-            <div className="border-t border-border/40 p-3 shrink-0 flex gap-2">
+            <div className="border-t border-border p-3 shrink-0 flex gap-2">
               <Button
                 size="sm"
                 className="flex-1 h-8 text-xs gap-1.5"

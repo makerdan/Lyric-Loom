@@ -135,7 +135,7 @@ export function StructureGapsPanel({
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 px-2 text-[11px] gap-1 border-border/60"
+                      className="h-7 px-2 text-[11px] gap-1 border-border"
                       onClick={() => openModal(entry, "quick")}
                     >
                       <Zap className="w-3 h-3" />
@@ -151,7 +151,7 @@ export function StructureGapsPanel({
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 px-2 text-[11px] gap-1 border-border/60"
+                      className="h-7 px-2 text-[11px] gap-1 border-border"
                       onClick={() => openModal(entry, "ai")}
                     >
                       <Sparkles className="w-3 h-3" />

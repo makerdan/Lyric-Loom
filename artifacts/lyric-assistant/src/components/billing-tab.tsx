@@ -377,7 +377,7 @@ export function BillingTab() {
           ) : (
             <p className="text-sm text-muted-foreground">No active add-on credits.</p>
           )}
-          <div className="flex flex-wrap gap-2 pt-2 border-t border-border/40">
+          <div className="flex flex-wrap gap-2 pt-2 border-t border-border">
             {ADDON_PACKS.map((pack) => (
               <Button
                 key={pack.id}
@@ -417,7 +417,7 @@ export function BillingTab() {
               const validatingBusy = busy === `byok-validate-${p.id}`;
               const removingBusy = busy === `byok-${p.id}`;
               return (
-                <li key={p.id} className="rounded-md border border-border/40 px-3 py-2 space-y-2">
+                <li key={p.id} className="rounded-md border border-border px-3 py-2 space-y-2">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 text-sm">
                       <span className="font-medium">{p.label}</span>

@@ -8,7 +8,7 @@ export function LandingPage() {
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-primary/5 rounded-full blur-[150px] pointer-events-none" />
       <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-accent/5 rounded-full blur-[120px] pointer-events-none" />
 
-      <header className="relative z-10 flex items-center justify-between px-8 py-5 border-b border-border/50">
+      <header className="relative z-10 flex items-center justify-between px-8 py-5 border-b border-border">
         <div className="flex items-center gap-2 text-primary">
           <img src="/lyre-icon.png" alt="Lyric Loom" className="w-10 h-10 object-contain" />
           <span className="font-bold tracking-tight text-[2.5rem] text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent">
@@ -164,7 +164,7 @@ export function LandingPage() {
         </div>
       </main>
 
-      <footer className="relative z-10 border-t border-border/50 py-6 px-8 text-center text-sm text-muted-foreground">
+      <footer className="relative z-10 border-t border-border py-6 px-8 text-center text-sm text-muted-foreground">
         © {new Date().getFullYear()} Lyric Loom. Powered by AI.
       </footer>
     </div>

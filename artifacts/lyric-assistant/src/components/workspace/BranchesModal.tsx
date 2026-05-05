@@ -87,7 +87,7 @@ export function BranchesModal({
         <Link
           href={`/song-lineage/${songId}`}
           onClick={onClose}
-          className="flex items-center gap-2 px-3 py-2 rounded-md border border-border/50 bg-primary/5 hover:bg-primary/10 text-xs text-primary transition-colors"
+          className="flex items-center gap-2 px-3 py-2 rounded-md border border-border bg-primary/5 hover:bg-primary/10 text-xs text-primary transition-colors"
         >
           <Network className="w-3.5 h-3.5" />
           <span className="font-medium">View full Song Lineage tree</span>
@@ -107,7 +107,7 @@ export function BranchesModal({
             branches.map((branch) => (
               <div
                 key={branch.id}
-                className="flex items-center gap-3 p-3 rounded-lg border border-border/50 bg-card/50"
+                className="flex items-center gap-3 p-3 rounded-lg border border-border bg-card/50"
               >
                 <GitBranch className="w-3.5 h-3.5 text-primary shrink-0" />
                 <div className="flex-1 min-w-0">

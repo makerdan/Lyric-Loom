@@ -66,7 +66,7 @@ interface StatTileProps {
 }
 function StatTile({ icon, label, value, valueClass }: StatTileProps) {
   return (
-    <div className="flex flex-col gap-1 p-3 rounded-lg bg-card/40 border border-border/40">
+    <div className="flex flex-col gap-1 p-3 rounded-lg bg-card/40 border border-border">
       <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground/60">
         {icon}
         {label}
@@ -315,7 +315,7 @@ export default function SongOverviewPage() {
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-background">
       {/* Header */}
-      <div className="shrink-0 h-14 border-b border-border/60 flex items-center gap-3 px-4">
+      <div className="shrink-0 h-14 border-b border-border flex items-center gap-3 px-4">
         <Button
           variant="ghost"
           size="icon"
@@ -385,7 +385,7 @@ export default function SongOverviewPage() {
               value={lyrics}
               onChange={(e) => setLyrics(e.target.value)}
               placeholder={`Paste your lyrics here…\n\n[Verse 1]\nLyrics go here…\n\n[Chorus]\n…`}
-              className="w-full h-48 resize-none font-mono text-sm bg-card/30 border-border/50 focus:border-primary/40"
+              className="w-full h-48 resize-none font-mono text-sm bg-card/30 border-border focus:border-primary/40"
               spellCheck={false}
             />
           </div>
@@ -394,7 +394,7 @@ export default function SongOverviewPage() {
             {/* ── LEFT COLUMN ── */}
             <div className="flex flex-col gap-5">
               {/* Narrative Arc */}
-              <section className="rounded-xl border border-border/50 bg-card/30 p-4 space-y-3">
+              <section className="rounded-xl border border-border bg-card/30 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">
                     Narrative Arc
@@ -425,14 +425,14 @@ export default function SongOverviewPage() {
               )}
 
               {/* Structure Gaps */}
-              <section className="rounded-xl border border-border/50 bg-card/30 p-4 space-y-3">
+              <section className="rounded-xl border border-border bg-card/30 p-4 space-y-3">
                 <div className="flex items-center gap-2">
                   <PuzzleIcon className="w-3.5 h-3.5 text-muted-foreground/60 shrink-0" />
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">
                     Structure Gaps
                   </h2>
                   {missingSections.length > 0 && (
-                    <span className="ml-auto text-[10px] bg-muted/40 border border-border/40 text-muted-foreground/60 rounded-full px-2 py-0.5">
+                    <span className="ml-auto text-[10px] bg-muted/40 border border-border text-muted-foreground/60 rounded-full px-2 py-0.5">
                       {missingSections.length} missing
                     </span>
                   )}
@@ -450,7 +450,7 @@ export default function SongOverviewPage() {
 
               {/* Global Stats */}
               {stats && (
-                <section className="rounded-xl border border-border/50 bg-card/30 p-4 space-y-3">
+                <section className="rounded-xl border border-border bg-card/30 p-4 space-y-3">
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">
                     Global Stats
                   </h2>
@@ -498,7 +498,7 @@ export default function SongOverviewPage() {
             <div className="flex flex-col gap-5">
               {/* Recurring Motifs */}
               {overview && (
-                <section className="rounded-xl border border-border/50 bg-card/30 p-4 space-y-3">
+                <section className="rounded-xl border border-border bg-card/30 p-4 space-y-3">
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">
                     Recurring Motifs
                   </h2>
@@ -539,7 +539,7 @@ export default function SongOverviewPage() {
                               {motif.sections.slice(0, 4).map((sec) => (
                                 <span
                                   key={sec}
-                                  className="text-[9px] bg-muted/40 border border-border/40 rounded px-1 py-0.5 text-muted-foreground/60 leading-none"
+                                  className="text-[9px] bg-muted/40 border border-border rounded px-1 py-0.5 text-muted-foreground/60 leading-none"
                                 >
                                   {sec}
                                 </span>
@@ -560,7 +560,7 @@ export default function SongOverviewPage() {
 
               {/* Rhyme Scheme Map */}
               {overview && (
-                <section className="rounded-xl border border-border/50 bg-card/30 p-4 space-y-3">
+                <section className="rounded-xl border border-border bg-card/30 p-4 space-y-3">
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">
                     Rhyme Scheme Map
                   </h2>

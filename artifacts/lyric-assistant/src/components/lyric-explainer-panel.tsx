@@ -217,7 +217,7 @@ export function LyricExplainerPanel({
   /* -------------------- Empty state -------------------- */
   if (!explainer) {
     return (
-      <section className="rounded-xl border border-border/50 bg-card/30 p-4 space-y-3">
+      <section className="rounded-xl border border-border bg-card/30 p-4 space-y-3">
         <div className="flex items-center gap-2">
           <BookOpen className="w-3.5 h-3.5 text-muted-foreground/60 shrink-0" />
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">
@@ -290,7 +290,7 @@ export function LyricExplainerPanel({
 
   /* -------------------- Populated -------------------- */
   return (
-    <section className="rounded-xl border border-border/50 bg-card/30 p-4 space-y-3">
+    <section className="rounded-xl border border-border bg-card/30 p-4 space-y-3">
       <div className="flex items-center gap-2 flex-wrap">
         <BookOpen className="w-3.5 h-3.5 text-muted-foreground/60 shrink-0" />
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">
@@ -335,7 +335,7 @@ export function LyricExplainerPanel({
       {/* ── Whole song summary ── */}
       <div
         className={`rounded-lg border p-3 space-y-1.5 ${
-          songStale ? "border-amber-500/30 bg-amber-500/5" : "border-border/50 bg-card/40"
+          songStale ? "border-amber-500/30 bg-amber-500/5" : "border-border bg-card/40"
         }`}
       >
         <div className="text-[10px] uppercase tracking-wider text-muted-foreground/60">
@@ -358,7 +358,7 @@ export function LyricExplainerPanel({
             <div
               key={s.id}
               className={`rounded-lg border ${
-                isStale ? "border-amber-500/30 bg-amber-500/5" : "border-border/40 bg-card/30"
+                isStale ? "border-amber-500/30 bg-amber-500/5" : "border-border bg-card/30"
               }`}
             >
               <button
@@ -391,7 +391,7 @@ export function LyricExplainerPanel({
                 </span>
               </button>
               {isOpen && (
-                <div className="px-3 pb-3 pt-1 space-y-2 border-t border-border/30">
+                <div className="px-3 pb-3 pt-1 space-y-2 border-t border-border">
                   {stored ? (
                     <p className="text-sm leading-relaxed text-foreground/85">{stored.text}</p>
                   ) : (
@@ -407,7 +407,7 @@ export function LyricExplainerPanel({
                       (l) => explainer.lines[l.id]?.paraphrase,
                     );
                     return (
-                      <div className="rounded-md border border-border/30 bg-card/40">
+                      <div className="rounded-md border border-border bg-card/40">
                         <button
                           type="button"
                           onClick={() => toggleLines(s.id)}
@@ -432,7 +432,7 @@ export function LyricExplainerPanel({
                           </span>
                         </button>
                         {isLinesOpen && (
-                          <ul className="px-2.5 pb-2 pt-0.5 space-y-1.5 border-t border-border/20">
+                          <ul className="px-2.5 pb-2 pt-0.5 space-y-1.5 border-t border-border">
                             {s.lines.map((line) => {
                               const lineEntry = explainer.lines[line.id];
                               const lineStale =

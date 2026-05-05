@@ -224,7 +224,7 @@ function DeconstructorContent({
           className={`rounded-lg border p-3 space-y-1.5 ${
             ai.plainEnglishStale
               ? "border-amber-500/40 bg-amber-500/5"
-              : "border-border/60 bg-card/50"
+              : "border-border bg-card/50"
           }`}
         >
           <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -266,7 +266,7 @@ function DeconstructorContent({
       )}
 
       {/* Literal Meaning */}
-      <div className="rounded-lg border border-border/60 bg-card/50 p-3 space-y-1.5">
+      <div className="rounded-lg border border-border bg-card/50 p-3 space-y-1.5">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
           <BookOpen className="w-3.5 h-3.5" />
           Literal Meaning
@@ -281,7 +281,7 @@ function DeconstructorContent({
       </div>
 
       {/* Metaphor & Subtext */}
-      <div className="rounded-lg border border-border/60 bg-card/50 p-3 space-y-1.5">
+      <div className="rounded-lg border border-border bg-card/50 p-3 space-y-1.5">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
           <Lightbulb className="w-3.5 h-3.5" />
           Metaphor &amp; Subtext
@@ -301,7 +301,7 @@ function DeconstructorContent({
       </div>
 
       {/* Literary Devices */}
-      <div className="rounded-lg border border-border/60 bg-card/50 p-3 space-y-1.5">
+      <div className="rounded-lg border border-border bg-card/50 p-3 space-y-1.5">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
           <Sparkles className="w-3.5 h-3.5" />
           Literary Devices
@@ -320,7 +320,7 @@ function DeconstructorContent({
       </div>
 
       {/* Emotional Contribution */}
-      <div className="rounded-lg border border-border/60 bg-card/50 p-3 space-y-2">
+      <div className="rounded-lg border border-border bg-card/50 p-3 space-y-2">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
           <Heart className="w-3.5 h-3.5" />
           Emotional Contribution
@@ -349,7 +349,7 @@ function DeconstructorContent({
       </div>
 
       {/* Cohesion & Connection */}
-      <div className="rounded-lg border border-border/60 bg-card/50 p-3 space-y-2">
+      <div className="rounded-lg border border-border bg-card/50 p-3 space-y-2">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
           <Network className="w-3.5 h-3.5" />
           Cohesion &amp; Connection
@@ -392,7 +392,7 @@ function DeconstructorContent({
       </div>
 
       {/* Singability */}
-      <div className="rounded-lg border border-border/60 bg-card/50 p-3 space-y-2">
+      <div className="rounded-lg border border-border bg-card/50 p-3 space-y-2">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
           <Mic2 className="w-3.5 h-3.5" />
           Singability
@@ -1113,7 +1113,7 @@ export function LyricLensPage() {
       <div id="lyric-lens-live" aria-live="polite" aria-atomic="false" className="sr-only" />
 
       {/* ---- Page header ---- */}
-      <div className="shrink-0 px-4 pt-5 pb-3 border-b border-border/40">
+      <div className="shrink-0 px-4 pt-5 pb-3 border-b border-border">
         <div className="max-w-5xl mx-auto space-y-2">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="space-y-0.5">
@@ -1265,7 +1265,7 @@ export function LyricLensPage() {
 
                   {/* Song Map graph */}
                   {showSongMap && (
-                    <div className="rounded-lg border border-border/40 bg-card/30 p-3">
+                    <div className="rounded-lg border border-border bg-card/30 p-3">
                       <div className="flex items-center gap-1.5 mb-3">
                         <GitFork className="w-3.5 h-3.5 text-primary" />
                         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -1305,7 +1305,7 @@ export function LyricLensPage() {
                         className={`flex items-center gap-1.5 text-[10px] font-medium px-2 py-1 rounded border transition-colors ${
                           confirmClear
                             ? "border-rose-500/60 text-rose-400 bg-rose-500/10 hover:bg-rose-500/20"
-                            : "border-border/50 text-muted-foreground hover:text-foreground hover:border-border"
+                            : "border-border text-muted-foreground hover:text-foreground hover:border-border"
                         }`}
                         title={
                           confirmClear
@@ -1497,8 +1497,8 @@ export function LyricLensPage() {
 
         {/* ---- Right: Deconstructor panel (desktop) ---- */}
         {selectedLine && heuristicResult && (
-          <div className="hidden md:flex flex-col w-[380px] shrink-0 border-l border-border/50 min-h-0">
-            <div className="flex items-center justify-between px-4 py-2 border-b border-border/40 shrink-0">
+          <div className="hidden md:flex flex-col w-[380px] shrink-0 border-l border-border min-h-0">
+            <div className="flex items-center justify-between px-4 py-2 border-b border-border shrink-0">
               <div className="flex items-center gap-1.5 text-sm font-semibold">
                 <Sparkles className="w-4 h-4 text-primary" />
                 Deconstructor
@@ -1523,7 +1523,7 @@ export function LyricLensPage() {
               </Button>
             </div>
             {/* Tab row */}
-            <div className="flex shrink-0 border-b border-border/40 px-4">
+            <div className="flex shrink-0 border-b border-border px-4">
               <button
                 className={`text-xs font-medium py-2 mr-4 border-b-2 transition-colors ${deconstructorTab === "analysis" ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
                 onClick={() => setDeconstructorTab("analysis")}
@@ -1591,7 +1591,7 @@ export function LyricLensPage() {
         }}
       >
         <DrawerContent className="md:hidden max-h-[85dvh] flex flex-col">
-          <DrawerHeader className="shrink-0 border-b border-border/40 pb-0">
+          <DrawerHeader className="shrink-0 border-b border-border pb-0">
             <DrawerTitle className="flex items-center gap-1.5 text-sm font-semibold pb-2">
               <Sparkles className="w-4 h-4 text-primary" />
               Deconstructor

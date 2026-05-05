@@ -63,7 +63,7 @@ export default function PricingPage() {
     <div className="min-h-[100dvh] bg-background text-foreground">
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-primary/5 rounded-full blur-[150px] pointer-events-none" />
 
-      <header className="relative z-10 flex items-center justify-between px-8 py-5 border-b border-border/50">
+      <header className="relative z-10 flex items-center justify-between px-8 py-5 border-b border-border">
         <Link href={isSignedIn ? "/studio" : "/"} className="flex items-center gap-2 text-primary">
           <img src="/lyre-icon.png" alt="Lyric Loom" className="w-9 h-9 object-contain" />
           <span className="font-bold tracking-tight text-2xl text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent">
@@ -100,7 +100,7 @@ export default function PricingPage() {
             Start free. Upgrade only when you need more horsepower. Cancel any time, no contracts.
           </p>
 
-          <div className="inline-flex items-center gap-1 p-1 rounded-full border border-border/60 bg-card/60 text-sm">
+          <div className="inline-flex items-center gap-1 p-1 rounded-full border border-border bg-card/60 text-sm">
             <button
               onClick={() => setInterval("month")}
               className={cn(

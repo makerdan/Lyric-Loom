@@ -18,7 +18,7 @@ const ROLE_COLORS: Record<NarrativeRole, string> = {
   "Emotional Peak": "bg-rose-500/15 text-rose-400 border-rose-400/30",
   "Perspective Shift": "bg-amber-500/15 text-amber-400 border-amber-400/30",
   Resolution: "bg-emerald-500/15 text-emerald-400 border-emerald-400/30",
-  Outro: "bg-muted/40 text-muted-foreground border-border/50",
+  Outro: "bg-muted/40 text-muted-foreground border-border",
   Contrast: "bg-orange-500/15 text-orange-400 border-orange-400/30",
 };
 
@@ -73,7 +73,7 @@ export function NarrativeArcPanel({
               <div key={section.sectionId} className="flex-shrink-0 w-44 flex flex-col gap-1.5">
                 {/* Step number + connector dot */}
                 <div className="flex items-center gap-1.5 h-7">
-                  <span className="w-5 h-5 rounded-full bg-muted/40 border border-border/50 flex items-center justify-center text-[9px] text-muted-foreground/60 font-bold shrink-0 relative z-10">
+                  <span className="w-5 h-5 rounded-full bg-muted/40 border border-border flex items-center justify-center text-[9px] text-muted-foreground/60 font-bold shrink-0 relative z-10">
                     {i + 1}
                   </span>
                   <span className="text-[11px] font-semibold text-foreground/80 truncate">
