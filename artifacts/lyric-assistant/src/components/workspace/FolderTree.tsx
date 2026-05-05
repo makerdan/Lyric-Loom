@@ -20,6 +20,9 @@ function saveExpanded(state: Record<number, boolean>) {
   } catch {}
 }
 
+const folderKey = (id: number) => `folder-${id}`;
+const songKey = (id: number) => `song-${id}`;
+
 export interface FolderTreeProps {
   folders: Folder[];
   songs: SavedSongSummary[];
@@ -63,11 +66,19 @@ export function FolderTree({
   } | null>(null);
   const [dragState, setDragState] = useState<DragState | null>(null);
 
-  const [rovingFolderId, setRovingFolderId] = useState<number | null>(null);
+  const [rovingItemKey, setRovingItemKey] = useState<string | null>(null);
   const treeRef = useRef<HTMLDivElement>(null);
 
-  const effectiveRovingId =
-    rovingFolderId ?? folders.filter((f) => f.parentId === null)[0]?.id ?? null;
+  const rootFolders = folders.filter((f) => f.parentId === null);
+  const rootSongs = songs.filter((s) => s.folderId === null && !s.isDeleted);
+
+  const effectiveRovingKey =
+    rovingItemKey ??
+    (rootFolders[0]
+      ? folderKey(rootFolders[0].id)
+      : rootSongs[0]
+        ? songKey(rootSongs[0].id)
+        : null);
 
   const getAllVisibleTreeItems = (): HTMLElement[] => {
     if (!treeRef.current) return [];
@@ -130,6 +141,44 @@ export function FolderTree({
     },
   ];
 
+  const handleSongKeyDown = (e: React.KeyboardEvent, _song: SavedSongSummary) => {
+    const el = e.currentTarget as HTMLElement;
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      const all = getAllVisibleTreeItems();
+      const idx = all.indexOf(el);
+      if (idx >= 0 && idx < all.length - 1) all[idx + 1].focus();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      const all = getAllVisibleTreeItems();
+      const idx = all.indexOf(el);
+      if (idx > 0) all[idx - 1].focus();
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      const parent = el.parentElement?.closest<HTMLElement>('[role="treeitem"]');
+      parent?.focus();
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      const toggle = el.querySelector<HTMLElement>(
+        '[aria-label="Expand song"], [aria-label="Collapse song"]',
+      );
+      if (toggle) {
+        toggle.click();
+      } else {
+        const first = el.querySelector<HTMLElement>("button, a, [role='button']");
+        first?.click();
+      }
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      getAllVisibleTreeItems()[0]?.focus();
+    } else if (e.key === "End") {
+      e.preventDefault();
+      const all = getAllVisibleTreeItems();
+      all[all.length - 1]?.focus();
+    }
+  };
+
   const renderFolder = (folder: Folder, depth = 0): React.ReactNode => {
     const isOpen = expanded[folder.id] ?? false;
     const children = folders.filter((f) => f.parentId === folder.id);
@@ -144,9 +193,9 @@ export function FolderTree({
         role="treeitem"
         aria-expanded={hasChildren ? isOpen : undefined}
         aria-selected={false}
-        tabIndex={folder.id === effectiveRovingId ? 0 : -1}
+        tabIndex={folderKey(folder.id) === effectiveRovingKey ? 0 : -1}
         onFocus={(e) => {
-          if (e.target === e.currentTarget) setRovingFolderId(folder.id);
+          if (e.target === e.currentTarget) setRovingItemKey(folderKey(folder.id));
         }}
         onKeyDown={(e) => handleFolderKeyDown(e, folder, hasChildren, isOpen)}
         className={`outline-none ${isCut ? "opacity-50" : ""}`}
@@ -217,7 +266,15 @@ export function FolderTree({
             {folderSongs.map((song) => (
               <div
                 key={song.id}
+                role="treeitem"
+                aria-selected={false}
+                tabIndex={songKey(song.id) === effectiveRovingKey ? 0 : -1}
                 style={{ paddingLeft: `${8 + (depth + 1) * 16}px` }}
+                className="outline-none"
+                onFocus={(e) => {
+                  if (e.target === e.currentTarget) setRovingItemKey(songKey(song.id));
+                }}
+                onKeyDown={(e) => handleSongKeyDown(e, song)}
                 draggable
                 onDragStart={(e) => {
                   e.dataTransfer.effectAllowed = "move";
@@ -294,9 +351,6 @@ export function FolderTree({
     }
   };
 
-  const rootFolders = folders.filter((f) => f.parentId === null);
-  const rootSongs = songs.filter((s) => s.folderId === null && !s.isDeleted);
-
   return (
     <div
       ref={treeRef}
@@ -313,6 +367,14 @@ export function FolderTree({
       {rootSongs.map((song) => (
         <div
           key={song.id}
+          role="treeitem"
+          aria-selected={false}
+          tabIndex={songKey(song.id) === effectiveRovingKey ? 0 : -1}
+          className="outline-none"
+          onFocus={(e) => {
+            if (e.target === e.currentTarget) setRovingItemKey(songKey(song.id));
+          }}
+          onKeyDown={(e) => handleSongKeyDown(e, song)}
           draggable
           onDragStart={(e) => {
             e.dataTransfer.effectAllowed = "move";
