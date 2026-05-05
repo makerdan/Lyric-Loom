@@ -28,6 +28,7 @@ import { SingabilityPanel } from "@/components/singability-panel";
 import { isAiParseFailedError, throwForAiResponse } from "@/lib/ai-error";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 import { AiParseFailedBanner } from "@/components/ai-parse-failed-banner";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { cn } from "@/lib/utils";
 
 const RHYMESMITH_LOAD_KEY = "lyric-loom-rhymesmith-load";
@@ -495,6 +496,9 @@ export default function RhymeSmithPage() {
     setHistory((h) => h.slice(0, -1));
     setLyrics(prev);
   }, [history]);
+
+  const isDirty = selection !== null || history.length > 0;
+  useUnsavedChangesGuard(isDirty, "RhymeSmith");
 
   const parsedLyrics = useMemo(() => (lyrics.trim() ? parseLyrics(lyrics) : null), [lyrics]);
 
