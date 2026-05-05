@@ -2,17 +2,9 @@ import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useAuth } from "@clerk/react";
 import { Loader2, Sparkles, ArrowLeft, Zap, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
-import { AI_MODEL_FALLBACK, MODEL_GROUPS, type EvolveModel } from "@/lib/evolve-models";
+import { AI_MODEL_FALLBACK, type EvolveModel } from "@/lib/evolve-models";
+import { ModelSelector } from "@/components/model-selector";
 import {
   hashLyrics,
   loadEvolveCacheWithLegacy,
@@ -347,29 +339,14 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
             </div>
           )}
           <div className="flex items-center gap-2 flex-wrap">
-            <Select
+            <ModelSelector
               value={selectedModel}
               onValueChange={(v) => {
                 setSelectedModel(v as EvolveModel);
                 setHasUserSelectedModel(true);
               }}
-            >
-              <SelectTrigger className="h-8 text-xs flex-1 min-w-[140px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {MODEL_GROUPS.map((group) => (
-                  <SelectGroup key={group.label}>
-                    <SelectLabel className="text-[10px]">{group.label}</SelectLabel>
-                    {group.models.map((m) => (
-                      <SelectItem key={m} value={m} className="text-xs">
-                        {group.labels?.[m] ?? m}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                ))}
-              </SelectContent>
-            </Select>
+              triggerClassName="h-8 text-xs flex-1 min-w-[140px]"
+            />
             <Button
               size="sm"
               className="gap-1.5 h-8 text-xs shrink-0"

@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@clerk/react";
 import { streamChatMessage, ChatStreamError, type StreamedChatResponse } from "@/lib/stream-chat";
+import { ModelSelector } from "@/components/model-selector";
 import { triggerPaywall } from "@/contexts/PaywallContext";
 import type { QuotaErrorBody } from "@/lib/billing-client";
 import {
@@ -80,15 +81,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -227,58 +219,6 @@ async function compressImage(file: File, maxBytes: number): Promise<File | null>
     img.src = objectUrl;
   });
 }
-
-const MODEL_GROUPS = [
-  {
-    label: "OpenAI — Reasoning",
-    models: ["o4-mini", "o3", "o3-mini"],
-  },
-  {
-    label: "OpenAI — GPT-4.1",
-    models: ["gpt-4.1", "gpt-4.1-mini", "gpt-4.1-nano"],
-  },
-  {
-    label: "OpenAI — GPT-4o",
-    models: ["gpt-4o", "gpt-4o-mini"],
-  },
-  {
-    label: "Moonshot",
-    models: ["kimi-k2.5"],
-  },
-  {
-    label: "Poe",
-    models: [
-      "Claude-Opus-4.7",
-      "Claude-Opus-4.6",
-      "Claude-Haiku-4.5",
-      "GPT-5.5-Pro",
-      "GPT-5.4",
-      "GPT-5.4-Mini",
-      "Gemini-3.1-Pro",
-      "Gemma-4-31B",
-      "Kimi-K2.5",
-      "MiMo-V2-Omni",
-      "Qwen3.5-Flash",
-    ],
-  },
-] as const;
-
-type OpenAIModel = (typeof MODEL_GROUPS)[number]["models"][number];
-
-const MODEL_LABELS: Partial<Record<OpenAIModel, string>> = {
-  "kimi-k2.5": "Kimi-K2.5",
-  "Claude-Opus-4.7": "Claude Opus 4.7",
-  "Claude-Opus-4.6": "Claude Opus 4.6",
-  "Claude-Haiku-4.5": "Claude Haiku 4.5",
-  "GPT-5.5-Pro": "GPT-5.5 Pro",
-  "GPT-5.4": "GPT-5.4",
-  "GPT-5.4-Mini": "GPT-5.4 Mini",
-  "Gemini-3.1-Pro": "Gemini 3.1 Pro",
-  "Gemma-4-31B": "Gemma 4 31B",
-  "Kimi-K2.5": "Kimi-K2.5 (Poe)",
-  "MiMo-V2-Omni": "MiMo V2 Omni",
-  "Qwen3.5-Flash": "Qwen 3.5 Flash",
-};
 
 const DEFAULT_MODEL = "o4-mini";
 
@@ -2800,31 +2740,14 @@ export function ChatPage() {
                 )}
               </div>
             )}
-            <Select
+            <ModelSelector
               value={selectedModel}
               onValueChange={(v) => {
                 setSelectedModel(v as ChatRequestModel);
                 updateSettingsMutation.mutate({ data: { defaultModel: v } });
               }}
-            >
-              <SelectTrigger className="h-8 text-xs w-[110px] !border-border font-mono">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {MODEL_GROUPS.map((group) => (
-                  <SelectGroup key={group.label}>
-                    <SelectLabel className="text-[10px] font-mono uppercase tracking-wider text-foreground underline px-2 py-1">
-                      {group.label}
-                    </SelectLabel>
-                    {group.models.map((m) => (
-                      <SelectItem key={m} value={m} className="text-xs font-mono">
-                        {MODEL_LABELS[m as OpenAIModel] ?? m}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                ))}
-              </SelectContent>
-            </Select>
+              triggerClassName="h-8 text-xs w-[140px] !border-border font-mono"
+            />
             {showNewChatConfirm ? (
               <div className="flex items-center gap-1.5">
                 <span className="text-xs text-muted-foreground">
