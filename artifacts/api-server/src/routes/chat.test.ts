@@ -88,6 +88,8 @@ vi.mock("../lib/refine-lyrics", () => ({
   refineLyrics: vi.fn(async (lyrics: string) => lyrics),
 }));
 
+import { refineLyrics } from "../lib/refine-lyrics.js";
+
 /* ------------------------------------------------------------------ */
 /* @workspace/db mock                                                  */
 /* ------------------------------------------------------------------ */
@@ -297,6 +299,47 @@ describe("POST /api/chat", () => {
 
       expect(res.status).toBe(500);
       expect(res.body).toHaveProperty("error");
+    });
+  });
+
+  /* ---------------------------------------------------------------- */
+  /* filterCliches gate                                                */
+  /* ---------------------------------------------------------------- */
+
+  describe("filterCliches gate", () => {
+    beforeEach(() => {
+      mockRunAiCompletion.mockResolvedValue(MOCK_AI_RESULT);
+      mockParseAiResponse.mockReturnValue({ ...MOCK_PARSED_OUTPUT });
+    });
+
+    it("does NOT call refineLyrics when filterCliches is false", async () => {
+      mockPrepareChatRequest.mockResolvedValue({
+        ...MOCK_PREPARED,
+        prepared: { ...MOCK_PREPARED.prepared, filterCliches: false },
+      });
+
+      const res = await supertest(app).post("/api/chat").send(VALID_BODY);
+
+      expect(res.status).toBe(200);
+      expect(refineLyrics).not.toHaveBeenCalled();
+    });
+
+    it("calls refineLyrics when filterCliches is true", async () => {
+      mockPrepareChatRequest.mockResolvedValue({
+        ...MOCK_PREPARED,
+        prepared: { ...MOCK_PREPARED.prepared, filterCliches: true },
+      });
+
+      const res = await supertest(app).post("/api/chat").send(VALID_BODY);
+
+      expect(res.status).toBe(200);
+      expect(refineLyrics).toHaveBeenCalledOnce();
+      expect(refineLyrics).toHaveBeenCalledWith(
+        MOCK_PARSED_OUTPUT.lyrics,
+        expect.stringContaining("Blues"),
+        expect.anything(),
+        expect.any(String),
+      );
     });
   });
 });
