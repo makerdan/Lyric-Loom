@@ -46,4 +46,11 @@ export default [
       "no-console": "error",
     },
   },
+  // model-probe is a CLI script — console output is intentional
+  {
+    files: ["artifacts/model-probe/**/*.ts"],
+    rules: {
+      "no-console": "off",
+    },
+  },
 ];

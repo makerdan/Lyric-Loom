@@ -1,6 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { applyCustomMigrations } from "@workspace/db";
+import { startModelProbeScheduler } from "./lib/model-prober";
 
 const rawPort = process.env["PORT"];
 
@@ -23,6 +24,7 @@ applyCustomMigrations()
         process.exit(1);
       }
       logger.info({ port }, "Server listening");
+      startModelProbeScheduler();
     });
   })
   .catch((err: unknown) => {

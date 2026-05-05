@@ -32,6 +32,10 @@ args = "ci-full"
 task = "workflow.run"
 args = "check-api-patch"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "probe-models"
+
 [[workflows.workflow]]
 name = "quick-check"
 author = "agent"
@@ -75,6 +79,17 @@ args = "pnpm run check:api-patch"
 
 [workflows.workflow.metadata]
 isValidation = true
+
+[[workflows.workflow]]
+name = "probe-models"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pnpm --filter @workspace/model-probe run dev"
+
+[workflows.workflow.metadata]
+outputType = "console"
 
 [agent]
 stack = "PNPM_WORKSPACE"
