@@ -6,6 +6,7 @@ import {
   ChevronRight,
   AlertTriangle,
   ExternalLink,
+  X,
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -252,7 +253,7 @@ export function LyricExplainerPanel({
           </Button>
           {err && (
             <div className="flex items-center gap-2 flex-wrap">
-              <p className="text-xs text-destructive/80">{err}</p>
+              <p className="text-xs text-destructive/80 flex-1">{err}</p>
               <Button
                 size="sm"
                 variant="outline"
@@ -272,6 +273,14 @@ export function LyricExplainerPanel({
                 )}
                 {rateLimit.isLimited ? `Retry in ${rateLimit.remaining}s` : "Retry"}
               </Button>
+              <button
+                type="button"
+                onClick={() => setErr(null)}
+                aria-label="Dismiss error"
+                className="shrink-0 text-destructive/40 hover:text-destructive/80 transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
           )}
         </div>
@@ -503,7 +512,7 @@ export function LyricExplainerPanel({
 
       {err && (
         <div className="flex items-center gap-2 flex-wrap">
-          <p className="text-xs text-destructive/80">{err}</p>
+          <p className="text-xs text-destructive/80 flex-1">{err}</p>
           <Button
             size="sm"
             variant="outline"
@@ -521,6 +530,14 @@ export function LyricExplainerPanel({
             )}
             Retry
           </Button>
+          <button
+            type="button"
+            onClick={() => setErr(null)}
+            aria-label="Dismiss error"
+            className="shrink-0 text-destructive/40 hover:text-destructive/80 transition-colors"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
     </section>

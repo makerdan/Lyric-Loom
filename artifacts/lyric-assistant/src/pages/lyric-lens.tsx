@@ -180,6 +180,7 @@ function DeconstructorContent({
   refreshingPlainEnglish,
   canGeneratePlainEnglish,
   onRetryAi,
+  onDismissAiError,
 }: {
   result: FiveDResult;
   ai: AIEnrichment;
@@ -194,6 +195,8 @@ function DeconstructorContent({
   canGeneratePlainEnglish?: boolean;
   /** Re-run the AI enrichment for the currently selected line. */
   onRetryAi?: () => void;
+  /** Dismiss the AI enrichment error banner. */
+  onDismissAiError?: () => void;
 }) {
   const em = ai.emotionalContribution ?? result.dimensions.emotionalContribution;
   const cohScore = ai.cohesion?.score ?? result.cohesion.score;
@@ -431,9 +434,19 @@ function DeconstructorContent({
       {ai.parseFailed && onRetryAi && <AiParseFailedBanner onRetry={onRetryAi} />}
 
       {ai.error && !ai.parseFailed && (
-        <p className="text-xs text-destructive/80 bg-destructive/10 rounded px-2 py-1">
-          AI enrichment unavailable: {ai.error}
-        </p>
+        <div className="flex items-center gap-2 text-xs text-destructive/80 bg-destructive/10 rounded px-2 py-1">
+          <span className="flex-1">AI enrichment unavailable: {ai.error}</span>
+          {onDismissAiError && (
+            <button
+              type="button"
+              onClick={onDismissAiError}
+              aria-label="Dismiss error"
+              className="shrink-0 text-destructive/40 hover:text-destructive/80 transition-colors"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -1547,6 +1560,7 @@ export function LyricLensPage() {
                   refreshingPlainEnglish={refreshingPlainEnglish}
                   canGeneratePlainEnglish={currentSongNumericId != null}
                   onRetryAi={() => handleLineClick(selectedLine.line, selectedLine.section)}
+                  onDismissAiError={() => setAiEnrichment((prev) => ({ ...prev, error: undefined }))}
                 />
               ) : (
                 <ConnectionMapView
@@ -1630,6 +1644,7 @@ export function LyricLensPage() {
                   refreshingPlainEnglish={refreshingPlainEnglish}
                   canGeneratePlainEnglish={currentSongNumericId != null}
                   onRetryAi={() => handleLineClick(selectedLine.line, selectedLine.section)}
+                  onDismissAiError={() => setAiEnrichment((prev) => ({ ...prev, error: undefined }))}
                 />
               ) : (
                 <ConnectionMapView

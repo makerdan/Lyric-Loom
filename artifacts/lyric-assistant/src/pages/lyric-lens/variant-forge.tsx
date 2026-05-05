@@ -248,6 +248,7 @@ export function VariantForgePage() {
     mutate: generateVariants,
     isPending: isGenerating,
     error: generateError,
+    reset: resetGenerateError,
   } = useGenerateVariants({
     mutation: {
       onSuccess: (data) => {
@@ -587,18 +588,26 @@ export function VariantForgePage() {
             {generateError && !isGenerating && (
               <div className="flex items-center gap-2 text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>
+                <span className="flex-1">
                   {generateError instanceof Error ? generateError.message : "Generation failed"}
                 </span>
                 <Button
                   size="sm"
                   variant="ghost"
                   onClick={handleForge}
-                  className="ml-auto gap-1 h-7 text-xs"
+                  className="gap-1 h-7 text-xs"
                 >
                   <RefreshCw className="w-3 h-3" />
                   Retry
                 </Button>
+                <button
+                  type="button"
+                  onClick={resetGenerateError}
+                  aria-label="Dismiss error"
+                  className="shrink-0 text-destructive/50 hover:text-destructive transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
             )}
           </div>

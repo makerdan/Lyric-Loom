@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useAuth } from "@clerk/react";
-import { Loader2, Sparkles, ArrowLeft, Zap, RefreshCw } from "lucide-react";
+import { Loader2, Sparkles, ArrowLeft, Zap, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -285,7 +285,17 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
 
         {error && !loading && !parseFailed && (
           <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-            {error}
+            <div className="flex items-start gap-2">
+              <span className="flex-1">{error}</span>
+              <button
+                type="button"
+                onClick={() => setError(null)}
+                aria-label="Dismiss error"
+                className="shrink-0 text-destructive/50 hover:text-destructive transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
             <Button
               size="sm"
               variant="ghost"
@@ -324,9 +334,17 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
             />
           )}
           {deepError && !deepParseFailed && (
-            <p className="text-xs text-destructive/80 bg-destructive/10 rounded px-2 py-1">
-              {deepError}
-            </p>
+            <div className="flex items-center gap-2 text-xs text-destructive/80 bg-destructive/10 rounded px-2 py-1">
+              <span className="flex-1">{deepError}</span>
+              <button
+                type="button"
+                onClick={() => setDeepError(null)}
+                aria-label="Dismiss error"
+                className="shrink-0 text-destructive/40 hover:text-destructive/80 transition-colors"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
           )}
           <div className="flex items-center gap-2 flex-wrap">
             <Select

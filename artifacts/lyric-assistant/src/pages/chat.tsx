@@ -2938,9 +2938,23 @@ export function ChatPage() {
                         <div className="flex justify-start">
                           <div
                             role="alert"
-                            className="bg-destructive/10 border border-destructive/20 text-destructive px-5 py-4 rounded-2xl rounded-tl-sm text-sm"
+                            className="bg-destructive/10 border border-destructive/20 text-destructive px-5 py-4 rounded-2xl rounded-tl-sm text-sm flex items-start gap-3"
                           >
-                            Failed to generate response. Please try again.
+                            <span className="flex-1">
+                              Failed to generate response. Please try again.
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setInteractions((prev) =>
+                                  prev.filter((ix) => ix.id !== interaction.id),
+                                )
+                              }
+                              aria-label="Dismiss error"
+                              className="shrink-0 text-destructive/50 hover:text-destructive transition-colors mt-0.5"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
                           </div>
                         </div>
                       )}
@@ -3123,7 +3137,17 @@ export function ChatPage() {
 
                 {/* Attachment error */}
                 {attachmentError && (
-                  <p className="mt-1.5 text-xs text-destructive px-1">{attachmentError}</p>
+                  <div className="mt-1.5 flex items-center gap-1 px-1">
+                    <p className="text-xs text-destructive flex-1">{attachmentError}</p>
+                    <button
+                      type="button"
+                      onClick={() => setAttachmentError(null)}
+                      aria-label="Dismiss error"
+                      className="shrink-0 text-destructive/50 hover:text-destructive transition-colors"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 )}
 
                 <div className="flex items-center justify-between mt-2 mb-1">

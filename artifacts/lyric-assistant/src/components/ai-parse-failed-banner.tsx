@@ -1,9 +1,11 @@
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AI_PARSE_FAILED_MESSAGE } from "@/lib/ai-error";
 
 interface AiParseFailedBannerProps {
   onRetry: () => void;
+  /** Called when the user clicks the × dismiss button. When omitted the button is not rendered. */
+  onDismiss?: () => void;
   /** Optional className applied to the outer wrapper. */
   className?: string;
   /** Optional `data-testid` for unit tests. */
@@ -17,6 +19,7 @@ interface AiParseFailedBannerProps {
  */
 export function AiParseFailedBanner({
   onRetry,
+  onDismiss,
   className,
   testId = "ai-parse-failed-banner",
 }: AiParseFailedBannerProps) {
@@ -28,7 +31,17 @@ export function AiParseFailedBanner({
     >
       <div className="flex items-start gap-2">
         <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
-        <p className="leading-snug">{AI_PARSE_FAILED_MESSAGE}</p>
+        <p className="leading-snug flex-1">{AI_PARSE_FAILED_MESSAGE}</p>
+        {onDismiss && (
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label="Dismiss"
+            className="shrink-0 text-amber-200/50 hover:text-amber-200 transition-colors"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
       <Button
         size="sm"
