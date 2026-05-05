@@ -2473,7 +2473,9 @@ export function ChatPage() {
         .then((snap) => {
           setLatestActiveSnapshotId(snap.id);
         })
-        .catch(() => {})
+        .catch(() => {
+          setLatestActiveSnapshotId(null);
+        })
         .finally(doSend);
     } else {
       doSend();
