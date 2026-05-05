@@ -75,7 +75,10 @@ router.post("/overview/arc", aiRateLimit, validateBody(ArcBodySchema), async (re
   const sectionBlocks = sections
     .map(
       (s) =>
-        `[${s.label}]\n${s.lines.slice(0, 8).map(sanitizeUserInput).join("\n")}${s.lines.length > 8 ? "\n…" : ""}`,
+        `[${s.label}]\n${s.lines
+          .slice(0, 8)
+          .map((l) => sanitizeUserInput(l))
+          .join("\n")}${s.lines.length > 8 ? "\n…" : ""}`,
     )
     .join("\n\n");
 

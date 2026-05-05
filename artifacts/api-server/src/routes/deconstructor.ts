@@ -51,7 +51,7 @@ router.post(
     } = req.body as z.infer<typeof DeconstructorBodySchema>;
     const line = sanitizeUserInput(rawLine);
     const sanitizedSongTitle = songTitle ? sanitizeUserInput(songTitle) : undefined;
-    const sanitizedSurroundingLines = surroundingLines?.map(sanitizeUserInput);
+    const sanitizedSurroundingLines = surroundingLines?.map((l) => sanitizeUserInput(l));
     const sanitizedFullLyrics = fullLyrics ? sanitizeUserInput(fullLyrics) : undefined;
 
     const selectedModel = (model as AllowedModel | undefined) ?? AI_MODEL;
