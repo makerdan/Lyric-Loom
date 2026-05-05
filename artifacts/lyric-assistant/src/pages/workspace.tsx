@@ -267,8 +267,124 @@ export function WorkspacePage() {
   const createFolderMutation = useCreateFolder();
   const updateFolderMutation = useUpdateFolder();
   const deleteFolderMutation = useDeleteFolder();
-  const restoreTrashMutation = useRestoreFromTrash();
-  const emptyTrashMutation = useEmptyTrash();
+
+  // Restore: optimistically remove the song from the trash cache immediately,
+  // and re-insert it into non-trash, non-search active-list caches so the
+  // folder it belongs to re-populates before the network round-trip completes.
+  // Item-level rollback: only the restored song is touched, so concurrent
+  // restores on different songs don't clobber each other.
+  const restoreTrashMutation = useRestoreFromTrash<
+    Error,
+    { snapshot: SavedSongSummary | null; trashIndex: number }
+  >({
+    mutation: {
+      onMutate: async ({ id }) => {
+        await queryClient.cancelQueries({ queryKey: getListSongsQueryKey() });
+
+        const trashKey = getListSongsQueryKey({ view: "trash", limit: 200 });
+        const trashData = queryClient.getQueryData<SavedSongList>(trashKey);
+        const trashIndex = trashData?.items.findIndex((s) => s.id === id) ?? -1;
+        const snapshot = trashIndex >= 0 ? (trashData?.items[trashIndex] ?? null) : null;
+
+        // Remove from trash cache
+        queryClient.setQueryData<SavedSongList>(trashKey, (data) =>
+          data
+            ? {
+                ...data,
+                items: data.items.filter((s) => s.id !== id),
+                total: Math.max(0, data.total - 1),
+              }
+            : data,
+        );
+
+        // Add the restored song to non-trash, non-search active-list caches
+        if (snapshot) {
+          const restored: SavedSongSummary = { ...snapshot, isDeleted: false, deletedAt: null };
+          const allCaches = queryClient.getQueriesData<SavedSongList>({
+            queryKey: getListSongsQueryKey(),
+          });
+          for (const [cacheKey, data] of allCaches) {
+            if (!data) continue;
+            // Skip the trash view and any full-text-search caches
+            const hasView = (cacheKey as unknown[]).some(
+              (k) => k !== null && typeof k === "object" && "view" in (k as object),
+            );
+            const hasQ = (cacheKey as unknown[]).some(
+              (k) => k !== null && typeof k === "object" && "q" in (k as object),
+            );
+            if (hasView || hasQ) continue;
+            if (data.items.some((s) => s.id === id)) continue;
+            queryClient.setQueryData<SavedSongList>(cacheKey, {
+              ...data,
+              items: [restored, ...data.items],
+              total: data.total + 1,
+            });
+          }
+        }
+
+        return { snapshot, trashIndex };
+      },
+      onError: (err, { id }, context) => {
+        // Restore the song back into the trash cache at its original position
+        if (context?.snapshot) {
+          const { snapshot, trashIndex } = context;
+          queryClient.setQueryData<SavedSongList>(
+            getListSongsQueryKey({ view: "trash", limit: 200 }),
+            (data) => {
+              if (!data) return data;
+              if (data.items.some((s) => s.id === id)) return data;
+              const items = data.items.slice();
+              items.splice(Math.min(trashIndex, items.length), 0, snapshot);
+              return { ...data, items, total: data.total + 1 };
+            },
+          );
+        }
+        // Undo the optimistic add from active-list caches
+        queryClient.setQueriesData<SavedSongList>({ queryKey: getListSongsQueryKey() }, (data) => {
+          if (!data) return data;
+          if (!data.items.some((s) => s.id === id)) return data;
+          return {
+            ...data,
+            items: data.items.filter((s) => s.id !== id),
+            total: Math.max(0, data.total - 1),
+          };
+        });
+        toast({ title: "Failed to restore", description: err.message, variant: "destructive" });
+      },
+      onSettled: () => {
+        invalidateAll();
+      },
+    },
+  });
+
+  // Empty Trash: optimistically clear the trash cache immediately.
+  // Whole-cache rollback is fine here because emptying trash is not concurrent
+  // with other trash operations in normal usage.
+  const emptyTrashMutation = useEmptyTrash<Error, { trashSnapshot: SavedSongList | undefined }>({
+    mutation: {
+      onMutate: async () => {
+        await queryClient.cancelQueries({ queryKey: getListSongsQueryKey() });
+        const trashKey = getListSongsQueryKey({ view: "trash", limit: 200 });
+        const trashSnapshot = queryClient.getQueryData<SavedSongList>(trashKey);
+        queryClient.setQueryData<SavedSongList>(trashKey, (data) =>
+          data ? { ...data, items: [], total: 0 } : data,
+        );
+        return { trashSnapshot };
+      },
+      onError: (err, _, context) => {
+        if (context?.trashSnapshot) {
+          queryClient.setQueryData<SavedSongList>(
+            getListSongsQueryKey({ view: "trash", limit: 200 }),
+            context.trashSnapshot,
+          );
+        }
+        toast({ title: "Failed to empty trash", description: err.message, variant: "destructive" });
+      },
+      onSettled: () => {
+        invalidateAll();
+      },
+    },
+  });
 
   // Move song: optimistically update the song's folderId in all cached lists
   // so it disappears from the source folder and appears in the destination
@@ -532,30 +648,15 @@ export function WorkspacePage() {
 
   /* ---- Trash operations ---- */
   const handleRestoreSong = (song: SavedSongSummary) => {
-    restoreTrashMutation.mutate(
-      { type: "song", id: song.id },
-      {
-        onSuccess: () => {
-          toast({ title: "Song restored" });
-          invalidateAll();
-        },
-        onError: (err) => {
-          toast({ title: "Failed to restore", description: err.message, variant: "destructive" });
-        },
-      },
-    );
+    // Toast immediately; optimistic update is handled in onMutate,
+    // rollback + error toast in onError, background refresh in onSettled.
+    toast({ title: "Song restored" });
+    restoreTrashMutation.mutate({ type: "song", id: song.id });
   };
 
   const handleEmptyTrash = () => {
-    emptyTrashMutation.mutate(undefined, {
-      onSuccess: () => {
-        toast({ title: "Trash emptied" });
-        invalidateAll();
-      },
-      onError: (err) => {
-        toast({ title: "Failed to empty trash", description: err.message, variant: "destructive" });
-      },
-    });
+    toast({ title: "Trash emptied" });
+    emptyTrashMutation.mutate(undefined);
   };
 
   /* ---- Selection ---- */
@@ -823,13 +924,8 @@ export function WorkspacePage() {
                         size="sm"
                         className="h-7 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
                         onClick={handleEmptyTrash}
-                        disabled={emptyTrashMutation.isPending}
                       >
-                        {emptyTrashMutation.isPending ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          "Empty Trash"
-                        )}
+                        Empty Trash
                       </Button>
                     )
                   }
@@ -850,7 +946,6 @@ export function WorkspacePage() {
                           size="sm"
                           className="h-7 text-xs shrink-0"
                           onClick={() => handleRestoreSong(song)}
-                          disabled={restoreTrashMutation.isPending}
                         >
                           Restore
                         </Button>
