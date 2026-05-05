@@ -1,7 +1,9 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@clerk/react";
-import { streamChatMessage, type StreamedChatResponse } from "@/lib/stream-chat";
+import { streamChatMessage, ChatStreamError, type StreamedChatResponse } from "@/lib/stream-chat";
+import { triggerPaywall } from "@/contexts/PaywallContext";
+import type { QuotaErrorBody } from "@/lib/billing-client";
 import {
   useSendChatMessage,
   useSaveSong,
@@ -2441,6 +2443,14 @@ export function ChatPage() {
               description: `Too many AI requests — retry in ${rate.retryAfterSeconds}s.`,
               variant: "destructive",
             });
+          } else if (
+            err instanceof ChatStreamError &&
+            err.status === 402 &&
+            err.body &&
+            typeof err.body === "object" &&
+            "code" in (err.body as Record<string, unknown>)
+          ) {
+            triggerPaywall(err.body as QuotaErrorBody);
           } else {
             toast({
               title: "Error generating song",

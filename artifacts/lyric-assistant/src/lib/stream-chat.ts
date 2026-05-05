@@ -126,10 +126,14 @@ export async function streamChatMessage(
       const limit = typeof body.limit === "number" ? body.limit : undefined;
       throw new RateLimitedError(seconds, limit);
     }
+    const parsedObj =
+      parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
     const message =
-      (parsed && typeof parsed === "object" && "error" in (parsed as Record<string, unknown>)
-        ? String((parsed as Record<string, unknown>).error)
-        : null) ?? `HTTP ${response.status}`;
+      (parsedObj && "error" in parsedObj
+        ? String(parsedObj.error)
+        : parsedObj && "message" in parsedObj
+          ? String(parsedObj.message)
+          : null) ?? `HTTP ${response.status}`;
     throw new ChatStreamError(message, response.status, parsed);
   }
 
