@@ -26,6 +26,7 @@ interface BranchSelectorProps {
   activeBranchId: number | null;
   currentLyrics: string;
   currentGenerationRecordId?: number | null;
+  currentSnapshotId?: number | null;
   onBranchSwitch: (branch: SongBranch, latestLyrics: string, linkedRecordId: number | null) => void;
 }
 
@@ -34,6 +35,7 @@ export function BranchSelector({
   activeBranchId,
   currentLyrics,
   currentGenerationRecordId = null,
+  currentSnapshotId = null,
   onBranchSwitch,
 }: BranchSelectorProps) {
   const { toast } = useToast();
@@ -107,6 +109,7 @@ export function BranchSelector({
         name: newBranchName.trim(),
         lyrics: currentLyrics,
         parentRecordId: currentGenerationRecordId ?? null,
+        parentSnapshotId: currentSnapshotId ?? null,
         currentBranchId: activeBranchId ?? null,
       },
     });

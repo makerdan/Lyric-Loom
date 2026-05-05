@@ -1728,6 +1728,10 @@ export function ChatPage() {
   // snapshots and the saved song's initial snapshot back to the right record.
   const [latestGenerationRecordId, setLatestGenerationRecordId] = useState<number | null>(null);
   const latestGenerationRecordIdRef = useRef<number | null>(null);
+  // ID of the most recent snapshot created for the active branch — passed to
+  // BranchSelector so new branches record the exact fork point rather than
+  // relying on the server's "latest snapshot on currentBranchId" heuristic.
+  const [latestActiveSnapshotId, setLatestActiveSnapshotId] = useState<number | null>(null);
   useEffect(() => {
     latestGenerationRecordIdRef.current = latestGenerationRecordId;
   }, [latestGenerationRecordId]);
@@ -1767,6 +1771,7 @@ export function ChatPage() {
             if (!isNaN(requested) && requested !== branch.id) {
               setActiveBranchId(requested);
               setLatestGenerationRecordId(null);
+              setLatestActiveSnapshotId(null);
               listSnapshots(requested)
                 .then((snaps) => {
                   const latest = snaps[0];
@@ -1786,6 +1791,7 @@ export function ChatPage() {
         } catch {}
         setActiveBranchId(branch.id);
         setLatestGenerationRecordId(null);
+        setLatestActiveSnapshotId(null);
         hydrateLatestRecordForBranch(branch.id);
       },
     },
@@ -2464,6 +2470,9 @@ export function ChatPage() {
         label: "Before AI rewrite",
         generationRecordId: latestGenerationRecordId,
       })
+        .then((snap) => {
+          setLatestActiveSnapshotId(snap.id);
+        })
         .catch(() => {})
         .finally(doSend);
     } else {
@@ -2753,11 +2762,13 @@ export function ChatPage() {
                 activeBranchId={activeBranchId}
                 currentLyrics={outputs.lyrics}
                 currentGenerationRecordId={latestGenerationRecordId}
+                currentSnapshotId={latestActiveSnapshotId}
                 onBranchSwitch={(
                   branch: SongBranch,
                   latestLyrics: string,
                   linkedRecordId: number | null,
                 ) => {
+                  setLatestActiveSnapshotId(null);
                   setActiveBranchId(branch.id);
                   const nextOutputs = { ...outputs, lyrics: latestLyrics };
                   setOutputs(nextOutputs);
