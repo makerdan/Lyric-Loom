@@ -1728,13 +1728,19 @@ export function ChatPage() {
   // snapshots and the saved song's initial snapshot back to the right record.
   const [latestGenerationRecordId, setLatestGenerationRecordId] = useState<number | null>(null);
   const latestGenerationRecordIdRef = useRef<number | null>(null);
-  // ID of the snapshot that currently represents the active branch lyrics —
-  // passed to BranchSelector so new branches record the exact fork point.
-  // Updated when the user restores from a specific snapshot (onRestore) or
-  // when a "Before AI rewrite" snapshot is created. Cleared on branch switch
-  // and when AI streaming completes (lyrics have changed, no snapshot yet
-  // represents the new state).
-  const [latestActiveSnapshotId, setLatestActiveSnapshotId] = useState<number | null>(null);
+  // Tracks the snapshot that represents the current lyrics on this branch.
+  // Stores { id, lyrics } so the derived snapshotId auto-nullifies whenever
+  // the user edits lyrics away from what the snapshot captured — preventing
+  // stale parentSnapshotId from being sent on branch creation.
+  // Set when: "Before AI rewrite" snapshot is created or user restores from
+  // a specific snapshot (onRestore). Cleared on branch switch/load.
+  const [latestActiveSnapshot, setLatestActiveSnapshot] = useState<{
+    id: number;
+    lyrics: string;
+  } | null>(null);
+  // Derived: null if current lyrics have diverged from the snapshot's lyrics.
+  const latestActiveSnapshotId =
+    latestActiveSnapshot?.lyrics === outputs.lyrics ? (latestActiveSnapshot?.id ?? null) : null;
   useEffect(() => {
     latestGenerationRecordIdRef.current = latestGenerationRecordId;
   }, [latestGenerationRecordId]);
@@ -1774,7 +1780,7 @@ export function ChatPage() {
             if (!isNaN(requested) && requested !== branch.id) {
               setActiveBranchId(requested);
               setLatestGenerationRecordId(null);
-              setLatestActiveSnapshotId(null);
+              setLatestActiveSnapshot(null);
               listSnapshots(requested)
                 .then((snaps) => {
                   const latest = snaps[0];
@@ -1794,7 +1800,7 @@ export function ChatPage() {
         } catch {}
         setActiveBranchId(branch.id);
         setLatestGenerationRecordId(null);
-        setLatestActiveSnapshotId(null);
+        setLatestActiveSnapshot(null);
         hydrateLatestRecordForBranch(branch.id);
       },
     },
@@ -2464,9 +2470,10 @@ export function ChatPage() {
           streamAbortRef.current = null;
         }
         setIsStreaming(false);
-        // AI has written new lyrics; the pre-rewrite snapshot no longer
-        // represents the current state, so clear the tracked fork point.
-        setLatestActiveSnapshotId(null);
+        // AI has written new lyrics; the derived latestActiveSnapshotId
+        // auto-nullifies once outputs.lyrics diverges from the snapshot's
+        // lyrics, so no explicit clear is needed. Clear anyway for safety.
+        setLatestActiveSnapshot(null);
       }
     };
 
@@ -2477,10 +2484,10 @@ export function ChatPage() {
         generationRecordId: latestGenerationRecordId,
       })
         .then((snap) => {
-          setLatestActiveSnapshotId(snap.id);
+          setLatestActiveSnapshot({ id: snap.id, lyrics: outputs.lyrics });
         })
         .catch(() => {
-          setLatestActiveSnapshotId(null);
+          setLatestActiveSnapshot(null);
         })
         .finally(doSend);
     } else {
@@ -2776,7 +2783,7 @@ export function ChatPage() {
                   latestLyrics: string,
                   linkedRecordId: number | null,
                 ) => {
-                  setLatestActiveSnapshotId(null);
+                  setLatestActiveSnapshot(null);
                   setActiveBranchId(branch.id);
                   const nextOutputs = { ...outputs, lyrics: latestLyrics };
                   setOutputs(nextOutputs);
@@ -3678,7 +3685,7 @@ export function ChatPage() {
               currentGenerationRecordId={latestGenerationRecordId}
               onRestore={(lyrics, snapshotId) => {
                 setOutputs((prev) => ({ ...prev, lyrics }));
-                setLatestActiveSnapshotId(snapshotId);
+                setLatestActiveSnapshot({ id: snapshotId, lyrics });
                 getSnapshotGenerationRecord(snapshotId)
                   .then((rec) => {
                     setLatestGenerationRecordId(rec ? rec.id : null);
