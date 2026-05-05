@@ -339,16 +339,28 @@ export function WorkspacePage() {
             },
           );
         }
-        // Undo the optimistic add from active-list caches
-        queryClient.setQueriesData<SavedSongList>({ queryKey: getListSongsQueryKey() }, (data) => {
-          if (!data) return data;
-          if (!data.items.some((s) => s.id === id)) return data;
-          return {
-            ...data,
-            items: data.items.filter((s) => s.id !== id),
-            total: Math.max(0, data.total - 1),
-          };
+        // Undo the optimistic add from active-list caches only — must use
+        // the same hasView/hasQ guard as onMutate so we don't clobber the
+        // trash cache entry we just re-inserted above.
+        const allCachesOnError = queryClient.getQueriesData<SavedSongList>({
+          queryKey: getListSongsQueryKey(),
         });
+        for (const [cacheKey, cacheData] of allCachesOnError) {
+          if (!cacheData) continue;
+          const hasView = (cacheKey as unknown[]).some(
+            (k) => k !== null && typeof k === "object" && "view" in (k as object),
+          );
+          const hasQ = (cacheKey as unknown[]).some(
+            (k) => k !== null && typeof k === "object" && "q" in (k as object),
+          );
+          if (hasView || hasQ) continue;
+          if (!cacheData.items.some((s) => s.id === id)) continue;
+          queryClient.setQueryData<SavedSongList>(cacheKey, {
+            ...cacheData,
+            items: cacheData.items.filter((s) => s.id !== id),
+            total: Math.max(0, cacheData.total - 1),
+          });
+        }
         toast({ title: "Failed to restore", description: err.message, variant: "destructive" });
       },
       onSettled: () => {
