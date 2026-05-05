@@ -130,6 +130,7 @@ vi.mock("../lib/refine-lyrics", () => ({
 }));
 
 import { refineLyrics } from "../lib/refine-lyrics.js";
+import { refundQuotaIfConsumed } from "../middleware/planGate.js";
 
 /* ------------------------------------------------------------------ */
 /* @workspace/db mock                                                  */
@@ -427,6 +428,160 @@ describe("POST /api/chat", () => {
         expect.stringContaining("Blues"),
         expect.anything(),
         expect.any(String),
+      );
+    });
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Task #401 — refund regression                                        */
+/* Verifies refundQuotaIfConsumed is invoked on every failure path so  */
+/* that a future edit to the error handler can't silently skip it.     */
+/* ------------------------------------------------------------------ */
+
+describe("Task #401 — refund regression — quota refunded on every failure path", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  /* POST /api/chat — sync endpoint ---------------------------------- */
+
+  describe("POST /api/chat — sync endpoint failure paths", () => {
+    it("calls refundQuotaIfConsumed with prepare_request_failed when prepareChatRequest returns an error", async () => {
+      mockPrepareChatRequest.mockResolvedValue({ status: 400, body: { error: "No API key" } });
+
+      await supertest(app).post("/api/chat").send(VALID_BODY);
+
+      expect(refundQuotaIfConsumed).toHaveBeenCalledOnce();
+      expect(refundQuotaIfConsumed).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.objectContaining({ route: "chat", reason: "prepare_request_failed" }),
+      );
+    });
+
+    it("calls refundQuotaIfConsumed with ai_unavailable when both AI providers are down", async () => {
+      mockPrepareChatRequest.mockResolvedValue(MOCK_PREPARED);
+      const { AiUnavailableError } = await import("../lib/ai-call.js");
+      mockRunAiCompletion.mockRejectedValueOnce(
+        new AiUnavailableError({
+          primaryModel: "gpt-4o-mini",
+          fallbackModel: "Gemini-3.1-Pro",
+          primaryError: new Error("timeout"),
+          fallbackError: new Error("also down"),
+          detail: "AI provider is unavailable. Please try again shortly.",
+        }),
+      );
+
+      await supertest(app).post("/api/chat").send(VALID_BODY);
+
+      expect(refundQuotaIfConsumed).toHaveBeenCalledOnce();
+      expect(refundQuotaIfConsumed).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.objectContaining({ route: "chat", reason: "ai_unavailable" }),
+      );
+    });
+
+    it("calls refundQuotaIfConsumed with ai_call_failed when runAiCompletion throws a generic error", async () => {
+      mockPrepareChatRequest.mockResolvedValue(MOCK_PREPARED);
+      mockRunAiCompletion.mockRejectedValueOnce(new Error("Unexpected network error"));
+
+      await supertest(app).post("/api/chat").send(VALID_BODY);
+
+      expect(refundQuotaIfConsumed).toHaveBeenCalledOnce();
+      expect(refundQuotaIfConsumed).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.objectContaining({ route: "chat", reason: "ai_call_failed" }),
+      );
+    });
+
+    it("calls refundQuotaIfConsumed with ai_parse_failed when parseAiResponse throws", async () => {
+      mockPrepareChatRequest.mockResolvedValue(MOCK_PREPARED);
+      mockRunAiCompletion.mockResolvedValue(MOCK_AI_RESULT);
+      const { AiParseError } = await import("../lib/parse-ai-response.js");
+      mockParseAiResponse.mockImplementationOnce(() => {
+        throw new AiParseError("bad JSON response");
+      });
+
+      await supertest(app).post("/api/chat").send(VALID_BODY);
+
+      expect(refundQuotaIfConsumed).toHaveBeenCalledOnce();
+      expect(refundQuotaIfConsumed).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.objectContaining({ route: "chat", reason: "ai_parse_failed" }),
+      );
+    });
+
+    it("does NOT call refundQuotaIfConsumed on the happy path", async () => {
+      mockPrepareChatRequest.mockResolvedValue(MOCK_PREPARED);
+      mockRunAiCompletion.mockResolvedValue(MOCK_AI_RESULT);
+      mockParseAiResponse.mockReturnValue(MOCK_PARSED_OUTPUT);
+
+      const res = await supertest(app).post("/api/chat").send(VALID_BODY);
+
+      expect(res.status).toBe(200);
+      expect(refundQuotaIfConsumed).not.toHaveBeenCalled();
+    });
+  });
+
+  /* POST /api/chat/stream — streaming endpoint ---------------------- */
+
+  describe("POST /api/chat/stream — streaming endpoint failure paths", () => {
+    it("calls refundQuotaIfConsumed with prepare_request_failed when prepareChatRequest returns an error", async () => {
+      mockPrepareChatRequest.mockResolvedValue({ status: 402, body: { error: "byok_required" } });
+
+      await supertest(app).post("/api/chat/stream").send(VALID_BODY);
+
+      expect(refundQuotaIfConsumed).toHaveBeenCalledOnce();
+      expect(refundQuotaIfConsumed).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.objectContaining({ route: "chat/stream", reason: "prepare_request_failed" }),
+      );
+    });
+
+    it("calls refundQuotaIfConsumed with ai_stream_failed when the AI stream creation throws", async () => {
+      const throwingClient = {
+        chat: {
+          completions: {
+            create: vi.fn().mockRejectedValueOnce(new Error("Stream connection failed")),
+          },
+        },
+      };
+      mockPrepareChatRequest.mockResolvedValue({
+        ...MOCK_PREPARED,
+        prepared: { ...MOCK_PREPARED.prepared, aiClient: throwingClient },
+      });
+
+      await supertest(app).post("/api/chat/stream").send(VALID_BODY);
+
+      expect(refundQuotaIfConsumed).toHaveBeenCalledOnce();
+      expect(refundQuotaIfConsumed).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.objectContaining({ route: "chat/stream", reason: "ai_stream_failed" }),
+      );
+    });
+
+    it("calls refundQuotaIfConsumed with ai_parse_failed when parsing fails after the stream completes", async () => {
+      async function* fakeStream() {
+        yield { choices: [{ delta: { content: "not-valid-json-{{" } }] };
+      }
+      const streamClient = {
+        chat: { completions: { create: vi.fn().mockResolvedValueOnce(fakeStream()) } },
+      };
+      mockPrepareChatRequest.mockResolvedValue({
+        ...MOCK_PREPARED,
+        prepared: { ...MOCK_PREPARED.prepared, aiClient: streamClient },
+      });
+      const { AiParseError } = await import("../lib/parse-ai-response.js");
+      mockParseAiResponse.mockImplementationOnce(() => {
+        throw new AiParseError("stream JSON malformed");
+      });
+
+      await supertest(app).post("/api/chat/stream").send(VALID_BODY);
+
+      expect(refundQuotaIfConsumed).toHaveBeenCalledOnce();
+      expect(refundQuotaIfConsumed).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.objectContaining({ route: "chat/stream", reason: "ai_parse_failed" }),
       );
     });
   });

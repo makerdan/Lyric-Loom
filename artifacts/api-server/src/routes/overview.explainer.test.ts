@@ -35,6 +35,17 @@ vi.mock("../middleware/requireAuth", () => ({
 }));
 
 /* ------------------------------------------------------------------ */
+/* planGate — expose refundQuotaIfConsumed as a spy                   */
+/* ------------------------------------------------------------------ */
+
+vi.mock("../middleware/planGate", () => ({
+  planGate: vi.fn(
+    () => (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
+  ),
+  refundQuotaIfConsumed: vi.fn(async () => {}),
+}));
+
+/* ------------------------------------------------------------------ */
 /* Moonshot AI mock                                                    */
 /* ------------------------------------------------------------------ */
 
@@ -120,6 +131,8 @@ vi.mock("@workspace/db", () => ({
 /* ------------------------------------------------------------------ */
 /* Lazy import after all mocks are in place                            */
 /* ------------------------------------------------------------------ */
+
+import { refundQuotaIfConsumed } from "../middleware/planGate.js";
 
 const { default: overviewRouter } = await import("./overview.js");
 const { requireAuth } = await import("../middleware/requireAuth.js");
@@ -464,5 +477,87 @@ describe("POST /api/overview/explainer/section (single section)", () => {
       .send({ ...SAMPLE_BODY, sectionId: "c1" });
     expect(res.status).toBe(422);
     expect(mockUpdateSet).not.toHaveBeenCalled();
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Task #401 — refund regression                                        */
+/* Verifies refundQuotaIfConsumed is invoked on every failure path for  */
+/* the explainer routes so that a future edit can't silently skip it.  */
+/* ------------------------------------------------------------------ */
+
+describe("Task #401 — refund regression — POST /api/overview/explainer", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetBreaker();
+    vi.mocked(requireAuth).mockImplementation(
+      (req: express.Request, _res: express.Response, next: express.NextFunction) => {
+        (req as express.Request & { userId: string }).userId = TEST_USER;
+        next();
+      },
+    );
+    mockDbSelect.mockReturnValue(makeQueryChain([ownedSongRow()]));
+    mockCreate.mockResolvedValue({
+      choices: [{ message: { content: JSON.stringify(FULL_AI_RESPONSE) } }],
+    });
+  });
+
+  it("calls refundQuotaIfConsumed with ai_unavailable when both AI providers fail", async () => {
+    mockCreate.mockRejectedValue(new Error("All providers down"));
+
+    const res = await supertest(app).post("/api/overview/explainer").send(SAMPLE_BODY);
+
+    expect(res.status).toBe(502);
+    expect(vi.mocked(refundQuotaIfConsumed)).toHaveBeenCalledOnce();
+    expect(vi.mocked(refundQuotaIfConsumed)).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ route: "overview/explainer", reason: "ai_unavailable" }),
+    );
+  });
+
+  it("calls refundQuotaIfConsumed with ai_parse_failed when the AI returns malformed JSON", async () => {
+    mockCreate.mockResolvedValueOnce({
+      choices: [{ message: { content: "this is not json at all" } }],
+    });
+
+    const res = await supertest(app).post("/api/overview/explainer").send(SAMPLE_BODY);
+
+    expect(res.status).toBe(502);
+    expect(vi.mocked(refundQuotaIfConsumed)).toHaveBeenCalledOnce();
+    expect(vi.mocked(refundQuotaIfConsumed)).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ route: "overview/explainer", reason: "ai_parse_failed" }),
+    );
+  });
+
+  it("calls refundQuotaIfConsumed with incomplete_coverage when AI omits a required section", async () => {
+    mockCreate.mockResolvedValueOnce({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              ...FULL_AI_RESPONSE,
+              sections: [{ id: "v1", text: "only one section" }], // missing c1
+            }),
+          },
+        },
+      ],
+    });
+
+    const res = await supertest(app).post("/api/overview/explainer").send(SAMPLE_BODY);
+
+    expect(res.status).toBe(422);
+    expect(vi.mocked(refundQuotaIfConsumed)).toHaveBeenCalledOnce();
+    expect(vi.mocked(refundQuotaIfConsumed)).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ route: "overview/explainer", reason: "incomplete_coverage" }),
+    );
+  });
+
+  it("does NOT call refundQuotaIfConsumed on the happy path", async () => {
+    const res = await supertest(app).post("/api/overview/explainer").send(SAMPLE_BODY);
+
+    expect(res.status).toBe(200);
+    expect(vi.mocked(refundQuotaIfConsumed)).not.toHaveBeenCalled();
   });
 });

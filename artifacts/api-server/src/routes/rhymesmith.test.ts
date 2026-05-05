@@ -67,6 +67,8 @@ vi.mock("@workspace/integrations-openai-ai-server", () => ({
 /* App setup (lazy import after mocks)                                 */
 /* ------------------------------------------------------------------ */
 
+import { refundQuotaIfConsumed } from "../middleware/planGate.js";
+
 const { default: rhymesmithRouter } = await import("./rhymesmith.js");
 const { requireAuth } = await import("../middleware/requireAuth.js");
 const { resetBreaker } = await import("../lib/ai-circuit-breaker.js");
@@ -194,5 +196,62 @@ describe("POST /api/rhymesmith", () => {
       expect(res.body).toMatchObject({ error: "ai_parse_failed" });
       expect(typeof res.body.detail).toBe("string");
     });
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Task #401 — refund regression                                        */
+/* Verifies refundQuotaIfConsumed is invoked on every failure path so  */
+/* that a future edit to the error handler can't silently skip it.     */
+/* ------------------------------------------------------------------ */
+
+describe("Task #401 — refund regression — POST /api/rhymesmith", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetBreaker();
+    vi.mocked(requireAuth).mockImplementation(
+      (req: express.Request, _res: express.Response, next: express.NextFunction) => {
+        (req as express.Request & { userId: string }).userId = "test-user-rs";
+        next();
+      },
+    );
+    mockCreate.mockResolvedValue({
+      choices: [{ message: { content: JSON.stringify(VALID_AI_RESPONSE) } }],
+    });
+  });
+
+  it("calls refundQuotaIfConsumed with ai_unavailable when both providers fail", async () => {
+    mockCreate.mockRejectedValue(new Error("All providers down"));
+
+    const res = await supertest(app).post("/api/rhymesmith").send(VALID_BODY);
+
+    expect(res.status).toBe(502);
+    expect(vi.mocked(refundQuotaIfConsumed)).toHaveBeenCalledOnce();
+    expect(vi.mocked(refundQuotaIfConsumed)).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ route: "rhymesmith", reason: "ai_unavailable" }),
+    );
+  });
+
+  it("calls refundQuotaIfConsumed with ai_parse_failed when the AI returns malformed JSON", async () => {
+    mockCreate.mockResolvedValueOnce({
+      choices: [{ message: { content: "not valid json }{{{" } }],
+    });
+
+    const res = await supertest(app).post("/api/rhymesmith").send(VALID_BODY);
+
+    expect(res.status).toBe(502);
+    expect(vi.mocked(refundQuotaIfConsumed)).toHaveBeenCalledOnce();
+    expect(vi.mocked(refundQuotaIfConsumed)).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ route: "rhymesmith", reason: "ai_parse_failed" }),
+    );
+  });
+
+  it("does NOT call refundQuotaIfConsumed on the happy path", async () => {
+    const res = await supertest(app).post("/api/rhymesmith").send(VALID_BODY);
+
+    expect(res.status).toBe(200);
+    expect(vi.mocked(refundQuotaIfConsumed)).not.toHaveBeenCalled();
   });
 });
