@@ -1560,7 +1560,9 @@ export function LyricLensPage() {
                   refreshingPlainEnglish={refreshingPlainEnglish}
                   canGeneratePlainEnglish={currentSongNumericId != null}
                   onRetryAi={() => handleLineClick(selectedLine.line, selectedLine.section)}
-                  onDismissAiError={() => setAiEnrichment((prev) => ({ ...prev, error: undefined }))}
+                  onDismissAiError={() =>
+                    setAiEnrichment((prev) => ({ ...prev, error: undefined }))
+                  }
                 />
               ) : (
                 <ConnectionMapView
@@ -1644,7 +1646,9 @@ export function LyricLensPage() {
                   refreshingPlainEnglish={refreshingPlainEnglish}
                   canGeneratePlainEnglish={currentSongNumericId != null}
                   onRetryAi={() => handleLineClick(selectedLine.line, selectedLine.section)}
-                  onDismissAiError={() => setAiEnrichment((prev) => ({ ...prev, error: undefined }))}
+                  onDismissAiError={() =>
+                    setAiEnrichment((prev) => ({ ...prev, error: undefined }))
+                  }
                 />
               ) : (
                 <ConnectionMapView
