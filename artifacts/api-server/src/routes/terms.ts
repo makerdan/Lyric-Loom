@@ -1,17 +1,104 @@
 import { Router } from "express";
+import multer from "multer";
 import { db } from "@workspace/db";
 import { GetTermsQueryParams } from "@workspace/api-zod";
 import { sql } from "drizzle-orm";
 import { getAuth } from "@clerk/express";
-import { validateQuery, validateBody } from "../middleware/validate";
+import { validateQuery, validateBody, validateFile } from "../middleware/validate";
 import { requireAdmin } from "../middleware/requireAdmin";
+import { mapExcelRows } from "../lib/map-excel-columns";
 import { z } from "zod";
+
+const MAX_IMPORT_BYTES = 10 * 1024 * 1024; // 10 MB
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_IMPORT_BYTES },
+});
 
 const router = Router();
 
 const PatchVerifiedBody = z.object({
   verified: z.enum(["Yes", "No"]),
 });
+
+router.post(
+  "/terms/import",
+  requireAdmin,
+  upload.single("file"),
+  validateFile({
+    allowedExtensions: [".xlsx"],
+    allowedMimeTypes: [
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "application/vnd.ms-excel",
+    ],
+    maxBytes: MAX_IMPORT_BYTES,
+  }),
+  async (req, res) => {
+    const ExcelJS = (await import("exceljs")).default;
+    const { Readable } = await import("stream");
+    const wb = new ExcelJS.Workbook();
+    // Use stream-based read to avoid Buffer<ArrayBufferLike> vs Buffer type
+    // incompatibility between multer's @types/node and ExcelJS's @types/node ^14.
+    await wb.xlsx.read(Readable.from(req.file!.buffer));
+
+    const ws = wb.worksheets[0];
+    if (!ws) {
+      res.status(422).json({ error: "Workbook has no sheets" });
+      return;
+    }
+
+    // Convert worksheet rows into plain objects keyed by header names.
+    const headers: string[] = [];
+    const rawRows: Record<string, unknown>[] = [];
+
+    ws.eachRow((row, rowNum) => {
+      if (rowNum === 1) {
+        row.eachCell((cell, colNum) => {
+          headers[colNum] = String(cell.value ?? "").trim();
+        });
+        return;
+      }
+      const obj: Record<string, unknown> = {};
+      row.eachCell((cell, colNum) => {
+        const header = headers[colNum];
+        if (header) obj[header] = cell.value;
+      });
+      if (Object.keys(obj).length > 0) rawRows.push(obj);
+    });
+
+    const { terms: mapped, skipped } = mapExcelRows(rawRows);
+
+    if (mapped.length === 0) {
+      res.status(422).json({
+        error: "No valid terms found in the spreadsheet",
+        skipped,
+      });
+      return;
+    }
+
+    // Bulk insert with ON CONFLICT DO NOTHING so duplicate keyword/tier/element
+    // combinations are silently skipped rather than causing a 500.
+    const inserted = await db.execute(sql`
+      INSERT INTO terms (keyword, definition, category)
+      SELECT *
+      FROM jsonb_to_recordset(${JSON.stringify(
+        mapped.map((t) => ({
+          keyword: t.keyword,
+          definition: t.definition,
+          category: t.category,
+        })),
+      )}::jsonb) AS t(keyword text, definition text, category text)
+      ON CONFLICT DO NOTHING
+      RETURNING id
+    `);
+
+    res.status(201).json({
+      imported: inserted.rows.length,
+      skipped: skipped + (mapped.length - inserted.rows.length),
+    });
+  },
+);
 
 router.get("/terms", validateQuery(GetTermsQueryParams), async (req, res) => {
   const {
