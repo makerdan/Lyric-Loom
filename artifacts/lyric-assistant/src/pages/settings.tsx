@@ -39,12 +39,11 @@ import {
   type ShortcutActionId,
   type ShortcutBinding,
   type ShortcutOverrides,
-  ALL_ACTION_IDS,
-  ACTION_META,
   parseShortcutOverrides,
   resolveBinding,
   formatBindingKeys,
 } from "@/lib/keyboard-shortcut-actions";
+import { KEYBOARD_SHORTCUTS } from "@/lib/help-content";
 import { useNavigationGuard } from "@/contexts/NavigationGuardContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -299,7 +298,7 @@ function KeyboardShortcutsEditor({
     return () => window.removeEventListener("keydown", handler, { capture: true });
   }, [recording, value, onChange]);
 
-  const categories = Array.from(new Set(ALL_ACTION_IDS.map((id) => ACTION_META[id].category)));
+  const categories = Array.from(new Set(KEYBOARD_SHORTCUTS.map((s) => s.category)));
 
   return (
     <div className="space-y-5 max-w-lg">
@@ -309,17 +308,20 @@ function KeyboardShortcutsEditor({
             {category}
           </h4>
           <div className="space-y-1">
-            {ALL_ACTION_IDS.filter((id) => ACTION_META[id].category === category).map((id) => {
-              const effective = resolveBinding(id, value);
-              const isOverridden = !!value[id];
-              const isRecording = recording === id;
-              const bindingKeys = formatBindingKeys(effective);
+            {KEYBOARD_SHORTCUTS.filter((s) => s.category === category).map((shortcut, idx) => {
+              const actionId = shortcut.actionId as ShortcutActionId | undefined;
+              const isRemappable = !!actionId;
+              const displayKeys = isRemappable
+                ? formatBindingKeys(resolveBinding(actionId!, value))
+                : shortcut.keys;
+              const isOverridden = isRemappable && !!value[actionId!];
+              const isRecording = isRemappable && recording === actionId;
               return (
                 <div
-                  key={id}
+                  key={`${category}-${idx}`}
                   className="flex items-center justify-between py-2 px-3 rounded-md hover:bg-muted/30"
                 >
-                  <span className="text-sm text-foreground">{ACTION_META[id].label}</span>
+                  <span className="text-sm text-foreground">{shortcut.label}</span>
                   <div className="flex items-center gap-2">
                     {isRecording ? (
                       <span className="text-xs text-primary animate-pulse px-2 py-1 bg-primary/10 border border-primary/30 rounded">
@@ -327,7 +329,7 @@ function KeyboardShortcutsEditor({
                       </span>
                     ) : (
                       <div className="flex items-center gap-1">
-                        {bindingKeys.map((k, i) => (
+                        {displayKeys.map((k, i) => (
                           <React.Fragment key={i}>
                             {i > 0 && <span className="text-muted-foreground text-xs">+</span>}
                             <kbd className="px-1.5 py-0.5 bg-muted border border-border rounded text-xs font-mono">
@@ -338,24 +340,29 @@ function KeyboardShortcutsEditor({
                         {isOverridden && (
                           <span className="text-xs text-primary ml-1">(custom)</span>
                         )}
+                        {!isRemappable && (
+                          <span className="text-xs text-muted-foreground ml-1">Fixed</span>
+                        )}
                       </div>
                     )}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2 text-xs"
-                      onClick={() => setRecording(isRecording ? null : id)}
-                    >
-                      {isRecording ? "Cancel" : "Change"}
-                    </Button>
-                    {isOverridden && !isRecording && (
+                    {isRemappable && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => setRecording(isRecording ? null : actionId!)}
+                      >
+                        {isRecording ? "Cancel" : "Change"}
+                      </Button>
+                    )}
+                    {isRemappable && isOverridden && !isRecording && (
                       <Button
                         variant="ghost"
                         size="sm"
                         className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
                         onClick={() => {
                           const next = { ...value };
-                          delete next[id];
+                          delete next[actionId!];
                           onChange(next);
                         }}
                       >
@@ -370,7 +377,8 @@ function KeyboardShortcutsEditor({
         </div>
       ))}
       <p className="text-xs text-muted-foreground pt-1">
-        Click "Change" then press any key combination. Press Escape to cancel recording.
+        Click "Change" on any customizable shortcut, then press your new key combination. Fixed
+        shortcuts cannot be remapped. Press Escape to cancel recording.
       </p>
     </div>
   );
