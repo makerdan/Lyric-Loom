@@ -58,6 +58,7 @@ vi.mock("@/contexts/UserPreferencesContext", () => ({
     theme: "system",
     colorAccent: "blue",
     compactMode: false,
+    shortcutOverrides: null,
   }),
 }));
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import {
+  ACTION_META,
   type ShortcutActionId,
   parseShortcutOverrides,
   resolveBinding,
@@ -102,7 +103,11 @@ export function useKeyboardShortcuts(shortcuts: Shortcut[], enabled = true): voi
         if (wantsMeta !== hasMeta) continue;
         if (!!binding.shift !== e.shiftKey) continue;
         if (!!binding.alt !== e.altKey) continue;
-        const allowInput = sc.allowInInputs ?? wantsMeta;
+        // For action-based shortcuts, use the registry's allowInInputs so that
+        // a remapped binding without Ctrl/Meta still fires in editor targets.
+        const allowInput =
+          sc.allowInInputs ??
+          (sc.actionId ? (ACTION_META[sc.actionId].allowInInputs ?? wantsMeta) : wantsMeta);
         if (inInput && !allowInput) continue;
         const result = sc.handler(e);
         if (result === false) {

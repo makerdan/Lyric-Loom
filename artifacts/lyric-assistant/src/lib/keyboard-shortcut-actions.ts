@@ -48,15 +48,22 @@ export const DEFAULT_BINDINGS: Record<ShortcutActionId, ShortcutBinding> = {
   "lens.redo": { key: "z", ctrlOrMeta: true, shift: true },
 };
 
-export const ACTION_META: Record<ShortcutActionId, { label: string; category: string }> = {
-  "studio.save": { label: "Save song", category: "Studio Session" },
-  "studio.generate": { label: "Generate (AI)", category: "Studio Session" },
-  "studio.undo": { label: "Undo lyric edit", category: "Studio Session" },
-  "studio.redo": { label: "Redo lyric edit", category: "Studio Session" },
-  "lens.save": { label: "Save lyrics edits", category: "Lyric Lens" },
-  "lens.analyze": { label: "Analyze selected line", category: "Lyric Lens" },
-  "lens.undo": { label: "Undo lyric edit", category: "Lyric Lens" },
-  "lens.redo": { label: "Redo lyric edit", category: "Lyric Lens" },
+export const ACTION_META: Record<
+  ShortcutActionId,
+  { label: string; category: string; allowInInputs?: boolean }
+> = {
+  "studio.save": { label: "Save song", category: "Studio Session", allowInInputs: true },
+  "studio.generate": { label: "Generate (AI)", category: "Studio Session", allowInInputs: true },
+  "studio.undo": { label: "Undo lyric edit", category: "Studio Session", allowInInputs: true },
+  "studio.redo": { label: "Redo lyric edit", category: "Studio Session", allowInInputs: true },
+  "lens.save": { label: "Save lyrics edits", category: "Lyric Lens", allowInInputs: true },
+  "lens.analyze": {
+    label: "Analyze selected line",
+    category: "Lyric Lens",
+    allowInInputs: true,
+  },
+  "lens.undo": { label: "Undo lyric edit", category: "Lyric Lens", allowInInputs: true },
+  "lens.redo": { label: "Redo lyric edit", category: "Lyric Lens", allowInInputs: true },
 };
 
 /** Return the effective binding for an action (override or default). */
