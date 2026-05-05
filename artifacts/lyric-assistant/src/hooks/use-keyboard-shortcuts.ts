@@ -1,14 +1,30 @@
 import { useEffect, useRef } from "react";
+import { useUserPreferences } from "@/contexts/UserPreferencesContext";
+import {
+  type ShortcutActionId,
+  parseShortcutOverrides,
+  resolveBinding,
+} from "@/lib/keyboard-shortcut-actions";
 
 export type Shortcut = {
-  /** Key to match (case-insensitive). e.g. "s", "Enter", "z". */
-  key: string;
-  /** Require Cmd (macOS) or Ctrl (other) modifier. */
+  /**
+   * Key to match (case-insensitive). e.g. "s", "Enter", "z".
+   * Required when `actionId` is not set; ignored when `actionId` is set
+   * (the hook resolves the effective binding from user settings instead).
+   */
+  key?: string;
+  /** Require Cmd (macOS) or Ctrl (other) modifier. Ignored when `actionId` is set. */
   ctrlOrMeta?: boolean;
-  /** Require shift modifier. */
+  /** Require shift modifier. Ignored when `actionId` is set. */
   shift?: boolean;
-  /** Require alt/option modifier. */
+  /** Require alt/option modifier. Ignored when `actionId` is set. */
   alt?: boolean;
+  /**
+   * When set, the hook looks up the user's custom binding for this action ID
+   * (falling back to the default binding) rather than using the explicit
+   * key / ctrlOrMeta / shift / alt fields above.
+   */
+  actionId?: ShortcutActionId;
   /**
    * Handler — receives the original event. Return `false` to indicate the
    * shortcut did NOT actually handle the keypress (e.g. a guard rejected it
@@ -51,31 +67,45 @@ function isEditableTarget(target: EventTarget | null): boolean {
  * `preventDefault()` is called only when a handler reports it actually ran
  * (i.e. did NOT return `false`) — we never swallow a keystroke we didn't act
  * on, and a guarded handler that bails out leaves native behavior intact.
+ *
+ * When a shortcut has an `actionId`, the hook resolves the effective binding
+ * from the user's saved preferences (falling back to the default), so callers
+ * never need to call `resolveBinding` themselves.
  */
 export function useKeyboardShortcuts(shortcuts: Shortcut[], enabled = true): void {
+  const { shortcutOverrides } = useUserPreferences();
+
   const ref = useRef(shortcuts);
+  const overridesRef = useRef(shortcutOverrides);
+
   useEffect(() => {
     ref.current = shortcuts;
-  }, [shortcuts]);
+    overridesRef.current = shortcutOverrides;
+  });
 
   useEffect(() => {
     if (!enabled) return;
     function handler(e: KeyboardEvent) {
       const inInput = isEditableTarget(e.target);
+      const overrides = parseShortcutOverrides(overridesRef.current);
       for (const sc of ref.current) {
         if (sc.enabled === false) continue;
-        if (sc.key.toLowerCase() !== e.key.toLowerCase()) continue;
-        const wantsMeta = !!sc.ctrlOrMeta;
+
+        const binding = sc.actionId
+          ? resolveBinding(sc.actionId, overrides)
+          : { key: sc.key ?? "", ctrlOrMeta: sc.ctrlOrMeta, shift: sc.shift, alt: sc.alt };
+
+        if (!binding.key) continue;
+        if (binding.key.toLowerCase() !== e.key.toLowerCase()) continue;
+        const wantsMeta = !!binding.ctrlOrMeta;
         const hasMeta = e.metaKey || e.ctrlKey;
         if (wantsMeta !== hasMeta) continue;
-        if (!!sc.shift !== e.shiftKey) continue;
-        if (!!sc.alt !== e.altKey) continue;
+        if (!!binding.shift !== e.shiftKey) continue;
+        if (!!binding.alt !== e.altKey) continue;
         const allowInput = sc.allowInInputs ?? wantsMeta;
         if (inInput && !allowInput) continue;
         const result = sc.handler(e);
         if (result === false) {
-          // Handler explicitly declined — leave the event alone so the
-          // browser / other listeners can still act on it.
           continue;
         }
         e.preventDefault();

@@ -101,7 +101,6 @@ import { VersionHistoryPanel } from "@/components/version-history-panel";
 import { BranchSelector } from "@/components/branch-selector";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
-import { parseShortcutOverrides, resolveBinding } from "@/lib/keyboard-shortcut-actions";
 import { useEditHistory } from "@/hooks/use-edit-history";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 import { countSyllables } from "@workspace/syllables";
@@ -2593,10 +2592,9 @@ export function ChatPage() {
     );
   };
 
-  const studioOverrides = parseShortcutOverrides(prefs.shortcutOverrides);
   useKeyboardShortcuts([
     {
-      ...resolveBinding("studio.save", studioOverrides),
+      actionId: "studio.save",
       handler: () => {
         if (isUnrelatedInputFocused()) return false;
         if (saveSongMutation.isPending || updateSongMutation.isPending || isGenerating) {
@@ -2607,7 +2605,7 @@ export function ChatPage() {
       },
     },
     {
-      ...resolveBinding("studio.generate", studioOverrides),
+      actionId: "studio.generate",
       handler: () => {
         if (isUnrelatedInputFocused()) return false;
         if (!input.trim() || isGenerating) return false;
@@ -2616,14 +2614,14 @@ export function ChatPage() {
       },
     },
     {
-      ...resolveBinding("studio.undo", studioOverrides),
+      actionId: "studio.undo",
       handler: () => {
         if (!isLyricsFocused()) return false;
         return lyricsHistory.undo();
       },
     },
     {
-      ...resolveBinding("studio.redo", studioOverrides),
+      actionId: "studio.redo",
       handler: () => {
         if (!isLyricsFocused()) return false;
         return lyricsHistory.redo();
