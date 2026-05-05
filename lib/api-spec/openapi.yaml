@@ -2533,6 +2533,10 @@ components:
         latestLyrics:
           type: string
           description: Latest lyrics from the target branch
+        latestSnapshotId:
+          type: integer
+          nullable: true
+          description: ID of the head snapshot on the target branch, or null if none
       required:
         - branch
         - latestLyrics

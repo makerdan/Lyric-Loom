@@ -27,7 +27,12 @@ interface BranchSelectorProps {
   currentLyrics: string;
   currentGenerationRecordId?: number | null;
   currentSnapshotId?: number | null;
-  onBranchSwitch: (branch: SongBranch, latestLyrics: string, linkedRecordId: number | null) => void;
+  onBranchSwitch: (
+    branch: SongBranch,
+    latestLyrics: string,
+    linkedRecordId: number | null,
+    latestSnapshotId: number | null,
+  ) => void;
 }
 
 export function BranchSelector({
@@ -55,7 +60,12 @@ export function BranchSelector({
         queryClient.invalidateQueries({ queryKey: getListBranchesQueryKey(songId) });
         setShowNewBranchDialog(false);
         setNewBranchName("");
-        onBranchSwitch(data.branch, data.snapshot.lyrics, data.snapshot.generationRecordId ?? null);
+        onBranchSwitch(
+          data.branch,
+          data.snapshot.lyrics,
+          data.snapshot.generationRecordId ?? null,
+          data.snapshot.id,
+        );
         toast({ title: `Created: ${data.branch.name}` });
       },
       onError: (err) => {
@@ -75,7 +85,7 @@ export function BranchSelector({
           queryClient.invalidateQueries({ queryKey: getListSnapshotsQueryKey(activeBranchId) });
         }
         queryClient.invalidateQueries({ queryKey: getListBranchesQueryKey(songId) });
-        onBranchSwitch(data.branch, data.latestLyrics, null);
+        onBranchSwitch(data.branch, data.latestLyrics, null, data.latestSnapshotId ?? null);
         toast({ title: `Switched to ${data.branch.name}` });
       },
       onError: (err) => {

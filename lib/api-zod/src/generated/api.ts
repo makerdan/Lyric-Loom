@@ -332,6 +332,10 @@ export const GetSettingsResponse = zod.object({
   emojiInLyrics: zod.enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"]),
   sunoProfileUrl: zod.string().nullish(),
   defaultInstrumental: zod.boolean().optional(),
+  shortcutOverrides: zod
+    .string()
+    .nullish()
+    .describe("JSON blob of per-action keyboard-shortcut overrides."),
 });
 
 /**
@@ -401,7 +405,10 @@ export const UpdateSettingsBody = zod.object({
   showExcludeStyles: zod.boolean().optional(),
   sunoProfileUrl: zod.string().nullish(),
   defaultInstrumental: zod.boolean().optional(),
-  shortcutOverrides: zod.string().nullish(),
+  shortcutOverrides: zod
+    .string()
+    .nullish()
+    .describe("JSON blob of per-action keyboard-shortcut overrides."),
 });
 
 export const UpdateSettingsResponse = zod.object({
@@ -465,7 +472,10 @@ export const UpdateSettingsResponse = zod.object({
   emojiInLyrics: zod.enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"]),
   sunoProfileUrl: zod.string().nullish(),
   defaultInstrumental: zod.boolean().optional(),
-  shortcutOverrides: zod.string().nullish(),
+  shortcutOverrides: zod
+    .string()
+    .nullish()
+    .describe("JSON blob of per-action keyboard-shortcut overrides."),
 });
 
 /**
@@ -1314,6 +1324,10 @@ export const SwitchBranchResponse = zod.object({
     updatedAt: zod.coerce.date(),
   }),
   latestLyrics: zod.string().describe("Latest lyrics from the target branch"),
+  latestSnapshotId: zod
+    .number()
+    .nullish()
+    .describe("ID of the head snapshot on the target branch, or null if none"),
 });
 
 /**

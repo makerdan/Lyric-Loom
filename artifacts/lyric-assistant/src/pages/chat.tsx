@@ -1790,6 +1790,7 @@ export function ChatPage() {
                       markStudioSaved(next, notes);
                       return next;
                     });
+                    setLatestActiveSnapshot({ id: latest.id, lyrics: latest.lyrics });
                   }
                 })
                 .catch(() => {});
@@ -2782,8 +2783,11 @@ export function ChatPage() {
                   branch: SongBranch,
                   latestLyrics: string,
                   linkedRecordId: number | null,
+                  snapshotId: number | null,
                 ) => {
-                  setLatestActiveSnapshot(null);
+                  setLatestActiveSnapshot(
+                    snapshotId != null ? { id: snapshotId, lyrics: latestLyrics } : null,
+                  );
                   setActiveBranchId(branch.id);
                   const nextOutputs = { ...outputs, lyrics: latestLyrics };
                   setOutputs(nextOutputs);

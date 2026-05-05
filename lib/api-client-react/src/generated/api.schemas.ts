@@ -134,6 +134,8 @@ export interface ChatRequest {
   genre?: string;
   /** Override the user's default language for this request. */
   language?: string;
+  /** Per-session override for the cliché filter. When present, supersedes the user's saved setting for this request only. */
+  filterCliches?: boolean;
   /** Optional file attachments (images or plain-text files) encoded as base64. */
   attachments?: ChatAttachment[];
   /** Client-generated UUID identifying an unsaved draft session. Generation records created with the same draftSessionId will be linked to a song when it is later saved. */
@@ -284,7 +286,10 @@ export interface UserSettings {
   emojiInLyrics: UserSettingsEmojiInLyrics;
   sunoProfileUrl?: string | null;
   defaultInstrumental?: boolean;
-  /** @nullable */
+  /**
+   * JSON blob of per-action keyboard-shortcut overrides.
+   * @nullable
+   */
   shortcutOverrides?: string | null;
 }
 
@@ -618,7 +623,10 @@ export interface UpdateSettingsRequest {
   showExcludeStyles?: boolean;
   sunoProfileUrl?: string | null;
   defaultInstrumental?: boolean;
-  /** @nullable */
+  /**
+   * JSON blob of per-action keyboard-shortcut overrides.
+   * @nullable
+   */
   shortcutOverrides?: string | null;
 }
 
@@ -737,6 +745,8 @@ export interface SwitchBranchResponse {
   branch: SongBranch;
   /** Latest lyrics from the target branch */
   latestLyrics: string;
+  /** ID of the head snapshot on the target branch, or null if none */
+  latestSnapshotId?: number | null;
 }
 
 export interface RestoreSnapshotResponse {

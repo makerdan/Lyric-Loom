@@ -496,6 +496,7 @@ router.post("/branches/switch", validateBody(SwitchBranchBody), async (req, res)
   res.json({
     branch: formatBranch(targetBranch),
     latestLyrics: latestSnapshot[0]?.lyrics ?? currentLyrics,
+    latestSnapshotId: latestSnapshot[0]?.id ?? null,
   });
 });
 
