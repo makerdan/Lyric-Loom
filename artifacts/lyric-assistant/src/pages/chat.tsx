@@ -1728,9 +1728,12 @@ export function ChatPage() {
   // snapshots and the saved song's initial snapshot back to the right record.
   const [latestGenerationRecordId, setLatestGenerationRecordId] = useState<number | null>(null);
   const latestGenerationRecordIdRef = useRef<number | null>(null);
-  // ID of the most recent snapshot created for the active branch — passed to
-  // BranchSelector so new branches record the exact fork point rather than
-  // relying on the server's "latest snapshot on currentBranchId" heuristic.
+  // ID of the snapshot that currently represents the active branch lyrics —
+  // passed to BranchSelector so new branches record the exact fork point.
+  // Updated when the user restores from a specific snapshot (onRestore) or
+  // when a "Before AI rewrite" snapshot is created. Cleared on branch switch
+  // and when AI streaming completes (lyrics have changed, no snapshot yet
+  // represents the new state).
   const [latestActiveSnapshotId, setLatestActiveSnapshotId] = useState<number | null>(null);
   useEffect(() => {
     latestGenerationRecordIdRef.current = latestGenerationRecordId;
@@ -2461,6 +2464,9 @@ export function ChatPage() {
           streamAbortRef.current = null;
         }
         setIsStreaming(false);
+        // AI has written new lyrics; the pre-rewrite snapshot no longer
+        // represents the current state, so clear the tracked fork point.
+        setLatestActiveSnapshotId(null);
       }
     };
 
@@ -3672,6 +3678,7 @@ export function ChatPage() {
               currentGenerationRecordId={latestGenerationRecordId}
               onRestore={(lyrics, snapshotId) => {
                 setOutputs((prev) => ({ ...prev, lyrics }));
+                setLatestActiveSnapshotId(snapshotId);
                 getSnapshotGenerationRecord(snapshotId)
                   .then((rec) => {
                     setLatestGenerationRecordId(rec ? rec.id : null);
