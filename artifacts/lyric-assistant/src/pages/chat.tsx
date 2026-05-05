@@ -867,16 +867,17 @@ function TitleOptionsBox({
   const [copiedTitleIndex, setCopiedTitleIndex] = useState<number | null>(null);
 
   const titleLiveRegionRef = useRef<HTMLDivElement | null>(null);
-  const prevTitleOptionsLengthRef = useRef(titleOptions.length);
+  const prevTitleOptionsKeyRef = useRef(titleOptions.join("\x00"));
   const prevSelectedIndexRef = useRef(selectedIndex);
 
   useEffect(() => {
-    const prevLen = prevTitleOptionsLengthRef.current;
+    const prevKey = prevTitleOptionsKeyRef.current;
+    const nextKey = titleOptions.join("\x00");
     const prevSel = prevSelectedIndexRef.current;
-    prevTitleOptionsLengthRef.current = titleOptions.length;
+    prevTitleOptionsKeyRef.current = nextKey;
     prevSelectedIndexRef.current = selectedIndex;
     if (!titleLiveRegionRef.current) return;
-    if (titleOptions.length > 0 && titleOptions.length !== prevLen) {
+    if (titleOptions.length > 0 && nextKey !== prevKey) {
       titleLiveRegionRef.current.textContent = `Song title options updated, ${titleOptions.length} options available`;
     } else if (selectedIndex !== null && selectedIndex !== prevSel) {
       titleLiveRegionRef.current.textContent = `Selected title: ${titleOptions[selectedIndex] ?? ""}`;
@@ -2888,6 +2889,7 @@ export function ChatPage() {
                         <div className="flex justify-start">
                           <div
                             role="alert"
+                            aria-atomic="true"
                             className="bg-destructive/10 border border-destructive/20 text-destructive px-5 py-4 rounded-2xl rounded-tl-sm text-sm flex items-start gap-3"
                           >
                             <span className="flex-1">
