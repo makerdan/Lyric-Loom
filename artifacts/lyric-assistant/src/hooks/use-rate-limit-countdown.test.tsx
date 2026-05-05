@@ -80,4 +80,32 @@ describe("useRateLimitCountdown", () => {
     expect(result.current.remaining).toBe(0);
     expect(result.current.isLimited).toBe(false);
   });
+
+  it("starts with remainingRequests and requestLimit undefined", () => {
+    const { result } = renderHook(() => useRateLimitCountdown());
+    expect(result.current.remainingRequests).toBeUndefined();
+    expect(result.current.requestLimit).toBeUndefined();
+  });
+
+  it("updateFromHeaders sets remainingRequests and requestLimit", () => {
+    const { result } = renderHook(() => useRateLimitCountdown());
+    act(() => {
+      result.current.updateFromHeaders(6, 20);
+    });
+    expect(result.current.remainingRequests).toBe(6);
+    expect(result.current.requestLimit).toBe(20);
+  });
+
+  it("updateFromHeaders updates on subsequent calls", () => {
+    const { result } = renderHook(() => useRateLimitCountdown());
+    act(() => {
+      result.current.updateFromHeaders(10, 20);
+    });
+    expect(result.current.remainingRequests).toBe(10);
+    act(() => {
+      result.current.updateFromHeaders(3, 20);
+    });
+    expect(result.current.remainingRequests).toBe(3);
+    expect(result.current.requestLimit).toBe(20);
+  });
 });

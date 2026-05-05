@@ -2353,6 +2353,9 @@ export function ChatPage() {
                 variant: "destructive",
               });
             },
+            onRateLimitInfo: (rem, lim) => {
+              rateLimit.updateFromHeaders(rem, lim);
+            },
             // Note: 429s thrown from streamChatMessage land in the outer catch,
             // not here — see RateLimitedError branch below.
           },
@@ -3086,6 +3089,20 @@ export function ChatPage() {
                     </TooltipContent>
                   </Tooltip>
                 </form>
+
+                {/* Quota indicator — appears once usage crosses ~70% of the window cap */}
+                {!rateLimit.isLimited &&
+                  rateLimit.remainingRequests !== undefined &&
+                  rateLimit.requestLimit !== undefined &&
+                  rateLimit.remainingRequests <= rateLimit.requestLimit * 0.3 && (
+                    <div className="mt-1 flex items-center gap-1.5 px-1">
+                      <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400" />
+                      <p className="text-xs text-amber-400/90">
+                        {rateLimit.remainingRequests} AI request
+                        {rateLimit.remainingRequests !== 1 ? "s" : ""} left this minute
+                      </p>
+                    </div>
+                  )}
 
                 {/* Attachment error */}
                 {attachmentError && (

@@ -44,6 +44,9 @@ export type ChatStreamCallbacks = {
   onDelta?: (delta: ChatStreamDelta) => void;
   onDone?: (final: StreamedChatResponse) => void;
   onError?: (message: string) => void;
+  /** Called once the initial 200 response arrives with the server's
+   *  `RateLimit-Remaining` and `RateLimit-Limit` header values. */
+  onRateLimitInfo?: (remaining: number, limit: number) => void;
 };
 
 export type ChatStreamHandle = {
@@ -139,6 +142,13 @@ export async function streamChatMessage(
 
   if (!response.body) {
     throw new ChatStreamError("Streaming not supported in this environment.", null, null);
+  }
+
+  // Report remaining quota from the rate-limit headers on the initial 200 response.
+  const rlRem = Number(response.headers.get("RateLimit-Remaining"));
+  const rlLim = Number(response.headers.get("RateLimit-Limit"));
+  if (Number.isFinite(rlRem) && Number.isFinite(rlLim) && rlLim > 0) {
+    callbacks.onRateLimitInfo?.(rlRem, rlLim);
   }
 
   const reader = response.body.getReader();

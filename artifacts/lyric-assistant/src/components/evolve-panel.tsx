@@ -128,6 +128,11 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
         if (!res.ok) {
           await throwForAiResponse(res, "Request failed");
         }
+        const rem = Number(res.headers?.get("RateLimit-Remaining"));
+        const lim = Number(res.headers?.get("RateLimit-Limit"));
+        if (Number.isFinite(rem) && Number.isFinite(lim) && lim > 0) {
+          rateLimit.updateFromHeaders(rem, lim);
+        }
         return res.json() as Promise<{ suggestions: EvolveSuggestion[] }>;
       })
       .then((data) => {
@@ -198,6 +203,11 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
       });
       if (!res.ok) {
         await throwForAiResponse(res, "Request failed");
+      }
+      const rem = Number(res.headers?.get("RateLimit-Remaining"));
+      const lim = Number(res.headers?.get("RateLimit-Limit"));
+      if (Number.isFinite(rem) && Number.isFinite(lim) && lim > 0) {
+        rateLimit.updateFromHeaders(rem, lim);
       }
       const data = (await res.json()) as { suggestions: EvolveSuggestion[] };
       const updated = data.suggestions ?? suggestions;

@@ -1153,6 +1153,19 @@ export function LyricLensPage() {
                 <TrendingUp className="w-3.5 h-3.5" />
                 Evolve
               </Button>
+              {/* Quota indicator — appears once usage crosses ~70% of the window cap */}
+              {!rateLimit.isLimited &&
+                rateLimit.remainingRequests !== undefined &&
+                rateLimit.requestLimit !== undefined &&
+                rateLimit.remainingRequests <= rateLimit.requestLimit * 0.3 && (
+                  <div className="flex items-center gap-1.5">
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400" />
+                    <p className="text-xs text-amber-400/90">
+                      {rateLimit.remainingRequests} AI request
+                      {rateLimit.remainingRequests !== 1 ? "s" : ""} left this minute
+                    </p>
+                  </div>
+                )}
             </div>
           </div>
         </div>

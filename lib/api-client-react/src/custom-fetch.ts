@@ -34,6 +34,22 @@ export function setQuotaErrorHandler(handler: QuotaErrorHandler | null): void {
   _quotaErrorHandler = handler;
 }
 
+type RateLimitHeaderObserver = (remaining: number, limit: number) => void;
+let _rateLimitHeaderObserver: RateLimitHeaderObserver | null = null;
+
+/**
+ * Register a global observer invoked after every successful API response that
+ * carries `RateLimit-Remaining` / `RateLimit-Limit` headers (sent by the AI
+ * rate-limit middleware when `standardHeaders: true`). Use from the web app to
+ * update the per-window quota display without requiring individual callers to
+ * read response headers.
+ *
+ * Pass `null` to unregister.
+ */
+export function setRateLimitHeaderObserver(observer: RateLimitHeaderObserver | null): void {
+  _rateLimitHeaderObserver = observer;
+}
+
 /**
  * Set a base URL that is prepended to every relative request URL
  * (i.e. paths that start with `/`).
@@ -379,6 +395,18 @@ export async function customFetch<T = unknown>(
       }
     }
     throw new ApiError(response, errorData, requestInfo);
+  }
+
+  if (_rateLimitHeaderObserver) {
+    const rem = Number(response.headers.get("RateLimit-Remaining"));
+    const lim = Number(response.headers.get("RateLimit-Limit"));
+    if (Number.isFinite(rem) && Number.isFinite(lim) && lim > 0) {
+      try {
+        _rateLimitHeaderObserver(rem, lim);
+      } catch {
+        // never let the observer crash the request
+      }
+    }
   }
 
   return (await parseSuccessBody(response, responseType, requestInfo)) as T;
