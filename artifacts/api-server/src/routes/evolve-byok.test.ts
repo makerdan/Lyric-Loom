@@ -41,12 +41,12 @@ vi.mock("../middleware/planGate", () => ({
   planGate: vi.fn(
     () => (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
   ),
-  refundQuotaIfConsumed: (...args: unknown[]) => mockRefund(...args),
+  refundQuotaIfConsumed: mockRefund,
 }));
 
 vi.mock("../lib/byok-resolver", () => ({
   BYOKRequiredError: ByokRequiredError,
-  resolveAiClient: (...args: unknown[]) => mockResolveAiClient(...args),
+  resolveAiClient: mockResolveAiClient,
   byokErrorResponse: (err: InstanceType<typeof ByokRequiredError>) => ({
     status: 400 as const,
     body: {
@@ -100,7 +100,9 @@ describe("POST /api/evolve — byok_required", () => {
   });
 
   it("settingsUrl anchors to the correct provider-specific BYOK section", async () => {
-    mockResolveAiClient.mockRejectedValueOnce(new ByokRequiredError("mistral", "mistral-large-latest"));
+    mockResolveAiClient.mockRejectedValueOnce(
+      new ByokRequiredError("mistral", "mistral-large-latest"),
+    );
 
     const resp = await supertest(app)
       .post("/api/evolve")
@@ -126,9 +128,7 @@ describe("POST /api/evolve — byok_required", () => {
   it("calls refundQuotaIfConsumed so any already-consumed quota is returned", async () => {
     mockResolveAiClient.mockRejectedValueOnce(new ByokRequiredError("xai", "grok-4"));
 
-    await supertest(app)
-      .post("/api/evolve")
-      .send({ lyrics: LYRICS, model: "grok-4" });
+    await supertest(app).post("/api/evolve").send({ lyrics: LYRICS, model: "grok-4" });
 
     expect(mockRefund).toHaveBeenCalledTimes(1);
     expect(mockRefund).toHaveBeenCalledWith(
