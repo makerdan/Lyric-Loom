@@ -3235,7 +3235,9 @@ export function ChatPage() {
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                       <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={handleClearAll}>Clear All Text Below</AlertDialogAction>
+                      <AlertDialogAction onClick={handleClearAll}>
+                        Clear All Text Below
+                      </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>
                 </AlertDialog>
@@ -3461,7 +3463,9 @@ export function ChatPage() {
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                           <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction onClick={handleClearAll}>Clear All Text Below</AlertDialogAction>
+                          <AlertDialogAction onClick={handleClearAll}>
+                            Clear All Text Below
+                          </AlertDialogAction>
                         </AlertDialogFooter>
                       </AlertDialogContent>
                     </AlertDialog>
