@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import {
   useGetTerms,
   getGetTermsQueryKey,
@@ -40,6 +40,10 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useDebounce } from "@/hooks/use-debounce";
+import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
+import { useEditHistory } from "@/hooks/use-edit-history";
+import { useUserPreferences } from "@/contexts/UserPreferencesContext";
+import { parseShortcutOverrides, resolveBinding } from "@/lib/keyboard-shortcut-actions";
 
 const TIER_LABELS: Record<number, string> = {
   1: "Genre & Style",
@@ -202,6 +206,8 @@ export function TermsPage() {
   const { user, isLoaded } = useUser();
   const isSignedIn = isLoaded && !!user;
 
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
   const [search, setSearch] = useState("");
   const [tierFilter, setTierFilter] = useState<string>("all");
   const [elementTypeFilter, setElementTypeFilter] = useState<string>("all");
@@ -211,6 +217,50 @@ export function TermsPage() {
   const [expandedCards, setExpandedCards] = useState<Record<number, boolean>>({});
   const [genreBoostDismissed, setGenreBoostDismissed] = useState(false);
   const debouncedSearch = useDebounce(search, 300);
+
+  const prefs = useUserPreferences();
+  const shortcutOverrides = parseShortcutOverrides(prefs.shortcutOverrides);
+
+  const searchHistory = useEditHistory(search, setSearch, { debounceMs: 300 });
+
+  const isSearchFocused = () => document.activeElement === searchInputRef.current;
+
+  const undoBinding = resolveBinding("terms.undo", shortcutOverrides);
+  const redoBinding = resolveBinding("terms.redo", shortcutOverrides);
+
+  useKeyboardShortcuts([
+    {
+      key: "/",
+      allowInInputs: false,
+      handler: () => {
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+        return true;
+      },
+    },
+    {
+      key: undoBinding.key,
+      ctrlOrMeta: undoBinding.ctrlOrMeta,
+      shift: undoBinding.shift,
+      alt: undoBinding.alt,
+      allowInInputs: true,
+      handler: () => {
+        if (!isSearchFocused()) return false;
+        return searchHistory.undo();
+      },
+    },
+    {
+      key: redoBinding.key,
+      ctrlOrMeta: redoBinding.ctrlOrMeta,
+      shift: redoBinding.shift,
+      alt: redoBinding.alt,
+      allowInInputs: true,
+      handler: () => {
+        if (!isSearchFocused()) return false;
+        return searchHistory.redo();
+      },
+    },
+  ]);
 
   const toggleCard = (id: number) => {
     setExpandedCards((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -335,6 +385,7 @@ export function TermsPage() {
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-foreground/50" />
             <Input
+              ref={searchInputRef}
               type="search"
               placeholder="Search keywords, genres, or descriptions..."
               value={search}

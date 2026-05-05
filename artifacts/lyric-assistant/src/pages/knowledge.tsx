@@ -34,6 +34,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
+import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   AlertDialog,
@@ -55,6 +56,7 @@ export function KnowledgePage() {
   const { user, isLoaded } = useUser();
   const isSignedIn = isLoaded && !!user;
   const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
+
   const [builtinGroupOpen, setBuiltinGroupOpen] = useState<boolean>(() => {
     try {
       const stored = localStorage.getItem(BUILTIN_GROUP_KEY);
@@ -84,6 +86,18 @@ export function KnowledgePage() {
   const importMutation = useImportKnowledgeDoc();
   const deleteMutation = useDeleteKnowledgeDoc();
   const toggleMutation = useToggleKnowledgeDoc();
+
+  useKeyboardShortcuts([
+    {
+      key: "s",
+      ctrlOrMeta: true,
+      handler: () => {
+        if (!isSignedIn || importMutation.isPending) return false;
+        fileInputRef.current?.click();
+        return true;
+      },
+    },
+  ]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

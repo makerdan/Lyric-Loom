@@ -15,7 +15,12 @@ export type ShortcutActionId =
   | "lens.save"
   | "lens.analyze"
   | "lens.undo"
-  | "lens.redo";
+  | "lens.redo"
+  | "library.save"
+  | "library.undo"
+  | "library.redo"
+  | "terms.undo"
+  | "terms.redo";
 
 export const ALL_ACTION_IDS: ShortcutActionId[] = [
   "studio.save",
@@ -26,6 +31,11 @@ export const ALL_ACTION_IDS: ShortcutActionId[] = [
   "lens.analyze",
   "lens.undo",
   "lens.redo",
+  "library.save",
+  "library.undo",
+  "library.redo",
+  "terms.undo",
+  "terms.redo",
 ];
 
 export type ShortcutBinding = {
@@ -46,6 +56,11 @@ export const DEFAULT_BINDINGS: Record<ShortcutActionId, ShortcutBinding> = {
   "lens.analyze": { key: "Enter", ctrlOrMeta: true },
   "lens.undo": { key: "z", ctrlOrMeta: true },
   "lens.redo": { key: "z", ctrlOrMeta: true, shift: true },
+  "library.save": { key: "s", ctrlOrMeta: true },
+  "library.undo": { key: "z", ctrlOrMeta: true },
+  "library.redo": { key: "z", ctrlOrMeta: true, shift: true },
+  "terms.undo": { key: "z", ctrlOrMeta: true },
+  "terms.redo": { key: "z", ctrlOrMeta: true, shift: true },
 };
 
 export const ACTION_META: Record<
@@ -64,6 +79,11 @@ export const ACTION_META: Record<
   },
   "lens.undo": { label: "Undo lyric edit", category: "Lyric Lens", allowInInputs: true },
   "lens.redo": { label: "Redo lyric edit", category: "Lyric Lens", allowInInputs: true },
+  "library.save": { label: "Save song edits", category: "Song Library", allowInInputs: true },
+  "library.undo": { label: "Undo lyrics edit", category: "Song Library", allowInInputs: true },
+  "library.redo": { label: "Redo lyrics edit", category: "Song Library", allowInInputs: true },
+  "terms.undo": { label: "Undo search edit", category: "Music Terms", allowInInputs: true },
+  "terms.redo": { label: "Redo search edit", category: "Music Terms", allowInInputs: true },
 };
 
 /** Return the effective binding for an action (override or default). */

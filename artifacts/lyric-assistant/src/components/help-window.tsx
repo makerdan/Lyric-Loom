@@ -783,6 +783,20 @@ function GuideContent({
             the trash immediately.
           </p>
         </div>
+        <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
+          <p className="text-xs text-primary font-medium mb-1">Keyboard shortcuts</p>
+          <ul className="space-y-1 text-xs text-muted-foreground">
+            <li>
+              <kbd className="px-1 py-0.5 bg-muted rounded font-mono">Ctrl+S</kbd> — save edits
+              while the song editor is open
+            </li>
+            <li>
+              <kbd className="px-1 py-0.5 bg-muted rounded font-mono">Ctrl+Z</kbd> /{" "}
+              <kbd className="px-1 py-0.5 bg-muted rounded font-mono">Ctrl+Shift+Z</kbd> — undo /
+              redo in the lyrics field
+            </li>
+          </ul>
+        </div>
       </div>
     );
   }
@@ -830,6 +844,13 @@ function GuideContent({
           <p className="text-xs text-muted-foreground">
             Great things to upload: Suno prompting guides, notes about a specific artist&apos;s
             style you want to replicate, or a list of your personal genre preferences.
+          </p>
+        </div>
+        <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
+          <p className="text-xs text-primary font-medium mb-1">Keyboard shortcut</p>
+          <p className="text-xs text-muted-foreground">
+            Press <kbd className="px-1 py-0.5 bg-muted rounded font-mono">Ctrl+S</kbd> to open the
+            file picker and upload a new document.
           </p>
         </div>
       </div>
@@ -891,6 +912,20 @@ function GuideContent({
             for more creative options. Combine a T1 genre term with a T2 mood term for the strongest
             Suno style prompts.
           </p>
+        </div>
+        <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
+          <p className="text-xs text-primary font-medium mb-1">Keyboard shortcuts</p>
+          <ul className="space-y-1 text-xs text-muted-foreground">
+            <li>
+              <kbd className="px-1 py-0.5 bg-muted rounded font-mono">/</kbd> — jump to the search
+              box from anywhere on this page
+            </li>
+            <li>
+              <kbd className="px-1 py-0.5 bg-muted rounded font-mono">Ctrl+Z</kbd> /{" "}
+              <kbd className="px-1 py-0.5 bg-muted rounded font-mono">Ctrl+Shift+Z</kbd> — undo /
+              redo in the search field while it is focused
+            </li>
+          </ul>
         </div>
       </div>
     );

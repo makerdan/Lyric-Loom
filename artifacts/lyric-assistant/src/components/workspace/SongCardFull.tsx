@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
 import {
   ChevronDown,
@@ -25,6 +25,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
+import { useEditHistory } from "@/hooks/use-edit-history";
 import {
   useDeleteSong,
   useUpdateSong,
@@ -113,17 +115,20 @@ function FormField({
   onChange,
   minHeight,
   placeholder,
+  textareaRef,
 }: {
   label: string;
   value: string;
   onChange: (val: string) => void;
   minHeight?: string;
   placeholder?: string;
+  textareaRef?: React.RefObject<HTMLTextAreaElement | null>;
 }) {
   return (
     <div className="space-y-1.5">
       <label className="text-xs font-mono uppercase tracking-wider text-foreground">{label}</label>
       <Textarea
+        ref={textareaRef}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
@@ -153,6 +158,42 @@ function SongEditorForm({
   const handleSave = () => {
     onSave({ ...fields, sunoUrl: sunoUrlTrimmed.length === 0 ? null : sunoUrlTrimmed });
   };
+
+  const lyricsTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const setLyrics = useCallback(
+    (val: string) => setFields((prev) => ({ ...prev, lyrics: val })),
+    [],
+  );
+  const lyricsHistory = useEditHistory(fields.lyrics, setLyrics);
+
+  const isLyricsFocused = () =>
+    !!lyricsTextareaRef.current && document.activeElement === lyricsTextareaRef.current;
+
+  useKeyboardShortcuts([
+    {
+      actionId: "library.save",
+      handler: () => {
+        if (isSaving || sunoUrlError) return false;
+        handleSave();
+        return true;
+      },
+    },
+    {
+      actionId: "library.undo",
+      handler: () => {
+        if (!isLyricsFocused()) return false;
+        return lyricsHistory.undo();
+      },
+    },
+    {
+      actionId: "library.redo",
+      handler: () => {
+        if (!isLyricsFocused()) return false;
+        return lyricsHistory.redo();
+      },
+    },
+  ]);
+
   return (
     <div className="space-y-4">
       <FormField
@@ -182,6 +223,7 @@ function SongEditorForm({
         onChange={set("lyrics")}
         minHeight="min-h-[240px]"
         placeholder={"[Verse 1]\n…\n\n[Chorus]\n…"}
+        textareaRef={lyricsTextareaRef}
       />
       <FormField
         label="Notes"
