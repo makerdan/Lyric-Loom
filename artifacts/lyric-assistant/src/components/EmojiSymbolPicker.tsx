@@ -4,14 +4,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-
-const EMOJI_ROWS: string[][] = [
-  ["🎸", "🎹", "🎷", "🎺", "🎻", "🥁", "🪗", "🪘"],
-  ["🎵", "🎶", "🎼", "🎙️", "🎤", "🎧", "🎬", "🎭"],
-  ["💃", "🕺", "🌟", "✨", "💫", "🔥", "👑", "💎"],
-  ["❤️", "💜", "🖤", "💙", "🤍", "💛", "🌈", "⭐"],
-  ["🎆", "🌙", "🌊", "🌸", "🌺", "🍀", "🎃", "🔮"],
-];
+import { useTheme } from "next-themes";
+import EmojiPicker from "@emoji-mart/react";
+import data from "@emoji-mart/data";
 
 const SYMBOL_GROUPS = [
   { label: "Music notation", items: ["♩", "♪", "♫", "♬", "♭", "♯", "♮"] },
@@ -31,9 +26,15 @@ export function EmojiSymbolPicker({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const { resolvedTheme } = useTheme();
 
-  const handleInsert = (char: string) => {
-    onInsert(char);
+  const handleEmojiSelect = (emoji: { native: string }) => {
+    onInsert(emoji.native);
+    setOpen(false);
+  };
+
+  const handleSymbolInsert = (sym: string) => {
+    onInsert(sym);
     setOpen(false);
   };
 
@@ -59,42 +60,35 @@ export function EmojiSymbolPicker({
           <TooltipContent side="top">Insert emoji or symbol</TooltipContent>
         </Tooltip>
       </TooltipProvider>
+
       <PopoverContent
-        className="w-[288px] p-2"
+        className="w-auto p-0 overflow-hidden"
         align="end"
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <Tabs defaultValue="emoji">
-          <TabsList className="grid w-full grid-cols-2 h-7 mb-2">
-            <TabsTrigger value="emoji" className="text-xs h-6">
+          <TabsList className="grid w-full grid-cols-2 h-7 rounded-none border-b border-border bg-muted/50">
+            <TabsTrigger value="emoji" className="text-xs h-6 rounded-none">
               Emoji
             </TabsTrigger>
-            <TabsTrigger value="symbols" className="text-xs h-6">
+            <TabsTrigger value="symbols" className="text-xs h-6 rounded-none">
               Music Symbols
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="emoji" className="mt-0">
-            <div className="space-y-0.5">
-              {EMOJI_ROWS.map((row, ri) => (
-                <div key={ri} className="flex gap-0.5 flex-wrap">
-                  {row.map((emoji) => (
-                    <button
-                      key={emoji}
-                      type="button"
-                      className={CELL}
-                      onClick={() => handleInsert(emoji)}
-                      title={emoji}
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                </div>
-              ))}
-            </div>
+            <EmojiPicker
+              data={data}
+              onEmojiSelect={handleEmojiSelect}
+              theme={resolvedTheme === "dark" ? "dark" : "light"}
+              set="native"
+              previewPosition="none"
+              skinTonePosition="search"
+              locale="en"
+            />
           </TabsContent>
 
-          <TabsContent value="symbols" className="mt-0">
+          <TabsContent value="symbols" className="mt-0 p-2">
             <div className="space-y-2">
               {SYMBOL_GROUPS.map(({ label, items }) => (
                 <div key={label}>
@@ -107,7 +101,7 @@ export function EmojiSymbolPicker({
                         key={sym}
                         type="button"
                         className={`${CELL} font-mono text-base`}
-                        onClick={() => handleInsert(sym)}
+                        onClick={() => handleSymbolInsert(sym)}
                         title={sym}
                       >
                         {sym}
