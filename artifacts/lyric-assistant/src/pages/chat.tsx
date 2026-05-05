@@ -1066,114 +1066,6 @@ function TitleOptionsBox({
   );
 }
 
-const PROMPT_TIPS_KEY = "lyric-loom-prompt-tips-state";
-
-const PROMPT_EXAMPLES = [
-  {
-    label: "Topic & emotion first",
-    before: "write a country song about trucks",
-    after:
-      "bittersweet farewell to a small-town life — longing, open road, leaving everything familiar behind",
-  },
-  {
-    label: "Keep style separate from lyrics",
-    before: "thrash metal song with bluegrass instruments about Mondays",
-    after:
-      "Monday morning dread and feeling trapped in routine — played with banjo and fiddle driven by heavy, distorted guitars",
-  },
-  {
-    label: "Mood over genre label",
-    before: "sad piano song",
-    after: "grief that feels quiet and slow — like an empty room after someone has just left",
-  },
-] as const;
-
-function PromptTipsPanel() {
-  const [state, setState] = useState<"open" | "collapsed" | "dismissed">(() => {
-    try {
-      const saved = localStorage.getItem(PROMPT_TIPS_KEY);
-      if (saved === "open" || saved === "collapsed" || saved === "dismissed") return saved;
-    } catch {}
-    return "collapsed";
-  });
-
-  const persist = (next: "open" | "collapsed" | "dismissed") => {
-    setState(next);
-    try {
-      localStorage.setItem(PROMPT_TIPS_KEY, next);
-    } catch {}
-  };
-
-  if (state === "dismissed") return null;
-
-  const open = state === "open";
-
-  return (
-    <div className="mb-3 rounded-lg border border-border bg-background/30 overflow-hidden">
-      <div className="w-full flex items-center gap-2 px-4 py-2.5">
-        <button
-          type="button"
-          onClick={() => persist(open ? "collapsed" : "open")}
-          aria-expanded={open}
-          aria-label={open ? "Collapse prompt tips" : "Expand prompt tips"}
-          className="flex items-center gap-2 flex-1 text-left hover:opacity-80 transition-opacity"
-        >
-          {open ? (
-            <ChevronDown className="w-3.5 h-3.5 text-primary shrink-0" />
-          ) : (
-            <ChevronRight className="w-3.5 h-3.5 text-primary shrink-0" />
-          )}
-          <Lightbulb className="w-3.5 h-3.5 text-primary shrink-0" />
-          <span className="text-[11px] font-mono uppercase tracking-wider text-foreground">
-            Prompt tips
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => persist("dismissed")}
-          aria-label="Dismiss prompt tips"
-          className="text-[10px] font-mono text-foreground/40 hover:text-foreground/70 transition-colors"
-        >
-          Dismiss
-        </button>
-      </div>
-
-      {open && (
-        <div className="border-t border-border px-4 py-3 space-y-3">
-          <p className="text-[11px] text-muted-foreground leading-relaxed">
-            Describe <span className="text-foreground font-medium">topic and emotion</span>{" "}
-            separately from musical style — the AI handles genre and production decisions from your
-            Knowledge Base.
-          </p>
-          {PROMPT_EXAMPLES.map((tip) => (
-            <div key={tip.label} className="space-y-1.5">
-              <div className="text-[10px] font-mono uppercase tracking-wider text-foreground/40">
-                {tip.label}
-              </div>
-              <div className="flex flex-col gap-1">
-                <div className="flex items-start gap-2">
-                  <span className="shrink-0 mt-0.5 text-[9px] font-mono uppercase px-1 py-0.5 rounded border border-red-500/20 text-red-400/70 bg-red-500/5">
-                    Before
-                  </span>
-                  <span className="text-[11px] font-mono text-foreground/45 italic">
-                    {tip.before}
-                  </span>
-                </div>
-                <div className="flex items-start gap-2">
-                  <span className="shrink-0 mt-0.5 text-[9px] font-mono uppercase px-1 py-0.5 rounded border border-emerald-500/20 text-emerald-400/70 bg-emerald-500/5">
-                    After
-                  </span>
-                  <span className="text-[11px] font-mono text-foreground/70">{tip.after}</span>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 const LYRICS_CHAR_LIMIT = 5000;
 const LYRICS_OVER_LIMIT_DESCRIPTION =
   "Your lyrics exceed the limit. They may be truncated or rejected when pasted into Suno.";
@@ -3056,9 +2948,6 @@ export function ChatPage() {
                   ))
                 )}
               </div>
-
-              {/* Prompt tips */}
-              <PromptTipsPanel />
 
               {/* Chat input */}
               <div className="border-t border-border pt-4 pb-2">
