@@ -222,9 +222,45 @@ async function compressImage(file: File, maxBytes: number): Promise<File | null>
 
 const DEFAULT_MODEL = "o4-mini";
 
-const AUTO_SAVE_KEY = "lyric-loom-autosave";
+const SHARED_AUTO_SAVE_KEY = "lyric-loom-autosave";
 const LENS_LOAD_KEY = "lyric-loom-lens-load";
 const STUDIO_SYNC_CHANNEL = "lyric-loom-studio-sync";
+
+// Each Studio tab gets a unique autosave key scoped to the browser tab via a
+// UUID persisted in sessionStorage (which is isolated per tab). This prevents
+// tabs editing different songs from clobbering each other through the shared
+// localStorage key.
+function getTabAutoSaveKey(): string {
+  try {
+    let tabId = sessionStorage.getItem("lyric-loom-tab-id");
+    if (!tabId) {
+      tabId =
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `tab-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      sessionStorage.setItem("lyric-loom-tab-id", tabId);
+    }
+    return `lyric-loom-autosave-${tabId}`;
+  } catch {
+    return SHARED_AUTO_SAVE_KEY;
+  }
+}
+
+export const AUTO_SAVE_KEY = getTabAutoSaveKey();
+
+// One-time migration: if the tab-scoped key is empty and the shared legacy key
+// has data (e.g., written by Variant Forge as a "new tab" fallback, or left
+// over from before this change), adopt the shared data and clear the shared key
+// so subsequent tabs start fresh (or receive fresh Variant-Forge data).
+(function migrateSharedAutoSave() {
+  try {
+    if (localStorage.getItem(AUTO_SAVE_KEY)) return;
+    const shared = localStorage.getItem(SHARED_AUTO_SAVE_KEY);
+    if (!shared) return;
+    localStorage.setItem(AUTO_SAVE_KEY, shared);
+    localStorage.removeItem(SHARED_AUTO_SAVE_KEY);
+  } catch {}
+})();
 const VARIANT_FORGE_LOAD_KEY = "lyric-loom-variant-forge-load";
 
 const peekStudioLoad = peekStudioLoadPayload;
@@ -1620,7 +1656,18 @@ export function ChatPage() {
     let ch: BroadcastChannel | null = null;
     try {
       ch = new BroadcastChannel(STUDIO_SYNC_CHANNEL);
-      ch.onmessage = (e: MessageEvent<{ lyrics?: string }>) => {
+      ch.onmessage = (e: MessageEvent<{ lyrics?: string; targetTabId?: string }>) => {
+        // If the sender scoped this message to a specific Studio tab, ignore it
+        // when this tab is not the intended target. This prevents a "Send to
+        // Studio" action in one tab from clobbering another open Studio tab.
+        const myTabId = (() => {
+          try {
+            return sessionStorage.getItem("lyric-loom-tab-id");
+          } catch {
+            return null;
+          }
+        })();
+        if (e.data.targetTabId && myTabId && e.data.targetTabId !== myTabId) return;
         if (typeof e.data?.lyrics === "string") {
           const incoming = e.data.lyrics;
           setOutputs((prev) => {

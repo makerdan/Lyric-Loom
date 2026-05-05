@@ -86,7 +86,7 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-import { ChatPage } from "./chat";
+import { ChatPage, AUTO_SAVE_KEY } from "./chat";
 
 describe("ChatPage — empty-state guards", () => {
   it("shows an info toast and does NOT write to the clipboard when Copy Song is clicked with all fields empty", () => {
@@ -167,7 +167,8 @@ describe("ChatPage — New Chat confirmation", () => {
 });
 
 describe("ChatPage — auto-save interval", () => {
-  const AUTO_SAVE_KEY = "lyric-loom-autosave";
+  // AUTO_SAVE_KEY is imported from chat.tsx — it is a per-tab scoped key of
+  // the form "lyric-loom-autosave-<tabId>" computed once at module load time.
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -398,7 +399,7 @@ describe("SendToSunoModal — content matches Studio Session output", () => {
 });
 
 describe("DebugTermsPanel — Refactor Style Description button", () => {
-  const AUTO_SAVE_KEY = "lyric-loom-autosave";
+  // AUTO_SAVE_KEY is imported from chat.tsx — it is a per-tab scoped key.
 
   const loadWithDebugTerms = (keywordStyles: string, debugTerms: unknown[]) =>
     localStorage.setItem(

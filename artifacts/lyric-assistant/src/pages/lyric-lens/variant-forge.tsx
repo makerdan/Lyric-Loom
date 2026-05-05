@@ -32,9 +32,27 @@ import { getListSongsQueryKey } from "@workspace/api-client-react";
 const VARIANT_FORGE_LOAD_KEY = "lyric-loom-variant-forge-load";
 const VARIANT_FORGE_SECTION_KEY = "lyric-loom-variant-forge-section";
 const LENS_LOAD_KEY = "lyric-loom-lens-load";
+// Shared fallback key — Variant Forge writes here so newly-opened Studio tabs
+// can pick it up. Already-open Studio tabs receive the data via BroadcastChannel.
 const AUTO_SAVE_KEY = "lyric-loom-autosave";
 const VARIANT_FORGE_STATE_KEY = "lyric-loom-variant-forge-state";
 const STUDIO_SYNC_CHANNEL = "lyric-loom-studio-sync";
+
+// Read the raw autosave JSON from localStorage. Prefers the tab-scoped key
+// that Studio writes (so same-tab navigation sees the latest edits) and falls
+// back to the shared key written by Variant Forge's "Send to Studio" action.
+function readAutoSaveRaw(): string | null {
+  try {
+    const tabId = sessionStorage.getItem("lyric-loom-tab-id");
+    if (tabId) {
+      const tabRaw = localStorage.getItem(`lyric-loom-autosave-${tabId}`);
+      if (tabRaw) return tabRaw;
+    }
+    return localStorage.getItem(AUTO_SAVE_KEY);
+  } catch {
+    return null;
+  }
+}
 
 interface PersistedForgeState {
   inputText: string;
@@ -105,8 +123,8 @@ function readSessionStorage(key: string): string {
 
 function readCurrentLyricsFromSession(): string {
   try {
-    // Studio auto-save persists to localStorage — match the same source
-    const raw = localStorage.getItem(AUTO_SAVE_KEY);
+    // Prefer tab-scoped key (same tab navigation) then the shared key (cross-tab fallback)
+    const raw = readAutoSaveRaw();
     if (!raw) return "";
     const parsed = JSON.parse(raw) as { outputs?: { lyrics?: string } };
     return parsed.outputs?.lyrics ?? "";
@@ -406,10 +424,19 @@ export function VariantForgePage() {
         localStorage.setItem(AUTO_SAVE_KEY, JSON.stringify({ outputs: { lyrics: mergedText } }));
       } catch {}
     }
-    // Notify any already-open Studio tabs immediately so they update in real-time
+    // Notify already-open Studio tabs immediately. Include the current tab's
+    // ID (if available) so only the Studio session that navigated to Variant
+    // Forge receives the update — other open Studio tabs keep their own drafts.
     try {
+      const tabId = (() => {
+        try {
+          return sessionStorage.getItem("lyric-loom-tab-id");
+        } catch {
+          return null;
+        }
+      })();
       const ch = new BroadcastChannel(STUDIO_SYNC_CHANNEL);
-      ch.postMessage({ lyrics: mergedText });
+      ch.postMessage({ lyrics: mergedText, ...(tabId ? { targetTabId: tabId } : {}) });
       ch.close();
     } catch {}
     navigate("/studio");
@@ -450,8 +477,8 @@ export function VariantForgePage() {
 
   const guessedTitle = useMemo(() => {
     try {
-      // Studio auto-save is in localStorage
-      const raw = localStorage.getItem(AUTO_SAVE_KEY);
+      // Prefer tab-scoped key (same tab navigation) then the shared key (cross-tab fallback)
+      const raw = readAutoSaveRaw();
       if (!raw) return "";
       const parsed = JSON.parse(raw) as { outputs?: { songTitle?: string } };
       return parsed.outputs?.songTitle?.split("\n")[0] ?? "";
