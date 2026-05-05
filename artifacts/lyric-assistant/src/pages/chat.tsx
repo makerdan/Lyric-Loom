@@ -146,7 +146,15 @@ type AttachmentFile = {
   wasCompressed?: boolean;
 };
 
-const VISION_MODELS_FRONTEND = new Set(["gpt-4o", "gpt-4o-mini", "gpt-4-turbo", "o1", "o4-mini"]);
+const VISION_MODELS_FRONTEND = new Set([
+  "gpt-4o",
+  "gpt-4o-mini",
+  "gpt-4.1",
+  "gpt-4.1-mini",
+  "gpt-4.1-nano",
+  "o3",
+  "o4-mini",
+]);
 
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 

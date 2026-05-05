@@ -40,9 +40,10 @@ export const MODEL_CATALOG: readonly ModelEntry[] = [
   // OpenAI — server has its own integration key as a fallback for everyone.
   { id: "gpt-4o", provider: "openai", displayName: "GPT-4o", vision: true },
   { id: "gpt-4o-mini", provider: "openai", displayName: "GPT-4o Mini", vision: true },
-  { id: "gpt-4-turbo", provider: "openai", displayName: "GPT-4 Turbo", vision: true },
-  { id: "o1", provider: "openai", displayName: "o1", vision: true },
-  { id: "o1-mini", provider: "openai", displayName: "o1 Mini" },
+  { id: "gpt-4.1", provider: "openai", displayName: "GPT-4.1", vision: true },
+  { id: "gpt-4.1-mini", provider: "openai", displayName: "GPT-4.1 Mini", vision: true },
+  { id: "gpt-4.1-nano", provider: "openai", displayName: "GPT-4.1 Nano", vision: true },
+  { id: "o3", provider: "openai", displayName: "o3", vision: true },
   { id: "o3-mini", provider: "openai", displayName: "o3 Mini" },
   { id: "o4-mini", provider: "openai", displayName: "o4 Mini", vision: true },
 

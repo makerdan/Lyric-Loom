@@ -9,9 +9,10 @@ export type TokenCapUsage = "chat" | "refine";
 const MODEL_TOKEN_CAPS: Partial<Record<string, Record<TokenCapUsage, number>>> = {
   "gpt-4o": { chat: 8000, refine: 6000 },
   "gpt-4o-mini": { chat: 8000, refine: 6000 },
-  "gpt-4-turbo": { chat: 8000, refine: 6000 },
-  o1: { chat: 8000, refine: 6000 },
-  "o1-mini": { chat: 8000, refine: 6000 },
+  "gpt-4.1": { chat: 8000, refine: 6000 },
+  "gpt-4.1-mini": { chat: 8000, refine: 6000 },
+  "gpt-4.1-nano": { chat: 8000, refine: 6000 },
+  o3: { chat: 8000, refine: 6000 },
   "o3-mini": { chat: 8000, refine: 6000 },
   "o4-mini": { chat: 8000, refine: 6000 },
   "kimi-k2.5": { chat: 10000, refine: 8000 },

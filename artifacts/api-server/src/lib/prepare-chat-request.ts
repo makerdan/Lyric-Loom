@@ -351,7 +351,7 @@ Always return valid JSON. Include ALL six fields. Do not include any text outsid
     return {
       status: 400,
       body: {
-        error: `The selected model (${selectedModel}) does not support image attachments. Please switch to a vision-capable model such as gpt-4o, gpt-4o-mini, gpt-4-turbo, o1, or o4-mini, or remove the image attachment.`,
+        error: `The selected model (${selectedModel}) does not support image attachments. Please switch to a vision-capable model such as gpt-4o, gpt-4o-mini, gpt-4.1, o3, or o4-mini, or remove the image attachment.`,
       },
     };
   }
