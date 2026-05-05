@@ -284,6 +284,8 @@ export interface UserSettings {
   emojiInLyrics: UserSettingsEmojiInLyrics;
   sunoProfileUrl?: string | null;
   defaultInstrumental?: boolean;
+  /** @nullable */
+  shortcutOverrides?: string | null;
 }
 
 export type SongExplainerSections = {
@@ -616,6 +618,8 @@ export interface UpdateSettingsRequest {
   showExcludeStyles?: boolean;
   sunoProfileUrl?: string | null;
   defaultInstrumental?: boolean;
+  /** @nullable */
+  shortcutOverrides?: string | null;
 }
 
 export interface VariantMetrics {

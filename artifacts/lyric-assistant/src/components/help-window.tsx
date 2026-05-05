@@ -46,6 +46,12 @@ import {
   SETTINGS_AI_OPTIONS,
   SETTINGS_STUDIO_OPTIONS,
 } from "@/lib/help-content";
+import { useUserPreferences } from "@/contexts/UserPreferencesContext";
+import {
+  parseShortcutOverrides,
+  resolveBinding,
+  formatBindingKeys,
+} from "@/lib/keyboard-shortcut-actions";
 import { useLocation } from "wouter";
 
 type WindowState = "normal" | "minimized" | "maximized";
@@ -223,7 +229,13 @@ function WalkthroughSection({
 }
 
 function ShortcutsSection() {
+  const prefs = useUserPreferences();
+  const overrides = useMemo(
+    () => parseShortcutOverrides(prefs.shortcutOverrides),
+    [prefs.shortcutOverrides],
+  );
   const [filter, setFilter] = useState("");
+
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
     if (!q) return KEYBOARD_SHORTCUTS;
@@ -275,24 +287,31 @@ function ShortcutsSection() {
           <div className="space-y-1">
             {filtered
               .filter((s) => s.category === cat)
-              .map((s, i) => (
-                <div
-                  key={i}
-                  className="flex items-center justify-between py-1.5 px-2 rounded-md hover:bg-muted/50"
-                >
-                  <span className="text-sm text-foreground">{s.label}</span>
-                  <div className="flex items-center gap-1">
-                    {s.keys.map((k, ki) => (
-                      <React.Fragment key={ki}>
-                        {ki > 0 && <span className="text-muted-foreground text-xs">+</span>}
-                        <kbd className="px-1.5 py-0.5 bg-muted border border-border rounded text-xs font-mono">
-                          {k}
-                        </kbd>
-                      </React.Fragment>
-                    ))}
+              .map((s, i) => {
+                const effectiveKeys = s.actionId
+                  ? formatBindingKeys(resolveBinding(s.actionId, overrides))
+                  : s.keys;
+                const isCustom = s.actionId ? !!overrides[s.actionId] : false;
+                return (
+                  <div
+                    key={i}
+                    className="flex items-center justify-between py-1.5 px-2 rounded-md hover:bg-muted/50"
+                  >
+                    <span className="text-sm text-foreground">{s.label}</span>
+                    <div className="flex items-center gap-1">
+                      {effectiveKeys.map((k, ki) => (
+                        <React.Fragment key={ki}>
+                          {ki > 0 && <span className="text-muted-foreground text-xs">+</span>}
+                          <kbd className="px-1.5 py-0.5 bg-muted border border-border rounded text-xs font-mono">
+                            {k}
+                          </kbd>
+                        </React.Fragment>
+                      ))}
+                      {isCustom && <span className="ml-1 text-xs text-primary">(custom)</span>}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
           </div>
         </div>
       ))}

@@ -25,6 +25,7 @@ type UserPreferences = Pick<
   | "highContrast"
   | "dyslexiaFont"
   | "profileImage"
+  | "shortcutOverrides"
 >;
 
 const defaults: UserPreferences = {
@@ -49,6 +50,7 @@ const defaults: UserPreferences = {
   highContrast: false,
   dyslexiaFont: false,
   profileImage: null,
+  shortcutOverrides: null,
 };
 
 const UserPreferencesContext = createContext<UserPreferences>(defaults);
@@ -160,6 +162,7 @@ export function UserPreferencesProvider({ children }: { children: React.ReactNod
             highContrast: settings.highContrast,
             dyslexiaFont: settings.dyslexiaFont,
             profileImage: settings.profileImage,
+            shortcutOverrides: settings.shortcutOverrides ?? null,
           }
         : defaults,
     // Explicit field deps so the prefs reference only changes when a value
@@ -188,6 +191,7 @@ export function UserPreferencesProvider({ children }: { children: React.ReactNod
       settings?.highContrast,
       settings?.dyslexiaFont,
       settings?.profileImage,
+      settings?.shortcutOverrides,
     ],
   );
 

@@ -1,3 +1,5 @@
+import type { ShortcutActionId } from "./keyboard-shortcut-actions";
+
 export interface WalkthroughStep {
   title: string;
   description: string;
@@ -202,6 +204,8 @@ export interface KeyboardShortcut {
   category: string;
   label: string;
   keys: string[];
+  /** Present on the 8 user-customizable actions. */
+  actionId?: ShortcutActionId;
 }
 
 export const KEYBOARD_SHORTCUTS: KeyboardShortcut[] = [
@@ -210,15 +214,45 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcut[] = [
   { category: "Global", label: "Toggle Sidebar", keys: ["Ctrl", "B"] },
   { category: "Studio Session", label: "Send message / Generate", keys: ["Enter"] },
   { category: "Studio Session", label: "Insert new line in prompt", keys: ["Shift", "Enter"] },
-  { category: "Studio Session", label: "Generate (AI)", keys: ["Ctrl", "Enter"] },
-  { category: "Studio Session", label: "Save song", keys: ["Ctrl", "S"] },
-  { category: "Studio Session", label: "Undo lyric edit", keys: ["Ctrl", "Z"] },
-  { category: "Studio Session", label: "Redo lyric edit", keys: ["Ctrl", "Shift", "Z"] },
+  {
+    category: "Studio Session",
+    label: "Generate (AI)",
+    keys: ["Ctrl", "Enter"],
+    actionId: "studio.generate",
+  },
+  { category: "Studio Session", label: "Save song", keys: ["Ctrl", "S"], actionId: "studio.save" },
+  {
+    category: "Studio Session",
+    label: "Undo lyric edit",
+    keys: ["Ctrl", "Z"],
+    actionId: "studio.undo",
+  },
+  {
+    category: "Studio Session",
+    label: "Redo lyric edit",
+    keys: ["Ctrl", "Shift", "Z"],
+    actionId: "studio.redo",
+  },
   { category: "Studio Session", label: "Copy lyrics", keys: ["Ctrl", "Shift", "C"] },
-  { category: "Lyric Lens", label: "Analyze selected line", keys: ["Ctrl", "Enter"] },
-  { category: "Lyric Lens", label: "Save lyrics edits", keys: ["Ctrl", "S"] },
-  { category: "Lyric Lens", label: "Undo lyric edit", keys: ["Ctrl", "Z"] },
-  { category: "Lyric Lens", label: "Redo lyric edit", keys: ["Ctrl", "Shift", "Z"] },
+  {
+    category: "Lyric Lens",
+    label: "Analyze selected line",
+    keys: ["Ctrl", "Enter"],
+    actionId: "lens.analyze",
+  },
+  {
+    category: "Lyric Lens",
+    label: "Save lyrics edits",
+    keys: ["Ctrl", "S"],
+    actionId: "lens.save",
+  },
+  { category: "Lyric Lens", label: "Undo lyric edit", keys: ["Ctrl", "Z"], actionId: "lens.undo" },
+  {
+    category: "Lyric Lens",
+    label: "Redo lyric edit",
+    keys: ["Ctrl", "Shift", "Z"],
+    actionId: "lens.redo",
+  },
   { category: "RhymeSmith", label: "Search rhymes", keys: ["Enter"] },
   { category: "Music Terms", label: "Focus search", keys: ["/"] },
   { category: "Song Map", label: "Deselect node", keys: ["Escape"] },

@@ -1873,6 +1873,9 @@ components:
           nullable: true
         defaultInstrumental:
           type: boolean
+        shortcutOverrides:
+          type: ["string", "null"]
+          description: JSON blob of per-action keyboard-shortcut overrides.
       required:
         - userId
         - displayName
@@ -2324,6 +2327,9 @@ components:
           nullable: true
         defaultInstrumental:
           type: boolean
+        shortcutOverrides:
+          type: ["string", "null"]
+          description: JSON blob of per-action keyboard-shortcut overrides.
 
     VariantMetrics:
       type: object

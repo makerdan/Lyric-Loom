@@ -49,6 +49,9 @@ export const userSettings = pgTable(
     reduceMotion: boolean("reduce_motion").notNull().default(false),
     highContrast: boolean("high_contrast").notNull().default(false),
     dyslexiaFont: boolean("dyslexia_font").notNull().default(false),
+
+    // Keyboard Shortcuts — JSON blob of per-action binding overrides
+    shortcutOverrides: text("shortcut_overrides"),
   },
   (t) => [unique("user_settings_user_id_unique").on(t.userId)],
 );

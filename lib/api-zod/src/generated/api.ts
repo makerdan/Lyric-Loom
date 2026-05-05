@@ -401,6 +401,7 @@ export const UpdateSettingsBody = zod.object({
   showExcludeStyles: zod.boolean().optional(),
   sunoProfileUrl: zod.string().nullish(),
   defaultInstrumental: zod.boolean().optional(),
+  shortcutOverrides: zod.string().nullish(),
 });
 
 export const UpdateSettingsResponse = zod.object({
@@ -464,6 +465,7 @@ export const UpdateSettingsResponse = zod.object({
   emojiInLyrics: zod.enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"]),
   sunoProfileUrl: zod.string().nullish(),
   defaultInstrumental: zod.boolean().optional(),
+  shortcutOverrides: zod.string().nullish(),
 });
 
 /**

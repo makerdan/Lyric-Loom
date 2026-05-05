@@ -58,6 +58,8 @@ import { useRateLimit } from "@/contexts/RateLimitContext";
 import { AiParseFailedBanner } from "@/components/ai-parse-failed-banner";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
+import { parseShortcutOverrides, resolveBinding } from "@/lib/keyboard-shortcut-actions";
+import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { useEditHistory } from "@/hooks/use-edit-history";
 import { buildSongMetadata } from "@/lib/evolve-utils";
 import { analyzeFlow, lineSyllables } from "@/lib/flow-analyzer";
@@ -523,6 +525,7 @@ export function LyricLensPage() {
 
   const { toast } = useToast();
   const rateLimit = useRateLimit();
+  const prefs = useUserPreferences();
 
   const lineRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const analysisAbortRef = useRef<AbortController | null>(null);
@@ -1067,10 +1070,10 @@ export function LyricLensPage() {
     );
   };
 
+  const lensOverrides = parseShortcutOverrides(prefs.shortcutOverrides);
   useKeyboardShortcuts([
     {
-      key: "s",
-      ctrlOrMeta: true,
+      ...resolveBinding("lens.save", lensOverrides),
       handler: () => {
         if (isLensTextInputFocused()) return false;
         handleLensSave();
@@ -1078,8 +1081,7 @@ export function LyricLensPage() {
       },
     },
     {
-      key: "Enter",
-      ctrlOrMeta: true,
+      ...resolveBinding("lens.analyze", lensOverrides),
       handler: () => {
         if (isLensTextInputFocused()) return false;
         handleLensAnalyzeShortcut();
@@ -1087,17 +1089,14 @@ export function LyricLensPage() {
       },
     },
     {
-      key: "z",
-      ctrlOrMeta: true,
+      ...resolveBinding("lens.undo", lensOverrides),
       handler: () => {
         if (inputMode !== "paste" || !isPastedLyricsFocused()) return false;
         return lyricsHistory.undo();
       },
     },
     {
-      key: "z",
-      ctrlOrMeta: true,
-      shift: true,
+      ...resolveBinding("lens.redo", lensOverrides),
       handler: () => {
         if (inputMode !== "paste" || !isPastedLyricsFocused()) return false;
         return lyricsHistory.redo();

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import React from "react";
 import { useUser, useClerk } from "@clerk/react";
 import {
   useGetSettings,
@@ -31,8 +32,19 @@ import {
   Check,
   Music2,
   X,
+  Keyboard,
 } from "lucide-react";
 import { useLocation } from "wouter";
+import {
+  type ShortcutActionId,
+  type ShortcutBinding,
+  type ShortcutOverrides,
+  ALL_ACTION_IDS,
+  ACTION_META,
+  parseShortcutOverrides,
+  resolveBinding,
+  formatBindingKeys,
+} from "@/lib/keyboard-shortcut-actions";
 import { useNavigationGuard } from "@/contexts/NavigationGuardContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -255,6 +267,115 @@ function SaveBar({
   );
 }
 
+function KeyboardShortcutsEditor({
+  value,
+  onChange,
+}: {
+  value: ShortcutOverrides;
+  onChange: (next: ShortcutOverrides) => void;
+}) {
+  const [recording, setRecording] = useState<ShortcutActionId | null>(null);
+
+  useEffect(() => {
+    if (!recording) return;
+    const handler = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (["Control", "Meta", "Shift", "Alt"].includes(e.key)) return;
+      if (e.key === "Escape") {
+        setRecording(null);
+        return;
+      }
+      const binding: ShortcutBinding = {
+        key: e.key,
+        ctrlOrMeta: e.metaKey || e.ctrlKey || undefined,
+        shift: e.shiftKey || undefined,
+        alt: e.altKey || undefined,
+      };
+      onChange({ ...value, [recording]: binding });
+      setRecording(null);
+    };
+    window.addEventListener("keydown", handler, { capture: true });
+    return () => window.removeEventListener("keydown", handler, { capture: true });
+  }, [recording, value, onChange]);
+
+  const categories = Array.from(new Set(ALL_ACTION_IDS.map((id) => ACTION_META[id].category)));
+
+  return (
+    <div className="space-y-5 max-w-lg">
+      {categories.map((category) => (
+        <div key={category}>
+          <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+            {category}
+          </h4>
+          <div className="space-y-1">
+            {ALL_ACTION_IDS.filter((id) => ACTION_META[id].category === category).map((id) => {
+              const effective = resolveBinding(id, value);
+              const isOverridden = !!value[id];
+              const isRecording = recording === id;
+              const bindingKeys = formatBindingKeys(effective);
+              return (
+                <div
+                  key={id}
+                  className="flex items-center justify-between py-2 px-3 rounded-md hover:bg-muted/30"
+                >
+                  <span className="text-sm text-foreground">{ACTION_META[id].label}</span>
+                  <div className="flex items-center gap-2">
+                    {isRecording ? (
+                      <span className="text-xs text-primary animate-pulse px-2 py-1 bg-primary/10 border border-primary/30 rounded">
+                        Press keys… (Esc to cancel)
+                      </span>
+                    ) : (
+                      <div className="flex items-center gap-1">
+                        {bindingKeys.map((k, i) => (
+                          <React.Fragment key={i}>
+                            {i > 0 && <span className="text-muted-foreground text-xs">+</span>}
+                            <kbd className="px-1.5 py-0.5 bg-muted border border-border rounded text-xs font-mono">
+                              {k}
+                            </kbd>
+                          </React.Fragment>
+                        ))}
+                        {isOverridden && (
+                          <span className="text-xs text-primary ml-1">(custom)</span>
+                        )}
+                      </div>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-xs"
+                      onClick={() => setRecording(isRecording ? null : id)}
+                    >
+                      {isRecording ? "Cancel" : "Change"}
+                    </Button>
+                    {isOverridden && !isRecording && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
+                        onClick={() => {
+                          const next = { ...value };
+                          delete next[id];
+                          onChange(next);
+                        }}
+                      >
+                        Reset
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      <p className="text-xs text-muted-foreground pt-1">
+        Click "Change" then press any key combination. Press Escape to cancel recording.
+      </p>
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Main Page                                                            */
 /* ------------------------------------------------------------------ */
@@ -319,6 +440,9 @@ export function SettingsPage() {
   const [reduceMotion, setReduceMotion] = useState(false);
   const [highContrast, setHighContrast] = useState(false);
   const [dyslexiaFont, setDyslexiaFont] = useState(false);
+
+  /* Keyboard Shortcuts */
+  const [localOverrides, setLocalOverrides] = useState<ShortcutOverrides>({});
 
   const [dirty, setDirty] = useState(false);
   const { setIsDirty: setGuardDirty } = useNavigationGuard();
@@ -394,6 +518,7 @@ export function SettingsPage() {
     setReduceMotion(settings.reduceMotion);
     setHighContrast(settings.highContrast);
     setDyslexiaFont(settings.dyslexiaFont);
+    setLocalOverrides(parseShortcutOverrides(settings.shortcutOverrides));
   }, [settings]);
 
   /* Clear navigation guard on unmount */
@@ -453,6 +578,8 @@ export function SettingsPage() {
     reduceMotion,
     highContrast,
     dyslexiaFont,
+    shortcutOverrides:
+      Object.keys(localOverrides).length > 0 ? JSON.stringify(localOverrides) : null,
   });
 
   const handleSave = () => {
@@ -1165,6 +1292,36 @@ export function SettingsPage() {
                     }}
                   />
                 </SettingRow>
+                <SaveBar dirty={dirty} isPending={updateMutation.isPending} onSave={handleSave} />
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* ---- Keyboard Shortcuts Card ---- */}
+        <Card className="border-border bg-card/50">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Keyboard className="w-4 h-4 text-primary" />
+              <CardTitle>Keyboard Shortcuts</CardTitle>
+            </div>
+            <CardDescription>
+              Customize key bindings for common actions. Click "Change" on any row, then press your
+              desired combo.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {isLoading ? (
+              <Loader2 className="w-5 h-5 animate-spin text-primary" />
+            ) : (
+              <>
+                <KeyboardShortcutsEditor
+                  value={localOverrides}
+                  onChange={(next) => {
+                    setLocalOverrides(next);
+                    markDirty();
+                  }}
+                />
                 <SaveBar dirty={dirty} isPending={updateMutation.isPending} onSave={handleSave} />
               </>
             )}

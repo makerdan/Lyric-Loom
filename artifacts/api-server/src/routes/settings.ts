@@ -80,6 +80,8 @@ const UpdateSettingsBodySchema = z.object({
   reduceMotion: z.boolean().optional(),
   highContrast: z.boolean().optional(),
   dyslexiaFont: z.boolean().optional(),
+  // Keyboard Shortcuts
+  shortcutOverrides: z.string().max(10000).nullable().optional(),
 });
 
 const router = Router();
@@ -129,6 +131,8 @@ function formatSettings(settings: NonNullable<typeof userSettings.$inferSelect>)
     reduceMotion: settings.reduceMotion,
     highContrast: settings.highContrast,
     dyslexiaFont: settings.dyslexiaFont,
+    // Keyboard Shortcuts
+    shortcutOverrides: settings.shortcutOverrides,
   };
 }
 
@@ -181,6 +185,7 @@ router.patch("/settings", validateBody(UpdateSettingsBodySchema), async (req, re
     "reduceMotion",
     "highContrast",
     "dyslexiaFont",
+    "shortcutOverrides",
   ] as const;
 
   for (const field of fields) {
