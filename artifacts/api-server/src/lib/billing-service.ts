@@ -1,5 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { db } from "@workspace/db";
-import { subscriptions, usageCounters, addOnCredits, byokKeys } from "@workspace/db";
+import {
+  subscriptions,
+  usageCounters,
+  addOnCredits,
+  byokKeys,
+  processedRefundReceipts,
+} from "@workspace/db";
 import {
   TIER_CONFIG,
   type Tier,
@@ -134,6 +141,15 @@ export async function incrementUsage(
  * rather than crediting an arbitrary "newest" pack.
  */
 export interface ConsumedReceipt {
+  /**
+   * UUID stamped by `checkAndConsume` at consumption time. Used by
+   * `refundConsumed` as the key in `processed_refund_receipts` to prevent
+   * cross-request double-refunds (e.g. retried jobs, LB redelivery).
+   * Optional for backwards compat with hand-crafted receipts in tests;
+   * when absent the ledger check is skipped and only the in-process
+   * `delete req.aiQuotaConsumed` guard applies.
+   */
+  receiptId?: string;
   userId: string;
   counter: CounterType;
   periodKey: string;
@@ -341,6 +357,7 @@ export async function checkAndConsume(opts: {
   const consumed: ConsumedReceipt | undefined =
     receiptUsageInc > 0 || receiptDebits.length > 0
       ? {
+          receiptId: randomUUID(),
           userId: opts.userId,
           counter,
           periodKey,
@@ -367,10 +384,24 @@ export async function checkAndConsume(opts: {
  *   - `partialRefund` may be passed to refund only a fraction of the
  *     receipt (used by routes like /variant-forge that fail per-flavor).
  *
- * Idempotency at the request level is the caller's responsibility — the
- * planGate `refundQuotaIfConsumed` helper clears `req.aiQuotaConsumed`
- * after refunding so a second call is a no-op.
+ * Idempotency:
+ *   - Request-level: caller's responsibility — the planGate
+ *     `refundQuotaIfConsumed` helper clears `req.aiQuotaConsumed` after
+ *     refunding so a second call in the same request is a no-op.
+ *   - Cross-request: when `consumed.receiptId` is present, the id is
+ *     written to `processed_refund_receipts` inside the same transaction.
+ *     A duplicate call (retried job, LB redelivery) finds the row already
+ *     there and returns 0/0 without touching any counter.
  */
+
+/** Thrown inside the refund transaction to signal the receipt was already processed. */
+class AlreadyRefundedError extends Error {
+  constructor() {
+    super("already_refunded");
+    this.name = "AlreadyRefundedError";
+  }
+}
+
 export async function refundConsumed(
   consumed: ConsumedReceipt,
   opts: { partialRefund?: number } = {},
@@ -408,55 +439,76 @@ export async function refundConsumed(
   let appliedUsage = 0;
   let appliedAddOns = 0;
 
-  await db.transaction(async (tx) => {
-    if (usageRefund > 0) {
-      // Lock the row first to serialize against concurrent refunds and
-      // against a fresh checkAndConsume on the same counter. Clamp at 0
-      // so a stale or duplicated receipt cannot drive count negative.
-      const [usageRow] = await tx
-        .select()
-        .from(usageCounters)
-        .where(
-          and(
-            eq(usageCounters.userId, consumed.userId),
-            eq(usageCounters.periodKey, consumed.periodKey),
-            eq(usageCounters.counterType, consumed.counter),
-          ),
-        )
-        .for("update");
-      if (usageRow) {
-        const newCount = Math.max(0, usageRow.count - usageRefund);
-        appliedUsage = usageRow.count - newCount;
-        if (appliedUsage > 0) {
-          await tx
-            .update(usageCounters)
-            .set({ count: newCount, updatedAt: sql`now()` })
-            .where(eq(usageCounters.id, usageRow.id));
+  try {
+    await db.transaction(async (tx) => {
+      // --- Persistent idempotency guard ---
+      // Claim the receipt id inside this transaction. If the insert returns
+      // no rows (conflict on PRIMARY KEY), a prior call already processed
+      // this receipt — bail out immediately so no counters are touched.
+      if (consumed.receiptId) {
+        const claimed = await tx
+          .insert(processedRefundReceipts)
+          .values({ id: consumed.receiptId, userId: consumed.userId })
+          .onConflictDoNothing()
+          .returning({ id: processedRefundReceipts.id });
+        if (claimed.length === 0) {
+          throw new AlreadyRefundedError();
         }
       }
-    }
-
-    for (const r of debitRefunds) {
-      // Lock the credit row, then clamp `remaining + r.amount` at `granted`
-      // so a duplicate refund (or a refund racing another writer) cannot
-      // grow the pack past its original size.
-      const [row] = await tx
-        .select()
-        .from(addOnCredits)
-        .where(eq(addOnCredits.id, r.id))
-        .for("update");
-      if (!row) continue;
-      const newRemaining = Math.min(row.granted, row.remaining + r.amount);
-      const delta = newRemaining - row.remaining;
-      if (delta > 0) {
-        appliedAddOns += delta;
-        await tx
-          .update(addOnCredits)
-          .set({ remaining: newRemaining })
-          .where(eq(addOnCredits.id, r.id));
+      if (usageRefund > 0) {
+        // Lock the row first to serialize against concurrent refunds and
+        // against a fresh checkAndConsume on the same counter. Clamp at 0
+        // so a stale or duplicated receipt cannot drive count negative.
+        const [usageRow] = await tx
+          .select()
+          .from(usageCounters)
+          .where(
+            and(
+              eq(usageCounters.userId, consumed.userId),
+              eq(usageCounters.periodKey, consumed.periodKey),
+              eq(usageCounters.counterType, consumed.counter),
+            ),
+          )
+          .for("update");
+        if (usageRow) {
+          const newCount = Math.max(0, usageRow.count - usageRefund);
+          appliedUsage = usageRow.count - newCount;
+          if (appliedUsage > 0) {
+            await tx
+              .update(usageCounters)
+              .set({ count: newCount, updatedAt: sql`now()` })
+              .where(eq(usageCounters.id, usageRow.id));
+          }
+        }
       }
+
+      for (const r of debitRefunds) {
+        // Lock the credit row, then clamp `remaining + r.amount` at `granted`
+        // so a duplicate refund (or a refund racing another writer) cannot
+        // grow the pack past its original size.
+        const [row] = await tx
+          .select()
+          .from(addOnCredits)
+          .where(eq(addOnCredits.id, r.id))
+          .for("update");
+        if (!row) continue;
+        const newRemaining = Math.min(row.granted, row.remaining + r.amount);
+        const delta = newRemaining - row.remaining;
+        if (delta > 0) {
+          appliedAddOns += delta;
+          await tx
+            .update(addOnCredits)
+            .set({ remaining: newRemaining })
+            .where(eq(addOnCredits.id, r.id));
+        }
+      }
+    });
+  } catch (err) {
+    if (err instanceof AlreadyRefundedError) {
+      return { refundedUsage: 0, refundedAddOns: 0 };
     }
-  });
+    throw err;
+  }
 
   return {
     refundedUsage: appliedUsage,

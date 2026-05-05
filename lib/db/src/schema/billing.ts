@@ -102,6 +102,19 @@ export const billingEvents = pgTable(
   (t) => [unique("billing_events_stripe_event_unique").on(t.stripeEventId)],
 );
 
+/**
+ * Persistent ledger of receipt IDs that have already been refunded.
+ * `refundConsumed` inserts here (inside the same transaction) and
+ * short-circuits when the id already exists, making cross-request
+ * double-refunds impossible even if planGate's request-level guard
+ * is bypassed (e.g. retried jobs, load-balancer redelivery).
+ */
+export const processedRefundReceipts = pgTable("processed_refund_receipts", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  refundedAt: timestamp("refunded_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({
   id: true,
   createdAt: true,

@@ -1,8 +1,10 @@
-// Unit tests for `refundConsumed` (Task #371). The billing-service runs
-// drizzle queries against a real Postgres connection in production, so this
+// Unit tests for `refundConsumed` (Task #371 + Task #400). The billing-service
+// runs drizzle queries against a real Postgres connection in production, so this
 // suite stubs `db.transaction` with a recording transaction that:
 //   • returns rows for `tx.select().from(...).where(...).for("update")`
 //   • captures every `tx.update(table).set({...}).where(eq(table.id, n))`
+//   • simulates `tx.insert(table).values(...).onConflictDoNothing().returning()`
+//     for the new processed_refund_receipts ledger (Task #400).
 // We then assert the expected updates were issued and the new values match
 // the contract:  usage_inc decrements clamped at 0, add-on remaining
 // clamped at the original `granted` total (so a duplicate refund cannot
@@ -27,11 +29,13 @@ interface AddOnRow {
 const TABLES = {
   usage: { __name: "usage" as const },
   addOn: { __name: "addOn" as const },
+  receiptLedger: { __name: "receiptLedger" as const },
 };
 
 const store = {
   usage: [] as UsageRow[],
   addOns: [] as AddOnRow[],
+  processedReceipts: new Set<string>(),
 };
 
 interface UpdateRecord {
@@ -44,16 +48,25 @@ interface UpdateRecord {
 const updates: UpdateRecord[] = [];
 
 // Drizzle-faithful chainable transaction: every method returns the same
-// object until a terminator (`.for(...)` for selects, awaiting for updates)
-// resolves it. `where()` reads the predicate captured by `eq`/`and` mocks.
+// object until a terminator (`.for(...)` for selects, `.returning()` for
+// inserts, awaiting for updates) resolves it. `where()` reads the predicate
+// captured by `eq`/`and` mocks.
 function makeTx() {
+  type TableName = "usage" | "addOn" | "receiptLedger";
   type State = {
-    op: "select" | "update" | null;
-    table: "usage" | "addOn" | null;
+    op: "select" | "update" | "insert" | null;
+    table: TableName | null;
     set: Record<string, unknown> | null;
     pred: Record<string, unknown> | null;
+    insertValues: Record<string, unknown> | null;
   };
-  const state: State = { op: null, table: null, set: null, pred: null };
+  const state: State = {
+    op: null,
+    table: null,
+    set: null,
+    pred: null,
+    insertValues: null,
+  };
 
   const lookupRows = (): unknown[] => {
     const p = state.pred ?? {};
@@ -73,8 +86,9 @@ function makeTx() {
   };
 
   const recordUpdate = (): void => {
-    if (!state.set || !state.table) return;
-    const rec: UpdateRecord = { table: state.table, set: state.set };
+    if (!state.set || !state.table || state.table === "receiptLedger") return;
+    const table = state.table as "usage" | "addOn";
+    const rec: UpdateRecord = { table, set: state.set };
     const p = state.pred ?? {};
     if (typeof p.id === "number") rec.whereId = p.id;
     if (typeof p.userId === "string") {
@@ -100,7 +114,7 @@ function makeTx() {
       state.op = "select";
       return builder;
     },
-    from(t: { __name: "usage" | "addOn" }) {
+    from(t: { __name: TableName }) {
       state.table = t.__name;
       return builder;
     },
@@ -111,7 +125,7 @@ function makeTx() {
     async for(_mode: string) {
       return lookupRows();
     },
-    update(t: { __name: "usage" | "addOn" }) {
+    update(t: { __name: TableName }) {
       state.op = "update";
       state.table = t.__name;
       return builder;
@@ -124,6 +138,32 @@ function makeTx() {
     then(resolve: (v: unknown) => void) {
       if (state.op === "update") recordUpdate();
       resolve(undefined);
+    },
+    // --- insert chain (used by the receipt ledger guard, Task #400) ---
+    insert(t: { __name: TableName }) {
+      state.op = "insert";
+      state.table = t.__name;
+      state.insertValues = null;
+      return builder;
+    },
+    values(v: Record<string, unknown>) {
+      state.insertValues = v;
+      return builder;
+    },
+    onConflictDoNothing() {
+      return builder;
+    },
+    /** Resolves with [{id}] if the insert succeeded, [] if it conflicted. */
+    async returning(_spec: Record<string, unknown>) {
+      if (state.op === "insert" && state.table === "receiptLedger") {
+        const id = state.insertValues?.id as string | undefined;
+        if (!id || store.processedReceipts.has(id)) {
+          return [];
+        }
+        store.processedReceipts.add(id);
+        return [{ id }];
+      }
+      return [];
     },
   };
   return builder;
@@ -139,6 +179,7 @@ vi.mock("@workspace/db", () => ({
   usageCounters: TABLES.usage,
   addOnCredits: TABLES.addOn,
   byokKeys: { __name: "byok" },
+  processedRefundReceipts: TABLES.receiptLedger,
 }));
 
 // Reduce drizzle helpers to predicate fragments the mock `where` can read.
@@ -169,12 +210,17 @@ Object.assign(TABLES.addOn, {
   id: { __col: "id" },
   remaining: { __col: "remaining" },
 });
+Object.assign(TABLES.receiptLedger, {
+  id: { __col: "id" },
+  userId: { __col: "userId" },
+});
 
 const { refundConsumed } = await import("./billing-service.js");
 
 beforeEach(() => {
   store.usage = [];
   store.addOns = [];
+  store.processedReceipts.clear();
   updates.length = 0;
 });
 
@@ -348,5 +394,136 @@ describe("refundConsumed — Task #371", () => {
     });
     expect(result).toEqual({ refundedUsage: 0, refundedAddOns: 0 });
     expect(updates.length).toBe(0);
+  });
+});
+
+describe("refundConsumed — Task #400: persistent receipt ledger idempotency", () => {
+  it("first call with a receiptId decrements the counter and records the id in the ledger", async () => {
+    store.usage.push({
+      id: 1,
+      userId: "u1",
+      periodKey: "2026-05",
+      counterType: "deconstructor",
+      count: 5,
+    });
+
+    const result = await refundConsumed({
+      receiptId: "receipt-abc-123",
+      userId: "u1",
+      counter: "deconstructor",
+      periodKey: "2026-05",
+      usageInc: 1,
+      addOnDebits: [],
+    });
+
+    expect(result).toEqual({ refundedUsage: 1, refundedAddOns: 0 });
+    expect(store.usage[0]!.count).toBe(4);
+    expect(store.processedReceipts.has("receipt-abc-123")).toBe(true);
+  });
+
+  it("second call with the same receiptId is a no-op — counter is not decremented again", async () => {
+    store.usage.push({
+      id: 1,
+      userId: "u1",
+      periodKey: "2026-05",
+      counterType: "deconstructor",
+      count: 5,
+    });
+    const receipt = {
+      receiptId: "receipt-dup-xyz",
+      userId: "u1",
+      counter: "deconstructor" as const,
+      periodKey: "2026-05",
+      usageInc: 1,
+      addOnDebits: [],
+    };
+
+    const first = await refundConsumed(receipt);
+    expect(first).toEqual({ refundedUsage: 1, refundedAddOns: 0 });
+    expect(store.usage[0]!.count).toBe(4);
+
+    // Replay — simulates a retried job or LB redelivery replaying the same
+    // receipt. The ledger MUST short-circuit so no further decrement occurs.
+    const second = await refundConsumed(receipt);
+    expect(second).toEqual({ refundedUsage: 0, refundedAddOns: 0 });
+    expect(store.usage[0]!.count).toBe(4); // unchanged — not decremented to 3
+  });
+
+  it("double-refund replay also does not over-restore add-on credits", async () => {
+    store.addOns.push({
+      id: 20,
+      userId: "u2",
+      creditType: "deconstructor",
+      remaining: 3,
+      granted: 5,
+    });
+    const receipt = {
+      receiptId: "receipt-addon-dup",
+      userId: "u2",
+      counter: "deconstructor" as const,
+      periodKey: "2026-05",
+      usageInc: 0,
+      addOnDebits: [{ id: 20, amount: 2 }],
+    };
+
+    await refundConsumed(receipt);
+    expect(store.addOns[0]!.remaining).toBe(5);
+
+    // Second call — ledger guard must prevent any further credit restoration.
+    const second = await refundConsumed(receipt);
+    expect(second).toEqual({ refundedUsage: 0, refundedAddOns: 0 });
+    expect(store.addOns[0]!.remaining).toBe(5); // unchanged
+  });
+
+  it("receipts without a receiptId are still processed normally (backward compat)", async () => {
+    store.usage.push({
+      id: 1,
+      userId: "u1",
+      periodKey: "2026-05",
+      counterType: "deconstructor",
+      count: 3,
+    });
+
+    const result = await refundConsumed({
+      // no receiptId — legacy / hand-crafted receipt
+      userId: "u1",
+      counter: "deconstructor",
+      periodKey: "2026-05",
+      usageInc: 1,
+      addOnDebits: [],
+    });
+
+    expect(result).toEqual({ refundedUsage: 1, refundedAddOns: 0 });
+    expect(store.usage[0]!.count).toBe(2);
+  });
+
+  it("two different receiptIds on the same counters are both processed independently", async () => {
+    store.usage.push({
+      id: 1,
+      userId: "u1",
+      periodKey: "2026-05",
+      counterType: "deconstructor",
+      count: 10,
+    });
+
+    await refundConsumed({
+      receiptId: "receipt-A",
+      userId: "u1",
+      counter: "deconstructor",
+      periodKey: "2026-05",
+      usageInc: 2,
+      addOnDebits: [],
+    });
+    expect(store.usage[0]!.count).toBe(8);
+
+    await refundConsumed({
+      receiptId: "receipt-B",
+      userId: "u1",
+      counter: "deconstructor",
+      periodKey: "2026-05",
+      usageInc: 3,
+      addOnDebits: [],
+    });
+    expect(store.usage[0]!.count).toBe(5);
   });
 });
