@@ -3212,7 +3212,7 @@ export function ChatPage() {
                           disabled={isGenerating}
                         >
                           <X className="h-4 w-4" />
-                          Clear All
+                          Clear All Text Below
                         </Button>
                       </AlertDialogTrigger>
                     </TooltipTrigger>
@@ -3229,7 +3229,7 @@ export function ChatPage() {
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                       <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={handleClearAll}>Clear All</AlertDialogAction>
+                      <AlertDialogAction onClick={handleClearAll}>Clear All Text Below</AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>
                 </AlertDialog>
@@ -3438,7 +3438,7 @@ export function ChatPage() {
                               disabled={isGenerating}
                             >
                               <X className="h-4 w-4" />
-                              Clear All
+                              Clear All Text Below
                             </Button>
                           </AlertDialogTrigger>
                         </TooltipTrigger>
@@ -3455,7 +3455,7 @@ export function ChatPage() {
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                           <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction onClick={handleClearAll}>Clear All</AlertDialogAction>
+                          <AlertDialogAction onClick={handleClearAll}>Clear All Text Below</AlertDialogAction>
                         </AlertDialogFooter>
                       </AlertDialogContent>
                     </AlertDialog>
