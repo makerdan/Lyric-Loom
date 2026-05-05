@@ -158,6 +158,56 @@ describe("POST /api/billing/byok", () => {
     expect(call.set.modelsAvailable).toBe(JSON.stringify(["claude-sonnet-4-5"]));
   });
 
+  it("stores modelsAvailable as null when the provider returns an empty model list", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ data: [] }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+      ),
+    );
+
+    const resp = await supertest(app)
+      .post("/api/billing/byok")
+      .send({ provider: "openai", apiKey: "sk-empty-models-1234567890" });
+
+    expect(resp.status).toBe(200);
+    expect(resp.body.models).toEqual([]);
+
+    const call = upsertSpy.mock.calls[0][0] as {
+      vals: { modelsAvailable: string | null };
+      set: { modelsAvailable: string | null };
+    };
+    expect(call.vals.modelsAvailable).toBeNull();
+    expect(call.set.modelsAvailable).toBeNull();
+  });
+
+  it("includes keyHint in the response so the UI can display the masked key", async () => {
+    const plaintext = "sk-ant-long-key-abcdef1234567890";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ data: [{ id: "claude-sonnet-4-5" }] }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+      ),
+    );
+
+    const resp = await supertest(app)
+      .post("/api/billing/byok")
+      .send({ provider: "anthropic", apiKey: plaintext });
+
+    expect(resp.status).toBe(200);
+    expect(typeof resp.body.keyHint).toBe("string");
+    expect(resp.body.keyHint).toContain("sk-a");
+    expect(resp.body.keyHint).not.toBe(plaintext);
+  });
+
   it("validates each of the 10 supported providers", async () => {
     vi.stubGlobal(
       "fetch",

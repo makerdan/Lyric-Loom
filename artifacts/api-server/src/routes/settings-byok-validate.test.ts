@@ -105,6 +105,47 @@ describe("POST /api/settings/byok/validate", () => {
     expect(resp.status).toBe(400);
   });
 
+  it("returns 400 with a network-error reason when fetch itself throws", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("ECONNREFUSED: connection refused");
+      }),
+    );
+
+    const resp = await supertest(app)
+      .post("/api/settings/byok/validate")
+      .send({ provider: "openai", apiKey: "sk-test-1234567890" });
+
+    expect(resp.status).toBe(400);
+    expect(resp.body.ok).toBe(false);
+    expect(typeof resp.body.reason).toBe("string");
+    expect(resp.body.reason).toMatch(/ECONNREFUSED/i);
+  });
+
+  it("extracts models from Anthropic's {models:[{name}]} response shape", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ models: [{ name: "claude-opus-4" }, { name: "claude-sonnet-4-5" }] }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          ),
+      ),
+    );
+
+    const resp = await supertest(app)
+      .post("/api/settings/byok/validate")
+      .send({ provider: "anthropic", apiKey: "sk-ant-test-1234567890" });
+
+    expect(resp.status).toBe(200);
+    expect(resp.body.ok).toBe(true);
+    expect(resp.body.models).toEqual(
+      expect.arrayContaining(["claude-opus-4", "claude-sonnet-4-5"]),
+    );
+  });
+
   it("works for each of the 10 supported providers (smoke test)", async () => {
     vi.stubGlobal(
       "fetch",
