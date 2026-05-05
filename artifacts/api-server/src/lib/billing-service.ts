@@ -468,7 +468,12 @@ export async function getBillingSnapshot(userId: string): Promise<{
   plan: ResolvedPlan;
   usage: Record<string, number>;
   addOns: Array<{ creditType: string; remaining: number; granted: number }>;
-  byok: { provider: string; keyHint: string; validatedAt: Date | null }[];
+  byok: {
+    provider: string;
+    keyHint: string;
+    validatedAt: Date | null;
+    validationError: string | null;
+  }[];
   periodKey: string;
 }> {
   const periodKey = currentPeriodKey();
@@ -481,6 +486,7 @@ export async function getBillingSnapshot(userId: string): Promise<{
         provider: byokKeys.provider,
         keyHint: byokKeys.keyHint,
         validatedAt: byokKeys.validatedAt,
+        validationError: byokKeys.validationError,
       })
       .from(byokKeys)
       .where(eq(byokKeys.userId, userId)),

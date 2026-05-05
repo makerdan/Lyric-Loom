@@ -41,6 +41,7 @@ router.get("/billing/me", requireAuth, async (req, res) => {
         provider: k.provider,
         keyHint: k.keyHint,
         validated: !!k.validatedAt,
+        validationError: k.validationError ?? null,
       })),
       periodKey: snapshot.periodKey,
       stripeConfigured: await isStripeConfigured(),
@@ -334,6 +335,54 @@ router.post("/billing/byok", requireAuth, validateBody(ByokSaveSchema), async (r
     validated: true,
     models: validation.models ?? [],
   });
+});
+
+/* ------------------------------------------------------------------ */
+/* POST /billing/byok/:provider/revalidate — re-test a stored key     */
+/* ------------------------------------------------------------------ */
+
+router.post("/billing/byok/:provider/revalidate", requireAuth, async (req, res) => {
+  const provider = String(req.params.provider ?? "");
+  if (!SUPPORTED_BYOK_PROVIDERS.includes(provider as ByokProvider)) {
+    res.status(400).json({ error: "Unknown provider." });
+    return;
+  }
+
+  const [row] = await db
+    .select()
+    .from(byokKeys)
+    .where(and(eq(byokKeys.userId, req.userId), eq(byokKeys.provider, provider)))
+    .limit(1);
+
+  if (!row) {
+    res.status(404).json({ error: "No stored key for this provider." });
+    return;
+  }
+
+  const { revalidateStoredKey } = await import("../lib/byok-revalidator");
+  const ok = await revalidateStoredKey({
+    id: row.id,
+    userId: row.userId,
+    provider: row.provider,
+    encryptedKey: row.encryptedKey,
+  });
+
+  if (ok) {
+    res.json({ ok: true, valid: true });
+  } else {
+    const [updated] = await db
+      .select({ validationError: byokKeys.validationError })
+      .from(byokKeys)
+      .where(and(eq(byokKeys.userId, req.userId), eq(byokKeys.provider, provider)))
+      .limit(1);
+    // Return 200 so the client can read the structured body rather than
+    // treating this as a thrown exception (jsonFetch throws on non-2xx).
+    res.json({
+      ok: false,
+      valid: false,
+      error: updated?.validationError ?? "Revalidation failed.",
+    });
+  }
 });
 
 router.delete("/billing/byok/:provider", requireAuth, async (req, res) => {

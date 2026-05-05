@@ -26,6 +26,7 @@ import {
   saveByokKey,
   deleteByokKey,
   validateByokKey,
+  revalidateStoredByokKey,
   BYOK_PROVIDER_INFO,
   type ByokProvider,
   type BillingMe,
@@ -198,6 +199,31 @@ export function BillingTab() {
         variant: "destructive",
       });
     } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleRetestByok(provider: ByokProvider) {
+    setBusy(`byok-retest-${provider}`);
+    try {
+      const result = await revalidateStoredByokKey(provider);
+      if (result.valid) {
+        toast({ title: "Key is valid", description: "Your key passed re-validation." });
+      } else {
+        toast({
+          title: "Key still invalid",
+          description: result.error ?? "The provider rejected this key.",
+          variant: "destructive",
+        });
+      }
+    } catch (err) {
+      toast({
+        title: "Re-test failed",
+        description: String(err instanceof Error ? err.message : err),
+        variant: "destructive",
+      });
+    } finally {
+      await reload();
       setBusy(null);
     }
   }
@@ -416,6 +442,7 @@ export function BillingTab() {
               const savingBusy = busy === `byok-save-${p.id}`;
               const validatingBusy = busy === `byok-validate-${p.id}`;
               const removingBusy = busy === `byok-${p.id}`;
+              const retestBusy = busy === `byok-retest-${p.id}`;
               return (
                 <li key={p.id} className="rounded-md border border-border px-3 py-2 space-y-2">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -431,7 +458,11 @@ export function BillingTab() {
                       </a>
                     </div>
                     {saved ? (
-                      saved.validated ? (
+                      saved.validationError ? (
+                        <Badge className="bg-red-500/15 text-red-400 border-red-500/40 gap-1">
+                          <AlertCircle className="w-3 h-3" /> Invalid
+                        </Badge>
+                      ) : saved.validated ? (
                         <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-500/40 gap-1">
                           <CheckCircle2 className="w-3 h-3" /> Valid
                         </Badge>
@@ -448,25 +479,53 @@ export function BillingTab() {
                   </div>
 
                   {saved ? (
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="font-mono text-xs text-muted-foreground">
-                        {saved.keyHint}
-                      </span>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleDeleteByok(p.id)}
-                        disabled={removingBusy}
-                        aria-label={`Remove ${p.label} key`}
-                      >
-                        {removingBusy ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <>
-                            <Trash2 className="w-4 h-4 mr-1" /> Remove
-                          </>
-                        )}
-                      </Button>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="font-mono text-xs text-muted-foreground">
+                          {saved.keyHint}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleRetestByok(p.id as ByokProvider)}
+                            disabled={retestBusy || removingBusy}
+                            aria-label={`Re-test ${p.label} key`}
+                          >
+                            {retestBusy ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <>
+                                <ShieldCheck className="w-4 h-4 mr-1" /> Re-test
+                              </>
+                            )}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleDeleteByok(p.id)}
+                            disabled={removingBusy || retestBusy}
+                            aria-label={`Remove ${p.label} key`}
+                          >
+                            {removingBusy ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <>
+                                <Trash2 className="w-4 h-4 mr-1" /> Remove
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                      {saved.validationError ? (
+                        <p className="text-xs text-red-400 flex items-start gap-1">
+                          <AlertCircle className="w-3 h-3 mt-0.5 shrink-0" />
+                          <span>
+                            Key rejected by provider: {saved.validationError} — re-save a valid key
+                            to restore access.
+                          </span>
+                        </p>
+                      ) : null}
                     </div>
                   ) : (
                     <div className="space-y-1">

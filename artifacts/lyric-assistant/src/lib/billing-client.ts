@@ -25,7 +25,12 @@ export interface BillingMe {
   tierConfig: TierConfig;
   usage: Record<string, number>;
   addOns: Array<{ creditType: string; remaining: number; granted: number }>;
-  byok: Array<{ provider: string; keyHint: string; validated: boolean }>;
+  byok: Array<{
+    provider: string;
+    keyHint: string;
+    validated: boolean;
+    validationError: string | null;
+  }>;
   periodKey: string;
   stripeConfigured: boolean;
 }
@@ -209,6 +214,14 @@ export function saveByokKey(args: { provider: ByokProvider; apiKey: string }): P
 
 export function deleteByokKey(provider: ByokProvider): Promise<{ ok: true }> {
   return jsonFetch(`/billing/byok/${provider}`, { method: "DELETE" });
+}
+
+export function revalidateStoredByokKey(provider: ByokProvider): Promise<{
+  ok: boolean;
+  valid: boolean;
+  error?: string;
+}> {
+  return jsonFetch(`/billing/byok/${provider}/revalidate`, { method: "POST" });
 }
 
 export function validateByokKey(args: {

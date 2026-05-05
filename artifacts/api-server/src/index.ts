@@ -2,6 +2,7 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { applyCustomMigrations } from "@workspace/db";
 import { startModelProbeScheduler } from "./lib/model-prober";
+import { startByokRevalidationScheduler } from "./lib/byok-revalidator";
 
 const rawPort = process.env["PORT"];
 
@@ -25,6 +26,7 @@ applyCustomMigrations()
       }
       logger.info({ port }, "Server listening");
       startModelProbeScheduler();
+      startByokRevalidationScheduler();
     });
   })
   .catch((err: unknown) => {

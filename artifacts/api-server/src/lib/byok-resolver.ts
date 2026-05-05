@@ -71,7 +71,9 @@ async function loadUserKey(userId: string, provider: ModelProvider): Promise<str
     .where(and(eq(byokKeys.userId, userId), eq(byokKeys.provider, provider)))
     .limit(1);
   const row = rows[0];
-  if (!row || !row.validatedAt) return null;
+  // Treat keys with a non-null validationError as missing — they failed
+  // background revalidation and must be re-saved before they can be used.
+  if (!row || !row.validatedAt || row.validationError) return null;
   try {
     return decryptByokKey(row.encryptedKey);
   } catch (err) {
