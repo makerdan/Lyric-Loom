@@ -442,9 +442,6 @@ export function Layout({
                           href={item.href}
                           onClick={(e) => {
                             handleGuardedNav(item.href, e);
-                            if (!e.defaultPrevented && isParent && !collapsed) {
-                              toggleGroup(item.href);
-                            }
                           }}
                           className={cn(
                             "flex items-center rounded-md transition-colors",
