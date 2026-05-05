@@ -14,6 +14,10 @@ vi.mock("@/contexts/UserPreferencesContext", () => ({
   useUserPreferences: () => ({ defaultModel: "gpt-4o-mini" }),
 }));
 
+vi.mock("@tanstack/react-query", () => ({
+  useQuery: () => ({ data: undefined, isLoading: false, error: null }),
+}));
+
 const mockLoadEvolveCache = vi.fn();
 const mockSaveEvolveCache = vi.fn();
 const mockClearEvolveCache = vi.fn();

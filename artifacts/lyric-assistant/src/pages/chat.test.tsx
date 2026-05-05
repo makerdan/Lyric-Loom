@@ -63,6 +63,7 @@ vi.mock("@/contexts/UserPreferencesContext", () => ({
 
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+  useQuery: () => ({ data: undefined, isLoading: false, error: null }),
 }));
 
 const mockClipboardWriteText = vi.fn();

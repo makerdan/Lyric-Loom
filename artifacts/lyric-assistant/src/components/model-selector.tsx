@@ -10,12 +10,7 @@ import {
   SelectLabel,
   SelectTrigger,
 } from "@/components/ui/select";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { fetchAvailableModels, type AvailableModel } from "@/lib/billing-client";
 import { triggerPaywall } from "@/contexts/PaywallContext";
 import { cn } from "@/lib/utils";
@@ -179,8 +174,7 @@ function tooltipContent(m: AvailableModel): { text: string; hint?: string } | nu
   }
   if (m.lockedReason === "byok") {
     const label =
-      PROVIDER_LABEL[m.provider] ??
-      m.provider.charAt(0).toUpperCase() + m.provider.slice(1);
+      PROVIDER_LABEL[m.provider] ?? m.provider.charAt(0).toUpperCase() + m.provider.slice(1);
     return {
       text: `Requires your ${label} API key.`,
       hint: "Click to go to Settings → Billing →",
@@ -205,19 +199,12 @@ export function ModelSelector({ value, onValueChange, triggerClassName }: ModelS
     staleTime: 5 * 60 * 1000,
   });
 
-  const modelDataMap = useMemo(
-    () => new Map((data?.models ?? []).map((m) => [m.id, m])),
-    [data],
-  );
+  const modelDataMap = useMemo(() => new Map((data?.models ?? []).map((m) => [m.id, m])), [data]);
 
-  const groups = useMemo(
-    () => (data ? buildServerGroups(data.models) : STATIC_GROUPS),
-    [data],
-  );
+  const groups = useMemo(() => (data ? buildServerGroups(data.models) : STATIC_GROUPS), [data]);
 
   const displayNameFor = useCallback(
-    (id: string) =>
-      modelDataMap.get(id)?.displayName ?? STATIC_DISPLAY_NAMES.get(id) ?? id,
+    (id: string) => modelDataMap.get(id)?.displayName ?? STATIC_DISPLAY_NAMES.get(id) ?? id,
     [modelDataMap],
   );
 
@@ -284,9 +271,7 @@ export function ModelSelector({ value, onValueChange, triggerClassName }: ModelS
                           className="max-w-[200px] text-xs leading-snug"
                         >
                           <p>{tip.text}</p>
-                          {tip.hint && (
-                            <p className="mt-0.5 font-medium opacity-80">{tip.hint}</p>
-                          )}
+                          {tip.hint && <p className="mt-0.5 font-medium opacity-80">{tip.hint}</p>}
                         </TooltipContent>
                       )}
                     </Tooltip>
