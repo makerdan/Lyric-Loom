@@ -50,6 +50,7 @@ import {
   GitBranch,
   History,
   Square,
+  Wand2,
 } from "lucide-react";
 import {
   ContextMenu,
@@ -1620,6 +1621,8 @@ export function ChatPage() {
   const [sunoModalOpen, setSunoModalOpen] = useState(false);
   const [activeBranchId, setActiveBranchId] = useState<number | null>(null);
   const [showVersionHistory, setShowVersionHistory] = useState(false);
+  // Per-session cliché filter override. null = use saved setting; boolean = session override.
+  const [sessionFilterCliches, setSessionFilterCliches] = useState<boolean | null>(null);
 
   const { data: branchList = [] } = useListBranches(loadedSongId ?? 0, {
     query: { queryKey: getListBranchesQueryKey(loadedSongId ?? 0), enabled: loadedSongId != null },
@@ -1806,6 +1809,15 @@ export function ChatPage() {
       setSelectedModel(prefs.defaultModel as ChatRequestModel);
     }
   }, [prefs.defaultModel]);
+
+  // Initialise the per-session cliché filter from the saved setting (once prefs load).
+  const filterClichesInitializedRef = useRef(false);
+  useEffect(() => {
+    if (!filterClichesInitializedRef.current && prefs.filterCliches !== undefined) {
+      filterClichesInitializedRef.current = true;
+      setSessionFilterCliches(prefs.filterCliches);
+    }
+  }, [prefs.filterCliches]);
 
   useEffect(() => {
     if (loadedSongId != null) {
@@ -2296,6 +2308,7 @@ export function ChatPage() {
               ? prefs.defaultGenre.filter((g) => g !== "none").join(",") || undefined
               : (prefs.defaultGenre ?? undefined),
             language: prefs.language ?? undefined,
+            filterCliches: sessionFilterCliches !== null ? sessionFilterCliches : undefined,
             attachments: encodedAttachments.length > 0 ? encodedAttachments : undefined,
             draftSessionId: draftSessionIdRef.current,
             songId: loadedSongId ?? null,
@@ -3155,49 +3168,81 @@ export function ChatPage() {
                 )}
 
                 <div className="flex items-center justify-between mt-2 mb-1">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="gap-1.5 text-xs text-muted-foreground/70 hover:text-foreground h-7 px-2"
-                        disabled={isGenerating}
-                        onClick={() => {
-                          const currentLyrics = outputs.lyrics.trim();
-                          if (!currentLyrics) {
-                            toast({
-                              title: "No lyrics yet",
-                              description: "Generate some lyrics first, then use Fill a gap.",
-                            });
-                            return;
+                  <div className="flex items-center gap-1">
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="gap-1.5 text-xs text-muted-foreground/70 hover:text-foreground h-7 px-2"
+                          disabled={isGenerating}
+                          onClick={() => {
+                            const currentLyrics = outputs.lyrics.trim();
+                            if (!currentLyrics) {
+                              toast({
+                                title: "No lyrics yet",
+                                description: "Generate some lyrics first, then use Fill a gap.",
+                              });
+                              return;
+                            }
+                            const parsed = parseLyrics(currentLyrics);
+                            const sectionCounts = new Map<SectionType, number>();
+                            for (const s of parsed.sections) {
+                              sectionCounts.set(s.type, (sectionCounts.get(s.type) ?? 0) + 1);
+                            }
+                            const missing = determineMissingSection(
+                              sectionCounts,
+                              outputs.keywordStyles,
+                            );
+                            if (!missing) {
+                              toast({ title: "Your song structure looks complete!" });
+                              return;
+                            }
+                            const prompt = `Write a [${missing.label}] section that fits the existing song. ${missing.reason} Return it using the standard [${missing.label}] bracket header format.`;
+                            setInput(prompt);
+                          }}
+                        >
+                          <Lightbulb className="h-3.5 w-3.5" />
+                          Fill a gap
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent side="top" className="text-xs max-w-[220px]">
+                        Pre-fills the prompt with a suggestion for the highest-priority missing
+                        section
+                      </TooltipContent>
+                    </Tooltip>
+
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          data-testid="toggle-filter-cliches"
+                          aria-pressed={sessionFilterCliches ?? (prefs.filterCliches ?? true)}
+                          className={`gap-1.5 text-xs h-7 px-2 ${
+                            (sessionFilterCliches ?? (prefs.filterCliches ?? true))
+                              ? "text-primary hover:text-primary/80"
+                              : "text-muted-foreground/50 hover:text-foreground line-through"
+                          }`}
+                          onClick={() =>
+                            setSessionFilterCliches(
+                              (prev) => !(prev ?? (prefs.filterCliches ?? true)),
+                            )
                           }
-                          const parsed = parseLyrics(currentLyrics);
-                          const sectionCounts = new Map<SectionType, number>();
-                          for (const s of parsed.sections) {
-                            sectionCounts.set(s.type, (sectionCounts.get(s.type) ?? 0) + 1);
-                          }
-                          const missing = determineMissingSection(
-                            sectionCounts,
-                            outputs.keywordStyles,
-                          );
-                          if (!missing) {
-                            toast({ title: "Your song structure looks complete!" });
-                            return;
-                          }
-                          const prompt = `Write a [${missing.label}] section that fits the existing song. ${missing.reason} Return it using the standard [${missing.label}] bracket header format.`;
-                          setInput(prompt);
-                        }}
-                      >
-                        <Lightbulb className="h-3.5 w-3.5" />
-                        Fill a gap
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="top" className="text-xs max-w-[220px]">
-                      Pre-fills the prompt with a suggestion for the highest-priority missing
-                      section
-                    </TooltipContent>
-                  </Tooltip>
+                        >
+                          <Wand2 className="h-3.5 w-3.5" />
+                          Filter clichés
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent side="top" className="text-xs max-w-[240px]">
+                        {(sessionFilterCliches ?? (prefs.filterCliches ?? true))
+                          ? "Cliché filter on — AI will refine overused phrases after generating. Click to skip for this session."
+                          : "Cliché filter off for this session. Click to re-enable."}
+                      </TooltipContent>
+                    </Tooltip>
+                  </div>
                   <span className="text-xs text-muted-foreground font-mono">
                     Enter to generate • Shift+Enter for new line
                   </span>

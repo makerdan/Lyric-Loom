@@ -12,6 +12,7 @@ export type ChatStreamRequest = {
   tone?: string;
   genre?: string;
   language?: string;
+  filterCliches?: boolean;
   attachments?: ChatAttachment[];
   draftSessionId?: string;
   songId?: number | null;

@@ -20,6 +20,7 @@ type UserPreferences = Pick<
   | "lineNumbers"
   | "spellcheck"
   | "showExcludeStyles"
+  | "filterCliches"
   | "reduceMotion"
   | "highContrast"
   | "dyslexiaFont"
@@ -43,6 +44,7 @@ const defaults: UserPreferences = {
   lineNumbers: false,
   spellcheck: true,
   showExcludeStyles: false,
+  filterCliches: true,
   reduceMotion: false,
   highContrast: false,
   dyslexiaFont: false,
@@ -153,6 +155,7 @@ export function UserPreferencesProvider({ children }: { children: React.ReactNod
             lineNumbers: settings.lineNumbers,
             spellcheck: settings.spellcheck,
             showExcludeStyles: settings.showExcludeStyles,
+            filterCliches: settings.filterCliches,
             reduceMotion: settings.reduceMotion,
             highContrast: settings.highContrast,
             dyslexiaFont: settings.dyslexiaFont,
@@ -180,6 +183,7 @@ export function UserPreferencesProvider({ children }: { children: React.ReactNod
       settings?.lineNumbers,
       settings?.spellcheck,
       settings?.showExcludeStyles,
+      settings?.filterCliches,
       settings?.reduceMotion,
       settings?.highContrast,
       settings?.dyslexiaFont,
