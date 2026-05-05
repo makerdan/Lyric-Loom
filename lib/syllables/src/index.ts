@@ -2,14 +2,20 @@
  * Canonical syllable counter shared across the frontend (rhyme engine,
  * flow analyzer, Studio counters) and the backend (variant metrics).
  *
- * Algorithm — kept byte-for-byte identical to the original `countSyllables`
- * implementations in `rhyme-engine.ts` / `variant-metrics.ts` so existing
- * outputs are preserved:
+ * Algorithm:
  *   1. Lowercase + strip non-letters.
  *   2. Words of length <= 2 count as 1 syllable.
- *   3. Drop trailing silent endings: a non-l-vowel followed by "es", a
+ *   3. Drop trailing silent -ile / -yle endings (smile→smi, style→sty).
+ *      Multi-syllable words ending in -ile keep their count correctly
+ *      because the remaining vowels still produce the right group count
+ *      (e.g. reptile→repti → "e"+"i" = 2).
+ *   4. Drop trailing silent endings: a non-l-vowel followed by "es", a
  *      bare "ed", or a non-l-vowel followed by "e".
- *   4. Count vowel groups ([aeiouy] runs of 1–2), with a floor of 1.
+ *   5. Collapse "-cious" → "ci" and "-tious" → "ti" so the suffix counts
+ *      as a single syllable (precious→preci=2, cautious→cauti=2).
+ *   6. Collapse "-eau" → "au" so the French-origin trigram counts as one
+ *      vowel group (beautiful→bautiful=3, beauty→bauty=2).
+ *   7. Count vowel groups ([aeiouy] runs of 1–2), with a floor of 1.
  *
  * Note: `deconstructor.ts` keeps a *deliberately divergent* variant that
  * additionally strips a leading "y" — see the comment there.
@@ -18,7 +24,18 @@ export function countSyllables(word: string): number {
   word = word.toLowerCase().replace(/[^a-z]/g, "");
   if (!word) return 0;
   if (word.length <= 2) return 1;
-  const cleaned = word.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "");
+
+  const cleaned = word
+    // Step 3: silent -ile / -yle  (smile→smi, file→fi, style→sty)
+    .replace(/ile$|yle$/, (m) => m[0])
+    // Step 4: existing silent-e rules
+    .replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "")
+    // Step 5: -cious / -tious suffixes are one syllable each
+    .replace(/cious$/, "ci")
+    .replace(/tious$/, "ti")
+    // Step 6: eau trigram (beautiful, beauty)
+    .replace(/eau/g, "au");
+
   const matches = cleaned.match(/[aeiouy]{1,2}/g);
   return matches ? Math.max(1, matches.length) : 1;
 }
