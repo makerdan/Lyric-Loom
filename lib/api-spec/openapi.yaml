@@ -1693,6 +1693,9 @@ components:
         language:
           type: string
           description: Override the user's default language for this request.
+        filterCliches:
+          type: boolean
+          description: Per-session override for the cliché filter. When present, supersedes the user's saved setting for this request only.
         attachments:
           type: array
           items:

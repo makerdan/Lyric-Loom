@@ -247,7 +247,8 @@ export async function prepareChatRequest(
   const language = bodyLanguage ?? userPrefs?.language ?? "English";
   const emojiInLyrics = userPrefs?.emojiInLyrics ?? "off";
   const useGenreWeighting = userPrefs?.genreWeighting ?? false;
-  const filterCliches = bodyFilterCliches !== undefined ? bodyFilterCliches : (userPrefs?.filterCliches ?? true);
+  const filterCliches =
+    bodyFilterCliches !== undefined ? bodyFilterCliches : (userPrefs?.filterCliches ?? true);
 
   const emojiInstruction: Record<string, string> = {
     off: "Do not use any emoji or special symbols anywhere in the output.",

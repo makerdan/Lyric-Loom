@@ -3220,15 +3220,15 @@ export function ChatPage() {
                           variant="ghost"
                           size="sm"
                           data-testid="toggle-filter-cliches"
-                          aria-pressed={sessionFilterCliches ?? (prefs.filterCliches ?? true)}
+                          aria-pressed={sessionFilterCliches ?? prefs.filterCliches ?? true}
                           className={`gap-1.5 text-xs h-7 px-2 ${
-                            (sessionFilterCliches ?? (prefs.filterCliches ?? true))
+                            (sessionFilterCliches ?? prefs.filterCliches ?? true)
                               ? "text-primary hover:text-primary/80"
                               : "text-muted-foreground/50 hover:text-foreground line-through"
                           }`}
                           onClick={() =>
                             setSessionFilterCliches(
-                              (prev) => !(prev ?? (prefs.filterCliches ?? true)),
+                              (prev) => !(prev ?? prefs.filterCliches ?? true),
                             )
                           }
                         >
@@ -3237,7 +3237,7 @@ export function ChatPage() {
                         </Button>
                       </TooltipTrigger>
                       <TooltipContent side="top" className="text-xs max-w-[240px]">
-                        {(sessionFilterCliches ?? (prefs.filterCliches ?? true))
+                        {(sessionFilterCliches ?? prefs.filterCliches ?? true)
                           ? "Cliché filter on — AI will refine overused phrases after generating. Click to skip for this session."
                           : "Cliché filter off for this session. Click to re-enable."}
                       </TooltipContent>

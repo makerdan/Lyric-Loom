@@ -207,6 +207,12 @@ export const SendChatMessageBody = zod.object({
     .string()
     .optional()
     .describe("Override the user's default language for this request."),
+  filterCliches: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Per-session override for the cliché filter. When present, supersedes the user's saved setting for this request only.",
+    ),
   attachments: zod
     .array(
       zod.object({
