@@ -2,7 +2,16 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { AppErrorBoundary, RouteErrorFallback } from "@/components/app-error-boundary";
 import { Switch, Route, Redirect, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ClerkProvider, ClerkLoaded, SignIn, SignUp, Show, useClerk, useAuth } from "@clerk/react";
+import {
+  ClerkProvider,
+  ClerkLoading,
+  ClerkLoaded,
+  SignIn,
+  SignUp,
+  Show,
+  useClerk,
+  useAuth,
+} from "@clerk/react";
 import { shadcn } from "@clerk/themes";
 import { setAuthTokenGetter } from "@workspace/api-client-react";
 import { Toaster } from "@/components/ui/toaster";
@@ -97,12 +106,21 @@ function SuspenseResolved({ onResolved }: { onResolved: () => void }) {
 }
 
 /**
- * Mounted inside <ClerkLoaded>. Signals to the parent the moment Clerk's
- * initialisation is complete so the splash overlay can begin its fade-out.
+ * Mounted inside <ClerkLoading>. On mount it marks the splash as visible;
+ * its cleanup (which runs when ClerkLoading unmounts, i.e. Clerk finishes)
+ * triggers the fade-out. If Clerk resolves before the first paint this
+ * component never mounts and splashPhase stays "gone", so no splash is shown.
  */
-function ClerkLoadedSignal({ onLoaded }: { onLoaded: () => void }) {
+function ClerkLoadingSignal({
+  onLoadingStart,
+  onLoadingEnd,
+}: {
+  onLoadingStart: () => void;
+  onLoadingEnd: () => void;
+}) {
   useEffect(() => {
-    onLoaded();
+    onLoadingStart();
+    return onLoadingEnd;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
@@ -373,22 +391,31 @@ function Router() {
   );
 }
 
-type SplashPhase = "visible" | "fading" | "gone";
+type SplashPhase = "gone" | "visible" | "fading";
 const SPLASH_FADE_MS = 300;
 
 function ClerkProviderWithRoutes() {
   const [, setLocation] = useLocation();
-  const [splashPhase, setSplashPhase] = useState<SplashPhase>("visible");
-  const splashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Start at "gone" — the splash is only shown if <ClerkLoading> actually
+  // renders (i.e. Clerk was still initialising on first paint).
+  const [splashPhase, setSplashPhase] = useState<SplashPhase>("gone");
+  const fadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handleClerkLoaded = useCallback(() => {
+  const handleLoadingStart = useCallback(() => {
+    // Cancel any pending fade timer (handles React StrictMode double-invoke)
+    if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
+    fadeTimerRef.current = null;
+    setSplashPhase("visible");
+  }, []);
+
+  const handleLoadingEnd = useCallback(() => {
     setSplashPhase("fading");
-    splashTimerRef.current = setTimeout(() => setSplashPhase("gone"), SPLASH_FADE_MS);
+    fadeTimerRef.current = setTimeout(() => setSplashPhase("gone"), SPLASH_FADE_MS);
   }, []);
 
   useEffect(() => {
     return () => {
-      if (splashTimerRef.current) clearTimeout(splashTimerRef.current);
+      if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
     };
   }, []);
 
@@ -417,8 +444,10 @@ function ClerkProviderWithRoutes() {
       routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
     >
       {splashPhase !== "gone" && <SplashScreen fading={splashPhase === "fading"} />}
+      <ClerkLoading>
+        <ClerkLoadingSignal onLoadingStart={handleLoadingStart} onLoadingEnd={handleLoadingEnd} />
+      </ClerkLoading>
       <ClerkLoaded>
-        <ClerkLoadedSignal onLoaded={handleClerkLoaded} />
         <QueryClientProvider client={queryClient}>
           <ClerkAuthTokenSetup />
           <ClerkQueryClientCacheInvalidator />
