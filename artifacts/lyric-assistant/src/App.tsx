@@ -406,20 +406,20 @@ function ClerkProviderWithRoutes() {
           <ClerkAuthTokenSetup />
           <ClerkQueryClientCacheInvalidator />
           <SidebarStateProvider>
-          <UserPreferencesProvider>
-            <NavigationGuardProvider>
-              <RateLimitProvider>
-                <PaywallProvider>
-                  <PaywallRegistrar />
-                  <TooltipProvider>
-                    <Router />
-                    <UpgradeRequiredModal />
-                    <Toaster />
-                  </TooltipProvider>
-                </PaywallProvider>
-              </RateLimitProvider>
-            </NavigationGuardProvider>
-          </UserPreferencesProvider>
+            <UserPreferencesProvider>
+              <NavigationGuardProvider>
+                <RateLimitProvider>
+                  <PaywallProvider>
+                    <PaywallRegistrar />
+                    <TooltipProvider>
+                      <Router />
+                      <UpgradeRequiredModal />
+                      <Toaster />
+                    </TooltipProvider>
+                  </PaywallProvider>
+                </RateLimitProvider>
+              </NavigationGuardProvider>
+            </UserPreferencesProvider>
           </SidebarStateProvider>
         </QueryClientProvider>
       </ClerkLoaded>

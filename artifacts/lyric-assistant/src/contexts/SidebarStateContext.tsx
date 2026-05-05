@@ -51,7 +51,9 @@ export function SidebarStateProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <SidebarStateContext.Provider value={{ collapsed, setCollapsed, collapsedGroups, setCollapsedGroups }}>
+    <SidebarStateContext.Provider
+      value={{ collapsed, setCollapsed, collapsedGroups, setCollapsedGroups }}
+    >
       {children}
     </SidebarStateContext.Provider>
   );

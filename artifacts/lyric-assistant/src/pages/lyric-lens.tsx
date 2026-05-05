@@ -222,9 +222,7 @@ function DeconstructorContent({
       {(ai.plainEnglish || canGeneratePlainEnglish) && (
         <div
           className={`rounded-lg border p-3 space-y-1.5 ${
-            ai.plainEnglishStale
-              ? "border-amber-500/40 bg-amber-500/5"
-              : "border-border bg-card/50"
+            ai.plainEnglishStale ? "border-amber-500/40 bg-amber-500/5" : "border-border bg-card/50"
           }`}
         >
           <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
