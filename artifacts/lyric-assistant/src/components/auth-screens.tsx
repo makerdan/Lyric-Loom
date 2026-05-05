@@ -4,12 +4,13 @@ import { Loader2, WifiOff } from "lucide-react";
 /* SplashScreen — shown while Clerk is initializing                     */
 /* ------------------------------------------------------------------ */
 
-export function SplashScreen() {
+export function SplashScreen({ fading = false }: { fading?: boolean }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-5 bg-[hsl(240_10%_6%)]"
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center gap-5 bg-[hsl(240_10%_6%)] transition-opacity duration-300 ${fading ? "pointer-events-none opacity-0" : "opacity-100"}`}
       role="status"
       aria-label="Loading Lyric Loom"
+      aria-hidden={fading || undefined}
     >
       <div className="relative">
         <img

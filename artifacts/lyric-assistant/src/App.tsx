@@ -2,16 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { AppErrorBoundary, RouteErrorFallback } from "@/components/app-error-boundary";
 import { Switch, Route, Redirect, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  ClerkProvider,
-  ClerkLoading,
-  ClerkLoaded,
-  SignIn,
-  SignUp,
-  Show,
-  useClerk,
-  useAuth,
-} from "@clerk/react";
+import { ClerkProvider, ClerkLoaded, SignIn, SignUp, Show, useClerk, useAuth } from "@clerk/react";
 import { shadcn } from "@clerk/themes";
 import { setAuthTokenGetter } from "@workspace/api-client-react";
 import { Toaster } from "@/components/ui/toaster";
@@ -101,6 +92,17 @@ function RouteProgressBar({ active }: { active: boolean }) {
 function SuspenseResolved({ onResolved }: { onResolved: () => void }) {
   useEffect(() => {
     onResolved();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
+/**
+ * Mounted inside <ClerkLoaded>. Signals to the parent the moment Clerk's
+ * initialisation is complete so the splash overlay can begin its fade-out.
+ */
+function ClerkLoadedSignal({ onLoaded }: { onLoaded: () => void }) {
+  useEffect(() => {
+    onLoaded();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
@@ -371,8 +373,24 @@ function Router() {
   );
 }
 
+type SplashPhase = "visible" | "fading" | "gone";
+const SPLASH_FADE_MS = 300;
+
 function ClerkProviderWithRoutes() {
   const [, setLocation] = useLocation();
+  const [splashPhase, setSplashPhase] = useState<SplashPhase>("visible");
+  const splashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleClerkLoaded = useCallback(() => {
+    setSplashPhase("fading");
+    splashTimerRef.current = setTimeout(() => setSplashPhase("gone"), SPLASH_FADE_MS);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (splashTimerRef.current) clearTimeout(splashTimerRef.current);
+    };
+  }, []);
 
   return (
     <ClerkProvider
@@ -398,10 +416,9 @@ function ClerkProviderWithRoutes() {
       routerPush={(to) => setLocation(stripBase(to))}
       routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
     >
-      <ClerkLoading>
-        <SplashScreen />
-      </ClerkLoading>
+      {splashPhase !== "gone" && <SplashScreen fading={splashPhase === "fading"} />}
       <ClerkLoaded>
+        <ClerkLoadedSignal onLoaded={handleClerkLoaded} />
         <QueryClientProvider client={queryClient}>
           <ClerkAuthTokenSetup />
           <ClerkQueryClientCacheInvalidator />
