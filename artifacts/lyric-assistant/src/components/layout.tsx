@@ -23,6 +23,7 @@ import {
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { useNavigationGuard } from "@/contexts/NavigationGuardContext";
 import { cn } from "@/lib/utils";
+import { useSidebarState } from "@/contexts/SidebarStateContext";
 import { isChildItem, isNavItemActive, isParentItem, getParentHref } from "@/lib/sidebar-hierarchy";
 import { navItems } from "@/lib/nav-items";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -37,9 +38,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-
-const SIDEBAR_COLLAPSED_KEY = "lyric-loom-sidebar-collapsed";
-const SIDEBAR_GROUPS_KEY = "lyric-loom-sidebar-groups";
 
 function UserMenu({ collapsed }: { collapsed: boolean }) {
   const { user, isLoaded } = useUser();
@@ -332,44 +330,21 @@ export function Layout({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [onHelpOpen]);
 
-  const [collapsed, setCollapsed] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true";
-    } catch {
-      return false;
-    }
-  });
+  const { collapsed, setCollapsed, collapsedGroups, setCollapsedGroups } = useSidebarState();
 
-  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(() => {
-    // Sidebar parent groups (those with children) start collapsed by default
-    // so the nav stays compact until the user explicitly expands a section.
-    const defaults: Record<string, boolean> = { "/workspace": true, "/lyric-lens": true };
-    try {
-      const raw = localStorage.getItem(SIDEBAR_GROUPS_KEY);
-      return raw ? { ...defaults, ...JSON.parse(raw) } : defaults;
-    } catch {
-      return defaults;
-    }
-  });
+  // Suppress the width transition on the very first paint so the sidebar
+  // never animates from the default width to the persisted collapsed width.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const toggleGroup = (href: string) => {
-    setCollapsedGroups((prev) => {
-      const next = { ...prev, [href]: !prev[href] };
-      try {
-        localStorage.setItem(SIDEBAR_GROUPS_KEY, JSON.stringify(next));
-      } catch {}
-      return next;
-    });
+    setCollapsedGroups((prev) => ({ ...prev, [href]: !prev[href] }));
   };
 
   const toggleCollapsed = () => {
-    setCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(next));
-      } catch {}
-      return next;
-    });
+    setCollapsed(!collapsed);
   };
 
   return (
@@ -377,7 +352,8 @@ export function Layout({
       <TooltipProvider>
         <aside
           className={cn(
-            "border-r border-border bg-card flex flex-col shrink-0 transition-all duration-200 overflow-hidden",
+            "border-r border-border bg-card flex flex-col shrink-0 overflow-hidden",
+            mounted && "transition-all duration-200",
             collapsed ? "w-14" : "w-64",
           )}
         >

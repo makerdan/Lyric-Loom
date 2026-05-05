@@ -20,6 +20,7 @@ import { Layout } from "@/components/layout";
 import { HelpWindow, defaultHelpGeometry, type HelpGeometry } from "@/components/help-window";
 import { UserPreferencesProvider } from "@/contexts/UserPreferencesContext";
 import { NavigationGuardProvider } from "@/contexts/NavigationGuardContext";
+import { SidebarStateProvider } from "@/contexts/SidebarStateContext";
 import { RateLimitProvider } from "@/contexts/RateLimitContext";
 import { PaywallProvider } from "@/contexts/PaywallContext";
 import { PaywallRegistrar } from "@/components/paywall-registrar";
@@ -404,6 +405,7 @@ function ClerkProviderWithRoutes() {
         <QueryClientProvider client={queryClient}>
           <ClerkAuthTokenSetup />
           <ClerkQueryClientCacheInvalidator />
+          <SidebarStateProvider>
           <UserPreferencesProvider>
             <NavigationGuardProvider>
               <RateLimitProvider>
@@ -418,6 +420,7 @@ function ClerkProviderWithRoutes() {
               </RateLimitProvider>
             </NavigationGuardProvider>
           </UserPreferencesProvider>
+          </SidebarStateProvider>
         </QueryClientProvider>
       </ClerkLoaded>
     </ClerkProvider>
