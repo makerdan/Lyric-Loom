@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildConnectionMap } from "./connection-map";
-import { buildConnections } from "./deconstructor";
+import { buildConnections, analyzeLineFiveD } from "./deconstructor";
 import type { FiveDResult, ConnectionLink } from "./deconstructor";
 import type { LyricLine, LyricSection, ParsedLyrics } from "./lyric-parser";
 
@@ -703,6 +703,117 @@ describe("buildConnections — structure strength", () => {
 /* ------------------------------------------------------------------ */
 /* buildConnections — edge cases                                        */
 /* ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------ */
+/* Syllable counter — divergence snapshot                              */
+/*                                                                     */
+/* The deconstructor keeps a local countSyllables that strips a        */
+/* leading "y" before counting vowel groups. This diverges from        */
+/* @workspace/syllables in two ways:                                   */
+/*                                                                     */
+/*   (A) Leading-y strip: "year"/"youth" count as 1 syllable here      */
+/*       (correct), but the shared package returns 2 (wrong).          */
+/*                                                                     */
+/*   (B) No Task-#398 improvements: "smile", "precious", "beautiful"   */
+/*       etc. return the OLD counts here; the shared package returns   */
+/*       the improved (linguistically correct) counts.                 */
+/*                                                                     */
+/* These tests lock the current outputs. If the deconstructor ever     */
+/* migrates to the shared package, update these assertions to match    */
+/* the new shared-package values and verify that cached 5D scores      */
+/* are invalidated or that the change is intentional.                  */
+/* ------------------------------------------------------------------ */
+
+describe("syllable counter — divergence snapshot (deconstructor-local algorithm)", () => {
+  function syllablesOf(text: string): number {
+    const line = makeLine("snap-l", text, 0);
+    const sec = makeSection("snap-s", "Verse 1", "verse", [line]);
+    const song = makeSong(sec);
+    return analyzeLineFiveD(line, sec, song).singability.syllables;
+  }
+
+  describe("leading-y strip — words where local and shared differ", () => {
+    it("counts 'year' as 1 (local strips leading y; shared returns 2)", () => {
+      expect(syllablesOf("year")).toBe(1);
+    });
+
+    it("counts 'years' as 1 (local strips leading y; shared returns 2)", () => {
+      expect(syllablesOf("years")).toBe(1);
+    });
+
+    it("counts 'youth' as 1 (local strips leading y; shared returns 2)", () => {
+      expect(syllablesOf("youth")).toBe(1);
+    });
+
+    it("counts 'yesterday' as 3 (local strips leading y but the rest still gives 3)", () => {
+      expect(syllablesOf("yesterday")).toBe(3);
+    });
+  });
+
+  describe("no Task-#398 ile/yle fix — local counts silent-e vowel groups", () => {
+    it("counts 'smile' as 2 (local has no -ile fix; shared returns 1)", () => {
+      expect(syllablesOf("smile")).toBe(2);
+    });
+
+    it("counts 'file' as 2 (local has no -ile fix; shared returns 1)", () => {
+      expect(syllablesOf("file")).toBe(2);
+    });
+
+    it("counts 'style' as 2 (local has no -yle fix; shared returns 1)", () => {
+      expect(syllablesOf("style")).toBe(2);
+    });
+
+    it("counts 'while' as 2 (local has no -ile fix; shared returns 1)", () => {
+      expect(syllablesOf("while")).toBe(2);
+    });
+  });
+
+  describe("no Task-#398 cious/tious fix — local counts each vowel group separately", () => {
+    it("counts 'precious' as 3 (local has no -cious collapse; shared returns 2)", () => {
+      expect(syllablesOf("precious")).toBe(3);
+    });
+
+    it("counts 'gracious' as 3 (local has no -cious collapse; shared returns 2)", () => {
+      expect(syllablesOf("gracious")).toBe(3);
+    });
+
+    it("counts 'cautious' as 3 (local has no -tious collapse; shared returns 2)", () => {
+      expect(syllablesOf("cautious")).toBe(3);
+    });
+  });
+
+  describe("no Task-#398 eau fix — local counts each vowel in the trigram separately", () => {
+    it("counts 'beautiful' as 4 (local has no -eau collapse; shared returns 3)", () => {
+      expect(syllablesOf("beautiful")).toBe(4);
+    });
+
+    it("counts 'beauty' as 3 (local has no -eau collapse; shared returns 2)", () => {
+      expect(syllablesOf("beauty")).toBe(3);
+    });
+  });
+
+  describe("words that are stable across both algorithms", () => {
+    it("counts 'night' as 1", () => {
+      expect(syllablesOf("night")).toBe(1);
+    });
+
+    it("counts 'hello' as 2", () => {
+      expect(syllablesOf("hello")).toBe(2);
+    });
+
+    it("counts 'nation' as 2", () => {
+      expect(syllablesOf("nation")).toBe(2);
+    });
+
+    it("counts 'family' as 3", () => {
+      expect(syllablesOf("family")).toBe(3);
+    });
+
+    it("counts 'education' as 4", () => {
+      expect(syllablesOf("education")).toBe(4);
+    });
+  });
+});
 
 describe("buildConnections — edge cases", () => {
   it("returns an empty array for a song with only one line", () => {
