@@ -26,14 +26,34 @@ vi.mock("../middleware/requireAuth", () => ({
 }));
 
 /* ------------------------------------------------------------------ */
-/* planGate — expose refundQuotaIfConsumed as a spy                   */
+/* billing-service spy — verifies the refund chain reaches billing    */
+/* ------------------------------------------------------------------ */
+
+const mockRefundConsumed = vi.fn().mockResolvedValue({ refundedUsage: 1, refundedAddOns: 0 });
+
+vi.mock("../lib/billing-service", () => ({
+  refundConsumed: (...args: unknown[]) => mockRefundConsumed(...args),
+  checkAndConsume: vi.fn().mockResolvedValue({ allowed: true }),
+}));
+
+/* ------------------------------------------------------------------ */
+/* planGate — expose refundQuotaIfConsumed as a spy; forwards to      */
+/* billing-service mock so quota-chain assertions are possible        */
 /* ------------------------------------------------------------------ */
 
 vi.mock("../middleware/planGate", () => ({
   planGate: vi.fn(
     () => (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
   ),
-  refundQuotaIfConsumed: vi.fn(async () => {}),
+  refundQuotaIfConsumed: vi.fn(async () => {
+    await mockRefundConsumed({
+      userId: "test-user-evolve-refund",
+      counter: "evolve",
+      periodKey: "2026-01",
+      usageInc: 1,
+      addOnDebits: [],
+    });
+  }),
 }));
 
 /* ------------------------------------------------------------------ */
@@ -132,6 +152,7 @@ describe("POST /api/evolve — Task #401 refund regression", () => {
       expect.any(Object),
       expect.objectContaining({ route: "evolve", reason: "byok_required" }),
     );
+    expect(mockRefundConsumed).toHaveBeenCalledOnce();
   });
 
   it("calls refundQuotaIfConsumed with ai_unavailable when both AI providers fail", async () => {
@@ -145,6 +166,7 @@ describe("POST /api/evolve — Task #401 refund regression", () => {
       expect.any(Object),
       expect.objectContaining({ route: "evolve", reason: "ai_unavailable" }),
     );
+    expect(mockRefundConsumed).toHaveBeenCalledOnce();
   });
 
   it("calls refundQuotaIfConsumed with ai_parse_failed when the AI returns malformed JSON", async () => {
@@ -160,6 +182,7 @@ describe("POST /api/evolve — Task #401 refund regression", () => {
       expect.any(Object),
       expect.objectContaining({ route: "evolve", reason: "ai_parse_failed" }),
     );
+    expect(mockRefundConsumed).toHaveBeenCalledOnce();
   });
 
   it("does NOT call refundQuotaIfConsumed on the happy path", async () => {
@@ -167,5 +190,6 @@ describe("POST /api/evolve — Task #401 refund regression", () => {
 
     expect(res.status).toBe(200);
     expect(vi.mocked(refundQuotaIfConsumed)).not.toHaveBeenCalled();
+    expect(mockRefundConsumed).not.toHaveBeenCalled();
   });
 });

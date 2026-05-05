@@ -27,14 +27,34 @@ vi.mock("../middleware/requireAuth", () => ({
 }));
 
 /* ------------------------------------------------------------------ */
-/* planGate + quota mock                                               */
+/* billing-service spy — verifies the refund chain reaches billing    */
+/* ------------------------------------------------------------------ */
+
+const mockRefundConsumed = vi.fn().mockResolvedValue({ refundedUsage: 1, refundedAddOns: 0 });
+
+vi.mock("../lib/billing-service", () => ({
+  refundConsumed: (...args: unknown[]) => mockRefundConsumed(...args),
+  checkAndConsume: vi.fn().mockResolvedValue({ allowed: true }),
+}));
+
+/* ------------------------------------------------------------------ */
+/* planGate + quota mock — forwards refundQuotaIfConsumed to billing  */
+/* mock so quota-chain assertions can be layered on top               */
 /* ------------------------------------------------------------------ */
 
 vi.mock("../middleware/planGate", () => ({
   planGate: vi.fn(
     () => (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
   ),
-  refundQuotaIfConsumed: vi.fn(async () => {}),
+  refundQuotaIfConsumed: vi.fn(async () => {
+    await mockRefundConsumed({
+      userId: "test-user-rhymesmith",
+      counter: "rhymesmith",
+      periodKey: "2026-01",
+      usageInc: 1,
+      addOnDebits: [],
+    });
+  }),
 }));
 
 /* ------------------------------------------------------------------ */
@@ -231,6 +251,7 @@ describe("Task #401 — refund regression — POST /api/rhymesmith", () => {
       expect.any(Object),
       expect.objectContaining({ route: "rhymesmith", reason: "ai_unavailable" }),
     );
+    expect(mockRefundConsumed).toHaveBeenCalledOnce();
   });
 
   it("calls refundQuotaIfConsumed with ai_parse_failed when the AI returns malformed JSON", async () => {
@@ -246,6 +267,7 @@ describe("Task #401 — refund regression — POST /api/rhymesmith", () => {
       expect.any(Object),
       expect.objectContaining({ route: "rhymesmith", reason: "ai_parse_failed" }),
     );
+    expect(mockRefundConsumed).toHaveBeenCalledOnce();
   });
 
   it("does NOT call refundQuotaIfConsumed on the happy path", async () => {
@@ -253,5 +275,6 @@ describe("Task #401 — refund regression — POST /api/rhymesmith", () => {
 
     expect(res.status).toBe(200);
     expect(vi.mocked(refundQuotaIfConsumed)).not.toHaveBeenCalled();
+    expect(mockRefundConsumed).not.toHaveBeenCalled();
   });
 });

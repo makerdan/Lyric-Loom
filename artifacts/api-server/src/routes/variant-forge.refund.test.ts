@@ -29,14 +29,34 @@ vi.mock("../middleware/requireAuth", () => ({
 }));
 
 /* ------------------------------------------------------------------ */
-/* planGate — expose refundQuotaIfConsumed as a spy                   */
+/* billing-service spy — verifies the refund chain reaches billing    */
+/* ------------------------------------------------------------------ */
+
+const mockRefundConsumed = vi.fn().mockResolvedValue({ refundedUsage: 1, refundedAddOns: 0 });
+
+vi.mock("../lib/billing-service", () => ({
+  refundConsumed: (...args: unknown[]) => mockRefundConsumed(...args),
+  checkAndConsume: vi.fn().mockResolvedValue({ allowed: true }),
+}));
+
+/* ------------------------------------------------------------------ */
+/* planGate — expose refundQuotaIfConsumed as a spy; forwards to      */
+/* billing-service mock so quota-chain assertions are possible        */
 /* ------------------------------------------------------------------ */
 
 vi.mock("../middleware/planGate", () => ({
   planGate: vi.fn(
     () => (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
   ),
-  refundQuotaIfConsumed: vi.fn(async () => {}),
+  refundQuotaIfConsumed: vi.fn(async () => {
+    await mockRefundConsumed({
+      userId: "test-user-vf-refund",
+      counter: "variant_forge_run",
+      periodKey: "2026-01",
+      usageInc: 1,
+      addOnDebits: [],
+    });
+  }),
 }));
 
 /* ------------------------------------------------------------------ */
@@ -131,6 +151,7 @@ describe("POST /api/variant-forge — Task #401 refund regression", () => {
       expect.any(Object),
       expect.objectContaining({ route: "variant-forge", reason: "byok_required" }),
     );
+    expect(mockRefundConsumed).toHaveBeenCalledOnce();
   });
 
   it("calls refundQuotaIfConsumed with all_flavors_failed when all 2 requested flavors fail", async () => {
@@ -150,6 +171,7 @@ describe("POST /api/variant-forge — Task #401 refund regression", () => {
         partialRefund: 2,
       }),
     );
+    expect(mockRefundConsumed).toHaveBeenCalledOnce();
   });
 
   it("calls refundQuotaIfConsumed with partial_flavors_failed when one of two flavors returns malformed JSON", async () => {
@@ -174,6 +196,7 @@ describe("POST /api/variant-forge — Task #401 refund regression", () => {
         partialRefund: 1,
       }),
     );
+    expect(mockRefundConsumed).toHaveBeenCalledOnce();
   });
 
   it("does NOT call refundQuotaIfConsumed when all flavors succeed", async () => {
@@ -183,5 +206,6 @@ describe("POST /api/variant-forge — Task #401 refund regression", () => {
 
     expect(res.status).toBe(200);
     expect(vi.mocked(refundQuotaIfConsumed)).not.toHaveBeenCalled();
+    expect(mockRefundConsumed).not.toHaveBeenCalled();
   });
 });

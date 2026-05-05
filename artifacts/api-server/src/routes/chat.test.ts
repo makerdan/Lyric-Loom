@@ -25,15 +25,37 @@ vi.mock("../middleware/requireAuth", () => ({
 }));
 
 /* ------------------------------------------------------------------ */
+/* billing-service spy — lets refund-regression tests assert the      */
+/* refund chain reaches billing-service, not only planGate            */
+/* ------------------------------------------------------------------ */
+
+const mockRefundConsumed = vi.fn().mockResolvedValue({ refundedUsage: 1, refundedAddOns: 0 });
+
+vi.mock("../lib/billing-service", () => ({
+  refundConsumed: (...args: unknown[]) => mockRefundConsumed(...args),
+  checkAndConsume: vi.fn().mockResolvedValue({ allowed: true }),
+}));
+
+/* ------------------------------------------------------------------ */
 /* planGate — bypass (vitest.setup.ts sets SKIP_PLAN_GATE=1, but we   */
 /* still mock refundQuotaIfConsumed so error-path tests don't crash)  */
+/* The implementation forwards to mockRefundConsumed so tests can     */
+/* assert the billing-service layer is reached on every failure path. */
 /* ------------------------------------------------------------------ */
 
 vi.mock("../middleware/planGate", () => ({
   planGate: vi.fn(
     () => (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
   ),
-  refundQuotaIfConsumed: vi.fn(async () => {}),
+  refundQuotaIfConsumed: vi.fn(async () => {
+    await mockRefundConsumed({
+      userId: "test-user-chat",
+      counter: "chat",
+      periodKey: "2026-01",
+      usageInc: 1,
+      addOnDebits: [],
+    });
+  }),
 }));
 
 /* ------------------------------------------------------------------ */
@@ -131,6 +153,7 @@ vi.mock("../lib/refine-lyrics", () => ({
 
 import { refineLyrics } from "../lib/refine-lyrics.js";
 import { refundQuotaIfConsumed } from "../middleware/planGate.js";
+import { requireAuth } from "../middleware/requireAuth.js";
 
 /* ------------------------------------------------------------------ */
 /* @workspace/db mock                                                  */
@@ -457,6 +480,7 @@ describe("Task #401 — refund regression — quota refunded on every failure pa
         expect.any(Object),
         expect.objectContaining({ route: "chat", reason: "prepare_request_failed" }),
       );
+      expect(mockRefundConsumed).toHaveBeenCalledOnce();
     });
 
     it("calls refundQuotaIfConsumed with ai_unavailable when both AI providers are down", async () => {
@@ -479,6 +503,7 @@ describe("Task #401 — refund regression — quota refunded on every failure pa
         expect.any(Object),
         expect.objectContaining({ route: "chat", reason: "ai_unavailable" }),
       );
+      expect(mockRefundConsumed).toHaveBeenCalledOnce();
     });
 
     it("calls refundQuotaIfConsumed with ai_call_failed when runAiCompletion throws a generic error", async () => {
@@ -492,6 +517,7 @@ describe("Task #401 — refund regression — quota refunded on every failure pa
         expect.any(Object),
         expect.objectContaining({ route: "chat", reason: "ai_call_failed" }),
       );
+      expect(mockRefundConsumed).toHaveBeenCalledOnce();
     });
 
     it("calls refundQuotaIfConsumed with ai_parse_failed when parseAiResponse throws", async () => {
@@ -509,6 +535,7 @@ describe("Task #401 — refund regression — quota refunded on every failure pa
         expect.any(Object),
         expect.objectContaining({ route: "chat", reason: "ai_parse_failed" }),
       );
+      expect(mockRefundConsumed).toHaveBeenCalledOnce();
     });
 
     it("does NOT call refundQuotaIfConsumed on the happy path", async () => {
@@ -520,6 +547,7 @@ describe("Task #401 — refund regression — quota refunded on every failure pa
 
       expect(res.status).toBe(200);
       expect(refundQuotaIfConsumed).not.toHaveBeenCalled();
+      expect(mockRefundConsumed).not.toHaveBeenCalled();
     });
   });
 
@@ -536,6 +564,7 @@ describe("Task #401 — refund regression — quota refunded on every failure pa
         expect.any(Object),
         expect.objectContaining({ route: "chat/stream", reason: "prepare_request_failed" }),
       );
+      expect(mockRefundConsumed).toHaveBeenCalledOnce();
     });
 
     it("calls refundQuotaIfConsumed with ai_stream_failed when the AI stream creation throws", async () => {
@@ -558,6 +587,7 @@ describe("Task #401 — refund regression — quota refunded on every failure pa
         expect.any(Object),
         expect.objectContaining({ route: "chat/stream", reason: "ai_stream_failed" }),
       );
+      expect(mockRefundConsumed).toHaveBeenCalledOnce();
     });
 
     it("calls refundQuotaIfConsumed with ai_parse_failed when parsing fails after the stream completes", async () => {
@@ -583,6 +613,42 @@ describe("Task #401 — refund regression — quota refunded on every failure pa
         expect.any(Object),
         expect.objectContaining({ route: "chat/stream", reason: "ai_parse_failed" }),
       );
+      expect(mockRefundConsumed).toHaveBeenCalledOnce();
+    });
+
+    it("calls refundQuotaIfConsumed with client_cancelled when the HTTP connection closes mid-stream", async () => {
+      let capturedReq: express.Request | undefined;
+      vi.mocked(requireAuth).mockImplementationOnce(
+        (req: express.Request, _res: express.Response, next: express.NextFunction) => {
+          (req as express.Request & { userId: string }).userId = "test-user-chat";
+          capturedReq = req;
+          next();
+        },
+      );
+
+      async function* cancellingStream() {
+        capturedReq!.emit("close"); // triggers onClose → clientClosed = true
+        throw new Error("AbortError: upstream aborted after client disconnect");
+      }
+
+      mockPrepareChatRequest.mockResolvedValueOnce({
+        ok: true as const,
+        prepared: {
+          ...MOCK_PREPARED.prepared,
+          aiClient: {
+            chat: { completions: { create: vi.fn().mockResolvedValueOnce(cancellingStream()) } },
+          },
+        },
+      });
+
+      await supertest(app).post("/api/chat/stream").send(VALID_BODY);
+
+      expect(refundQuotaIfConsumed).toHaveBeenCalledOnce();
+      expect(refundQuotaIfConsumed).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.objectContaining({ route: "chat/stream", reason: "client_cancelled" }),
+      );
+      expect(mockRefundConsumed).toHaveBeenCalledOnce();
     });
   });
 });
