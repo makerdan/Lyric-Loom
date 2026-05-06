@@ -1,9 +1,25 @@
 import { useMemo, useRef, useState } from "react";
-import { ImageIcon, Sparkles, Upload, Loader2, Trash2, Download, Wand2 } from "lucide-react";
+import {
+  ImageIcon,
+  Sparkles,
+  Upload,
+  Loader2,
+  Trash2,
+  Download,
+  Wand2,
+  RotateCcw,
+  RotateCw,
+  SlidersHorizontal,
+  Layers,
+  CheckCheck,
+  ArrowLeft,
+  FlipHorizontal,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Slider } from "@/components/ui/slider";
 import {
   Select,
   SelectContent,
@@ -19,7 +35,10 @@ import {
   uploadCover,
   deleteAsset,
   lyricToPrompt,
+  editCover,
+  saveClientEdit,
   type CoverArtAsset,
+  type AiEditOperation,
 } from "@/lib/cover-art-api";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -292,19 +311,590 @@ function GenerateTab() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Edit (placeholder shell)                                             */
+/* Edit tab — canvas-based basic edits + server-side AI edits          */
 /* ------------------------------------------------------------------ */
 
+type Rotation = 0 | 90 | 180 | 270;
+type FilterPreset = "none" | "grayscale" | "sepia" | "warm" | "cool" | "vivid" | "dramatic";
+
+const FILTER_PRESETS: { id: FilterPreset; label: string; css: string }[] = [
+  { id: "none", label: "Normal", css: "" },
+  { id: "grayscale", label: "B&W", css: "grayscale(100%)" },
+  { id: "sepia", label: "Sepia", css: "sepia(80%)" },
+  { id: "warm", label: "Warm", css: "sepia(25%) saturate(160%) hue-rotate(-10deg)" },
+  { id: "cool", label: "Cool", css: "hue-rotate(200deg) saturate(80%) brightness(105%)" },
+  { id: "vivid", label: "Vivid", css: "saturate(200%) contrast(108%)" },
+  { id: "dramatic", label: "Dramatic", css: "contrast(145%) brightness(88%) saturate(75%)" },
+];
+
+const AI_OPERATIONS: {
+  id: AiEditOperation;
+  label: string;
+  description: string;
+  needsPrompt: boolean;
+}[] = [
+  {
+    id: "bg-swap",
+    label: "Background Swap",
+    description: "Replace the background with an AI-generated scene.",
+    needsPrompt: true,
+  },
+  {
+    id: "upscale",
+    label: "Upscale & Enhance",
+    description: "Make the image sharper and higher resolution.",
+    needsPrompt: false,
+  },
+  {
+    id: "style-transfer",
+    label: "Style Transfer",
+    description: "Repaint in a new artistic style.",
+    needsPrompt: true,
+  },
+];
+
+function buildFilterCss(
+  brightness: number,
+  contrast: number,
+  saturation: number,
+  preset: FilterPreset,
+): string {
+  const parts: string[] = [];
+  if (brightness !== 100) parts.push(`brightness(${brightness}%)`);
+  if (contrast !== 100) parts.push(`contrast(${contrast}%)`);
+  if (saturation !== 100) parts.push(`saturate(${saturation}%)`);
+  const presetCss = FILTER_PRESETS.find((f) => f.id === preset)?.css ?? "";
+  if (presetCss) parts.push(presetCss);
+  return parts.join(" ");
+}
+
+async function exportCanvasBlob(
+  imageUrl: string,
+  rotate: Rotation,
+  brightness: number,
+  contrast: number,
+  saturation: number,
+  preset: FilterPreset,
+  cropRect: { x: number; y: number; w: number; h: number },
+): Promise<{ blob: Blob; width: number; height: number }> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      // Source crop region (percentages → pixels)
+      const srcX = (img.naturalWidth * cropRect.x) / 100;
+      const srcY = (img.naturalHeight * cropRect.y) / 100;
+      const srcW = (img.naturalWidth * cropRect.w) / 100;
+      const srcH = (img.naturalHeight * cropRect.h) / 100;
+
+      // After rotation, canvas dims may swap
+      const swapped = rotate === 90 || rotate === 270;
+      const canvasW = swapped ? srcH : srcW;
+      const canvasH = swapped ? srcW : srcH;
+
+      const canvas = document.createElement("canvas");
+      canvas.width = canvasW;
+      canvas.height = canvasH;
+      const ctx = canvas.getContext("2d")!;
+
+      // Apply CSS filter via canvas filter API
+      const filterCss = buildFilterCss(brightness, contrast, saturation, preset);
+      if (filterCss) ctx.filter = filterCss;
+
+      ctx.save();
+      ctx.translate(canvasW / 2, canvasH / 2);
+      ctx.rotate((rotate * Math.PI) / 180);
+      // After rotation the source region may be mirrored in terms of draw offset
+      ctx.drawImage(img, srcX, srcY, srcW, srcH, -srcW / 2, -srcH / 2, srcW, srcH);
+      ctx.restore();
+
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) return reject(new Error("Canvas export failed"));
+          resolve({ blob, width: canvasW, height: canvasH });
+        },
+        "image/png",
+        1.0,
+      );
+    };
+    img.onerror = () => reject(new Error("Image load failed"));
+    img.src = imageUrl;
+  });
+}
+
 function EditTab() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [selectedAsset, setSelectedAsset] = useState<CoverArtAsset | null>(null);
+  const [editSection, setEditSection] = useState<"basic" | "ai">("basic");
+
+  // Basic edit state
+  const [rotate, setRotate] = useState<Rotation>(0);
+  const [brightness, setBrightness] = useState(100);
+  const [contrast, setContrast] = useState(100);
+  const [saturation, setSaturation] = useState(100);
+  const [preset, setPreset] = useState<FilterPreset>("none");
+  const [cropRect, setCropRect] = useState({ x: 0, y: 0, w: 100, h: 100 });
+  const [cropEnabled, setCropEnabled] = useState(false);
+
+  // AI edit state
+  const [aiOp, setAiOp] = useState<AiEditOperation>("bg-swap");
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiModelId, setAiModelId] = useState<string>("");
+
+  const { data: modelsData } = useQuery({
+    queryKey: ["cover-art-models"],
+    queryFn: listModels,
+    staleTime: 5 * 60_000,
+  });
+
+  const editableModels = useMemo(
+    () =>
+      (modelsData?.models ?? []).filter(
+        (m) =>
+          m.allowed &&
+          (m.capabilities.includes("edit") ||
+            m.capabilities.includes("bg-removal" as never) ||
+            m.capabilities.includes("style-transfer") ||
+            m.capabilities.includes("variations")),
+      ),
+    [modelsData],
+  );
+
+  const currentAiOp = AI_OPERATIONS.find((o) => o.id === aiOp)!;
+
+  const saveBasicMutation = useMutation({
+    mutationFn: async () => {
+      const result = await exportCanvasBlob(
+        selectedAsset!.url,
+        rotate,
+        brightness,
+        contrast,
+        saturation,
+        preset,
+        cropEnabled ? cropRect : { x: 0, y: 0, w: 100, h: 100 },
+      );
+      return saveClientEdit({
+        blob: result.blob,
+        parentAssetId: selectedAsset!.id,
+        width: result.width,
+        height: result.height,
+      });
+    },
+    onSuccess: (asset) => {
+      toast({ title: "Edit saved", description: "Saved to your library." });
+      queryClient.invalidateQueries({ queryKey: ["cover-art-assets"] });
+      void asset;
+    },
+    onError: (err: Error) => {
+      toast({ title: "Save failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const aiEditMutation = useMutation({
+    mutationFn: () =>
+      editCover({
+        assetId: selectedAsset!.id,
+        operation: aiOp,
+        prompt: aiPrompt.trim(),
+        modelId: aiModelId || undefined,
+      }),
+    onSuccess: () => {
+      toast({ title: "AI edit complete", description: "Result saved to your library." });
+      queryClient.invalidateQueries({ queryKey: ["cover-art-assets"] });
+    },
+    onError: (err: Error) => {
+      toast({ title: "AI edit failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const hasBasicChanges =
+    rotate !== 0 ||
+    brightness !== 100 ||
+    contrast !== 100 ||
+    saturation !== 100 ||
+    preset !== "none" ||
+    cropEnabled;
+
+  const filterCss = buildFilterCss(brightness, contrast, saturation, preset);
+  const rotateStyle = rotate !== 0 ? `rotate(${rotate}deg)` : undefined;
+
+  function resetBasic() {
+    setRotate(0);
+    setBrightness(100);
+    setContrast(100);
+    setSaturation(100);
+    setPreset("none");
+    setCropEnabled(false);
+    setCropRect({ x: 0, y: 0, w: 100, h: 100 });
+  }
+
+  function rotateCW() {
+    setRotate((r) => ((r + 90) % 360) as Rotation);
+  }
+  function rotateCCW() {
+    setRotate((r) => ((r + 270) % 360) as Rotation);
+  }
+
+  if (!selectedAsset) {
+    return <EditAssetPicker onSelect={setSelectedAsset} />;
+  }
+
   return (
-    <div className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
-      <p className="font-medium">Edit mode is in development.</p>
-      <p className="mt-1">
-        Coming soon: crop, rotate, filters, AI background swap, upscale, and style transfer.
-      </p>
-      <p className="mt-3">
-        For now, generate or upload covers and attach them to a branch from the song's context menu.
-      </p>
+    <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+      {/* Preview */}
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setSelectedAsset(null)}>
+            <ArrowLeft className="h-4 w-4 mr-1" />
+            Change image
+          </Button>
+          <span className="text-xs text-muted-foreground truncate max-w-[200px]">
+            {selectedAsset.prompt ??
+              (selectedAsset.sourceType === "upload" ? "Uploaded image" : "Cover art")}
+          </span>
+        </div>
+
+        <div
+          className="relative rounded-xl overflow-hidden border border-border bg-muted mx-auto"
+          style={{ maxWidth: 480, aspectRatio: "1/1" }}
+        >
+          <img
+            src={selectedAsset.url}
+            alt="Editing"
+            className="w-full h-full object-cover transition-all duration-200"
+            style={{
+              filter: filterCss || undefined,
+              transform: rotateStyle,
+              ...(cropEnabled
+                ? {
+                    clipPath: `inset(${cropRect.y}% ${100 - cropRect.x - cropRect.w}% ${100 - cropRect.y - cropRect.h}% ${cropRect.x}%)`,
+                  }
+                : {}),
+            }}
+          />
+          {cropEnabled && (
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                boxShadow: `inset 0 0 0 ${Math.min(cropRect.y, cropRect.x, 100 - cropRect.y - cropRect.h, 100 - cropRect.x - cropRect.w)}% rgba(0,0,0,0.55)`,
+              }}
+            />
+          )}
+          {(aiEditMutation.isPending || saveBasicMutation.isPending) && (
+            <div className="absolute inset-0 bg-background/70 flex items-center justify-center">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          )}
+        </div>
+
+        <p className="text-[11px] text-center text-muted-foreground">
+          Live preview — changes apply when saved as a new asset
+        </p>
+      </div>
+
+      {/* Controls */}
+      <div className="space-y-4">
+        <Tabs
+          value={editSection}
+          onValueChange={(v) => setEditSection(v as "basic" | "ai")}
+          className="w-full"
+        >
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="basic" className="gap-1.5">
+              <SlidersHorizontal className="h-3.5 w-3.5" /> Basic
+            </TabsTrigger>
+            <TabsTrigger value="ai" className="gap-1.5">
+              <Wand2 className="h-3.5 w-3.5" /> AI Edits
+            </TabsTrigger>
+          </TabsList>
+
+          {/* ---- Basic edits ---- */}
+          <TabsContent value="basic" className="mt-4 space-y-4">
+            {/* Rotate */}
+            <section className="rounded-lg border border-border bg-card/50 p-3 space-y-2">
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                Rotate
+              </h3>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={rotateCCW} className="flex-1 gap-1">
+                  <RotateCcw className="h-3.5 w-3.5" /> CCW
+                </Button>
+                <span className="text-xs text-muted-foreground w-8 text-center">{rotate}°</span>
+                <Button variant="outline" size="sm" onClick={rotateCW} className="flex-1 gap-1">
+                  <RotateCw className="h-3.5 w-3.5" /> CW
+                </Button>
+              </div>
+            </section>
+
+            {/* Adjustments */}
+            <section className="rounded-lg border border-border bg-card/50 p-3 space-y-3">
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                Adjustments
+              </h3>
+              {(
+                [
+                  { label: "Brightness", value: brightness, set: setBrightness },
+                  { label: "Contrast", value: contrast, set: setContrast },
+                  { label: "Saturation", value: saturation, set: setSaturation },
+                ] as const
+              ).map(({ label, value, set }) => (
+                <div key={label} className="space-y-1">
+                  <div className="flex justify-between">
+                    <label className="text-[11px] text-muted-foreground">{label}</label>
+                    <span className="text-[11px] text-muted-foreground">{value}%</span>
+                  </div>
+                  <Slider
+                    min={0}
+                    max={200}
+                    step={1}
+                    value={[value]}
+                    onValueChange={([v]) => set(v!)}
+                    className="cursor-pointer"
+                  />
+                </div>
+              ))}
+            </section>
+
+            {/* Filter presets */}
+            <section className="rounded-lg border border-border bg-card/50 p-3 space-y-2">
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                Filter
+              </h3>
+              <div className="grid grid-cols-4 gap-1.5">
+                {FILTER_PRESETS.map((f) => (
+                  <button
+                    key={f.id}
+                    onClick={() => setPreset(f.id)}
+                    className={`relative rounded-md overflow-hidden border-2 transition-colors ${
+                      preset === f.id ? "border-primary" : "border-transparent"
+                    }`}
+                  >
+                    <div className="aspect-square w-full bg-muted relative">
+                      <img
+                        src={selectedAsset.thumbUrl}
+                        alt={f.label}
+                        className="absolute inset-0 w-full h-full object-cover"
+                        style={{ filter: f.css || undefined }}
+                      />
+                    </div>
+                    <span className="absolute bottom-0 inset-x-0 text-[9px] text-white text-center bg-black/50 py-0.5 leading-tight">
+                      {f.label}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* Crop */}
+            <section className="rounded-lg border border-border bg-card/50 p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                  Crop
+                </h3>
+                <button
+                  onClick={() => setCropEnabled((e) => !e)}
+                  className={`text-[11px] font-medium ${cropEnabled ? "text-primary" : "text-muted-foreground"}`}
+                >
+                  {cropEnabled ? "On" : "Off"}
+                </button>
+              </div>
+              {cropEnabled && (
+                <div className="space-y-2">
+                  {[
+                    { label: "Left offset %", key: "x" as const, min: 0, max: 40 },
+                    { label: "Top offset %", key: "y" as const, min: 0, max: 40 },
+                    { label: "Width %", key: "w" as const, min: 20, max: 100 },
+                    { label: "Height %", key: "h" as const, min: 20, max: 100 },
+                  ].map(({ label, key, min, max }) => (
+                    <div key={key} className="space-y-0.5">
+                      <div className="flex justify-between">
+                        <label className="text-[11px] text-muted-foreground">{label}</label>
+                        <span className="text-[11px] text-muted-foreground">{cropRect[key]}%</span>
+                      </div>
+                      <Slider
+                        min={min}
+                        max={max}
+                        step={1}
+                        value={[cropRect[key]]}
+                        onValueChange={([v]) => setCropRect((prev) => ({ ...prev, [key]: v! }))}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Save / Reset */}
+            <div className="flex gap-2">
+              <Button
+                className="flex-1"
+                disabled={!hasBasicChanges || saveBasicMutation.isPending}
+                onClick={() => saveBasicMutation.mutate()}
+              >
+                {saveBasicMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <CheckCheck className="h-4 w-4 mr-2" />
+                )}
+                Save as new asset
+              </Button>
+              <Button variant="outline" size="icon" onClick={resetBasic} title="Reset all">
+                <FlipHorizontal className="h-4 w-4" />
+              </Button>
+            </div>
+          </TabsContent>
+
+          {/* ---- AI edits ---- */}
+          <TabsContent value="ai" className="mt-4 space-y-4">
+            <section className="rounded-lg border border-border bg-card/50 p-3 space-y-3">
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                Operation
+              </h3>
+              <div className="space-y-1.5">
+                {AI_OPERATIONS.map((op) => (
+                  <button
+                    key={op.id}
+                    onClick={() => setAiOp(op.id)}
+                    className={`w-full text-left rounded-lg border px-3 py-2 transition-colors ${
+                      aiOp === op.id
+                        ? "border-primary bg-primary/10"
+                        : "border-border hover:border-muted-foreground/50"
+                    }`}
+                  >
+                    <div className="text-sm font-medium">{op.label}</div>
+                    <div className="text-[11px] text-muted-foreground">{op.description}</div>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {currentAiOp.needsPrompt && (
+              <section className="rounded-lg border border-border bg-card/50 p-3 space-y-2">
+                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                  {aiOp === "bg-swap" ? "New background description" : "Style description"}
+                </label>
+                <Textarea
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  placeholder={
+                    aiOp === "bg-swap"
+                      ? "Cosmic nebula, deep purple and gold, soft bokeh…"
+                      : "Oil painting, impressionist, vibrant brushstrokes…"
+                  }
+                  className="min-h-[80px] text-sm font-mono"
+                />
+              </section>
+            )}
+
+            {editableModels.length > 0 && (
+              <section className="rounded-lg border border-border bg-card/50 p-3 space-y-2">
+                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                  Model (optional)
+                </label>
+                <Select
+                  value={aiModelId || "__auto"}
+                  onValueChange={(v) => setAiModelId(v === "__auto" ? "" : v)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__auto">Auto-select best model</SelectItem>
+                    {editableModels.map((m) => (
+                      <SelectItem key={m.id} value={m.id}>
+                        <div className="flex flex-col">
+                          <span>{m.displayName}</span>
+                          <span className="text-[11px] text-muted-foreground">{m.description}</span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </section>
+            )}
+
+            <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-[11px] text-amber-600 dark:text-amber-400">
+              AI edits consume cover art generation credits from your plan quota.
+            </div>
+
+            <Button
+              className="w-full"
+              disabled={
+                aiEditMutation.isPending || (currentAiOp.needsPrompt && aiPrompt.trim().length < 3)
+              }
+              onClick={() => aiEditMutation.mutate()}
+            >
+              {aiEditMutation.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Layers className="h-4 w-4 mr-2" />
+              )}
+              Apply AI edit
+            </Button>
+          </TabsContent>
+        </Tabs>
+      </div>
+    </div>
+  );
+}
+
+/* Asset picker for the Edit tab */
+function EditAssetPicker({ onSelect }: { onSelect: (a: CoverArtAsset) => void }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["cover-art-assets"],
+    queryFn: () => listAssets(),
+    staleTime: 30_000,
+  });
+
+  const items = data?.items ?? [];
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-16 text-muted-foreground">
+        <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading your library…
+      </div>
+    );
+  }
+
+  if (items.length === 0) {
+    return (
+      <div className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+        <p className="font-medium">No images to edit yet.</p>
+        <p className="mt-1">Generate or upload covers from the Generate tab first.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2">
+        <ImageIcon className="h-4 w-4 text-muted-foreground" />
+        <p className="text-sm text-muted-foreground">Choose an image from your library to edit.</p>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        {items.map((asset) => (
+          <button
+            key={asset.id}
+            onClick={() => onSelect(asset)}
+            className="group rounded-lg border border-border bg-card/50 overflow-hidden hover:border-primary transition-colors text-left"
+          >
+            <div className="aspect-square w-full bg-muted relative">
+              <img
+                src={asset.thumbUrl}
+                alt={asset.prompt ?? "Cover art"}
+                loading="lazy"
+                className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform"
+              />
+            </div>
+            <div className="p-2">
+              <p className="text-[11px] text-muted-foreground line-clamp-1">
+                {asset.prompt ?? (asset.sourceType === "upload" ? "Uploaded" : "Generated")}
+              </p>
+            </div>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

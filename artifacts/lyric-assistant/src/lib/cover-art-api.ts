@@ -150,6 +150,60 @@ function readImageDimensions(file: File): Promise<{ width: number; height: numbe
   });
 }
 
+export type AiEditOperation = "bg-swap" | "upscale" | "style-transfer";
+
+export async function editCover(opts: {
+  assetId: number;
+  operation: AiEditOperation;
+  prompt?: string;
+  modelId?: string;
+}): Promise<CoverArtAsset> {
+  return jsonFetch("/cover-art/edit", {
+    method: "POST",
+    body: JSON.stringify(opts),
+  });
+}
+
+/**
+ * Upload the result of a client-side edit (canvas blob) as a new asset,
+ * linking it to the source via parentAssetId and marking sourceType='edited'.
+ */
+export async function saveClientEdit(opts: {
+  blob: Blob;
+  parentAssetId: number;
+  width?: number;
+  height?: number;
+}): Promise<CoverArtAsset> {
+  const meta = await jsonFetch<{ uploadURL: string; objectPath: string }>(
+    "/storage/uploads/request-url",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        name: "edited-cover.png",
+        size: opts.blob.size,
+        contentType: opts.blob.type || "image/png",
+      }),
+    },
+  );
+  const putResp = await fetch(meta.uploadURL, {
+    method: "PUT",
+    headers: { "Content-Type": opts.blob.type || "image/png" },
+    body: opts.blob,
+  });
+  if (!putResp.ok) throw new Error(`Upload failed (${putResp.status})`);
+  return jsonFetch<CoverArtAsset>("/cover-art/assets", {
+    method: "POST",
+    body: JSON.stringify({
+      uploadURL: meta.uploadURL,
+      mimeType: opts.blob.type || "image/png",
+      width: opts.width,
+      height: opts.height,
+      parentAssetId: opts.parentAssetId,
+      sourceType: "edited",
+    }),
+  });
+}
+
 export async function getBranchCover(branchId: number): Promise<CoverArtAsset | null> {
   const r = await jsonFetch<{ asset: CoverArtAsset | null }>(
     `/cover-art/branches/${branchId}/cover`,

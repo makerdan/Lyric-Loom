@@ -28,9 +28,12 @@ import { ObjectStorageService } from "../lib/objectStorage";
 import { COVER_ART_MODELS, getCoverArtModel, modelAllowedForTier } from "../lib/cover-art-models";
 import {
   generateCoverArt,
+  editCoverArt,
   PoeImageUnavailableError,
   PoeImageGenerationError,
+  type EditOperation,
 } from "../lib/poe-image";
+import { EDIT_CAPABILITY_FALLBACK, type CoverArtCapability } from "../lib/cover-art-models";
 
 const router: IRouter = Router();
 const objectStorage = new ObjectStorageService();
@@ -145,6 +148,8 @@ const RegisterAssetBody = z.object({
   width: z.number().int().positive().optional(),
   height: z.number().int().positive().optional(),
   prompt: z.string().max(2000).optional(),
+  parentAssetId: z.number().int().positive().optional(),
+  sourceType: z.enum(["upload", "edited"]).default("upload"),
 });
 
 router.post(
@@ -166,7 +171,8 @@ router.post(
         mimeType: body.mimeType,
         width: body.width,
         height: body.height,
-        sourceType: "upload",
+        sourceType: body.sourceType ?? "upload",
+        parentAssetId: body.parentAssetId,
         prompt: body.prompt,
       })
       .returning();
@@ -320,6 +326,168 @@ router.post(
       });
       req.log.error({ err }, "cover-art db insert failed");
       res.status(500).json({ error: "Failed to record cover art." });
+      return;
+    }
+    res.status(201).json(buildAssetView(row!));
+  },
+);
+
+/* ----- POST /cover-art/edit ----- */
+
+const EditBody = z.object({
+  assetId: z.number().int().positive(),
+  operation: z.enum(["bg-swap", "upscale", "style-transfer"]),
+  prompt: z.string().max(2000).default(""),
+  modelId: z.string().optional(),
+});
+
+const OP_TO_CAPABILITY: Record<string, CoverArtCapability> = {
+  "bg-swap": "bg-removal",
+  upscale: "upscale",
+  "style-transfer": "style-transfer",
+};
+
+router.post(
+  "/cover-art/edit",
+  validateBody(EditBody),
+  planGate({
+    feature: "cover_art",
+    // Charge based on the model that will actually run — resolving fallback
+    // here mirrors exactly what the handler does so quota always matches cost.
+    weight: (req) => {
+      const body = req.body as { modelId?: string; operation?: string } | undefined;
+      const specifiedId = body?.modelId;
+      const specifiedModel = specifiedId ? getCoverArtModel(specifiedId) : undefined;
+      if (specifiedModel) return specifiedModel.costCredits;
+      // Mirror the fallback chain used in the handler.
+      const opStr = body?.operation ?? "";
+      const cap = OP_TO_CAPABILITY[opStr] ?? ("edit" as CoverArtCapability);
+      const fallbackId = EDIT_CAPABILITY_FALLBACK[cap] ?? EDIT_CAPABILITY_FALLBACK["edit"];
+      const fallbackModel = getCoverArtModel(fallbackId);
+      return fallbackModel?.costCredits ?? 1;
+    },
+  }),
+  async (req: Request, res: Response) => {
+    const body = req.body as z.infer<typeof EditBody>;
+
+    const sourceAsset = await assertOwnsAsset(req.userId!, body.assetId);
+    if (!sourceAsset) {
+      await refundQuotaIfConsumed(req, { route: "/cover-art/edit", reason: "asset_not_found" });
+      res.status(404).json({ error: "Source asset not found." });
+      return;
+    }
+
+    // Resolve model: user pick → capability fallback → generic edit fallback
+    const requiredCap = OP_TO_CAPABILITY[body.operation]!;
+    let modelId =
+      body.modelId ?? EDIT_CAPABILITY_FALLBACK[requiredCap] ?? EDIT_CAPABILITY_FALLBACK["edit"];
+    let model = getCoverArtModel(modelId);
+    if (!model || !model.capabilities.includes(requiredCap)) {
+      modelId = EDIT_CAPABILITY_FALLBACK["edit"];
+      model = getCoverArtModel(modelId);
+    }
+    if (!model) {
+      await refundQuotaIfConsumed(req, { route: "/cover-art/edit", reason: "unknown_model" });
+      res.status(400).json({ error: "No suitable model found for this operation." });
+      return;
+    }
+
+    const plan = await resolvePlan(req.userId!);
+    if (!modelAllowedForTier(model, plan.tier)) {
+      await refundQuotaIfConsumed(req, { route: "/cover-art/edit", reason: "model_not_allowed" });
+      res.status(402).json({
+        code: "model_not_allowed",
+        message: `Model ${model.displayName} requires the ${model.minPlanTier} plan.`,
+        feature: "cover_art",
+        planRequired: model.minPlanTier,
+        upgradeUrl: "/billing",
+      });
+      return;
+    }
+
+    // Fetch source image bytes from object storage and encode as base64.
+    let sourceBase64: string;
+    let sourceMime: string;
+    try {
+      const file = await objectStorage.getObjectEntityFile(sourceAsset.storageKey);
+      const [contents] = await file.download();
+      sourceBase64 = contents.toString("base64");
+      sourceMime = sourceAsset.mimeType;
+    } catch (err) {
+      await refundQuotaIfConsumed(req, {
+        route: "/cover-art/edit",
+        reason: "source_download_failed",
+      });
+      req.log.error({ err }, "cover-art edit: failed to download source asset");
+      res.status(502).json({ error: "Failed to read source image." });
+      return;
+    }
+
+    let bytes;
+    try {
+      bytes = await editCoverArt({
+        poeBot: model.poeBot,
+        sourceImageBase64: sourceBase64,
+        sourceMimeType: sourceMime,
+        operation: body.operation as EditOperation,
+        prompt: body.prompt,
+      });
+    } catch (err) {
+      await refundQuotaIfConsumed(req, {
+        route: "/cover-art/edit",
+        reason:
+          err instanceof PoeImageUnavailableError ? "provider_unconfigured" : "provider_error",
+      });
+      if (err instanceof PoeImageUnavailableError) {
+        res.status(503).json({ error: err.message });
+        return;
+      }
+      const detail = err instanceof PoeImageGenerationError ? err.message : "Image edit failed.";
+      req.log.error({ err }, "cover-art edit failed");
+      res.status(502).json({ error: detail });
+      return;
+    }
+
+    let storageKey: string;
+    try {
+      const uploadURL = await objectStorage.getObjectEntityUploadURL();
+      const putResp = await fetch(uploadURL, {
+        method: "PUT",
+        headers: { "Content-Type": bytes.mimeType },
+        body: bytes.buffer,
+      });
+      if (!putResp.ok) throw new Error(`signed PUT failed: ${putResp.status}`);
+      storageKey = objectStorage.normalizeObjectEntityPath(uploadURL);
+    } catch (err) {
+      await refundQuotaIfConsumed(req, {
+        route: "/cover-art/edit",
+        reason: "storage_upload_failed",
+      });
+      req.log.error({ err }, "cover-art edit storage upload failed");
+      res.status(502).json({ error: "Failed to store edited image." });
+      return;
+    }
+
+    let row;
+    try {
+      [row] = await db
+        .insert(coverArtAssets)
+        .values({
+          userId: req.userId!,
+          storageKey,
+          thumbStorageKey: storageKey,
+          mimeType: bytes.mimeType,
+          sourceType: "edited",
+          parentAssetId: body.assetId,
+          modelId: model.id,
+          prompt: body.prompt || body.operation,
+          costCredits: model.costCredits,
+        })
+        .returning();
+    } catch (err) {
+      await refundQuotaIfConsumed(req, { route: "/cover-art/edit", reason: "db_insert_failed" });
+      req.log.error({ err }, "cover-art edit db insert failed");
+      res.status(500).json({ error: "Failed to record edited cover art." });
       return;
     }
     res.status(201).json(buildAssetView(row!));
