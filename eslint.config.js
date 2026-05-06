@@ -53,4 +53,11 @@ export default [
       "no-console": "off",
     },
   },
+  // seed scripts are CLI tools — console output is intentional
+  {
+    files: ["**/scripts/seed_terms.ts", "**/scripts/seed*.ts", "**/scripts/seed*.mjs"],
+    rules: {
+      "no-console": "off",
+    },
+  },
 ];

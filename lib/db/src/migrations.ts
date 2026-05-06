@@ -7915,4 +7915,86 @@ export async function applyCustomMigrations(): Promise<void> {
     CREATE INDEX IF NOT EXISTS search_event_click_song_id_idx
     ON search_event_click (song_id)
   `);
+
+  // ───────── Terms Vocabulary (Task #472 / Stage 3) ─────────────────────
+  // Materialises the music-tag vocabulary as DB data.  The `term` table is
+  // a separate vocabulary store for the search system — NOT the `terms`
+  // table used by the Knowledge Base feature.
+  //
+  // Down migration (NOT run automatically — keep for reference):
+  //   DROP TRIGGER IF EXISTS term_lookup_refresh ON term;
+  //   DROP FUNCTION IF EXISTS refresh_term_lookup();
+  //   DROP MATERIALIZED VIEW IF EXISTS term_lookup;
+  //   DROP TABLE IF EXISTS term;
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS term (
+      id          serial       PRIMARY KEY,
+      canonical   text         NOT NULL,
+      category    text         NOT NULL
+        CONSTRAINT term_category_check
+          CHECK (category IN (
+            'genre', 'mood', 'tempo', 'theme', 'vocal',
+            'production', 'key', 'suno_structural'
+          )),
+      parent_id   integer      REFERENCES term(id) ON DELETE SET NULL,
+      aliases     text[]       NOT NULL DEFAULT '{}',
+      created_at  timestamptz  NOT NULL DEFAULT now()
+    )
+  `);
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS term_canonical_category_unique
+    ON term (canonical, category)
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS term_aliases_gin_idx
+    ON term USING gin (aliases)
+  `);
+  // Materialized view: one row per (surface, category) pair.
+  // We use CREATE MATERIALIZED VIEW only if it does not yet exist.
+  await db.execute(sql`
+    DO $$ BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_matviews WHERE matviewname = 'term_lookup'
+      ) THEN
+        CREATE MATERIALIZED VIEW term_lookup AS
+          SELECT canonical AS surface, canonical, category, id AS term_id
+            FROM term
+          UNION ALL
+          SELECT unnest(aliases) AS surface, canonical, category, id AS term_id
+            FROM term
+           WHERE cardinality(aliases) > 0;
+      END IF;
+    END $$
+  `);
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS term_lookup_surface_category_unique
+    ON term_lookup (lower(surface), category)
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS term_lookup_surface_idx
+    ON term_lookup (lower(surface))
+  `);
+  await db.execute(sql`
+    CREATE OR REPLACE FUNCTION refresh_term_lookup() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+    BEGIN
+      REFRESH MATERIALIZED VIEW term_lookup;
+      RETURN NULL;
+    END;
+    $$
+  `);
+  await db.execute(sql`
+    DO $$ BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_trigger
+        WHERE tgname = 'term_lookup_refresh'
+          AND tgrelid = 'term'::regclass
+      ) THEN
+        CREATE TRIGGER term_lookup_refresh
+          AFTER INSERT OR UPDATE OR DELETE ON term
+          FOR EACH STATEMENT
+          EXECUTE FUNCTION refresh_term_lookup();
+      END IF;
+    END $$
+  `);
 }
