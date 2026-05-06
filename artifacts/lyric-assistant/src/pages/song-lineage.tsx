@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useParams, useLocation } from "wouter";
 import {
   ArrowLeft,
@@ -6,6 +14,7 @@ import {
   ChevronRight,
   GitBranch,
   Loader2,
+  Maximize2,
   Music2,
   RotateCcw,
   Sparkles,
@@ -46,6 +55,9 @@ const LANE_GAP_Y = 28;
 const LANE_PAD_X = 32;
 const LANE_PAD_Y = 18;
 
+const SCALE_MIN = 0.1;
+const SCALE_MAX = 5;
+
 function shortTime(iso: string): string {
   const d = new Date(iso);
   return d.toLocaleString(undefined, {
@@ -67,6 +79,11 @@ function snapshotKindBadge(label: string): { text: string; tone: string } | null
   return null;
 }
 
+interface CanvasHandle {
+  fit: () => void;
+  reset: () => void;
+}
+
 export default function SongLineagePage() {
   const params = useParams<{ songId: string }>();
   const songId = Number(params.songId);
@@ -84,6 +101,8 @@ export default function SongLineagePage() {
   const [selectedLyrics, setSelectedLyrics] = useState<string | null>(null);
   const [snapshotLoading, setSnapshotLoading] = useState(false);
   const [restoring, setRestoring] = useState(false);
+
+  const canvasRef = useRef<CanvasHandle | null>(null);
 
   const { data: song } = useGetSong(songId, {
     query: { queryKey: getGetSongQueryKey(songId), enabled: validId },
@@ -259,6 +278,30 @@ export default function SongLineagePage() {
           <span className="text-sm text-muted-foreground truncate">{songTitle}</span>
         </div>
         <div className="ml-auto flex items-center gap-2">
+          {hasAnySnapshots && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs gap-1.5"
+                onClick={() => canvasRef.current?.fit()}
+                title="Fit tree to screen"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+                Fit
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs gap-1.5"
+                onClick={() => canvasRef.current?.reset()}
+                title="Reset zoom to 100%"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Reset
+              </Button>
+            </>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -273,13 +316,13 @@ export default function SongLineagePage() {
 
       {/* Body */}
       <div className="flex-1 min-h-0 flex">
-        <div className="flex-1 min-w-0 overflow-auto p-4">
+        <div className="flex-1 min-w-0 overflow-hidden">
           {loading ? (
             <div className="flex items-center justify-center py-16">
               <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
             </div>
           ) : error ? (
-            <div className="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
+            <div className="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive m-4">
               {error}
             </div>
           ) : !lineage || lanes.length === 0 ? (
@@ -288,6 +331,7 @@ export default function SongLineagePage() {
             <EmptyState reason="no-snapshots" />
           ) : (
             <LineageCanvas
+              ref={canvasRef}
               lanes={lanes}
               snapshotPosition={snapshotPosition}
               activeBranchId={activeBranchId}
@@ -391,18 +435,7 @@ export default function SongLineagePage() {
 
 /* ---------- Canvas ---------- */
 
-function LineageCanvas({
-  lanes,
-  snapshotPosition,
-  activeBranchId,
-  currentSnapshotId,
-  selectedId,
-  onSelect,
-  svgWidth,
-  svgHeight,
-  slotX,
-  laneY,
-}: {
+interface LineageCanvasProps {
   lanes: BranchLane[];
   snapshotPosition: Map<number, { laneIdx: number; slotIdx: number }>;
   activeBranchId: number | null;
@@ -413,153 +446,341 @@ function LineageCanvas({
   svgHeight: number;
   slotX: (n: number) => number;
   laneY: (n: number) => number;
-}) {
+}
+
+interface XformState {
+  scale: number;
+  tx: number;
+  ty: number;
+}
+
+const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function LineageCanvas(
+  {
+    lanes,
+    snapshotPosition,
+    activeBranchId,
+    currentSnapshotId,
+    selectedId,
+    onSelect,
+    svgWidth,
+    svgHeight,
+    slotX,
+    laneY,
+  },
+  ref,
+) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [xform, setXform] = useState<XformState>({ scale: 1, tx: 0, ty: 0 });
+  // Keep a ref so event handlers (added imperatively) always read fresh state.
+  const xformRef = useRef(xform);
+  xformRef.current = xform;
+
+  const applyXform = useCallback((next: XformState) => {
+    xformRef.current = next;
+    setXform(next);
+  }, []);
+
+  // Track drag state imperatively (avoids stale closure in event handlers).
+  const drag = useRef<{ sx: number; sy: number; stx: number; sty: number } | null>(null);
+  const hasDragged = useRef(false);
+  const lastPinchDist = useRef<number | null>(null);
+
+  /* ---- Imperative handle for Fit / Reset ---- */
+  useImperativeHandle(
+    ref,
+    () => ({
+      fit() {
+        const el = containerRef.current;
+        if (!el) return;
+        const cw = el.clientWidth;
+        const ch = el.clientHeight;
+        // Add a little padding inside the fit.
+        const pad = 24;
+        const scale = Math.min((cw - pad * 2) / svgWidth, (ch - pad * 2) / svgHeight, 1);
+        const tx = (cw - svgWidth * scale) / 2;
+        const ty = (ch - svgHeight * scale) / 2;
+        applyXform({ scale, tx, ty });
+      },
+      reset() {
+        applyXform({ scale: 1, tx: 0, ty: 0 });
+      },
+    }),
+    [applyXform, svgWidth, svgHeight],
+  );
+
+  /* ---- Non-passive wheel + touch listeners ---- */
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    function zoomAround(cx: number, cy: number, factor: number) {
+      const { scale, tx, ty } = xformRef.current;
+      const newScale = Math.min(Math.max(scale * factor, SCALE_MIN), SCALE_MAX);
+      const ratio = newScale / scale;
+      applyXform({
+        scale: newScale,
+        tx: cx - (cx - tx) * ratio,
+        ty: cy - (cy - ty) * ratio,
+      });
+    }
+
+    function onWheel(e: WheelEvent) {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+      const rect = containerRef.current!.getBoundingClientRect();
+      zoomAround(e.clientX - rect.left, e.clientY - rect.top, factor);
+    }
+
+    function onTouchMove(e: TouchEvent) {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        const dist = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
+        if (lastPinchDist.current != null && dist > 0) {
+          const factor = dist / lastPinchDist.current;
+          const rect = containerRef.current!.getBoundingClientRect();
+          const cx = (t0.clientX + t1.clientX) / 2 - rect.left;
+          const cy = (t0.clientY + t1.clientY) / 2 - rect.top;
+          zoomAround(cx, cy, factor);
+        }
+        lastPinchDist.current = dist;
+      }
+    }
+
+    el.addEventListener("wheel", onWheel, { passive: false });
+    el.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("touchmove", onTouchMove);
+    };
+  }, [applyXform]);
+
+  /* ---- Pointer drag handlers (React events are fine for these) ---- */
+  function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.button !== 0) return;
+    drag.current = {
+      sx: e.clientX,
+      sy: e.clientY,
+      stx: xformRef.current.tx,
+      sty: xformRef.current.ty,
+    };
+    hasDragged.current = false;
+  }
+
+  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (!drag.current) return;
+    const dx = e.clientX - drag.current.sx;
+    const dy = e.clientY - drag.current.sy;
+    if (!hasDragged.current && Math.hypot(dx, dy) > 4) hasDragged.current = true;
+    if (hasDragged.current) {
+      applyXform({
+        ...xformRef.current,
+        tx: drag.current.stx + dx,
+        ty: drag.current.sty + dy,
+      });
+    }
+  }
+
+  function onPointerUp() {
+    drag.current = null;
+    // Reset hasDragged after click event fires so node onClick can check it.
+    setTimeout(() => {
+      hasDragged.current = false;
+    }, 0);
+  }
+
+  function onTouchStart(e: React.TouchEvent) {
+    if (e.touches.length === 2) {
+      lastPinchDist.current = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY,
+      );
+    } else {
+      lastPinchDist.current = null;
+    }
+  }
+
+  function onTouchEnd() {
+    lastPinchDist.current = null;
+  }
+
+  const cursorClass = drag.current && hasDragged.current ? "cursor-grabbing" : "cursor-grab";
+
   return (
-    <div className="inline-block min-w-full">
-      <svg
-        width={svgWidth}
-        height={svgHeight}
-        role="img"
-        aria-label="Branch and snapshot tree"
-        className="block"
+    <div
+      ref={containerRef}
+      className={`relative w-full h-full overflow-hidden select-none ${cursorClass}`}
+      style={{ touchAction: "none" }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerLeave={onPointerUp}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+    >
+      {/* Zoom level indicator */}
+      {xform.scale !== 1 && (
+        <div className="absolute bottom-3 left-3 z-10 text-[10px] text-muted-foreground bg-background/80 border border-border rounded px-2 py-0.5 pointer-events-none select-none">
+          {Math.round(xform.scale * 100)}%
+        </div>
+      )}
+
+      <div
+        style={{
+          transform: `translate(${xform.tx}px, ${xform.ty}px) scale(${xform.scale})`,
+          transformOrigin: "0 0",
+          willChange: "transform",
+        }}
       >
-        {/* Lane backgrounds */}
-        {lanes.map((lane, idx) => {
-          const y = laneY(idx);
-          const isActive = lane.id === activeBranchId;
-          return (
-            <g key={`lane-${lane.id}`}>
-              <rect
-                x={0}
-                y={y - 8}
-                width={svgWidth}
-                height={NODE_H + 16}
-                fill={isActive ? "rgba(124, 92, 255, 0.06)" : "transparent"}
-                stroke={isActive ? "rgba(124, 92, 255, 0.35)" : "rgba(255,255,255,0.05)"}
-                strokeWidth={1}
-                rx={6}
-              />
-              {/* Lane connector line */}
-              <line
-                x1={LANE_PAD_X}
-                y1={y + NODE_H / 2}
-                x2={svgWidth - LANE_PAD_X}
-                y2={y + NODE_H / 2}
-                stroke="currentColor"
-                strokeOpacity={0.12}
-                strokeDasharray={lane.isMain ? "0" : "4 4"}
-              />
-              {/* Lane label */}
-              <foreignObject x={4} y={y - 18} width={Math.min(280, svgWidth)} height={20}>
-                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground select-none">
-                  <GitBranch className="w-3 h-3 shrink-0" />
-                  <span className="truncate font-medium text-foreground/80">{lane.label}</span>
-                  {lane.isMain && (
-                    <span className="px-1.5 rounded-full bg-primary/15 text-primary text-[9px]">
-                      main
-                    </span>
-                  )}
-                  {isActive && (
-                    <span className="px-1.5 rounded-full bg-amber-500/15 text-amber-300 text-[9px]">
-                      active
-                    </span>
-                  )}
-                </div>
-              </foreignObject>
-            </g>
-          );
-        })}
-
-        {/* Branch -> parent connectors */}
-        {lanes.map((lane, idx) => {
-          if (lane.isMain || lane.parentSnapshotId == null) return null;
-          const pos = snapshotPosition.get(lane.parentSnapshotId);
-          if (pos == null) return null;
-          const parentX = slotX(pos.slotIdx) + NODE_W / 2;
-          const parentY = laneY(pos.laneIdx) + NODE_H / 2;
-          if (lane.snapshots.length === 0) return null;
-          const childX = slotX(0) + NODE_W / 2;
-          const childY = laneY(idx) + NODE_H / 2;
-          // Draw an L-shaped connector from parent to first snapshot.
-          const midX = Math.min(parentX, childX);
-          const path = `M ${parentX} ${parentY} L ${midX} ${parentY} L ${midX} ${childY} L ${childX} ${childY}`;
-          return (
-            <path
-              key={`conn-${lane.id}`}
-              d={path}
-              fill="none"
-              stroke="rgba(124, 92, 255, 0.55)"
-              strokeWidth={1.5}
-              strokeDasharray="3 3"
-            />
-          );
-        })}
-
-        {/* Snapshot nodes */}
-        {lanes.map((lane, laneIdx) =>
-          lane.snapshots.map((snap, slotIdx) => {
-            const x = slotX(slotIdx);
-            const y = laneY(laneIdx);
-            const isCurrent = snap.id === currentSnapshotId;
-            const isSelected = snap.id === selectedId;
-            const badge = snapshotKindBadge(snap.label);
+        <svg
+          width={svgWidth}
+          height={svgHeight}
+          role="img"
+          aria-label="Branch and snapshot tree"
+          className="block"
+        >
+          {/* Lane backgrounds */}
+          {lanes.map((lane, idx) => {
+            const y = laneY(idx);
+            const isActive = lane.id === activeBranchId;
             return (
-              <g
-                key={`snap-${snap.id}`}
-                transform={`translate(${x},${y})`}
-                style={{ cursor: "pointer" }}
-                onClick={() => onSelect(snap)}
-                role="button"
-                aria-label={`Snapshot ${snap.label}`}
-              >
+              <g key={`lane-${lane.id}`}>
                 <rect
                   x={0}
-                  y={0}
-                  width={NODE_W}
-                  height={NODE_H}
-                  rx={8}
-                  fill={isCurrent ? "rgba(245, 158, 11, 0.15)" : "rgba(124, 92, 255, 0.12)"}
-                  stroke={
-                    isSelected
-                      ? "#fbbf24"
-                      : isCurrent
-                        ? "rgba(245, 158, 11, 0.7)"
-                        : "rgba(124, 92, 255, 0.55)"
-                  }
-                  strokeWidth={isSelected ? 2 : 1.25}
+                  y={y - 8}
+                  width={svgWidth}
+                  height={NODE_H + 16}
+                  fill={isActive ? "rgba(124, 92, 255, 0.06)" : "transparent"}
+                  stroke={isActive ? "rgba(124, 92, 255, 0.35)" : "rgba(255,255,255,0.05)"}
+                  strokeWidth={1}
+                  rx={6}
                 />
-                <foreignObject x={6} y={4} width={NODE_W - 12} height={NODE_H - 8}>
-                  <div className="flex flex-col h-full gap-0.5 text-[11px] leading-tight overflow-hidden">
-                    <div className="flex items-center gap-1">
-                      <Sparkles className="w-3 h-3 text-primary shrink-0" />
-                      <span className="font-medium truncate text-foreground">
-                        {snap.sequenceNumber != null
-                          ? `#${snap.sequenceNumber}`
-                          : snap.label.split(" — ")[0]}
+                {/* Lane connector line */}
+                <line
+                  x1={LANE_PAD_X}
+                  y1={y + NODE_H / 2}
+                  x2={svgWidth - LANE_PAD_X}
+                  y2={y + NODE_H / 2}
+                  stroke="currentColor"
+                  strokeOpacity={0.12}
+                  strokeDasharray={lane.isMain ? "0" : "4 4"}
+                />
+                {/* Lane label */}
+                <foreignObject x={4} y={y - 18} width={Math.min(280, svgWidth)} height={20}>
+                  <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground select-none">
+                    <GitBranch className="w-3 h-3 shrink-0" />
+                    <span className="truncate font-medium text-foreground/80">{lane.label}</span>
+                    {lane.isMain && (
+                      <span className="px-1.5 rounded-full bg-primary/15 text-primary text-[9px]">
+                        main
                       </span>
-                      {badge && (
-                        <span className={`ml-auto px-1 rounded-sm text-[9px] ${badge.tone}`}>
-                          {badge.text}
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-muted-foreground truncate text-[10px]">
-                      {snap.label.split(" — ").slice(1).join(" — ") || snap.label}
-                    </div>
-                    <div className="text-muted-foreground/80 text-[10px] mt-auto">
-                      {shortTime(snap.createdAt)}
-                    </div>
+                    )}
+                    {isActive && (
+                      <span className="px-1.5 rounded-full bg-amber-500/15 text-amber-300 text-[9px]">
+                        active
+                      </span>
+                    )}
                   </div>
                 </foreignObject>
-                {isCurrent && <circle cx={NODE_W - 6} cy={6} r={4} fill="#fbbf24" />}
               </g>
             );
-          }),
-        )}
-      </svg>
+          })}
+
+          {/* Branch -> parent connectors */}
+          {lanes.map((lane, idx) => {
+            if (lane.isMain || lane.parentSnapshotId == null) return null;
+            const pos = snapshotPosition.get(lane.parentSnapshotId);
+            if (pos == null) return null;
+            const parentX = slotX(pos.slotIdx) + NODE_W / 2;
+            const parentY = laneY(pos.laneIdx) + NODE_H / 2;
+            if (lane.snapshots.length === 0) return null;
+            const childX = slotX(0) + NODE_W / 2;
+            const childY = laneY(idx) + NODE_H / 2;
+            // Draw an L-shaped connector from parent to first snapshot.
+            const midX = Math.min(parentX, childX);
+            const path = `M ${parentX} ${parentY} L ${midX} ${parentY} L ${midX} ${childY} L ${childX} ${childY}`;
+            return (
+              <path
+                key={`conn-${lane.id}`}
+                d={path}
+                fill="none"
+                stroke="rgba(124, 92, 255, 0.55)"
+                strokeWidth={1.5}
+                strokeDasharray="3 3"
+              />
+            );
+          })}
+
+          {/* Snapshot nodes */}
+          {lanes.map((lane, laneIdx) =>
+            lane.snapshots.map((snap, slotIdx) => {
+              const x = slotX(slotIdx);
+              const y = laneY(laneIdx);
+              const isCurrent = snap.id === currentSnapshotId;
+              const isSelected = snap.id === selectedId;
+              const badge = snapshotKindBadge(snap.label);
+              return (
+                <g
+                  key={`snap-${snap.id}`}
+                  transform={`translate(${x},${y})`}
+                  style={{ cursor: "pointer" }}
+                  onClick={() => {
+                    if (hasDragged.current) return;
+                    onSelect(snap);
+                  }}
+                  role="button"
+                  aria-label={`Snapshot ${snap.label}`}
+                >
+                  <rect
+                    x={0}
+                    y={0}
+                    width={NODE_W}
+                    height={NODE_H}
+                    rx={8}
+                    fill={isCurrent ? "rgba(245, 158, 11, 0.15)" : "rgba(124, 92, 255, 0.12)"}
+                    stroke={
+                      isSelected
+                        ? "#fbbf24"
+                        : isCurrent
+                          ? "rgba(245, 158, 11, 0.7)"
+                          : "rgba(124, 92, 255, 0.55)"
+                    }
+                    strokeWidth={isSelected ? 2 : 1.25}
+                  />
+                  <foreignObject x={6} y={4} width={NODE_W - 12} height={NODE_H - 8}>
+                    <div className="flex flex-col h-full gap-0.5 text-[11px] leading-tight overflow-hidden">
+                      <div className="flex items-center gap-1">
+                        <Sparkles className="w-3 h-3 text-primary shrink-0" />
+                        <span className="font-medium truncate text-foreground">
+                          {snap.sequenceNumber != null
+                            ? `#${snap.sequenceNumber}`
+                            : snap.label.split(" — ")[0]}
+                        </span>
+                        {badge && (
+                          <span className={`ml-auto px-1 rounded-sm text-[9px] ${badge.tone}`}>
+                            {badge.text}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-muted-foreground truncate text-[10px]">
+                        {snap.label.split(" — ").slice(1).join(" — ") || snap.label}
+                      </div>
+                      <div className="text-muted-foreground/80 text-[10px] mt-auto">
+                        {shortTime(snap.createdAt)}
+                      </div>
+                    </div>
+                  </foreignObject>
+                  {isCurrent && <circle cx={NODE_W - 6} cy={6} r={4} fill="#fbbf24" />}
+                </g>
+              );
+            }),
+          )}
+        </svg>
+      </div>
     </div>
   );
-}
+});
 
 function EmptyState({ reason }: { reason: "no-branches" | "no-snapshots" }) {
   return (
