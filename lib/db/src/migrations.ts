@@ -7997,4 +7997,13 @@ export async function applyCustomMigrations(): Promise<void> {
       END IF;
     END $$
   `);
+
+  // ───────── Tag Prompt Version (Task #473 / Stage 4) ────────────────────
+  // Tracks which LLM prompt version last produced search_tags for each song.
+  // Down migration (NOT run automatically — keep for reference):
+  //   ALTER TABLE saved_songs DROP COLUMN IF EXISTS tag_prompt_version;
+  await db.execute(sql`
+    ALTER TABLE saved_songs
+      ADD COLUMN IF NOT EXISTS tag_prompt_version smallint NOT NULL DEFAULT 0
+  `);
 }

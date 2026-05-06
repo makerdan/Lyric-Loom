@@ -79,6 +79,14 @@ export const savedSongs = pgTable(
 
     /** Monotonically increasing version of the indexing logic last applied. */
     indexerVersion: smallint("indexer_version"),
+
+    /**
+     * Version of the LLM tag-extraction prompt that produced search_tags.
+     * 0 = never indexed by the LLM pipeline (deterministic only or unindexed).
+     * Bump TAG_EXTRACTION_PROMPT_VERSION in server/indexer/prompts.ts to
+     * schedule a full re-index for all songs on the next background pass.
+     */
+    tagPromptVersion: smallint("tag_prompt_version").notNull().default(0),
   },
   (table) => [
     index("saved_songs_user_id_idx").on(table.userId),
@@ -98,6 +106,7 @@ export const insertSavedSongSchema = createInsertSchema(savedSongs).omit({
   searchTags: true,
   lastIndexedAt: true,
   indexerVersion: true,
+  tagPromptVersion: true,
 });
 
 export type SavedSong = typeof savedSongs.$inferSelect;

@@ -3,6 +3,7 @@ import { logger } from "./lib/logger";
 import { applyCustomMigrations } from "@workspace/db";
 import { startModelProbeScheduler } from "./lib/model-prober";
 import { startByokRevalidationScheduler } from "./lib/byok-revalidator";
+import { startTagIndexerWorker } from "./indexer/worker";
 
 const rawPort = process.env["PORT"];
 
@@ -27,6 +28,7 @@ applyCustomMigrations()
       logger.info({ port }, "Server listening");
       startModelProbeScheduler();
       startByokRevalidationScheduler();
+      startTagIndexerWorker();
     });
   })
   .catch((err: unknown) => {

@@ -439,12 +439,15 @@ router.patch(
       notes: string;
       excludeStyles?: string;
       sunoUrl?: string | null;
+      lastIndexedAt: null;
     } = {
       songTitle: req.body.songTitle,
       lyrics: req.body.lyrics,
       keywordStyles: req.body.keywordStyles,
       styleDescription: req.body.styleDescription,
       notes: req.body.notes,
+      // Reset so the background indexer picks this song up on the next pass.
+      lastIndexedAt: null,
     };
     if (req.body.excludeStyles !== undefined) {
       updateSet.excludeStyles = req.body.excludeStyles;

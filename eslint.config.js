@@ -60,4 +60,11 @@ export default [
       "no-console": "off",
     },
   },
+  // backfill scripts are CLI tools — console output is intentional
+  {
+    files: ["**/scripts/backfill*.ts", "**/scripts/backfill*.mjs"],
+    rules: {
+      "no-console": "off",
+    },
+  },
 ];
