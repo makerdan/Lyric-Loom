@@ -7,6 +7,8 @@ import {
   boolean,
   index,
   jsonb,
+  customType,
+  smallint,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
@@ -31,6 +33,14 @@ export interface SongExplainer {
   modelUsed?: string;
 }
 
+// tsvector is not a built-in drizzle type; use customType to carry the column
+// in the schema without drizzle ever trying to read or write its value.
+const tsvector = customType<{ data: string }>({
+  dataType() {
+    return "tsvector";
+  },
+});
+
 export const savedSongs = pgTable(
   "saved_songs",
   {
@@ -52,6 +62,23 @@ export const savedSongs = pgTable(
     explainer: jsonb("explainer").$type<SongExplainer>(),
     explainerGeneratedAt: timestamp("explainer_generated_at", { withTimezone: true }),
     sunoUrl: text("suno_url"),
+
+    // -------------------------------------------------------------------------
+    // Search Stage 2 columns — populated exclusively by the songs_fts_trigger.
+    // NEVER read or write fts_vector from application code; it is trigger-only.
+    // -------------------------------------------------------------------------
+
+    /** Managed by songs_fts_trigger. DO NOT write from application code. */
+    ftsVector: tsvector("fts_vector"),
+
+    /** User-supplied or indexer-assigned tag strings for faceted search. */
+    searchTags: text("search_tags").array(),
+
+    /** Timestamp of the last successful indexing pass (ingestion pipeline). */
+    lastIndexedAt: timestamp("last_indexed_at", { withTimezone: true }),
+
+    /** Monotonically increasing version of the indexing logic last applied. */
+    indexerVersion: smallint("indexer_version"),
   },
   (table) => [
     index("saved_songs_user_id_idx").on(table.userId),
@@ -67,6 +94,10 @@ export const insertSavedSongSchema = createInsertSchema(savedSongs).omit({
   isDeleted: true,
   deletedAt: true,
   originalFolderId: true,
+  ftsVector: true,
+  searchTags: true,
+  lastIndexedAt: true,
+  indexerVersion: true,
 });
 
 export type SavedSong = typeof savedSongs.$inferSelect;

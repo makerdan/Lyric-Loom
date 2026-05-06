@@ -99,6 +99,13 @@
       "when": 1746460800000,
       "tag": "0013_refund_receipt_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1746576000000,
+      "tag": "0014_search_columns",
+      "breakpoints": true
     }
   ]
 }
