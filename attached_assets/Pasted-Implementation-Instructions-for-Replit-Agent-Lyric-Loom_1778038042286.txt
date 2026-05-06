@@ -1,0 +1,597 @@
+Implementation Instructions for Replit Agent — Lyric Loom Search
+Staged, independently deployable, independently revertible. Do not combine stages into a single commit. Verification must pass before proceeding to the next stage.
+
+Stage 0: Preflight
+Before writing any code, report back on the following:
+
+PostgreSQL version: SELECT version();. These instructions assume 14+. Stop if lower.
+Extension availability. Run each and record the result:
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS unaccent;
+CREATE EXTENSION IF NOT EXISTS vector; ← critical. If vector is not available on the current host (Neon / Replit Postgres), stop and report. The entire Stage 5 (embeddings) is blocked until this is resolved. Do not proceed assuming it will work.
+Confirm Drizzle ORM version and that it supports custom column types (needed for tsvector and vector). If not, we will declare those columns as raw SQL and read them through Drizzle's sql template.
+Take a full database backup. Record the backup identifier.
+Create branch search-stage-1 off main. Each stage gets its own branch and its own PR.
+Confirm that Clerk user_id is available on every authenticated request via middleware, and that every existing query against saved_songs already filters by user_id. If any query does not, list those files. This is a prerequisite to Stage 8 (RLS) but also informs how we write the search endpoint.
+Inventory: count rows in saved_songs, count distinct user_id, count rows where is_deleted = true, count rows where lyrics IS NULL OR lyrics = ''. Report these numbers. They determine backfill cost in Stage 5.
+Report back with the above. Wait for confirmation before starting Stage 1.
+
+Stage 1: Search Telemetry
+Goal: Instrument search before changing retrieval, so every later ranking change can be evaluated against real data. This must ship first.
+
+1.1 Schema
+Migration migrations/NNNN_search_telemetry.sql:
+
+sql
+CREATE TABLE search_event (
+  id               bigserial PRIMARY KEY,
+  ts               timestamptz NOT NULL DEFAULT now(),
+  user_id          text NOT NULL,
+  session_id       text NULL,
+  query_raw        text NOT NULL,
+  query_normalized text NOT NULL,
+  query_mode       text NOT NULL CHECK (query_mode IN ('search','more_like_this','filter_only')),
+  classifier_path  text NOT NULL,  -- which layers the classifier routed to, e.g. 'fts+vector'
+  filters_json     jsonb NOT NULL DEFAULT '{}'::jsonb,
+  results_count    integer NOT NULL,
+  top_result_id    uuid NULL,
+  latency_ms       integer NOT NULL,
+  layers_hit       text[] NOT NULL DEFAULT '{}',
+  seed_song_id     uuid NULL,  -- for more_like_this
+  ab_bucket        text NULL
+);
+
+CREATE INDEX idx_search_event_user_ts ON search_event (user_id, ts DESC);
+CREATE INDEX idx_search_event_query ON search_event (query_normalized);
+
+CREATE TABLE search_event_click (
+  id              bigserial PRIMARY KEY,
+  search_event_id bigint NOT NULL REFERENCES search_event(id) ON DELETE CASCADE,
+  ts              timestamptz NOT NULL DEFAULT now(),
+  result_id       uuid NOT NULL,
+  result_rank     integer NOT NULL,
+  action          text NOT NULL CHECK (action IN ('open','star','unstar','add_to_folder','export_suno','dismiss','branch_from'))
+);
+
+CREATE INDEX idx_search_event_click_event ON search_event_click (search_event_id);
+
+1.2 Normalization
+Create server/search/normalize.ts exporting normalizeQuery(raw: string): string:
+
+Trim; collapse internal whitespace to single spaces.
+Lowercase.
+Strip diacritics: raw.normalize('NFKD').replace(/\p{Diacritic}/gu, '').
+Do not strip bracket tokens like [Verse], [Chorus] — these are meaningful Suno structural tags and users may search for them.
+Do not strip quotes at this layer. The classifier needs them to detect exact-phrase intent.
+Do not expand synonyms at this layer. Synonym expansion happens in one place only (Stage 4).
+Use this one function for both the query_normalized column and the first step of the search pipeline.
+
+1.3 Telemetry middleware
+Create server/search/telemetry.ts with:
+
+logSearchEvent(params) → Promise<bigint>: inserts a row, returns the new id. Called by the search endpoint after results are assembled. Must not block the response on failure — wrap in try/catch, log errors to stderr, return 0n on failure.
+logSearchClick(searchEventId, resultId, resultRank, action) → Promise<void>.
+Search endpoint requirements:
+
+Capture performance.now() at entry.
+After results are assembled, record latency_ms and the set of layers that contributed to the top-20 (fts, vector_lyric, vector_style, tag, structured).
+Return _telemetry.searchEventId in the response body alongside the results array.
+Client requirements:
+
+Store the returned searchEventId alongside the rendered result list.
+On any interaction with a result (open detail, star, branch from, export), POST to /api/search/click with { searchEventId, resultId, resultRank, action }.
+If the user types a new query without interacting, the prior searchEventId is abandoned (useful signal: "search with zero clicks" is a strong negative).
+1.4 Verification
+Run the migration. Confirm both tables exist.
+Perform 10 searches through the UI. Confirm 10 search_event rows.
+Click 3 results (open, star, export). Confirm 3 search_event_click rows.
+Temporarily throw inside logSearchEvent. Confirm the search endpoint still returns results. Remove the throw.
+Report: row counts, three sample rows from each table, and the failure-mode test. Wait for approval.
+Stage 2: Schema Additions (Non-Vector)
+Goal: Add FTS, tag, and indexing-state columns. Do not add the vector column yet — that is Stage 5 and gated on pgvector availability.
+
+2.1 Migration
+migrations/NNNN_search_columns.sql:
+
+sql
+ALTER TABLE saved_songs
+  ADD COLUMN fts_vector      tsvector,
+  ADD COLUMN search_tags     text[] NOT NULL DEFAULT '{}',
+  ADD COLUMN last_indexed_at timestamptz NULL,
+  ADD COLUMN indexer_version smallint NOT NULL DEFAULT 0;
+
+-- Weighted FTS trigger. 'simple' for song_title and style_keywords (exact-ish),
+-- 'english' for prose fields (style_description, lyrics) so stemming helps.
+CREATE OR REPLACE FUNCTION songs_fts_update() RETURNS trigger AS $$
+BEGIN
+  NEW.fts_vector :=
+      setweight(to_tsvector('simple',  coalesce(NEW.song_title, '')),                               'A')
+   || setweight(to_tsvector('simple',  coalesce(array_to_string(NEW.style_keywords, ' '), '')),     'B')
+   || setweight(to_tsvector('english', coalesce(NEW.style_description, '')),                        'C')
+   || setweight(to_tsvector('english', coalesce(NEW.lyrics, '')),                                   'D');
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER songs_fts_trigger
+  BEFORE INSERT OR UPDATE OF song_title, style_keywords, style_description, lyrics
+    ON saved_songs
+  FOR EACH ROW EXECUTE FUNCTION songs_fts_update();
+
+-- Backfill existing rows. Harmless no-op update triggers the function.
+UPDATE saved_songs SET updated_at = updated_at;
+
+CREATE INDEX idx_songs_fts ON saved_songs USING GIN (fts_vector);
+
+-- Partial indexes to support the common query shapes. Every index is
+-- user_id-first because every query gates on user_id.
+CREATE INDEX idx_songs_user_updated
+  ON saved_songs (user_id, updated_at DESC)
+  WHERE is_deleted = false;
+
+CREATE INDEX idx_songs_user_starred
+  ON saved_songs (user_id, is_starred, updated_at DESC)
+  WHERE is_deleted = false AND is_starred = true;
+
+CREATE INDEX idx_songs_user_folder
+  ON saved_songs (user_id, folder_id, updated_at DESC)
+  WHERE is_deleted = false;
+
+CREATE INDEX idx_songs_user_unfinished
+  ON saved_songs (user_id, updated_at DESC)
+  WHERE is_deleted = false AND suno_url IS NULL;
+
+CREATE INDEX idx_songs_search_tags
+  ON saved_songs USING GIN (search_tags);
+
+-- Freshness detection index.
+CREATE INDEX idx_songs_stale
+  ON saved_songs (user_id)
+  WHERE last_indexed_at IS NULL OR last_indexed_at < updated_at;
+
+Write the down migration at the same time: drop the trigger, drop the function, drop the indexes, drop the columns.
+
+2.2 Drizzle schema updates
+Update schema.ts to declare fts_vector, search_tags, last_indexed_at, indexer_version on the savedSongs table. Use customType for tsvector with dataType: () => 'tsvector'. Do not attempt to read or write fts_vector from application code — it is maintained exclusively by the trigger.
+
+2.3 Verification
+Run migration. Confirm all rows have non-null fts_vector: SELECT count(*) FROM saved_songs WHERE fts_vector IS NULL; must return 0.
+EXPLAIN ANALYZE a query of the form SELECT id, song_title, ts_rank_cd(fts_vector, q) FROM saved_songs, plainto_tsquery('english', 'heartbreak') q WHERE user_id = $1 AND fts_vector @@ q AND is_deleted = false ORDER BY 3 DESC LIMIT 20;. Confirm idx_songs_fts is used.
+Insert a test song, update it, delete it, un-delete it. Confirm fts_vector updates appropriately.
+Report query plans and row counts. Wait for approval.
+Stage 3: Terms Vocabulary and Synonym Resolution
+Goal: Materialize the vocabulary as data, not code. Build one canonical synonym resolver used by both ingestion (tag normalization) and query time.
+
+3.1 Schema
+migrations/NNNN_terms_vocabulary.sql:
+
+sql
+CREATE TABLE term (
+  id           serial PRIMARY KEY,
+  canonical    text NOT NULL,
+  category     text NOT NULL CHECK (category IN
+                 ('genre','mood','tempo','theme','vocal','production','key','suno_structural')),
+  parent_id    integer NULL REFERENCES term(id) ON DELETE SET NULL,
+  aliases      text[] NOT NULL DEFAULT '{}',
+  notes        text NULL,
+  is_active    boolean NOT NULL DEFAULT true,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (canonical, category)
+);
+
+CREATE INDEX idx_term_category ON term (category) WHERE is_active = true;
+CREATE INDEX idx_term_aliases_gin ON term USING GIN (aliases);
+
+-- Materialized lookup: one row per (alias-or-canonical) → canonical term.
+-- Refreshed whenever term is modified.
+CREATE MATERIALIZED VIEW term_lookup AS
+  SELECT lower(canonical) AS surface, canonical, category, id AS term_id FROM term WHERE is_active
+  UNION ALL
+  SELECT lower(unnest(aliases)) AS surface, canonical, category, id AS term_id FROM term WHERE is_active;
+
+CREATE UNIQUE INDEX idx_term_lookup_surface ON term_lookup (surface, category);
+CREATE INDEX idx_term_lookup_surface_only ON term_lookup (surface);
+
+3.2 Seed data
+Create scripts/seed_terms.ts. Populate from the vocabulary in the design document. Parent/child relationships (e.g., indie pop → pop) must be expressed through parent_id. Aliases must include every alias in the design document's synonym map plus obvious case variants (R&B, rnb, r and b → canonical r&b).
+
+After inserting, the script must run REFRESH MATERIALIZED VIEW term_lookup;.
+
+Run the seed as a one-off task. Do not embed vocabulary in application code anywhere else. If code needs a list of all genre tags, it queries the term table.
+
+3.3 Resolver
+Create server/vocabulary/resolve.ts:
+
+resolveSurface(surface: string): Promise<{ canonical: string; category: string } | null> — single-token lookup against term_lookup.
+resolveSurfaces(surfaces: string[]): Promise<ResolvedTerm[]> — bulk variant, one query.
+extractTagsFromQuery(normalizedQuery: string): Promise<ResolvedTerm[]> — scans the query for 1-, 2-, and 3-gram surfaces that match term_lookup. Longest match wins (prefer lo-fi hip-hop over lo-fi + hip-hop when both appear).
+Cache the full term_lookup contents in memory with a 5-minute TTL. The table is small (hundreds of rows). Invalidate on any term write.
+
+3.4 Refresh trigger
+sql
+CREATE OR REPLACE FUNCTION refresh_term_lookup() RETURNS trigger AS $$
+BEGIN
+  REFRESH MATERIALIZED VIEW term_lookup;
+  RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER term_lookup_refresh
+  AFTER INSERT OR UPDATE OR DELETE ON term
+  FOR EACH STATEMENT EXECUTE FUNCTION refresh_term_lookup();
+
+Note that REFRESH MATERIALIZED VIEW locks readers. For a few-hundred-row view this is negligible, but if the vocabulary grows past a few thousand entries, switch to REFRESH MATERIALIZED VIEW CONCURRENTLY (requires a unique index, already present).
+
+3.5 Verification
+Run seed. Confirm SELECT count(*) FROM term; matches expected (roughly 180 based on the design doc).
+Confirm parent chains: SELECT canonical FROM term WHERE parent_id = (SELECT id FROM term WHERE canonical = 'pop'); should return indie pop, dream pop, etc.
+Test resolver with: sad → melancholic, R&B → r&b, slow burn → building, hip hop → hip-hop, fast → uptempo.
+Test extractTagsFromQuery("upbeat country road trip") returns three tags: upbeat (mood), country (genre), road trip (theme).
+Report. Wait for approval.
+Stage 4: Ingestion Pipeline (Tag Normalization Only)
+Goal: Populate search_tags for every song. No embeddings yet. This lets us ship Layers 1–3 of the router before Stage 5 proves out pgvector.
+
+4.1 Indexer module
+Create server/indexer/index.ts with:
+
+ts
+const INDEXER_VERSION = 1;
+
+export async function indexSong(songId: string): Promise<void>
+export async function findStaleSongs(limit: number): Promise<string[]>
+
+indexSong steps:
+
+Fetch the song row. If is_deleted, clear search_tags to {}, set last_indexed_at = now(), return.
+Deterministic pass: for each entry in style_keywords, call resolveSurface. Collect canonical results.
+If any style_keywords entry did not resolve, or style_description is non-empty and more than 20 characters, invoke the LLM tag extraction prompt (see 4.2). Otherwise skip the LLM call.
+Union the deterministic and LLM-derived tags. Drop duplicates. Cap at 10.
+Write search_tags, last_indexed_at = now(), indexer_version = INDEXER_VERSION in a single UPDATE.
+The LLM call must be wrapped in a timeout (8 seconds) and a try/catch. On failure, fall back to the deterministic tags only and log. A failing LLM call must not prevent indexing — the song gets whatever tags the synonym map produced.
+
+4.2 LLM prompt
+Store as a versioned constant in server/indexer/prompts.ts:
+
+ts
+export const TAG_EXTRACTION_PROMPT_VERSION = 1;
+
+export const TAG_EXTRACTION_SYSTEM = `You are a music taxonomy assistant. Given raw style keywords and a style description, return a JSON object with a single key "tags" whose value is an array of canonical tags selected ONLY from the provided vocabulary.
+
+Rules:
+- Use only tags from the vocabulary. Do not invent new tags.
+- Prefer specific over general (prefer "indie pop" over "pop" if both fit).
+- Maximum 10 tags.
+- Return strict JSON: {"tags": ["..."]}. No prose, no markdown.`;
+
+The user message is built dynamically with the current term table contents grouped by category. Do not hard-code the vocabulary in the prompt file.
+
+Add a column saved_songs.tag_prompt_version smallint NOT NULL DEFAULT 0 in this stage's migration. Re-indexing policy: re-run indexSong if last_indexed_at < updated_at OR indexer_version < INDEXER_VERSION OR tag_prompt_version < TAG_EXTRACTION_PROMPT_VERSION.
+
+4.3 Trigger point and backoff
+Indexing is asynchronous and out-of-band. The save endpoint writes the row and returns immediately. A background worker polls findStaleSongs(50) every 10 seconds and indexes each.
+
+Do not index inline with the save response. The design document's latency budget for save is not compatible with an LLM round-trip.
+
+If multiple saves land on the same song within the poll interval, the worker sees only one stale row (because the prior last_indexed_at is still behind updated_at) and indexes once. That is correct.
+
+4.4 Backfill
+Create scripts/backfill_tags.ts. Processes all songs where last_indexed_at IS NULL in batches of 100. Idempotent; safe to re-run. Logs count of songs processed, count of LLM calls, count of LLM failures.
+
+Run on a dev copy of production first. Sample 30 songs and hand-check that the extracted tags match the style description. Record the sample in STAGE_4_REPORT.md before running on production.
+
+4.5 Verification
+Insert a test song with style_keywords = ['sad', 'chill', 'hip hop'] and an empty description. Trigger indexer. Confirm search_tags contains melancholic, laid-back, hip-hop and zero LLM calls were made (deterministic-only path).
+Insert a test song with style_keywords = ['vibey', 'dreamy sadness'] (neither resolves). Confirm the LLM path fires and produces at least one valid tag.
+Kill the LLM API key temporarily and repeat test 2. Confirm the song is still indexed (empty-ish search_tags, no crash), and the failure is logged.
+Edit a song's lyrics. Confirm the stale detector picks it up and the worker re-indexes within 15 seconds.
+Run backfill on a dev copy. Sample 30 rows. Report results. Wait for approval before running on production.
+Stage 5: Vector Embeddings
+Gated on: CREATE EXTENSION vector succeeded in Stage 0.
+
+Goal: Add lyric and style embeddings and HNSW indexes. Integrate into the indexer.
+
+5.1 Schema
+migrations/NNNN_song_embeddings.sql:
+
+sql
+ALTER TABLE saved_songs
+  ADD COLUMN lyric_embedding vector(1536),
+  ADD COLUMN style_embedding vector(1536),
+  ADD COLUMN embedding_model text NULL,
+  ADD COLUMN embedding_version smallint NOT NULL DEFAULT 0;
+
+-- HNSW: fast approximate search. Cosine distance operator is <=>.
+CREATE INDEX idx_songs_lyric_emb
+  ON saved_songs USING hnsw (lyric_embedding vector_cosine_ops)
+  WITH (m = 16, ef_construction = 64);
+
+CREATE INDEX idx_songs_style_emb
+  ON saved_songs USING hnsw (style_embedding vector_cosine_ops)
+  WITH (m = 16, ef_construction = 64);
+
+Important: HNSW indexes do not support filtered searches efficiently unless the filter is post-applied. Every ANN query must include user_id = $1 as a predicate. Postgres will plan this as: filter by user, then re-rank by distance. For users with <10k songs each, this is fine. If any user grows past ~50k songs, revisit and consider per-user partitioning.
+
+5.2 Embedding generation
+Extend server/indexer/index.ts:
+
+ts
+const EMBEDDING_VERSION = 1;
+const EMBEDDING_MODEL = 'text-embedding-3-small';
+
+In indexSong, after the tag step:
+
+Build lyricCorpus = [song_title, lyrics].filter(Boolean).join('\n\n'). If empty string, skip lyric embedding (leave existing value). Do not embed empty strings.
+Build styleCorpus = [style_keywords.join(' '), style_description].filter(Boolean).join(' — ').
+If either corpus has changed since last index (compare against a stored hash — add column indexed_lyric_hash text NULL, indexed_style_hash text NULL), call the embedding API. Otherwise skip the call.
+Use batched embedding calls when the worker is processing multiple songs in the same tick — the OpenAI embedding endpoint accepts arrays and charges per token, not per request.
+Re-indexing policy extends: also re-embed if embedding_version < EMBEDDING_VERSION or embedding_model differs from current. The hash comparison is the short-circuit for the common case.
+
+5.3 Cost accounting
+Add a counter table:
+
+sql
+CREATE TABLE indexer_cost_log (
+  id                bigserial PRIMARY KEY,
+  ts                timestamptz NOT NULL DEFAULT now(),
+  user_id           text NOT NULL,
+  song_id           uuid NOT NULL,
+  llm_tag_tokens    integer NOT NULL DEFAULT 0,
+  embedding_tokens  integer NOT NULL DEFAULT 0,
+  provider          text NOT NULL,
+  model             text NOT NULL,
+  billed_to         text NOT NULL CHECK (billed_to IN ('platform','byok'))
+);
+
+CREATE INDEX idx_indexer_cost_user_ts ON indexer_cost_log (user_id, ts DESC);
+
+Every indexer pass writes one row per LLM + one row per embedding call. This lets product decide whether BYOK users should be billed for indexing against their own keys or whether the platform absorbs it. Flag the decision — the design document treats this as an open question; the telemetry lets us answer it with data rather than guessing.
+
+5.4 Backfill
+Create scripts/backfill_embeddings.ts. Same shape as Stage 4's backfill. Batch size 50 (embeddings are cheap per call but the HTTP overhead benefits from batching).
+
+Before running on production, calculate expected cost: SELECT count(*) FROM saved_songs WHERE lyric_embedding IS NULL; multiplied by average lyric length in tokens. Report the cost estimate. Do not run on production without approval.
+
+5.5 Verification
+Insert a test song. Confirm both embeddings populate within the worker tick.
+Update the song's lyrics. Confirm only lyric_embedding regenerates (style hash unchanged).
+Update the song's is_starred flag. Confirm no embedding calls fire (neither hash changes).
+Run a direct ANN query: SELECT id, song_title, 1 - (lyric_embedding <=> $1) AS similarity FROM saved_songs WHERE user_id = $2 AND is_deleted = false ORDER BY lyric_embedding <=> $1 LIMIT 10;. Confirm it returns sensible neighbors.
+EXPLAIN ANALYZE the ANN query. Confirm HNSW index is used (Index Scan using idx_songs_lyric_emb).
+Report cost log sample, backfill estimate, query plans. Wait for approval.
+Stage 6: Query Router
+Goal: Implement the classifier and the four retrieval layers behind a single /api/search endpoint.
+
+6.1 Classifier
+Create server/search/classify.ts exporting classify(normalizedQuery: string, ctx: QueryContext): QueryPlan.
+
+QueryPlan shape:
+
+ts
+type QueryPlan = {
+  layers: Array<'structured' | 'fts' | 'tag' | 'vector'>;
+  structuredFilters: {
+    folderId?: string | 'any' | 'none';
+    folderRecursive?: boolean;
+    isStarred?: boolean;
+    isDeleted?: boolean;       // default false; explicit true for "show trash"
+    hasSunoUrl?: boolean;
+    models?: string[];
+    dateRange?: { field: 'created_at' | 'updated_at'; from?: Date; to?: Date };
+    tags?: string[];           // canonical, pre-resolved
+  };
+  ftsQuery?: string;           // the residual text after filters extracted
+  vectorQuery?: string;        // usually same as ftsQuery
+  exactPhrases: string[];      // anything inside ""
+  seedSongId?: string;         // for more_like_this
+};
+
+Rules, applied in order:
+
+Token extraction first. Strip known filter tokens out of the query before anything else:
+is:starred, is:exported, is:unfinished, is:trash → set structured flags.
+folder:"Summer Project" or folder:summer-project → set folderId (resolve by name per user).
+model:gpt-4o, model:claude → models array.
+after:2025-01-01, before:2025-04-30, last:30d, last:month → dateRange.
+Quoted substrings "neon rain" → exactPhrases. The quoted content is also kept in the residual query for FTS, but exactPhrases triggers a post-filter to drop results that don't contain all phrases.
+Tag extraction. Run extractTagsFromQuery on the residual. Add matches to structuredFilters.tags. Remove those spans from the residual.
+Route selection based on the residual:
+Residual is empty and structured filters are non-empty → layers = ['structured'], query_mode = 'filter_only'.
+Residual is 1–3 words and all words resolved as tags → layers = ['structured', 'fts'] (FTS still runs because tags alone miss title matches).
+Residual is 4+ words with no exact phrases → layers = ['structured', 'fts', 'vector'].
+Residual contains exact phrases → layers = ['structured', 'fts'] (vector unhelpful for exact recall).
+Query mode is more_like_this (seed song id passed in) → layers = ['structured', 'vector'], residual ignored.
+The classifier is pure. Unit-test it with the ten verbatim queries from the self-interview plus three compositional queries. Each test asserts the full QueryPlan.
+
+6.2 Layer implementations
+Create one module per layer under server/search/layers/:
+
+structured.ts — builds a Drizzle query. Returns { songId, structuredScore: 1.0 } for every row that passes all hard filters. This is the universe that other layers re-rank.
+
+Folder recursion: use a recursive CTE.
+
+sql
+WITH RECURSIVE folder_tree AS (
+  SELECT id FROM folders WHERE id = $1 AND user_id = $2
+  UNION ALL
+  SELECT f.id FROM folders f JOIN folder_tree ft ON f.parent_id = ft.id WHERE f.user_id = $2
+)
+SELECT s.id FROM saved_songs s WHERE s.folder_id IN (SELECT id FROM folder_tree) AND ...
+
+fts.ts — runs plainto_tsquery against the residual. For exact phrases, use phraseto_tsquery and require fts_vector @@ phrase. Return { songId, ftsScore }. Normalize:
+
+ts
+const normalizedFts = raw / (raw + 1); // maps [0, ∞) → [0, 1)
+
+tag.ts — WHERE search_tags && $canonicalTags::text[]. Score is overlap_count / max(query_tag_count, 1) in [0, 1].
+
+vector.ts — two sub-queries, one per embedding. Combine:
+
+ts
+const lyricSim = 1 - lyricDistance;
+const styleSim = 1 - styleDistance;
+const vectorScore = (lyricSim * 0.6) + (styleSim * 0.4);
+
+Drop results below vectorScore < 0.65 before merging (looser than the design doc's 0.75; Stage 1 telemetry will tell us whether to tighten it).
+
+For more_like_this, skip embedding the query (there is none). Instead:
+
+sql
+SELECT id,
+       1 - (lyric_embedding <=> $seedLyric) AS lyric_sim,
+       1 - (style_embedding <=> $seedStyle) AS style_sim
+FROM saved_songs
+WHERE user_id = $u AND is_deleted = false AND id <> $seedId
+ORDER BY (lyric_embedding <=> $seedLyric) * 0.6 + (style_embedding <=> $seedStyle) * 0.4
+LIMIT 20;
+
+6.3 Merge and re-rank
+Create server/search/merge.ts:
+
+ts
+function mergeResults(plan: QueryPlan, perLayer: LayerResults): Ranked[] {
+  const universe = perLayer.structured; // hard filter set
+  const scores = new Map<string, number>();
+
+  for (const r of universe) {
+    const fts   = perLayer.fts.get(r.songId)?.ftsScore   ?? 0;
+    const vec   = perLayer.vector.get(r.songId)?.vecScore ?? 0;
+    const tag   = perLayer.tag.get(r.songId)?.tagScore   ?? 0;
+
+    // Weights differ by plan shape. Long natural-language query leans on vector;
+    // short keyword query leans on FTS. These are starting values; Stage 1
+    // telemetry will refine them.
+    const isNatural = plan.layers.includes('vector');
+    const wFts = isNatural ? 0.35 : 0.60;
+    const wVec = isNatural ? 0.55 : 0.10;
+    const wTag = 0.25;
+
+    let score = (wFts * fts) + (wVec * vec) + (wTag * tag);
+
+    // Starring bonus: additive, moderate.
+    if (r.is_starred) score += 0.15;
+
+    // Recency decay: half-life 30 days on updated_at.
+    const ageDays = (Date.now() - r.updated_at.getTime()) / 86_400_000;
+    const recencyBoost = Math.pow(0.5, ageDays / 30) * 0.10;
+    score += recencyBoost;
+
+    scores.set(r.songId, score);
+  }
+
+  // Drop results that only passed structured filter with no text/vector/tag signal,
+  // unless the plan was filter_only.
+  if (plan.layers.length > 1) {
+    for (const [id, score] of scores) {
+      if (score < 0.05) scores.delete(id);
+    }
+  }
+
+  return sortByScoreDesc(scores).slice(0, 20);
+}
+
+Every weight in this function is labeled as a starting value in a comment. Stage 9 will revisit after telemetry accumulates.
+
+6.4 Zero-result fallback
+If merged results are empty and the plan included vector, retry once with the vector threshold lowered from 0.65 to 0.55. If still empty, return empty with _telemetry.fallback = 'widened_vector_empty'.
+
+If the plan was pure structured and returned empty, do not fall back — a folder filter returning zero results is a correct answer, not a retrieval failure.
+
+6.5 Security
+Every layer query includes WHERE user_id = $currentUserId as the first predicate. Add a lint rule or a code-review checklist item. Write a test that attempts to search for another user's song by id as the seed in more_like_this; the endpoint must return 404, not a result set.
+
+6.6 Verification
+Unit tests for classify pass on all ten verbatim queries and three compositional queries.
+Integration test: create two users, each with 5 songs. Run a search as user A that would match user B's songs by content. Confirm zero cross-user leakage.
+Manual queries against seed data (use the five sample items from the self-interview):
+"neon rain" → exact phrase, FTS returns the Neon Rain song first.
+upbeat country road trip → tag-heavy, returns Back Road Hallelujah.
+late night driving in the rain → vector-heavy, returns Neon Rain and Last Train to Nowhere.
+is:starred → filter-only, returns only starred songs.
+folder:"Summer Project" is:starred → compositional.
+Record each query's top-5 in STAGE_6_REPORT.md.
+Confirm telemetry rows are written for each test query with correct classifier_path and layers_hit.
+Report. Wait for approval.
+Stage 7: "More Like This"
+Goal: First-class recommendation from an existing song.
+
+7.1 Endpoint
+POST /api/search/similar with body { seedSongId: uuid }.
+
+Validate that seedSongId belongs to req.auth.userId. If not, 404.
+Fetch the seed's lyric_embedding and style_embedding. If either is null (not yet indexed), return 202 with { status: 'indexing_pending' } and the client shows a spinner.
+Otherwise run the more_like_this path from Stage 6.
+Log with query_mode = 'more_like_this' and seed_song_id = seedSongId in search_event.
+7.2 UI integration
+Add a "More like this" button on the song detail view. Clicking it calls the endpoint, displays results in the same result component used by search, and records clicks via the same telemetry pipeline.
+
+7.3 Verification
+Pick a song. Confirm results are other songs with similar style.
+Pick a freshly-created song (unindexed). Confirm the pending-state is returned and the UI displays correctly.
+Attempt to call the endpoint with another user's seedSongId. Confirm 404.
+Report. Wait for approval.
+Stage 8: Defense-in-Depth Row-Level Security
+Goal: Enforce user scoping at the Postgres layer so a single forgotten WHERE user_id cannot leak data.
+
+This stage is optional but strongly recommended. Skip only if the app does not use per-request DB connections with settable session variables, or if Drizzle's connection pooling pattern makes it impractical. If skipping, document why in an ADR.
+
+8.1 Schema
+sql
+ALTER TABLE saved_songs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE folders     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE branches    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE snapshots   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cover_art_assets ENABLE ROW LEVEL SECURITY;
+
+-- Policies assume a session variable app.current_user_id is set per request.
+CREATE POLICY songs_user_isolation ON saved_songs
+  USING (user_id = current_setting('app.current_user_id', true));
+
+-- Repeat for folders, branches (via join to songs), snapshots, cover_art_assets.
+-- For indirect ownership (e.g., snapshot.branch_id → branch → song → user_id),
+-- write policies using EXISTS subqueries.
+
+8.2 Connection middleware
+Every request handler that holds a Postgres connection must:
+
+ts
+await db.execute(sql`SELECT set_config('app.current_user_id', ${req.auth.userId}, true)`);
+
+at the start of the request. true scopes the setting to the current transaction; use an explicit BEGIN / COMMIT around the request's DB work, or use a connection hook that runs the set_config at checkout.
+
+Indexer jobs and background workers bypass the user scope by connecting as a role with BYPASSRLS. Create a separate PG role lyric_loom_indexer for this and rotate its credentials independently.
+
+8.3 Verification
+Start two test sessions as different users. Attempt raw SQL SELECT * FROM saved_songs;. Each user sees only their own rows.
+Drop the WHERE user_id = $1 from one specific search query (in a scratch branch, not to merge). Confirm results still filter correctly because RLS catches it.
+Confirm the indexer still works under its bypass role.
+Report. Wait for approval.
+Stage 9: Calibration (Telemetry-Driven)
+Goal: Replace the guessed weights in the merge function with values derived from Stage 1 telemetry. Do not run this stage until at least two weeks of Stage 6 traffic has accumulated.
+
+9.1 Analysis
+Create scripts/analyze_search_quality.ts that computes:
+
+Mean reciprocal rank (MRR) of clicked results per query_mode.
+Zero-click search rate per query_mode.
+Click rate on starred results vs. unstarred at comparable ranks.
+Distribution of latency_ms per layer combination (p50, p95, p99).
+For queries that were searched again within 60 seconds by the same user ("reformulation"), what changed — this is a strong signal that the first query failed.
+9.2 Weight adjustment
+Only after reviewing the analysis output with product, adjust the weights in server/search/merge.ts. Each adjustment is a separate PR with:
+
+Before and after MRR numbers on a held-out slice.
+A written rationale.
+An A/B bucket column populated in search_event.ab_bucket so the change can be compared against control.
+9.3 Do not skip this stage
+The initial weights in Stage 6 are defensible starting points, not correct answers. Shipping them as-is forever without this calibration is how search systems rot quietly.
+
+Cross-cutting rules
+No stage depends on any later stage. If Stage 5 is blocked on pgvector, Stages 1–4 and 6 (FTS + tag layers only) must still ship. The query router in Stage 6 must handle vector layer unavailability by falling back to FTS + tag without crashing.
+Every migration has a down migration. Write it at the same time.
+Every stage gets its own branch, PR, and STAGE_N_REPORT.md file with verification outputs, sample queries, timing numbers, and any deviations. Deviations require explicit approval before merge.
+Never backfill production without first rehearsing on a clone. Stages 4 and 5 both include this requirement explicitly.
+User scoping is checked on every search code path. Add a test utility assertUserScoped(query) that fails any test where the generated SQL doesn't include user_id = $.
+Embedding costs are logged per call. The indexer_cost_log table is not optional. We need the data to decide the BYOK billing policy.
+Never change the TAG_EXTRACTION_PROMPT_VERSION or EMBEDDING_VERSION without a plan for re-indexing the affected rows. Version bumps trigger background re-indexing; a careless bump on a large corpus can cost real money. Require an explicit comment in the PR estimating the cost.
+Begin with Stage 0. Report back with the preflight results — especially the pgvector status, since it gates Stage 5.
