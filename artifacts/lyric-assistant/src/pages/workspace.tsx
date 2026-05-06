@@ -237,6 +237,16 @@ export function WorkspacePage() {
     [searchQuery],
   );
   const { data: activeListData, isLoading: songsLoading } = useListSongs(activeListParams);
+
+  /* Search telemetry — derive searchEventId synchronously from the current
+   * query response so SongCardFull always receives the right value in the same
+   * render cycle. Evaluates to null immediately when the query is empty or
+   * before the first response for a new query arrives. */
+  const searchEventId = useMemo(
+    () => (searchQuery.trim() ? (activeListData?._telemetry?.searchEventId ?? null) : null),
+    [searchQuery, activeListData],
+  );
+
   const { data: trashListData } = useListSongs({ view: "trash", limit: 200 });
   const { data: folders = [], isLoading: foldersLoading } = useListFolders();
   const { data: starredSongs = [] } = useListStarredSongs();
@@ -694,6 +704,8 @@ export function WorkspacePage() {
       onToggleSelect={handleToggleSelect}
       selectMode={selectMode}
       announceRef={announceRef}
+      searchEventId={searchEventId}
+      searchPosition={activeSongs.indexOf(song)}
     />
   );
 

@@ -7858,4 +7858,61 @@ export async function applyCustomMigrations(): Promise<void> {
     CREATE INDEX IF NOT EXISTS branch_covers_asset_id_idx
     ON branch_covers (asset_id)
   `);
+
+  // ───────────── Search Telemetry (Task #470) ─────────────────────────
+  // Captures every song-library search and subsequent result interactions
+  // so ranking changes introduced in later stages can be evaluated against
+  // real click data.  Both tables use bigserial so the volume can be high.
+  //
+  // Down migration (NOT run automatically — keep for reference):
+  //   DROP TABLE IF EXISTS search_event_click;
+  //   DROP TABLE IF EXISTS search_event;
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS search_event (
+      id          bigserial PRIMARY KEY,
+      user_id     text        NOT NULL,
+      raw_query   text        NOT NULL DEFAULT '',
+      normalized_query text   NOT NULL DEFAULT '',
+      result_count integer    NOT NULL DEFAULT 0
+        CONSTRAINT search_event_result_count_nneg CHECK (result_count >= 0),
+      latency_ms  integer     NOT NULL DEFAULT 0
+        CONSTRAINT search_event_latency_ms_nneg  CHECK (latency_ms  >= 0),
+      layers_hit  text[]      NOT NULL DEFAULT '{}',
+      created_at  timestamptz NOT NULL DEFAULT now()
+    )
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS search_event_user_id_idx
+    ON search_event (user_id)
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS search_event_created_at_idx
+    ON search_event (created_at)
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS search_event_normalized_query_idx
+    ON search_event (normalized_query)
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS search_event_click (
+      id              bigserial PRIMARY KEY,
+      search_event_id bigint      NOT NULL
+        REFERENCES search_event(id) ON DELETE CASCADE,
+      song_id         integer     NOT NULL,
+      action          text        NOT NULL
+        CONSTRAINT search_event_click_action_check
+          CHECK (action IN ('open', 'star', 'branch', 'export')),
+      position        integer,
+      created_at      timestamptz NOT NULL DEFAULT now()
+    )
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS search_event_click_search_event_id_idx
+    ON search_event_click (search_event_id)
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS search_event_click_song_id_idx
+    ON search_event_click (song_id)
+  `);
 }

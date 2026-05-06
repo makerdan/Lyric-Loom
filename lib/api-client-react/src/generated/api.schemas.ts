@@ -390,6 +390,14 @@ export interface SavedSongSummary {
 }
 
 /**
+ * Search telemetry metadata returned alongside song list results.
+ */
+export interface SavedSongListTelemetry {
+  /** Stringified bigint id of the logged search_event row. */
+  searchEventId: string;
+}
+
+/**
  * Paginated wrapper around slim song summaries.
  */
 export interface SavedSongList {
@@ -406,6 +414,12 @@ when this is the last page.
    * @minimum 0
    */
   total: number;
+  /**
+   * Search telemetry metadata. `searchEventId` is the stringified bigint id
+   * of the search_event row; use it when POSTing click events to
+   * /api/search/click.
+   */
+  _telemetry?: SavedSongListTelemetry;
 }
 
 export interface SaveSongRequest {

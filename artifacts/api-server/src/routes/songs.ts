@@ -5,6 +5,8 @@ import { eq, and, desc, isNotNull, inArray, count, isNull, or, lt, sql } from "d
 import { z } from "zod";
 import { validateBody, validateParams, validateQuery } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
+import { normalizeQuery } from "../search/normalize";
+import { logSearchEvent } from "../search/telemetry";
 
 const router = Router();
 router.use(requireAuth);
@@ -232,6 +234,8 @@ const ListSongsQuerySchema = z.object({
 const DEFAULT_LIST_LIMIT = 50;
 
 router.get("/songs", validateQuery(ListSongsQuerySchema), async (req, res) => {
+  const t0 = performance.now();
+
   const query = req.query as unknown as z.infer<typeof ListSongsQuerySchema>;
   const limit = query.limit ?? DEFAULT_LIST_LIMIT;
   const view = query.view ?? "active";
@@ -303,7 +307,26 @@ router.get("/songs", validateQuery(ListSongsQuerySchema), async (req, res) => {
     nextCursor = encodeCursor({ createdAt: last.createdAt.toISOString(), id: last.id });
   }
 
-  res.json({ items, nextCursor, total: Number(totalRows[0]?.cnt ?? 0) });
+  const latencyMs = Math.round(performance.now() - t0);
+  const layersHit: string[] = q ? ["fts"] : [];
+  const totalCount = Number(totalRows[0]?.cnt ?? 0);
+
+  // Fire-and-forget — telemetry must never block or fail the response.
+  const searchEventId = await logSearchEvent({
+    userId: req.userId,
+    rawQuery: q ?? "",
+    normalizedQuery: q ? normalizeQuery(q) : "",
+    resultCount: totalCount,
+    latencyMs,
+    layersHit,
+  });
+
+  res.json({
+    items,
+    nextCursor,
+    total: totalCount,
+    _telemetry: { searchEventId: searchEventId.toString() },
+  });
 });
 
 router.get("/songs/:id", validateParams(IdParamsSchema), async (req, res) => {

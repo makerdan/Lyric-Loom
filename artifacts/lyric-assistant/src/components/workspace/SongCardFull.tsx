@@ -279,6 +279,20 @@ function ReadField({ label, value }: { label: string; value: string }) {
   );
 }
 
+function postSearchClick(
+  searchEventId: string,
+  songId: number,
+  action: "open" | "star" | "branch" | "export",
+  position: number | null,
+): void {
+  fetch("/api/search/click", {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ searchEventId, songId, action, position }),
+  }).catch(() => {});
+}
+
 export function SongCardFull({
   song,
   onMoveRequest,
@@ -286,6 +300,8 @@ export function SongCardFull({
   onToggleSelect,
   selectMode,
   announceRef,
+  searchEventId,
+  searchPosition,
 }: {
   song: SavedSongSummary;
   onMoveRequest: (song: SavedSongSummary) => void;
@@ -293,6 +309,8 @@ export function SongCardFull({
   onToggleSelect: (song: SavedSongSummary, shift?: boolean) => void;
   selectMode: boolean;
   announceRef: React.RefObject<((msg: string) => void) | null>;
+  searchEventId?: string | null;
+  searchPosition?: number;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -547,6 +565,9 @@ export function SongCardFull({
     setNavLoading("studio");
     try {
       const full = await ensureFullSong();
+      if (searchEventId) {
+        postSearchClick(searchEventId, song.id, "open", searchPosition ?? null);
+      }
       setStudioLoadPayload(buildStudioPayload(full));
       touchMutation.mutate({ id: song.id });
       navigate("/studio");
@@ -573,6 +594,9 @@ export function SongCardFull({
     setNavLoading("studio");
     try {
       const full = await ensureFullSong();
+      if (searchEventId) {
+        postSearchClick(searchEventId, song.id, "branch", searchPosition ?? null);
+      }
       setStudioLoadPayload(buildStudioPayload(full), { branchId });
       touchMutation.mutate({ id: song.id });
       navigate("/studio");
@@ -627,6 +651,9 @@ export function SongCardFull({
   };
 
   const handleStar = () => {
+    if (searchEventId) {
+      postSearchClick(searchEventId, song.id, "star", searchPosition ?? null);
+    }
     // Announce based on the optimistic next state (current is being toggled).
     announceRef.current?.(
       song.isStarred
@@ -637,6 +664,9 @@ export function SongCardFull({
   };
 
   const handleExport = (format: "txt" | "md") => {
+    if (searchEventId) {
+      postSearchClick(searchEventId, song.id, "export", searchPosition ?? null);
+    }
     const url = getExportSongUrl(song.id, { format });
     window.location.href = url;
   };

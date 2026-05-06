@@ -2101,6 +2101,18 @@ components:
           type: integer
           minimum: 0
           description: Total count of rows matching the active filters.
+        _telemetry:
+          type: object
+          description: |
+            Search telemetry metadata. `searchEventId` is the stringified
+            bigint id of the search_event row; use it when POSTing click
+            events to /api/search/click.
+          properties:
+            searchEventId:
+              type: string
+              description: Stringified bigint id of the logged search_event row.
+          required:
+            - searchEventId
       required:
         - items
         - nextCursor
