@@ -25,6 +25,7 @@ import { planGate, refundQuotaIfConsumed } from "../middleware/planGate";
 import { validateBody, validateParams, validateQuery } from "../middleware/validate";
 import { resolvePlan } from "../lib/billing-service";
 import { ObjectStorageService } from "../lib/objectStorage";
+import { generateAndStoreThumbnail } from "../lib/thumbnail";
 import { COVER_ART_MODELS, getCoverArtModel, modelAllowedForTier } from "../lib/cover-art-models";
 import {
   generateCoverArt,
@@ -162,12 +163,24 @@ router.post(
       res.status(400).json({ error: "Invalid uploadURL — does not point at our private bucket." });
       return;
     }
+
+    // Generate a compressed 256 px thumbnail from the uploaded image.
+    let thumbStorageKey: string = objectPath;
+    try {
+      const file = await objectStorage.getObjectEntityFile(objectPath);
+      const [contents] = await file.download();
+      const thumb = await generateAndStoreThumbnail(contents, objectStorage, req.log);
+      if (thumb) thumbStorageKey = thumb;
+    } catch (err) {
+      req.log.error({ err }, "cover-art upload: thumbnail generation failed, using original");
+    }
+
     const [row] = await db
       .insert(coverArtAssets)
       .values({
         userId: req.userId!,
         storageKey: objectPath,
-        thumbStorageKey: objectPath,
+        thumbStorageKey,
         mimeType: body.mimeType,
         width: body.width,
         height: body.height,
@@ -278,7 +291,7 @@ router.post(
       return;
     }
 
-    // Upload bytes to App Storage via signed PUT URL.
+    // Upload bytes to App Storage via signed PUT URL, then generate thumbnail.
     let storageKey: string;
     try {
       const uploadURL = await objectStorage.getObjectEntityUploadURL();
@@ -301,6 +314,13 @@ router.post(
       return;
     }
 
+    // Generate compressed 256 px thumbnail (best-effort; fall back to full-res key).
+    const imageBuffer = Buffer.isBuffer(bytes.buffer)
+      ? bytes.buffer
+      : Buffer.from(bytes.buffer as ArrayBuffer);
+    const thumbStorageKey =
+      (await generateAndStoreThumbnail(imageBuffer, objectStorage, req.log)) ?? storageKey;
+
     let row;
     try {
       [row] = await db
@@ -308,7 +328,7 @@ router.post(
         .values({
           userId: req.userId!,
           storageKey,
-          thumbStorageKey: storageKey,
+          thumbStorageKey,
           mimeType: bytes.mimeType,
           sourceType: "generated",
           modelId: model.id,
@@ -468,6 +488,13 @@ router.post(
       return;
     }
 
+    // Generate compressed 256 px thumbnail (best-effort; fall back to full-res key).
+    const editImageBuffer = Buffer.isBuffer(bytes.buffer)
+      ? bytes.buffer
+      : Buffer.from(bytes.buffer as ArrayBuffer);
+    const editThumbStorageKey =
+      (await generateAndStoreThumbnail(editImageBuffer, objectStorage, req.log)) ?? storageKey;
+
     let row;
     try {
       [row] = await db
@@ -475,7 +502,7 @@ router.post(
         .values({
           userId: req.userId!,
           storageKey,
-          thumbStorageKey: storageKey,
+          thumbStorageKey: editThumbStorageKey,
           mimeType: bytes.mimeType,
           sourceType: "edited",
           parentAssetId: body.assetId,
