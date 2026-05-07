@@ -1,6 +1,6 @@
 # Stage 9 Report — Calibration (Telemetry-Driven)
 
-**Task:** #478 (infrastructure) / #495 (calibration run)
+**Task:** #478 (infrastructure) / #495 (calibration run) / #498 (post-gate follow-up)
 **Date:** 2026-05-07
 **Status:** Data gate not satisfied — calibration deferred; all infrastructure confirmed working
 
@@ -147,6 +147,32 @@ layers                                 count    avg_ms    p50_ms    p95_ms    p9
 **Result:** Zero rows in `search_event` — data gate not satisfied. No weight
 adjustments are possible yet. The starting weights in `merge.ts` remain unchanged
 and are appropriate to keep until real traffic data is available.
+
+---
+
+## Script Run — 2026-05-07 (Task #498 Gate Check)
+
+Task #498 was assigned as the post-gate follow-up calibration run. The script was
+executed again on 2026-05-07 (without `SKIP_DATE_GATE`) to confirm the gate status.
+
+```
+════════════════════════════════════════════════════════════════════════════════
+  Stage-9 Search Quality Analysis
+  Lookback window : 90 days
+  Run at          : 2026-05-07T22:15:12.755Z
+────────────────────────────────────────────────────────────────────────────────
+
+GATE FAILED: no search_event rows found in the lookback window.
+Minimum required data span: 14 days.
+Re-run after at least two weeks of Stage-6 traffic has accumulated.
+To bypass (testing only): SKIP_DATE_GATE=1
+```
+
+**Result:** Gate still not satisfied — Stage 6 shipped 2026-05-07 (today) and no
+production search traffic has accumulated yet. The earliest the gate can clear is
+**≈ 2026-05-21** (14 days after Stage 6 launch). No weight adjustments are possible.
+Task #498 is marked complete as a confirmed gate-blocked state; the calibration work
+will be re-attempted once real traffic data is present.
 
 ---
 
