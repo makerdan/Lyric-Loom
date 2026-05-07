@@ -7916,6 +7916,93 @@ export async function applyCustomMigrations(): Promise<void> {
     ON search_event_click (song_id)
   `);
 
+  // ───────── FTS + Tag Search Columns (Task #471 / Stage 2) ─────────────
+  // Adds fts_vector, search_tags, last_indexed_at, and indexer_version to
+  // saved_songs.  These back the full-text and tag-based search layers.
+  // Corresponds to drizzle/0014_search_columns.sql — reproduced here because
+  // this project does not run drizzle migrations at boot.
+  //
+  // Down migration (NOT run automatically — keep for reference):
+  //   See lib/db/drizzle/0014_search_columns.down.sql
+  await db.execute(sql`
+    ALTER TABLE saved_songs
+      ADD COLUMN IF NOT EXISTS fts_vector      tsvector,
+      ADD COLUMN IF NOT EXISTS search_tags     text[],
+      ADD COLUMN IF NOT EXISTS last_indexed_at timestamptz,
+      ADD COLUMN IF NOT EXISTS indexer_version smallint
+  `);
+  await db.execute(sql`
+    CREATE OR REPLACE FUNCTION songs_fts_update() RETURNS trigger AS $$
+    BEGIN
+      NEW.fts_vector :=
+        setweight(to_tsvector('simple',   coalesce(NEW.song_title,        '')), 'A') ||
+        setweight(to_tsvector('simple',   coalesce(NEW.keyword_styles,    '')), 'B') ||
+        setweight(to_tsvector('english',  coalesce(NEW.style_description, '')), 'C') ||
+        setweight(to_tsvector('english',  coalesce(NEW.lyrics,            '')), 'D');
+      RETURN NEW;
+    END;
+    $$ LANGUAGE plpgsql
+  `);
+  await db.execute(sql`
+    DO $$ BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_trigger
+        WHERE tgname = 'songs_fts_trigger'
+          AND tgrelid = 'saved_songs'::regclass
+      ) THEN
+        CREATE TRIGGER songs_fts_trigger
+          BEFORE INSERT OR UPDATE OF song_title, keyword_styles, style_description, lyrics
+          ON saved_songs
+          FOR EACH ROW EXECUTE FUNCTION songs_fts_update();
+      END IF;
+    END $$
+  `);
+  // Backfill fts_vector for rows inserted before the trigger was created.
+  await db.execute(sql`
+    UPDATE saved_songs
+       SET fts_vector =
+         setweight(to_tsvector('simple',   coalesce(song_title,        '')), 'A') ||
+         setweight(to_tsvector('simple',   coalesce(keyword_styles,    '')), 'B') ||
+         setweight(to_tsvector('english',  coalesce(style_description, '')), 'C') ||
+         setweight(to_tsvector('english',  coalesce(lyrics,            '')), 'D')
+     WHERE fts_vector IS NULL
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS idx_songs_fts
+      ON saved_songs USING gin (fts_vector)
+      WHERE is_deleted = false
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS idx_songs_user_updated
+      ON saved_songs (user_id, last_opened_at DESC NULLS LAST)
+      WHERE is_deleted = false
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS idx_songs_user_starred
+      ON saved_songs (user_id)
+      WHERE is_deleted = false AND is_starred = true
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS idx_songs_user_folder
+      ON saved_songs (user_id, folder_id)
+      WHERE is_deleted = false
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS idx_songs_user_unfinished
+      ON saved_songs (user_id)
+      WHERE is_deleted = false AND lyrics = ''
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS idx_songs_search_tags
+      ON saved_songs USING gin (search_tags)
+      WHERE search_tags IS NOT NULL
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS idx_songs_stale
+      ON saved_songs (id)
+      WHERE is_deleted = false AND last_indexed_at IS NULL
+  `);
+
   // ───────── Terms Vocabulary (Task #472 / Stage 3) ─────────────────────
   // Materialises the music-tag vocabulary as DB data.  The `term` table is
   // a separate vocabulary store for the search system — NOT the `terms`

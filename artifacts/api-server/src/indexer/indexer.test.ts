@@ -14,12 +14,13 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
 
 // ── Mock OpenAI before any module that imports it is loaded ──────────────
-// Both chat completions and embeddings are mocked.  Chat should never be
-// called on the deterministic path; embeddings may be called when pgvector
-// is available so we return a minimal valid response.
+// vi.hoisted() ensures these references are initialised before the vi.mock()
+// factory runs (vi.mock calls are hoisted to the top of the file by vitest).
 
-const mockChatCreate = vi.fn();
-const mockEmbeddingsCreate = vi.fn();
+const { mockChatCreate, mockEmbeddingsCreate } = vi.hoisted(() => ({
+  mockChatCreate: vi.fn(),
+  mockEmbeddingsCreate: vi.fn(),
+}));
 
 vi.mock("@workspace/integrations-openai-ai-server", () => ({
   openai: {

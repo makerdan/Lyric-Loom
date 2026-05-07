@@ -1,7 +1,8 @@
 /**
  * Stage-4 Tag Backfill Script
  *
- * Processes all songs where last_indexed_at IS NULL in batches of 100.
+ * Processes all songs where last_indexed_at IS NULL in batches of BATCH_SIZE,
+ * indexing up to CONCURRENCY songs in parallel within each batch.
  * Idempotent: re-running it after a partial failure is safe.
  *
  * Usage:
@@ -10,6 +11,7 @@
  * Environment variables:
  *   DATABASE_URL   — required, Postgres connection string
  *   OPENAI_API_KEY — required if LLM enrichment is needed (unresolved keywords / long descriptions)
+ *   CONCURRENCY    — max songs processed in parallel (default: 5)
  *   DRY_RUN        — if set to "1" or "true", logs which songs would be indexed but does nothing
  */
 
@@ -22,12 +24,17 @@ if (!DATABASE_URL) {
 }
 
 const DRY_RUN = process.env.DRY_RUN === "1" || process.env.DRY_RUN?.toLowerCase() === "true";
+const CONCURRENCY = Math.max(1, parseInt(process.env.CONCURRENCY ?? "5", 10));
 
 const BATCH_SIZE = 100;
 const LLM_TIMEOUT_MS = 8_000;
 const INDEXER_VERSION = 4;
 const TAG_EXTRACTION_PROMPT_VERSION = 1;
 const MAX_TAGS = 10;
+
+// Retry config for rate-limit (429) errors
+const MAX_RETRY_ATTEMPTS = 5;
+const BASE_RETRY_DELAY_MS = 2_000;
 
 // ── Database connection ────────────────────────────────────────────────────
 
@@ -50,6 +57,49 @@ interface TermRow {
 interface LookupRow {
   surface: string;
   canonical: string;
+}
+
+interface Stats {
+  processed: number;
+  llmCalls: number;
+  llmFailures: number;
+  dryRunSeenIds: Set<number>;
+}
+
+// ── Utilities ──────────────────────────────────────────────────────────────
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isRateLimitError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const msg = err.message.toLowerCase();
+  return msg.includes("429") || msg.includes("rate limit") || msg.includes("too many requests");
+}
+
+/**
+ * Retry a function up to MAX_RETRY_ATTEMPTS times with exponential back-off
+ * when it throws a rate-limit error.  All other errors are rethrown immediately.
+ */
+async function withRetry<T>(fn: () => Promise<T>, label: string): Promise<T> {
+  let lastErr: unknown;
+  for (let attempt = 1; attempt <= MAX_RETRY_ATTEMPTS; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastErr = err;
+      if (!isRateLimitError(err) || attempt >= MAX_RETRY_ATTEMPTS) {
+        throw err;
+      }
+      const delayMs = BASE_RETRY_DELAY_MS * Math.pow(2, attempt - 1);
+      console.warn(
+        `  [retry] ${label}: rate-limited (attempt ${attempt}/${MAX_RETRY_ATTEMPTS}), waiting ${delayMs}ms…`,
+      );
+      await sleep(delayMs);
+    }
+  }
+  throw lastErr;
 }
 
 // ── Vocabulary cache ────────────────────────────────────────────────────────
@@ -190,35 +240,106 @@ function parseTagsFromLlmResponse(raw: string): string[] {
   }
 }
 
+// ── Per-song processor ─────────────────────────────────────────────────────
+
+/**
+ * Index one song: resolve tags deterministically, call the LLM if needed
+ * (with retry on rate-limit errors), write the result.
+ *
+ * All errors are caught internally — a failure for one song never aborts
+ * the concurrent batch.
+ */
+async function processSong(song: SongRow, openaiApiKey: string, stats: Stats): Promise<void> {
+  const rawKeywords = song.keyword_styles
+    .split(",")
+    .map((k) => k.trim())
+    .filter(Boolean);
+
+  const { resolved: deterministicTags, unresolved: unresolvedKeywords } =
+    resolveKeywords(rawKeywords);
+
+  const needsLlm =
+    openaiApiKey &&
+    (unresolvedKeywords.length > 0 ||
+      (song.style_description && song.style_description.trim().length > 20));
+
+  let llmTags: string[] = [];
+  let usedLlm = false;
+
+  if (needsLlm) {
+    stats.llmCalls++;
+    try {
+      llmTags = await withRetry(
+        () => extractTagsWithLlm(song, unresolvedKeywords, openaiApiKey),
+        `song ${song.id}`,
+      );
+      usedLlm = true;
+    } catch (err) {
+      stats.llmFailures++;
+      console.error(
+        `  song ${song.id}: LLM failed (${err instanceof Error ? err.message : String(err)}) — using deterministic tags only`,
+      );
+    }
+  }
+
+  const allTags = [...new Set([...deterministicTags, ...llmTags])].slice(0, MAX_TAGS);
+  const tagPromptVersion = usedLlm ? TAG_EXTRACTION_PROMPT_VERSION : 0;
+
+  if (DRY_RUN) {
+    stats.dryRunSeenIds.add(song.id);
+    console.log(`  [DRY RUN] song ${song.id} "${song.song_title}" → tags: [${allTags.join(", ")}]`);
+  } else {
+    await pool.query(
+      `UPDATE saved_songs
+          SET search_tags        = $1,
+              last_indexed_at    = NOW(),
+              indexer_version    = $2,
+              tag_prompt_version = $3
+        WHERE id = $4`,
+      [allTags.length > 0 ? allTags : null, INDEXER_VERSION, tagPromptVersion, song.id],
+    );
+    console.log(
+      `  song ${song.id} "${song.song_title}" → [${allTags.join(", ")}]${usedLlm ? " (LLM)" : ""}`,
+    );
+  }
+
+  stats.processed++;
+}
+
 // ── Main backfill loop ──────────────────────────────────────────────────────
 
 async function main(): Promise<void> {
   const openaiApiKey = process.env.OPENAI_API_KEY ?? "";
 
-  console.log(`=== Stage-4 Tag Backfill (batch=${BATCH_SIZE}, dry_run=${DRY_RUN}) ===`);
+  console.log(
+    `=== Stage-4 Tag Backfill (batch=${BATCH_SIZE}, concurrency=${CONCURRENCY}, dry_run=${DRY_RUN}) ===`,
+  );
   if (!openaiApiKey) {
     console.warn("WARNING: OPENAI_API_KEY not set — LLM enrichment will be skipped");
   }
 
-  // Pre-load vocabulary
+  // Pre-load vocabulary (shared across all concurrent tasks)
   await getLookup();
   await getVocabBlock();
 
-  let totalProcessed = 0;
-  let totalLlmCalls = 0;
-  let totalLlmFailures = 0;
+  const stats: Stats = {
+    processed: 0,
+    llmCalls: 0,
+    llmFailures: 0,
+    dryRunSeenIds: new Set<number>(),
+  };
+
   let batchNum = 0;
-  // In DRY_RUN mode rows are never updated, so we track processed IDs in
-  // memory to avoid fetching the same batch repeatedly on the next iteration.
-  const dryRunSeenIds = new Set<number>();
 
   while (true) {
     batchNum++;
 
-    // Fetch next batch of stale songs.
+    // Fetch the next batch of stale songs.
     // In DRY_RUN mode, exclude already-seen IDs so the loop terminates.
     const excludeClause =
-      DRY_RUN && dryRunSeenIds.size > 0 ? `AND id NOT IN (${[...dryRunSeenIds].join(",")})` : "";
+      DRY_RUN && stats.dryRunSeenIds.size > 0
+        ? `AND id NOT IN (${[...stats.dryRunSeenIds].join(",")})`
+        : "";
 
     const res = await pool.query<SongRow>(
       `SELECT id, song_title, keyword_styles, style_description
@@ -236,69 +357,30 @@ async function main(): Promise<void> {
       break;
     }
 
-    console.log(`Batch ${batchNum}: processing ${res.rowCount} songs…`);
+    console.log(
+      `Batch ${batchNum}: processing ${res.rowCount} songs (concurrency=${CONCURRENCY})…`,
+    );
 
-    for (const song of res.rows) {
-      const rawKeywords = song.keyword_styles
-        .split(",")
-        .map((k) => k.trim())
-        .filter(Boolean);
-
-      const { resolved: deterministicTags, unresolved: unresolvedKeywords } =
-        resolveKeywords(rawKeywords);
-
-      const needsLlm =
-        openaiApiKey &&
-        (unresolvedKeywords.length > 0 ||
-          (song.style_description && song.style_description.trim().length > 20));
-
-      let llmTags: string[] = [];
-      let usedLlm = false;
-
-      if (needsLlm) {
-        totalLlmCalls++;
-        try {
-          llmTags = await extractTagsWithLlm(song, unresolvedKeywords, openaiApiKey);
-          usedLlm = true;
-        } catch (err) {
-          totalLlmFailures++;
-          console.error(
-            `  song ${song.id}: LLM failed (${err instanceof Error ? err.message : String(err)}) — using deterministic tags only`,
-          );
+    // Process songs in concurrent chunks of CONCURRENCY.
+    // Promise.allSettled ensures one failing song never aborts the chunk.
+    for (let i = 0; i < res.rows.length; i += CONCURRENCY) {
+      const chunk = res.rows.slice(i, i + CONCURRENCY);
+      const results = await Promise.allSettled(
+        chunk.map((song) => processSong(song, openaiApiKey, stats)),
+      );
+      // Log any unexpected errors that processSong itself didn't catch
+      for (const result of results) {
+        if (result.status === "rejected") {
+          console.error(`  [unexpected] song processing error: ${String(result.reason)}`);
         }
       }
-
-      const allTags = [...new Set([...deterministicTags, ...llmTags])].slice(0, MAX_TAGS);
-      const tagPromptVersion = usedLlm ? TAG_EXTRACTION_PROMPT_VERSION : 0;
-
-      if (DRY_RUN) {
-        dryRunSeenIds.add(song.id);
-        console.log(
-          `  [DRY RUN] song ${song.id} "${song.song_title}" → tags: [${allTags.join(", ")}]`,
-        );
-      } else {
-        await pool.query(
-          `UPDATE saved_songs
-              SET search_tags        = $1,
-                  last_indexed_at    = NOW(),
-                  indexer_version    = $2,
-                  tag_prompt_version = $3
-            WHERE id = $4`,
-          [allTags.length > 0 ? allTags : null, INDEXER_VERSION, tagPromptVersion, song.id],
-        );
-        console.log(
-          `  song ${song.id} "${song.song_title}" → [${allTags.join(", ")}]${usedLlm ? " (LLM)" : ""}`,
-        );
-      }
-
-      totalProcessed++;
     }
   }
 
   console.log("\n=== Backfill Summary ===");
-  console.log(`  Songs processed : ${totalProcessed}`);
-  console.log(`  LLM calls       : ${totalLlmCalls}`);
-  console.log(`  LLM failures    : ${totalLlmFailures}`);
+  console.log(`  Songs processed : ${stats.processed}`);
+  console.log(`  LLM calls       : ${stats.llmCalls}`);
+  console.log(`  LLM failures    : ${stats.llmFailures}`);
   if (DRY_RUN) console.log("  (DRY RUN — no rows were updated)");
 
   await pool.end();
