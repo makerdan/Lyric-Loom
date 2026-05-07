@@ -126,6 +126,23 @@ The **Lyric Explainer** turns lyrics into plain English at three zoom levels and
   - "In Plain English" row in the Lyric Lens Deconstructor (above Literal Meaning) — reads `explainer.lines[lineId].paraphrase` from the saved song record (library mode only, since paste mode has no saved song to attach the payload to). Inline Refresh re-uses the per-section endpoint.
 - **Quota**: gated by the `song_explainer` Feature + CounterType in `lib/shared-config/src/billing.ts` (free 10 / creator 500 / pro 5000 per period).
 
+## Search Pipeline (Stage 6 — Query Router)
+
+`POST /api/search` — full 4-layer search pipeline with merge/re-rank, telemetry, and more-like-this (MLT) mode.
+
+- **Classifier** (`src/search/classify.ts`) — maps a normalised query to a `SearchPlan` with flags `{useStructured, useFts, useTags, useVector}` and a `boostLayer`. Keyword pattern matching with tag-extraction via `extractTagsFromQuery`.
+- **Layers** (`src/search/layers/`) — run in parallel, each returns `ScoredRow[]`:
+  - `structured.ts` — SQL ORDER BY score combining starred, recent, title, FTS, style columns
+  - `fts.ts` — GIN FTS using `ts_rank` on the `fts_vector` column
+  - `tag.ts` — keyword-style ILIKE match with deduplication
+  - `vector.ts` — `pgvector` cosine distance on `lyric_embedding` / `style_embedding` (degrades gracefully when unavailable)
+- **Merge/Re-rank** (`src/search/merge.ts`) — `merge(structured, fts, tag, vector, plan)` combines results, applies per-layer weights from plan, and returns `ScoredRow[]` sorted by final score.
+- **MLT mode** — `seedSongId` triggers a two-step query: ownership check (`SELECT id`) first so cross-user seeds safely return 404; embedding fetch only attempted when pgvector is available.
+- **Click endpoint** — `POST /api/search/click` increments click counters in `search_result_clicks`.
+- **Telemetry** — every search logs to `search_event` table via `logSearchEvent` (swallows errors, never causes 500).
+- `fetchSongSummaries()` helper (`search.ts`) uses raw `pool.query` with explicit safe columns (no vector/hash columns) to avoid schema drift in older DBs.
+- **Tests**: 13 classify unit tests (`classify.test.ts`), 8 cross-user isolation integration tests (`search.integration.test.ts`).
+
 ## Codegen
 
 Run `pnpm --filter @workspace/api-spec run codegen` to regenerate API client and Zod validators from the OpenAPI spec.

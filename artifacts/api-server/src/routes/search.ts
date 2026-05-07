@@ -1,11 +1,328 @@
+/**
+ * Stage-6 Query Router — /api/search endpoint
+ *
+ * POST /api/search
+ *   Body: { query?: string; seedSongId?: number }
+ *   Returns: { items: SavedSongSummary[]; total: number; _telemetry: {...} }
+ *
+ * POST /api/search/click
+ *   Body: { searchEventId: string; songId: number; action: ...; position?: number }
+ *
+ * Pipeline (normal search):
+ *   normalize → resolve tags → classify → parallel layer execution → merge →
+ *   zero-result fallback → fetch summaries → telemetry log → respond
+ *
+ * Pipeline (more_like_this):
+ *   validate seed ownership → structured + vector → merge →
+ *   fetch summaries → telemetry log → respond
+ *
+ * Graceful degradation: if the vector layer is unavailable (pgvector not
+ * installed) the FTS + tag layers continue to work normally.
+ */
+
 import { Router } from "express";
 import { z } from "zod";
 import { validateBody } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
-import { logSearchClick } from "../search/telemetry";
+import { logSearchClick, logSearchEvent } from "../search/telemetry";
+import { normalizeQuery } from "../search/normalize";
+import { classify, computeResidual } from "../search/classify";
+import { runStructuredLayer } from "../search/layers/structured";
+import { runFtsLayer } from "../search/layers/fts";
+import { runTagLayer } from "../search/layers/tag";
+import { runVectorLayer, type VectorRow } from "../search/layers/vector";
+import { merge } from "../search/merge";
+import { pool } from "@workspace/db";
+import { buildSnippet, type SavedSongSummary } from "./songs";
+import { extractTagsFromQuery } from "../vocabulary/resolve";
+import { logger } from "../lib/logger";
+
+// ── Song fetch helper ─────────────────────────────────────────────────────────
+// Uses pool.query with explicit safe columns so we never reference vector/hash
+// columns that may not exist in older DB schema versions.
+const SONG_SUMMARY_COLS = `
+  id, user_id, song_title, lyrics, keyword_styles, style_description,
+  notes, exclude_styles, created_at, folder_id, is_starred,
+  last_opened_at, is_deleted, deleted_at, original_folder_id,
+  explainer_generated_at, suno_url
+`;
+
+type SongSummaryRow = {
+  id: number;
+  user_id: string;
+  song_title: string;
+  lyrics: string | null;
+  keyword_styles: string;
+  style_description: string;
+  notes: string;
+  exclude_styles: string;
+  created_at: Date;
+  folder_id: number | null;
+  is_starred: boolean;
+  last_opened_at: Date | null;
+  is_deleted: boolean;
+  deleted_at: Date | null;
+  original_folder_id: number | null;
+  explainer_generated_at: Date | null;
+  suno_url: string | null;
+};
+
+/** Build a SavedSongSummary directly from a DB row — no schema cast needed. */
+function rowToSummary(r: SongSummaryRow): SavedSongSummary {
+  return {
+    id: r.id,
+    songTitle: r.song_title,
+    snippet: buildSnippet(r.lyrics ?? ""),
+    keywordStyles: r.keyword_styles,
+    styleDescription: r.style_description,
+    notes: r.notes,
+    excludeStyles: r.exclude_styles,
+    createdAt: r.created_at.toISOString(),
+    folderId: r.folder_id,
+    isStarred: r.is_starred,
+    lastOpenedAt: r.last_opened_at?.toISOString() ?? null,
+    isDeleted: r.is_deleted,
+    deletedAt: r.deleted_at?.toISOString() ?? null,
+    originalFolderId: r.original_folder_id,
+    branchCount: 0,
+    explainerGeneratedAt: r.explainer_generated_at?.toISOString() ?? null,
+    sunoUrl: r.suno_url ?? null,
+  };
+}
+
+async function fetchSongSummaries(
+  userId: string,
+  songIds: number[],
+): Promise<Map<number, SavedSongSummary>> {
+  if (songIds.length === 0) return new Map();
+  const res = await pool.query<SongSummaryRow>(
+    `SELECT ${SONG_SUMMARY_COLS}
+       FROM saved_songs
+      WHERE user_id = $1
+        AND id = ANY($2::int[])`,
+    [userId, songIds],
+  );
+  return new Map(res.rows.map((r) => [r.id, rowToSummary(r)]));
+}
 
 const router = Router();
 router.use(requireAuth);
+
+// ── pgvector availability probe ──────────────────────────────────────────────
+// Resolved lazily on first use; cached for the life of the process.
+let _pgvectorAvail: Promise<boolean> | null = null;
+
+function pgvectorAvailable(): Promise<boolean> {
+  if (_pgvectorAvail) return _pgvectorAvail;
+  _pgvectorAvail = pool
+    .query<{ exists: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1 FROM information_schema.columns
+          WHERE table_name  = 'saved_songs'
+            AND column_name = 'lyric_embedding'
+       ) AS exists`,
+    )
+    .then((r) => r.rows[0]?.exists === true)
+    .catch(() => false);
+  return _pgvectorAvail;
+}
+
+// ── Schema ───────────────────────────────────────────────────────────────────
+
+const SearchBodySchema = z.object({
+  query: z.string().max(500).optional().default(""),
+  seedSongId: z.number().int().positive().optional(),
+});
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Parse a "[f1,f2,...]" PG vector string into a number array. */
+function parseVectorString(s: string | null | undefined): number[] {
+  if (!s) return [];
+  return s.slice(1, -1).split(",").map(Number);
+}
+
+// ── POST /api/search ─────────────────────────────────────────────────────────
+
+router.post("/search", validateBody(SearchBodySchema), async (req, res) => {
+  const t0 = performance.now();
+  const { query: rawQuery, seedSongId } = req.body as z.infer<typeof SearchBodySchema>;
+  const userId = req.userId!;
+
+  // ── 1. Normalize ────────────────────────────────────────────────────────────
+  const normalized = normalizeQuery(rawQuery);
+
+  // ── 2. Resolve vocabulary tags from the residual (after filter/quote strip) ──
+  // computeResidual strips filter tokens (is:starred, folder:x, …) and quoted
+  // phrases so extractTagsFromQuery never sees them — ensuring filter-only
+  // queries like `folder:"Summer Project" is:starred` stay filterOnly.
+  const residualForTags = computeResidual(normalized);
+  const resolvedTags =
+    residualForTags.length > 0 ? await extractTagsFromQuery(residualForTags) : [];
+
+  // ── 3. Classify (pure, synchronous) ─────────────────────────────────────────
+  const plan = classify(normalized, resolvedTags);
+
+  // ── 4. more_like_this branch ────────────────────────────────────────────────
+  if (seedSongId !== undefined) {
+    // Step 1: Verify the seed song belongs to this user — only selects 'id'
+    // so we never reference vector columns that may not exist in older DBs.
+    const ownerRes = await pool.query<{ id: number }>(
+      `SELECT id FROM saved_songs WHERE id = $1 AND user_id = $2 AND is_deleted = false`,
+      [seedSongId, userId],
+    );
+
+    if (ownerRes.rowCount === 0) {
+      res.status(404).json({ error: "Seed song not found" });
+      return;
+    }
+
+    const hasVector = await pgvectorAvailable();
+    const layersHit: string[] = ["structured"];
+
+    // Run structured layer while optionally fetching embeddings
+    const structuredPromise = runStructuredLayer(userId, plan);
+
+    let vectorResults: VectorRow[] = [];
+    if (hasVector) {
+      // Step 2: Try to fetch seed embeddings (vector columns may not exist in
+      // older DBs — if the query fails, degrade gracefully without the vector layer)
+      try {
+        const embRes = await pool.query<{
+          lyric_embedding: string | null;
+          style_embedding: string | null;
+        }>(
+          `SELECT lyric_embedding::text AS lyric_embedding,
+                  style_embedding::text  AS style_embedding
+             FROM saved_songs
+            WHERE id = $1`,
+          [seedSongId],
+        );
+        const emb = embRes.rows[0];
+        if (emb?.lyric_embedding) {
+          layersHit.push("vector");
+          vectorResults = await runVectorLayer(userId, "", {
+            seedEmbedding: {
+              lyric: parseVectorString(emb.lyric_embedding),
+              style: parseVectorString(emb.style_embedding),
+            },
+          });
+        }
+      } catch (err) {
+        logger.warn({ err }, "search mlt: vector layer error, degrading gracefully");
+      }
+    }
+
+    const structured = await structuredPromise;
+    const vectorContributed = vectorResults.length > 0;
+    const mltPlan = {
+      ...plan,
+      // filterOnly controls whether merge includes ALL structured songs (true) or
+      // only intersection with text/vector layers (false).
+      // For MLT: use semantic ranking when vector contributed; otherwise fall back
+      // to structured-only display (graceful degradation when no embeddings exist).
+      filterOnly: !vectorContributed,
+      useVector: vectorContributed,
+    };
+    const merged = merge(structured, [], [], vectorResults, mltPlan);
+
+    const songIds = merged.map((r) => r.songId);
+    const songMap = await fetchSongSummaries(userId, songIds);
+    const items = merged
+      .map((r) => songMap.get(r.songId))
+      .filter((s): s is SavedSongSummary => s !== undefined);
+
+    const latencyMs = Math.round(performance.now() - t0);
+    const searchEventId = await logSearchEvent({
+      userId,
+      rawQuery: `mlt:${seedSongId}`,
+      normalizedQuery: `mlt:${seedSongId}`,
+      resultCount: items.length,
+      latencyMs,
+      layersHit,
+    });
+
+    res.json({
+      items,
+      total: items.length,
+      _telemetry: { searchEventId: searchEventId.toString(), layersHit },
+    });
+    return;
+  }
+
+  // ── 5. Normal search branch ─────────────────────────────────────────────────
+  const hasVector = await pgvectorAvailable();
+  const layersHit: string[] = ["structured"];
+
+  // Run structured, FTS, and tag layers in parallel
+  const [structured, ftsResults, tagResults] = await Promise.all([
+    runStructuredLayer(userId, plan),
+    plan.useFts ? runFtsLayer(userId, plan.residual, plan.quotedPhrases) : Promise.resolve([]),
+    plan.useTag ? runTagLayer(userId, plan.tags) : Promise.resolve([]),
+  ]);
+
+  if (plan.useFts) layersHit.push("fts");
+  if (plan.useTag) layersHit.push("tag");
+
+  // Vector layer — may be skipped if pgvector is unavailable
+  let vectorResults: VectorRow[] = [];
+  let telemetryFallback: string | undefined;
+  let vectorContributed = false;
+
+  if (plan.useVector && hasVector && plan.residual) {
+    layersHit.push("vector");
+    try {
+      // First attempt at default threshold (0.65 — starting value)
+      vectorResults = await runVectorLayer(userId, plan.residual);
+
+      // Zero-result fallback: widen threshold to 0.55 and retry
+      if (vectorResults.length === 0) {
+        vectorResults = await runVectorLayer(userId, plan.residual, { threshold: 0.55 });
+        if (vectorResults.length === 0) {
+          telemetryFallback = "widened_vector_empty";
+        }
+      }
+
+      vectorContributed = vectorResults.length > 0;
+    } catch (err) {
+      logger.warn({ err }, "search: vector layer error, degrading gracefully");
+    }
+  }
+
+  // ── 6. Merge ────────────────────────────────────────────────────────────────
+  // Pass an effective plan so merge uses non-vector weights when vector
+  // produced no results (avoids suppressing FTS/tag scores for nothing).
+  const effectivePlan = { ...plan, useVector: vectorContributed };
+  const merged = merge(structured, ftsResults, tagResults, vectorResults, effectivePlan);
+
+  // ── 7. Fetch song summaries for ranked results ──────────────────────────────
+  const songIds = merged.map((r) => r.songId);
+  const songMap = await fetchSongSummaries(userId, songIds);
+  const items = merged
+    .map((r) => songMap.get(r.songId))
+    .filter((s): s is SavedSongSummary => s !== undefined);
+
+  // ── 8. Telemetry ────────────────────────────────────────────────────────────
+  const latencyMs = Math.round(performance.now() - t0);
+  const searchEventId = await logSearchEvent({
+    userId,
+    rawQuery,
+    normalizedQuery: normalized,
+    resultCount: items.length,
+    latencyMs,
+    layersHit,
+  });
+
+  const telemetry: Record<string, unknown> = {
+    searchEventId: searchEventId.toString(),
+    layersHit,
+  };
+  if (telemetryFallback) telemetry.fallback = telemetryFallback;
+
+  res.json({ items, total: items.length, _telemetry: telemetry });
+});
+
+// ── POST /api/search/click ───────────────────────────────────────────────────
 
 const ClickBodySchema = z.object({
   searchEventId: z

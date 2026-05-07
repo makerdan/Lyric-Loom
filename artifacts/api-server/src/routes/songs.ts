@@ -76,7 +76,7 @@ export type SavedSongSummary = {
 
 const SNIPPET_MAX_CHARS = 150;
 
-function buildSnippet(lyrics: string): string {
+export function buildSnippet(lyrics: string): string {
   const normalized = lyrics.replace(/\s+/g, " ").trim();
   if (normalized.length <= SNIPPET_MAX_CHARS) return normalized;
   return normalized.slice(0, SNIPPET_MAX_CHARS).trimEnd() + "…";
