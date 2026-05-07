@@ -661,3 +661,6 @@ function parseTagsFromLlmResponse(raw: string): string[] {
     return [];
   }
 }
+
+// Exported only for unit testing — not part of the public API.
+export { parseTagsFromLlmResponse as _parseTagsFromLlmResponse };
