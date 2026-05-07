@@ -10,6 +10,8 @@ export interface LogSearchEventParams {
   layersHit: string[];
   queryMode?: "search" | "more_like_this";
   seedSongId?: number | null;
+  /** Stage-9 A/B experiment bucket label.  null = no experiment active. */
+  abBucket?: string | null;
 }
 
 export interface LogSearchClickParams {
@@ -30,7 +32,7 @@ export async function logSearchEvent(params: LogSearchEventParams): Promise<bigi
     const rows = await db.execute(sql`
       INSERT INTO search_event
         (user_id, raw_query, normalized_query, result_count, latency_ms, layers_hit,
-         query_mode, seed_song_id)
+         query_mode, seed_song_id, ab_bucket)
       VALUES
         (
           ${params.userId},
@@ -40,7 +42,8 @@ export async function logSearchEvent(params: LogSearchEventParams): Promise<bigi
           ${params.latencyMs},
           ${params.layersHit}::text[],
           ${params.queryMode ?? "search"},
-          ${params.seedSongId ?? null}
+          ${params.seedSongId ?? null},
+          ${params.abBucket ?? null}
         )
       RETURNING id
     `);

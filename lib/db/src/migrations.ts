@@ -8195,4 +8195,14 @@ export async function applyCustomMigrations(): Promise<void> {
           CHECK (query_mode IN ('search', 'more_like_this')),
       ADD COLUMN IF NOT EXISTS seed_song_id integer
   `);
+
+  // ───────────── Stage 9: Calibration — search_event ab_bucket column ──────
+  // Adds ab_bucket to search_event so weight-adjustment A/B experiments can
+  // tag each search event with which configuration bucket it belonged to.
+  // NULL means no experiment is active (the common case).
+  // Example values: 'control', 'treatment_v1'.
+  await db.execute(sql`
+    ALTER TABLE search_event
+      ADD COLUMN IF NOT EXISTS ab_bucket text
+  `);
 }
