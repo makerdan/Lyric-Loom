@@ -11,22 +11,22 @@
 Stage 9 replaces the guessed starting weights in `artifacts/api-server/src/search/merge.ts`
 with values derived from real search telemetry. The deliverables for this stage are:
 
-| Deliverable                                   | Status                                                           |
-| --------------------------------------------- | ---------------------------------------------------------------- |
-| Analysis script (`analyze_search_quality.ts`) | ✅ Complete                                                      |
-| `ab_bucket` column in `search_event`          | ✅ Added via migration                                           |
-| `ab_bucket` support in `logSearchEvent()`     | ✅ Added                                                         |
-| `pg` dependency added so the script can run   | ✅ Added (task #495)                                             |
+| Deliverable                                   | Status                                                            |
+| --------------------------------------------- | ----------------------------------------------------------------- |
+| Analysis script (`analyze_search_quality.ts`) | ✅ Complete                                                       |
+| `ab_bucket` column in `search_event`          | ✅ Added via migration                                            |
+| `ab_bucket` support in `logSearchEvent()`     | ✅ Added                                                          |
+| `pg` dependency added so the script can run   | ✅ Added (task #495)                                              |
 | Two-week traffic gate satisfied               | ❌ Not met — Stage 6 shipped 2026-05-07; gate clears ≈ 2026-05-21 |
-| Raw analysis output                           | ⏳ Pending — zero `search_event` rows in production today        |
-| Weight adjustment PR(s) with before/after MRR | ⏳ Pending — requires analysis output                            |
+| Raw analysis output                           | ⏳ Pending — zero `search_event` rows in production today         |
+| Weight adjustment PR(s) with before/after MRR | ⏳ Pending — requires analysis output                             |
 
 ---
 
 ## Two-Week Data Gate
 
-The analysis script enforces a minimum 14-day data span before running.  This gate
-exists because weight calibration on sparse data produces misleading results.  Stage 6
+The analysis script enforces a minimum 14-day data span before running. This gate
+exists because weight calibration on sparse data produces misleading results. Stage 6
 (search routing and telemetry) was shipped 2026-05-07; the gate will be satisfied on
 or around **2026-05-21**.
 
@@ -49,7 +49,7 @@ DATABASE_URL="<dev_db_url>" SKIP_DATE_GATE=1 \
 ## Script Run — 2026-05-07 (Baseline / Gate Check)
 
 The script was executed on 2026-05-07 to confirm the infrastructure is fully
-operational.  `SKIP_DATE_GATE=1` was used because no production data exists yet.
+operational. `SKIP_DATE_GATE=1` was used because no production data exists yet.
 Output is reproduced verbatim below.
 
 ```
@@ -144,8 +144,8 @@ layers                                 count    avg_ms    p50_ms    p95_ms    p9
 ════════════════════════════════════════════════════════════════════════════════
 ```
 
-**Result:** Zero rows in `search_event` — data gate not satisfied.  No weight
-adjustments are possible yet.  The starting weights in `merge.ts` remain unchanged
+**Result:** Zero rows in `search_event` — data gate not satisfied. No weight
+adjustments are possible yet. The starting weights in `merge.ts` remain unchanged
 and are appropriate to keep until real traffic data is available.
 
 ---
@@ -233,7 +233,7 @@ await logSearchEvent({ ..., abBucket: 'treatment_v1' });
 ### `pg` dependency in `api-server`
 
 The analysis script uses `pg` directly (bypassing the Drizzle ORM layer) so it
-can run as a standalone script against any Postgres URL.  `pg` and `@types/pg`
+can run as a standalone script against any Postgres URL. `pg` and `@types/pg`
 were added to `artifacts/api-server/package.json` in task #495.
 
 ---
@@ -253,15 +253,15 @@ From `artifacts/api-server/src/search/merge.ts`:
 | `RECENCY_DECAY_RATE`         | 0.10          | starting value  |
 | `SCORE_THRESHOLD`            | 0.05          | (hard constant) |
 
-No weight changes have been made.  All constants remain at their starting values
+No weight changes have been made. All constants remain at their starting values
 pending the data gate.
 
 ---
 
 ## Pending: Raw Analysis Output (Post-Gate Run)
 
-*Paste the verbatim script output here after running against ≥ 14 days of
-production data (target date: on or after 2026-05-21).*
+_Paste the verbatim script output here after running against ≥ 14 days of
+production data (target date: on or after 2026-05-21)._
 
 ```
 (pending — data gate clears ≈ 2026-05-21)
