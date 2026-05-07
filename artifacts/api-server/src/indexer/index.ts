@@ -1,17 +1,25 @@
 /**
- * Stage-4 Ingestion Pipeline — Tag Normalization
+ * Stage-5 Ingestion Pipeline — Tag Normalization + Vector Embeddings
  *
- * indexSong(songId)   — index a single song (deterministic + optional LLM)
- * findStaleSongs(limit) — return ids of songs that need indexing
+ * indexSong(songId)         — index a single song (tags + embeddings, per-song path)
+ * batchIndexSongs(songIds)  — index a batch: tags per-song, embeddings in one API call
+ * findStaleSongs(limit)     — return ids of songs that need (re-)indexing
  *
  * Design rules:
  *  - LLM calls are wrapped in an 8-second timeout and try/catch.
  *    A failing LLM call falls back to deterministic-only tags and logs the
  *    error — it never prevents indexing.
+ *  - Embedding calls are similarly wrapped; a failure skips the embedding
+ *    step for that batch but does not block the tag write.
+ *  - Embeddings are hash-gated: the lyric/style corpus MD5 is compared to
+ *    the stored hash before calling the API. The call is skipped when the
+ *    corpus is unchanged AND the embedding version has not been bumped.
  *  - Deleted songs have their search_tags cleared and last_indexed_at stamped.
- *  - The UPDATE that writes results is always a single statement.
+ *  - The UPDATE that writes results is always a single statement per song.
+ *  - Every LLM / embedding call inserts a row into indexer_cost_log.
  */
 
+import { createHash } from "node:crypto";
 import { pool } from "@workspace/db";
 import { openai, type OpenAI } from "@workspace/integrations-openai-ai-server";
 import { resolveSurfaces } from "../vocabulary/resolve";
@@ -23,9 +31,36 @@ import {
 import { logger } from "../lib/logger";
 
 export const INDEXER_VERSION = 4;
+export const EMBEDDING_VERSION = 1;
+export const EMBEDDING_MODEL = "text-embedding-3-small";
+
 const MAX_TAGS = 10;
 const LLM_MODEL = "gpt-4o-mini";
 const LLM_TIMEOUT_MS = 8_000;
+const EMBEDDING_TIMEOUT_MS = 15_000;
+
+// ── pgvector capability probe ─────────────────────────────────────────────
+// Resolved lazily on first use.  Returns true only when the lyric_embedding
+// column exists (i.e. Stage 5 migration succeeded and pgvector is available).
+// When false, all embedding / cost-log operations are silently skipped —
+// tag indexing (Stages 1–4) continues unaffected.
+
+let _pgvectorAvailable: Promise<boolean> | null = null;
+
+function pgvectorAvailable(): Promise<boolean> {
+  if (_pgvectorAvailable) return _pgvectorAvailable;
+  _pgvectorAvailable = pool
+    .query<{ exists: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1 FROM information_schema.columns
+          WHERE table_name  = 'saved_songs'
+            AND column_name = 'lyric_embedding'
+       ) AS exists`,
+    )
+    .then((r) => r.rows[0]?.exists === true)
+    .catch(() => false);
+  return _pgvectorAvailable;
+}
 
 interface SongRow {
   id: number;
@@ -34,18 +69,107 @@ interface SongRow {
   keyword_styles: string;
   style_description: string;
   is_deleted: boolean;
+  indexed_lyric_hash: string | null;
+  indexed_style_hash: string | null;
+  embedding_version: number | null;
 }
+
+// ── Corpus & hash helpers ─────────────────────────────────────────────────
+
+function buildLyricCorpus(song: Pick<SongRow, "song_title" | "lyrics">): string {
+  return `${song.song_title}\n\n${song.lyrics}`.trim();
+}
+
+function buildStyleCorpus(song: Pick<SongRow, "keyword_styles" | "style_description">): string {
+  return `${song.keyword_styles}\n\n${song.style_description}`.trim();
+}
+
+function computeHash(text: string): string {
+  return createHash("md5").update(text, "utf8").digest("hex");
+}
+
+// ── Cost logging ──────────────────────────────────────────────────────────
+
+async function logCost(opts: {
+  songId: number;
+  callType: "tag_extraction" | "lyric_embedding" | "style_embedding";
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  billedTo: "platform" | "byok";
+}): Promise<void> {
+  try {
+    await pool.query(
+      `INSERT INTO indexer_cost_log
+         (song_id, call_type, provider, model, input_tokens, output_tokens, billed_to)
+       VALUES ($1, $2, 'openai', $3, $4, $5, $6)`,
+      [opts.songId, opts.callType, opts.model, opts.inputTokens, opts.outputTokens, opts.billedTo],
+    );
+  } catch (err) {
+    logger.warn({ err, songId: opts.songId }, "indexer: failed to write cost log row");
+  }
+}
+
+// ── Embedding API ─────────────────────────────────────────────────────────
+
+async function callEmbeddings(inputs: string[]): Promise<{
+  embeddings: number[][];
+  usage: OpenAI.CreateEmbeddingResponse["usage"];
+}> {
+  const createPromise = openai.embeddings.create({
+    model: EMBEDDING_MODEL,
+    input: inputs,
+    encoding_format: "float",
+  });
+
+  const resp = await Promise.race([
+    createPromise,
+    new Promise<never>((_, reject) =>
+      setTimeout(
+        () => reject(new Error(`Embedding API timed out after ${EMBEDDING_TIMEOUT_MS}ms`)),
+        EMBEDDING_TIMEOUT_MS,
+      ),
+    ),
+  ]);
+
+  const embeddings = resp.data.sort((a, b) => a.index - b.index).map((d) => d.embedding);
+
+  return { embeddings, usage: resp.usage };
+}
+
+// ── findStaleSongs ────────────────────────────────────────────────────────
 
 /**
  * Returns up to `limit` song ids that need indexing:
  *   - not deleted
  *   - last_indexed_at IS NULL  (never indexed or manually reset after an edit)
- *   - OR tag_prompt_version < TAG_EXTRACTION_PROMPT_VERSION
- *     (prompt was bumped — song needs LLM re-enrichment)
+ *   - OR tag_prompt_version < TAG_EXTRACTION_PROMPT_VERSION  (prompt bumped)
+ *   - OR embedding_version IS NULL                            (never embedded)
+ *   - OR embedding_version < EMBEDDING_VERSION               (version bumped)
  *
  * Results are ordered by id ascending so the backfill advances predictably.
  */
 export async function findStaleSongs(limit: number): Promise<number[]> {
+  const hasVector = await pgvectorAvailable();
+
+  if (hasVector) {
+    const res = await pool.query<{ id: number }>(
+      `SELECT id FROM saved_songs
+        WHERE is_deleted = false
+          AND (
+            last_indexed_at IS NULL
+            OR tag_prompt_version < $2
+            OR embedding_version IS NULL
+            OR embedding_version < $3
+          )
+        ORDER BY id
+        LIMIT $1`,
+      [limit, TAG_EXTRACTION_PROMPT_VERSION, EMBEDDING_VERSION],
+    );
+    return res.rows.map((r) => r.id);
+  }
+
+  // pgvector unavailable — fall back to tag-only staleness check
   const res = await pool.query<{ id: number }>(
     `SELECT id FROM saved_songs
       WHERE is_deleted = false
@@ -60,20 +184,31 @@ export async function findStaleSongs(limit: number): Promise<number[]> {
   return res.rows.map((r) => r.id);
 }
 
+// ── indexSong (single-song path) ──────────────────────────────────────────
+
 /**
  * Index a single song by id.
  *
  * Steps:
- *  1. Fetch the row.
+ *  1. Fetch the row (including embedding hashes for change detection).
  *  2. If deleted → clear search_tags and stamp timestamps.
  *  3. Run deterministic synonym resolution on keyword_styles.
  *  4. Call LLM only if any keyword was unresolved OR style_description > 20 chars.
  *  5. Union + dedup tags, cap at MAX_TAGS.
- *  6. Single UPDATE: search_tags, last_indexed_at, indexer_version, tag_prompt_version.
+ *  6. Build lyric / style corpora and compare MD5 hashes against stored values.
+ *  7. Call embedding API (both corpora in one request) only for changed corpora.
+ *  8. Single UPDATE: search_tags, last_indexed_at, indexer_version,
+ *     tag_prompt_version, and all embedding columns.
  */
-export async function indexSong(songId: number): Promise<void> {
+export async function indexSong(
+  songId: number,
+  billedTo: "platform" | "byok" = "platform",
+): Promise<void> {
+  const hasVector = await pgvectorAvailable();
+
   const res = await pool.query<SongRow>(
-    `SELECT id, song_title, lyrics, keyword_styles, style_description, is_deleted
+    `SELECT id, song_title, lyrics, keyword_styles, style_description, is_deleted,
+            indexed_lyric_hash, indexed_style_hash, embedding_version
        FROM saved_songs WHERE id = $1`,
     [songId],
   );
@@ -88,9 +223,9 @@ export async function indexSong(songId: number): Promise<void> {
   if (song.is_deleted) {
     await pool.query(
       `UPDATE saved_songs
-          SET search_tags       = NULL,
-              last_indexed_at   = NOW(),
-              indexer_version   = $1,
+          SET search_tags        = NULL,
+              last_indexed_at    = NOW(),
+              indexer_version    = $1,
               tag_prompt_version = 0
         WHERE id = $2`,
       [INDEXER_VERSION, songId],
@@ -98,7 +233,262 @@ export async function indexSong(songId: number): Promise<void> {
     return;
   }
 
-  // ── Deterministic resolution ────────────────────────────────────────────
+  // ── Tag extraction ────────────────────────────────────────────────────
+  const { allTags, tagPromptVersion } = await resolveTagsForSong(song, songId, billedTo);
+
+  // ── Embedding (hash-gated; skipped when pgvector is unavailable) ──────
+  let newLyricEmbedding: number[] | null = null;
+  let newStyleEmbedding: number[] | null = null;
+  let lyricHash: string | null = null;
+  let styleHash: string | null = null;
+
+  if (hasVector) {
+    const lyricCorpus = buildLyricCorpus(song);
+    const styleCorpus = buildStyleCorpus(song);
+    lyricHash = computeHash(lyricCorpus);
+    styleHash = computeHash(styleCorpus);
+
+    const storedVersion = song.embedding_version ?? -1;
+    const lyricChanged = song.indexed_lyric_hash !== lyricHash || storedVersion < EMBEDDING_VERSION;
+    const styleChanged = song.indexed_style_hash !== styleHash || storedVersion < EMBEDDING_VERSION;
+
+    const textsToEmbed: string[] = [];
+    if (lyricChanged) textsToEmbed.push(lyricCorpus);
+    if (styleChanged) textsToEmbed.push(styleCorpus);
+
+    if (textsToEmbed.length > 0) {
+      try {
+        const { embeddings, usage } = await callEmbeddings(textsToEmbed);
+        const tokensPerInput = Math.round((usage.prompt_tokens ?? 0) / textsToEmbed.length);
+
+        let idx = 0;
+        if (lyricChanged) {
+          newLyricEmbedding = embeddings[idx++]!;
+          void logCost({
+            songId,
+            callType: "lyric_embedding",
+            model: EMBEDDING_MODEL,
+            inputTokens: tokensPerInput,
+            outputTokens: 0,
+            billedTo,
+          });
+        }
+        if (styleChanged) {
+          newStyleEmbedding = embeddings[idx++]!;
+          void logCost({
+            songId,
+            callType: "style_embedding",
+            model: EMBEDDING_MODEL,
+            inputTokens: tokensPerInput,
+            outputTokens: 0,
+            billedTo,
+          });
+        }
+      } catch (err) {
+        logger.error({ err, songId }, "indexer: embedding API call failed; skipping embeddings");
+      }
+    }
+  }
+
+  logger.info(
+    {
+      songId,
+      allTags,
+      hasVector,
+      embeddedLyric: newLyricEmbedding !== null,
+      embeddedStyle: newStyleEmbedding !== null,
+    },
+    "indexer: song indexed",
+  );
+
+  await writeSongUpdate({
+    songId,
+    allTags,
+    tagPromptVersion,
+    newLyricEmbedding,
+    newStyleEmbedding,
+    lyricHash: newLyricEmbedding ? lyricHash : null,
+    styleHash: newStyleEmbedding ? styleHash : null,
+    hasVector,
+  });
+}
+
+// ── batchIndexSongs (worker path — one embedding call per batch) ──────────
+
+interface BatchTagResult {
+  song: SongRow;
+  allTags: string[];
+  tagPromptVersion: number;
+  lyricCorpus: string;
+  styleCorpus: string;
+  lyricHash: string;
+  styleHash: string;
+  lyricChanged: boolean;
+  styleChanged: boolean;
+}
+
+/**
+ * Process a batch of songs in one worker tick.
+ *
+ * Tag extraction runs per-song (individual LLM calls).
+ * Embedding calls are bundled into a SINGLE OpenAI request covering all
+ * changed texts across the entire batch — this satisfies the "batch calls
+ * across songs in the same worker tick" design requirement.
+ */
+export async function batchIndexSongs(
+  songIds: number[],
+  billedTo: "platform" | "byok" = "platform",
+): Promise<void> {
+  if (songIds.length === 0) return;
+
+  const hasVector = await pgvectorAvailable();
+
+  // ── 1. Fetch all songs ─────────────────────────────────────────────
+  const res = await pool.query<SongRow>(
+    `SELECT id, song_title, lyrics, keyword_styles, style_description, is_deleted,
+            indexed_lyric_hash, indexed_style_hash, embedding_version
+       FROM saved_songs
+      WHERE id = ANY($1::int[])`,
+    [songIds],
+  );
+
+  const deletedIds = res.rows.filter((s) => s.is_deleted).map((s) => s.id);
+  if (deletedIds.length > 0) {
+    await pool.query(
+      `UPDATE saved_songs
+          SET search_tags        = NULL,
+              last_indexed_at    = NOW(),
+              indexer_version    = $1,
+              tag_prompt_version = 0
+        WHERE id = ANY($2::int[])`,
+      [INDEXER_VERSION, deletedIds],
+    );
+  }
+
+  const liveSongs = res.rows.filter((s) => !s.is_deleted);
+  if (liveSongs.length === 0) return;
+
+  // ── 2. Tag extraction + corpus/hash computation per song ──────────
+  const batchResults: BatchTagResult[] = [];
+
+  for (const song of liveSongs) {
+    const { allTags, tagPromptVersion } = await resolveTagsForSong(song, song.id, billedTo);
+
+    const lyricCorpus = buildLyricCorpus(song);
+    const styleCorpus = buildStyleCorpus(song);
+    const lyricHash = computeHash(lyricCorpus);
+    const styleHash = computeHash(styleCorpus);
+
+    const storedVersion = song.embedding_version ?? -1;
+    const lyricChanged =
+      hasVector && (song.indexed_lyric_hash !== lyricHash || storedVersion < EMBEDDING_VERSION);
+    const styleChanged =
+      hasVector && (song.indexed_style_hash !== styleHash || storedVersion < EMBEDDING_VERSION);
+
+    batchResults.push({
+      song,
+      allTags,
+      tagPromptVersion,
+      lyricCorpus,
+      styleCorpus,
+      lyricHash,
+      styleHash,
+      lyricChanged,
+      styleChanged,
+    });
+  }
+
+  // ── 3. Batch embedding — one API call for all changed corpora ─────
+  // Skipped entirely when pgvector is unavailable.
+  // Layout: [lyric_0, lyric_1, ..., style_0, style_1, ...]
+  const lyricEntries: Array<{ idx: number; corpus: string }> = [];
+  const styleEntries: Array<{ idx: number; corpus: string }> = [];
+
+  if (hasVector) {
+    batchResults.forEach((r, i) => {
+      if (r.lyricChanged) lyricEntries.push({ idx: i, corpus: r.lyricCorpus });
+      if (r.styleChanged) styleEntries.push({ idx: i, corpus: r.styleCorpus });
+    });
+  }
+
+  const batchInput = [...lyricEntries.map((e) => e.corpus), ...styleEntries.map((e) => e.corpus)];
+
+  const newLyricEmbeddings = new Map<number, number[]>();
+  const newStyleEmbeddings = new Map<number, number[]>();
+
+  if (batchInput.length > 0) {
+    try {
+      const { embeddings, usage } = await callEmbeddings(batchInput);
+      const tokensPerInput = Math.round((usage.prompt_tokens ?? 0) / batchInput.length);
+
+      lyricEntries.forEach((entry, i) => {
+        newLyricEmbeddings.set(entry.idx, embeddings[i]!);
+        void logCost({
+          songId: batchResults[entry.idx]!.song.id,
+          callType: "lyric_embedding",
+          model: EMBEDDING_MODEL,
+          inputTokens: tokensPerInput,
+          outputTokens: 0,
+          billedTo,
+        });
+      });
+
+      styleEntries.forEach((entry, i) => {
+        newStyleEmbeddings.set(entry.idx, embeddings[lyricEntries.length + i]!);
+        void logCost({
+          songId: batchResults[entry.idx]!.song.id,
+          callType: "style_embedding",
+          model: EMBEDDING_MODEL,
+          inputTokens: tokensPerInput,
+          outputTokens: 0,
+          billedTo,
+        });
+      });
+
+      logger.info(
+        {
+          batchSize: batchInput.length,
+          songCount: liveSongs.length,
+          totalTokens: usage.prompt_tokens,
+          lyricCount: lyricEntries.length,
+          styleCount: styleEntries.length,
+        },
+        "indexer: batch embedding complete",
+      );
+    } catch (err) {
+      logger.error(
+        { err },
+        "indexer: batch embedding API call failed; skipping embeddings for batch",
+      );
+    }
+  }
+
+  // ── 4. Apply updates ──────────────────────────────────────────────
+  for (let i = 0; i < batchResults.length; i++) {
+    const r = batchResults[i]!;
+    const newLyricEmb = newLyricEmbeddings.get(i) ?? null;
+    const newStyleEmb = newStyleEmbeddings.get(i) ?? null;
+
+    await writeSongUpdate({
+      songId: r.song.id,
+      allTags: r.allTags,
+      tagPromptVersion: r.tagPromptVersion,
+      newLyricEmbedding: newLyricEmb,
+      newStyleEmbedding: newStyleEmb,
+      lyricHash: newLyricEmb ? r.lyricHash : null,
+      styleHash: newStyleEmb ? r.styleHash : null,
+      hasVector,
+    });
+  }
+}
+
+// ── Shared helpers ────────────────────────────────────────────────────────
+
+async function resolveTagsForSong(
+  song: SongRow,
+  songId: number,
+  billedTo: "platform" | "byok",
+): Promise<{ allTags: string[]; tagPromptVersion: number }> {
   const rawKeywords = song.keyword_styles
     .split(",")
     .map((k) => k.trim())
@@ -108,21 +498,18 @@ export async function indexSong(songId: number): Promise<void> {
   const deterministicTags = [...new Set(resolvedMap.values())];
   const unresolvedKeywords = rawKeywords.filter((k) => !resolvedMap.has(k));
 
-  // ── LLM enrichment (conditional) ───────────────────────────────────────
   const needsLlm =
     unresolvedKeywords.length > 0 ||
     (song.style_description && song.style_description.trim().length > 20);
 
   let llmTags: string[] = [];
   let usedLlm = false;
-  let llmFailed = false;
 
   if (needsLlm) {
     try {
-      llmTags = await extractTagsWithLlm(song, unresolvedKeywords);
+      llmTags = await extractTagsWithLlm(song, unresolvedKeywords, songId, billedTo);
       usedLlm = true;
     } catch (err) {
-      llmFailed = true;
       logger.error(
         { err, songId },
         "indexer: LLM tag extraction failed; falling back to deterministic tags only",
@@ -130,38 +517,84 @@ export async function indexSong(songId: number): Promise<void> {
     }
   }
 
-  // ── Merge, dedup, cap ──────────────────────────────────────────────────
   const allTags = [...new Set([...deterministicTags, ...llmTags])].slice(0, MAX_TAGS);
-
-  logger.info(
-    {
-      songId,
-      deterministicTags,
-      llmTags,
-      allTags,
-      usedLlm,
-      llmFailed,
-      unresolvedKeywords,
-    },
-    "indexer: song indexed",
-  );
-
   const tagPromptVersion = usedLlm ? TAG_EXTRACTION_PROMPT_VERSION : 0;
+
+  return { allTags, tagPromptVersion };
+}
+
+async function writeSongUpdate(opts: {
+  songId: number;
+  allTags: string[];
+  tagPromptVersion: number;
+  newLyricEmbedding: number[] | null;
+  newStyleEmbedding: number[] | null;
+  lyricHash: string | null;
+  styleHash: string | null;
+  hasVector: boolean;
+}): Promise<void> {
+  if (!opts.hasVector || (opts.newLyricEmbedding === null && opts.newStyleEmbedding === null)) {
+    // Tags-only UPDATE — does not reference vector columns; safe when pgvector is absent.
+    await pool.query(
+      `UPDATE saved_songs
+          SET search_tags        = $1,
+              last_indexed_at    = NOW(),
+              indexer_version    = $2,
+              tag_prompt_version = $3
+        WHERE id = $4`,
+      [
+        opts.allTags.length > 0 ? opts.allTags : null,
+        INDEXER_VERSION,
+        opts.tagPromptVersion,
+        opts.songId,
+      ],
+    );
+    return;
+  }
+
+  const lyricVec = opts.newLyricEmbedding ? `[${opts.newLyricEmbedding.join(",")}]` : null;
+  const styleVec = opts.newStyleEmbedding ? `[${opts.newStyleEmbedding.join(",")}]` : null;
 
   await pool.query(
     `UPDATE saved_songs
-        SET search_tags       = $1,
-            last_indexed_at   = NOW(),
-            indexer_version   = $2,
-            tag_prompt_version = $3
-      WHERE id = $4`,
-    [allTags.length > 0 ? allTags : null, INDEXER_VERSION, tagPromptVersion, songId],
+        SET search_tags         = $1,
+            last_indexed_at     = NOW(),
+            indexer_version     = $2,
+            tag_prompt_version  = $3,
+            lyric_embedding     = CASE WHEN $4::text IS NOT NULL
+                                    THEN $4::text::vector ELSE lyric_embedding END,
+            style_embedding     = CASE WHEN $5::text IS NOT NULL
+                                    THEN $5::text::vector ELSE style_embedding END,
+            embedding_model     = CASE WHEN $4::text IS NOT NULL OR $5::text IS NOT NULL
+                                    THEN $6 ELSE embedding_model END,
+            embedding_version   = CASE WHEN $4::text IS NOT NULL OR $5::text IS NOT NULL
+                                    THEN $7 ELSE embedding_version END,
+            indexed_lyric_hash  = CASE WHEN $8::text IS NOT NULL
+                                    THEN $8 ELSE indexed_lyric_hash END,
+            indexed_style_hash  = CASE WHEN $9::text IS NOT NULL
+                                    THEN $9 ELSE indexed_style_hash END
+      WHERE id = $10`,
+    [
+      opts.allTags.length > 0 ? opts.allTags : null,
+      INDEXER_VERSION,
+      opts.tagPromptVersion,
+      lyricVec,
+      styleVec,
+      EMBEDDING_MODEL,
+      EMBEDDING_VERSION,
+      opts.lyricHash,
+      opts.styleHash,
+      opts.songId,
+    ],
   );
 }
 
-// ── Internal helpers ────────────────────────────────────────────────────────
-
-async function extractTagsWithLlm(song: SongRow, unresolvedKeywords: string[]): Promise<string[]> {
+async function extractTagsWithLlm(
+  song: SongRow,
+  unresolvedKeywords: string[],
+  songId: number,
+  billedTo: "platform" | "byok",
+): Promise<string[]> {
   const userMessage = await buildTagExtractionUserMessage({
     songTitle: song.song_title,
     keywordStyles: song.keyword_styles,
@@ -187,6 +620,18 @@ async function extractTagsWithLlm(song: SongRow, unresolvedKeywords: string[]): 
     ),
   ]);
 
+  const usage = completion.usage;
+  if (usage) {
+    void logCost({
+      songId,
+      callType: "tag_extraction",
+      model: LLM_MODEL,
+      inputTokens: usage.prompt_tokens ?? 0,
+      outputTokens: usage.completion_tokens ?? 0,
+      billedTo,
+    });
+  }
+
   const raw = completion.choices[0]?.message?.content;
   if (!raw) return [];
 
@@ -195,7 +640,6 @@ async function extractTagsWithLlm(song: SongRow, unresolvedKeywords: string[]): 
 
 function parseTagsFromLlmResponse(raw: string): string[] {
   try {
-    // Model returns {"tags": [...]} or just [...] — handle both
     const parsed: unknown = JSON.parse(raw.trim());
 
     let arr: unknown;
@@ -204,7 +648,6 @@ function parseTagsFromLlmResponse(raw: string): string[] {
     } else if (parsed && typeof parsed === "object" && "tags" in parsed) {
       arr = (parsed as { tags: unknown }).tags;
     } else {
-      // Try the first array-valued key
       const values = Object.values(parsed as object);
       arr = values.find((v) => Array.isArray(v)) ?? [];
     }

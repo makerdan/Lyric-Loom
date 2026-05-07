@@ -41,6 +41,19 @@ const tsvector = customType<{ data: string }>({
   },
 });
 
+// pgvector vector(1536) type — serialises to/from the "[f1,f2,...]" wire format.
+const vector1536 = customType<{ data: number[]; driverData: string }>({
+  dataType() {
+    return "vector(1536)";
+  },
+  toDriver(value: number[]): string {
+    return `[${value.join(",")}]`;
+  },
+  fromDriver(value: string): number[] {
+    return value.slice(1, -1).split(",").map(Number);
+  },
+});
+
 export const savedSongs = pgTable(
   "saved_songs",
   {
@@ -87,6 +100,33 @@ export const savedSongs = pgTable(
      * schedule a full re-index for all songs on the next background pass.
      */
     tagPromptVersion: smallint("tag_prompt_version").notNull().default(0),
+
+    // -------------------------------------------------------------------------
+    // Search Stage 5 columns — vector embeddings for semantic similarity search.
+    // Populated by the background indexer; null until first embedding pass.
+    // -------------------------------------------------------------------------
+
+    /** 1536-d embedding of (song_title + "\n\n" + lyrics), by text-embedding-3-small. */
+    lyricEmbedding: vector1536("lyric_embedding"),
+
+    /** 1536-d embedding of (keyword_styles + "\n\n" + style_description), by text-embedding-3-small. */
+    styleEmbedding: vector1536("style_embedding"),
+
+    /** Model name used to produce the stored embeddings (e.g. "text-embedding-3-small"). */
+    embeddingModel: text("embedding_model"),
+
+    /**
+     * Monotonically increasing version of the embedding logic last applied.
+     * Bump EMBEDDING_VERSION in artifacts/api-server/src/indexer/index.ts to
+     * force a full re-embed on the next background pass.
+     */
+    embeddingVersion: smallint("embedding_version"),
+
+    /** MD5 of the lyric corpus at the time lyric_embedding was computed. */
+    indexedLyricHash: text("indexed_lyric_hash"),
+
+    /** MD5 of the style corpus at the time style_embedding was computed. */
+    indexedStyleHash: text("indexed_style_hash"),
   },
   (table) => [
     index("saved_songs_user_id_idx").on(table.userId),
@@ -107,6 +147,12 @@ export const insertSavedSongSchema = createInsertSchema(savedSongs).omit({
   lastIndexedAt: true,
   indexerVersion: true,
   tagPromptVersion: true,
+  lyricEmbedding: true,
+  styleEmbedding: true,
+  embeddingModel: true,
+  embeddingVersion: true,
+  indexedLyricHash: true,
+  indexedStyleHash: true,
 });
 
 export type SavedSong = typeof savedSongs.$inferSelect;

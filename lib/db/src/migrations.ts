@@ -8006,4 +8006,95 @@ export async function applyCustomMigrations(): Promise<void> {
     ALTER TABLE saved_songs
       ADD COLUMN IF NOT EXISTS tag_prompt_version smallint NOT NULL DEFAULT 0
   `);
+
+  // ───────── Song Embeddings (Task #474 / Stage 5) ─────────────────────────
+  // Adds pgvector embedding columns and HNSW indexes to saved_songs, plus the
+  // indexer_cost_log table.  Wrapped in try/catch so that a missing pgvector
+  // extension does not crash the server — Stages 1–4 and 6 (FTS + tag layers)
+  // remain fully operational even when this block is skipped.
+  //
+  // Down migration (NOT run automatically — keep for reference):
+  //   See lib/db/drizzle/0017_song_embeddings.down.sql
+  //   See lib/db/drizzle/0018_indexer_cost_log.down.sql
+  try {
+    await db.execute(sql`CREATE EXTENSION IF NOT EXISTS vector`);
+
+    await db.execute(sql`
+      ALTER TABLE saved_songs
+        ADD COLUMN IF NOT EXISTS lyric_embedding   vector(1536)
+    `);
+    await db.execute(sql`
+      ALTER TABLE saved_songs
+        ADD COLUMN IF NOT EXISTS style_embedding   vector(1536)
+    `);
+    await db.execute(sql`
+      ALTER TABLE saved_songs
+        ADD COLUMN IF NOT EXISTS embedding_model   text
+    `);
+    await db.execute(sql`
+      ALTER TABLE saved_songs
+        ADD COLUMN IF NOT EXISTS embedding_version smallint
+    `);
+    await db.execute(sql`
+      ALTER TABLE saved_songs
+        ADD COLUMN IF NOT EXISTS indexed_lyric_hash text
+    `);
+    await db.execute(sql`
+      ALTER TABLE saved_songs
+        ADD COLUMN IF NOT EXISTS indexed_style_hash text
+    `);
+
+    // HNSW indexes — vector_cosine_ops because text-embedding-3-small outputs
+    // unit vectors; cosine distance equals angular distance for unit vectors.
+    await db.execute(sql`
+      CREATE INDEX IF NOT EXISTS saved_songs_lyric_embedding_hnsw_idx
+      ON saved_songs
+      USING hnsw (lyric_embedding vector_cosine_ops)
+      WITH (m = 16, ef_construction = 64)
+    `);
+    await db.execute(sql`
+      CREATE INDEX IF NOT EXISTS saved_songs_style_embedding_hnsw_idx
+      ON saved_songs
+      USING hnsw (style_embedding vector_cosine_ops)
+      WITH (m = 16, ef_construction = 64)
+    `);
+
+    // Indexer cost log — one row per LLM tag call and per embedding call.
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS indexer_cost_log (
+        id            bigserial    PRIMARY KEY,
+        song_id       integer      NOT NULL,
+        call_type     text         NOT NULL
+          CONSTRAINT indexer_cost_log_call_type_check
+            CHECK (call_type IN ('tag_extraction', 'lyric_embedding', 'style_embedding')),
+        provider      text         NOT NULL DEFAULT 'openai',
+        model         text         NOT NULL,
+        input_tokens  integer      NOT NULL DEFAULT 0,
+        output_tokens integer      NOT NULL DEFAULT 0,
+        billed_to     text         NOT NULL DEFAULT 'platform'
+          CONSTRAINT indexer_cost_log_billed_to_check
+            CHECK (billed_to IN ('platform', 'byok')),
+        created_at    timestamptz  NOT NULL DEFAULT now()
+      )
+    `);
+    await db.execute(sql`
+      CREATE INDEX IF NOT EXISTS indexer_cost_log_song_id_idx
+      ON indexer_cost_log (song_id)
+    `);
+    await db.execute(sql`
+      CREATE INDEX IF NOT EXISTS indexer_cost_log_created_at_idx
+      ON indexer_cost_log (created_at)
+    `);
+    await db.execute(sql`
+      CREATE INDEX IF NOT EXISTS indexer_cost_log_call_type_idx
+      ON indexer_cost_log (call_type)
+    `);
+  } catch (err) {
+    // pgvector is unavailable or Stage 5 DDL failed.
+    // Log and continue — Stages 1–4 (FTS, tag layers) remain fully operational.
+    console.warn(
+      "[migrations] Stage 5 (vector embeddings) skipped — pgvector may be unavailable:",
+      err instanceof Error ? err.message : String(err),
+    );
+  }
 }

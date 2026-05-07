@@ -1,16 +1,19 @@
 /**
- * Stage-4 background tag-indexer worker.
+ * Stage-5 background indexer worker.
  *
- * Polls `findStaleSongs(50)` every 10 seconds and indexes each song in
- * sequence. Errors on individual songs are caught and logged — they never
- * crash the worker or the HTTP server.
+ * Polls `findStaleSongs(50)` every 10 seconds.  For each batch it calls
+ * `batchIndexSongs`, which runs LLM tag extraction per-song and bundles all
+ * embedding API calls for the entire batch into a single OpenAI request.
+ *
+ * Errors on individual songs are caught and logged — they never crash the
+ * worker or the HTTP server.
  *
  * The worker runs in the same Node.js process as Express but uses
  * fire-and-forget setInterval so it never blocks the request/response cycle.
  */
 
 import { logger } from "../lib/logger";
-import { findStaleSongs, indexSong } from "./index";
+import { findStaleSongs, batchIndexSongs, indexSong } from "./index";
 
 const POLL_INTERVAL_MS = 10_000;
 const BATCH_LIMIT = 50;
@@ -28,11 +31,17 @@ async function runIndexerPass(): Promise<void> {
 
   logger.info({ count: stale.length }, "tag-indexer: indexing stale songs");
 
-  for (const songId of stale) {
-    try {
-      await indexSong(songId);
-    } catch (err) {
-      logger.error({ err, songId }, "tag-indexer: failed to index song");
+  try {
+    await batchIndexSongs(stale, "platform");
+  } catch (err) {
+    logger.error({ err }, "tag-indexer: batch indexing failed; falling back to per-song");
+
+    for (const songId of stale) {
+      try {
+        await indexSong(songId, "platform");
+      } catch (songErr) {
+        logger.error({ err: songErr, songId }, "tag-indexer: failed to index song");
+      }
     }
   }
 }
@@ -54,6 +63,5 @@ export function startTagIndexerWorker(): void {
     });
   }, POLL_INTERVAL_MS);
 
-  // Prevent the interval from keeping the process alive in test/shutdown scenarios.
   handle.unref();
 }

@@ -67,4 +67,12 @@ export default [
       "no-console": "off",
     },
   },
+  // migrations file is a low-level infrastructure utility; warn-level logging
+  // to stderr is appropriate and there is no injected logger available here.
+  {
+    files: ["lib/db/src/migrations.ts"],
+    rules: {
+      "no-console": ["error", { allow: ["warn"] }],
+    },
+  },
 ];
