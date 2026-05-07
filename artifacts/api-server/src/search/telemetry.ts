@@ -8,6 +8,8 @@ export interface LogSearchEventParams {
   resultCount: number;
   latencyMs: number;
   layersHit: string[];
+  queryMode?: "search" | "more_like_this";
+  seedSongId?: number | null;
 }
 
 export interface LogSearchClickParams {
@@ -27,7 +29,8 @@ export async function logSearchEvent(params: LogSearchEventParams): Promise<bigi
   try {
     const rows = await db.execute(sql`
       INSERT INTO search_event
-        (user_id, raw_query, normalized_query, result_count, latency_ms, layers_hit)
+        (user_id, raw_query, normalized_query, result_count, latency_ms, layers_hit,
+         query_mode, seed_song_id)
       VALUES
         (
           ${params.userId},
@@ -35,7 +38,9 @@ export async function logSearchEvent(params: LogSearchEventParams): Promise<bigi
           ${params.normalizedQuery},
           ${params.resultCount},
           ${params.latencyMs},
-          ${params.layersHit}::text[]
+          ${params.layersHit}::text[],
+          ${params.queryMode ?? "search"},
+          ${params.seedSongId ?? null}
         )
       RETURNING id
     `);

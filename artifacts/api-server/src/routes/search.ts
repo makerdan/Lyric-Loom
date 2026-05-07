@@ -322,6 +322,114 @@ router.post("/search", validateBody(SearchBodySchema), async (req, res) => {
   res.json({ items, total: items.length, _telemetry: telemetry });
 });
 
+// ── POST /api/search/similar ─────────────────────────────────────────────────
+// Stage-7 "More Like This" dedicated endpoint.
+// Returns up to 20 semantically similar songs for a given seed song.
+// Returns 202 { status: 'indexing_pending' } when embeddings have not yet
+// been computed for the seed song.
+
+const SimilarBodySchema = z.object({
+  seedSongId: z.number().int().positive(),
+});
+
+router.post("/search/similar", validateBody(SimilarBodySchema), async (req, res) => {
+  const t0 = performance.now();
+  const { seedSongId } = req.body as z.infer<typeof SimilarBodySchema>;
+  const userId = req.userId!;
+
+  // Step 1: Verify ownership — 404 if song doesn't belong to this user
+  const ownerRes = await pool.query<{ id: number }>(
+    `SELECT id FROM saved_songs WHERE id = $1 AND user_id = $2 AND is_deleted = false`,
+    [seedSongId, userId],
+  );
+  if (ownerRes.rowCount === 0) {
+    res.status(404).json({ error: "Seed song not found" });
+    return;
+  }
+
+  const hasVector = await pgvectorAvailable();
+
+  // Step 2: If pgvector not available, we cannot run MLT at all — return pending
+  if (!hasVector) {
+    res.status(202).json({ status: "indexing_pending" });
+    return;
+  }
+
+  // Step 3: Fetch seed embeddings — return 202 if not yet populated
+  let lyricEmbedding: number[] | null = null;
+  let styleEmbedding: number[] | null = null;
+  try {
+    const embRes = await pool.query<{
+      lyric_embedding: string | null;
+      style_embedding: string | null;
+    }>(
+      `SELECT lyric_embedding::text AS lyric_embedding,
+              style_embedding::text  AS style_embedding
+         FROM saved_songs
+        WHERE id = $1`,
+      [seedSongId],
+    );
+    const emb = embRes.rows[0];
+    if (!emb?.lyric_embedding || !emb?.style_embedding) {
+      res.status(202).json({ status: "indexing_pending" });
+      return;
+    }
+    lyricEmbedding = parseVectorString(emb.lyric_embedding);
+    styleEmbedding = parseVectorString(emb.style_embedding);
+  } catch (err) {
+    logger.warn({ err }, "search/similar: failed to fetch seed embeddings, treating as pending");
+    res.status(202).json({ status: "indexing_pending" });
+    return;
+  }
+
+  // Step 4: Run the more_like_this vector path
+  // Structured layer: open plan (no filters, no FTS) — used only to gate user ownership
+  const openPlan = classify("", []);
+  const [structured, vectorResults] = await Promise.all([
+    runStructuredLayer(userId, openPlan),
+    runVectorLayer(userId, "", {
+      seedEmbedding: { lyric: lyricEmbedding, style: styleEmbedding },
+    }),
+  ]);
+
+  // Exclude the seed song itself from results
+  const filteredVector = vectorResults.filter((r) => r.songId !== seedSongId);
+
+  const mltPlan = {
+    ...openPlan,
+    filterOnly: filteredVector.length === 0,
+    useVector: filteredVector.length > 0,
+  };
+  const merged = merge(structured, [], [], filteredVector, mltPlan)
+    .filter((r) => r.songId !== seedSongId)
+    .slice(0, 20);
+
+  const songIds = merged.map((r) => r.songId);
+  const songMap = await fetchSongSummaries(userId, songIds);
+  const items = merged
+    .map((r) => songMap.get(r.songId))
+    .filter((s): s is SavedSongSummary => s !== undefined);
+
+  // Step 5: Telemetry
+  const latencyMs = Math.round(performance.now() - t0);
+  const searchEventId = await logSearchEvent({
+    userId,
+    rawQuery: `mlt:${seedSongId}`,
+    normalizedQuery: `mlt:${seedSongId}`,
+    resultCount: items.length,
+    latencyMs,
+    layersHit: ["structured", "vector"],
+    queryMode: "more_like_this",
+    seedSongId,
+  });
+
+  res.json({
+    items,
+    total: items.length,
+    _telemetry: { searchEventId: searchEventId.toString(), layersHit: ["structured", "vector"] },
+  });
+});
+
 // ── POST /api/search/click ───────────────────────────────────────────────────
 
 const ClickBodySchema = z.object({

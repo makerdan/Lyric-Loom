@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@clerk/react";
 import {
@@ -13,6 +13,8 @@ import {
   Music2,
   Activity,
   PuzzleIcon,
+  Telescope,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,7 +27,13 @@ import { StructureGapsPanel } from "@/components/structure-gaps-panel";
 import { LyricExplainerPanel, type SongExplainer } from "@/components/lyric-explainer-panel";
 import { getAllMissingSections, insertSectionIntoLyrics } from "@/lib/suggest-section";
 import { cn } from "@/lib/utils";
-import { useGetSong, useUpdateSong, getGetSongQueryKey } from "@workspace/api-client-react";
+import {
+  useGetSong,
+  useUpdateSong,
+  getGetSongQueryKey,
+  type SavedSongSummary,
+} from "@workspace/api-client-react";
+import { SongCardFull } from "@/components/workspace/SongCardFull";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { throwForAiResponse } from "@/lib/ai-error";
@@ -96,6 +104,14 @@ export default function SongOverviewPage() {
   const [styleDescription, setStyleDescription] = useState("");
   const [notes, setNotes] = useState("");
   const [excludeStyles, setExcludeStyles] = useState("");
+
+  // ── More Like This state ──────────────────────────────────────────────────
+  const [mltItems, setMltItems] = useState<SavedSongSummary[] | null>(null);
+  const [mltSearchEventId, setMltSearchEventId] = useState<string | null>(null);
+  const [mltLoading, setMltLoading] = useState(false);
+  const [mltPending, setMltPending] = useState(false);
+  const [mltError, setMltError] = useState<string | null>(null);
+  const mltAnnounceRef = useRef<((msg: string) => void) | null>(null);
 
   const [arcSections, setArcSections] = useState<ArcSection[]>([]);
   const [arcLoading, setArcLoading] = useState(false);
@@ -309,6 +325,47 @@ export default function SongOverviewPage() {
     ],
   );
 
+  // ── More Like This handler ────────────────────────────────────────────────
+  const handleMoreLikeThis = useCallback(async () => {
+    if (songId == null) return;
+    setMltLoading(true);
+    setMltPending(false);
+    setMltError(null);
+    setMltItems(null);
+    setMltSearchEventId(null);
+    try {
+      const token = await getToken();
+      const resp = await fetch("/api/search/similar", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ seedSongId: songId }),
+      });
+      if (resp.status === 202) {
+        setMltPending(true);
+        return;
+      }
+      if (!resp.ok) {
+        const body = (await resp.json().catch(() => ({}))) as { error?: string };
+        setMltError(body.error ?? `Request failed (${resp.status})`);
+        return;
+      }
+      const data = (await resp.json()) as {
+        items: SavedSongSummary[];
+        total: number;
+        _telemetry?: { searchEventId?: string };
+      };
+      setMltItems(data.items);
+      setMltSearchEventId(data._telemetry?.searchEventId ?? null);
+    } catch (e) {
+      setMltError(e instanceof Error ? e.message : "Request failed — check your connection.");
+    } finally {
+      setMltLoading(false);
+    }
+  }, [songId, getToken]);
+
   const hasLyrics = !!parsed;
   const stats = overview?.globalStats;
 
@@ -333,6 +390,29 @@ export default function SongOverviewPage() {
           )}
         </div>
 
+        {songId != null && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5 h-8 text-xs shrink-0"
+                onClick={() => void handleMoreLikeThis()}
+                disabled={mltLoading}
+              >
+                {mltLoading ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Telescope className="w-3.5 h-3.5" />
+                )}
+                More like this
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="text-xs max-w-[200px]">
+              Find songs in your library with similar style and lyrics
+            </TooltipContent>
+          </Tooltip>
+        )}
         {hasLyrics && arcSections.length > 0 && (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -568,6 +648,80 @@ export default function SongOverviewPage() {
                 </section>
               )}
             </div>
+          </div>
+        )}
+
+        {/* ── More Like This Results Panel ── */}
+        {(mltLoading || mltPending || mltError || mltItems !== null) && (
+          <div className="max-w-5xl mx-auto w-full px-5 pb-10">
+            <section className="rounded-xl border border-border bg-card/20 p-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <Telescope className="w-3.5 h-3.5 text-primary/70 shrink-0" />
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70 flex-1">
+                  More Like This
+                </h2>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-6 w-6 shrink-0"
+                  onClick={() => {
+                    setMltItems(null);
+                    setMltError(null);
+                    setMltPending(false);
+                  }}
+                >
+                  <X className="w-3.5 h-3.5" />
+                </Button>
+              </div>
+
+              {mltLoading && (
+                <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground/60">
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  Finding similar songs…
+                </div>
+              )}
+
+              {mltPending && !mltLoading && (
+                <div className="py-4 text-sm text-muted-foreground/60 text-center space-y-1">
+                  <p className="font-medium text-foreground/70">Indexing in progress</p>
+                  <p>
+                    This song hasn&apos;t been indexed yet. Try again in a moment — indexing usually
+                    takes under a minute.
+                  </p>
+                </div>
+              )}
+
+              {mltError && !mltLoading && (
+                <p className="py-4 text-sm text-destructive text-center">{mltError}</p>
+              )}
+
+              {mltItems !== null && !mltLoading && (
+                <>
+                  {mltItems.length === 0 ? (
+                    <p className="py-4 text-sm text-muted-foreground/60 text-center">
+                      No similar songs found yet — add more songs to your library to get
+                      recommendations.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {mltItems.map((song, idx) => (
+                        <SongCardFull
+                          key={song.id}
+                          song={song}
+                          onMoveRequest={() => undefined}
+                          isSelected={false}
+                          onToggleSelect={() => undefined}
+                          selectMode={false}
+                          announceRef={mltAnnounceRef}
+                          searchEventId={mltSearchEventId}
+                          searchPosition={idx}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
           </div>
         )}
       </div>

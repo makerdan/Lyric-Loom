@@ -8097,4 +8097,15 @@ export async function applyCustomMigrations(): Promise<void> {
       err instanceof Error ? err.message : String(err),
     );
   }
+
+  // ───────────── Stage 7: More Like This — search_event columns ────────────
+  // Adds query_mode and seed_song_id to the search_event table so MLT queries
+  // are distinguishable from free-text searches in analytics.
+  await db.execute(sql`
+    ALTER TABLE search_event
+      ADD COLUMN IF NOT EXISTS query_mode  text NOT NULL DEFAULT 'search'
+        CONSTRAINT search_event_query_mode_check
+          CHECK (query_mode IN ('search', 'more_like_this')),
+      ADD COLUMN IF NOT EXISTS seed_song_id integer
+  `);
 }
