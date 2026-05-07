@@ -23,6 +23,7 @@ import storageRouter from "./storage";
 import coverArtRouter from "./cover-art";
 import styleRefactorRouter from "./style-refactor";
 import searchRouter from "./search";
+import searchAnalyticsRouter from "./search-analytics";
 
 const router: IRouter = Router();
 
@@ -55,5 +56,6 @@ router.use(storageRouter);
 router.use(coverArtRouter);
 router.use(styleRefactorRouter);
 router.use(searchRouter);
+router.use(searchAnalyticsRouter);
 
 export default router;

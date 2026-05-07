@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 /**
  * Stage-9 Search Quality Analysis Script
  *

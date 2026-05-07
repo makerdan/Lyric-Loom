@@ -32,6 +32,7 @@ export const ROUTES = {
   TERMS: "/terms",
   SETTINGS: "/settings",
   PRICING: "/pricing",
+  ADMIN_SEARCH_ANALYTICS: "/admin/search-analytics",
 } as const;
 
 export interface ProtectedRouteConfig {
@@ -110,6 +111,11 @@ export const PROTECTED_ROUTE_CONFIG: ProtectedRouteConfig[] = [
   {
     path: ROUTES.SETTINGS,
     component: lazy(() => import("@/pages/settings")),
+    sidebar: false,
+  },
+  {
+    path: ROUTES.ADMIN_SEARCH_ANALYTICS,
+    component: lazy(() => import("@/pages/search-analytics")),
     sidebar: false,
   },
 ];
