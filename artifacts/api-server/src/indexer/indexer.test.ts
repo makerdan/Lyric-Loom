@@ -218,10 +218,9 @@ describeDb("indexSong — deterministic path", () => {
       search_tags: string[] | null;
       last_indexed_at: Date | null;
       indexer_version: number;
-    }>(
-      `SELECT search_tags, last_indexed_at, indexer_version FROM saved_songs WHERE id = $1`,
-      [songId],
-    );
+    }>(`SELECT search_tags, last_indexed_at, indexer_version FROM saved_songs WHERE id = $1`, [
+      songId,
+    ]);
     const row = result.rows[0]!;
 
     expect(row.last_indexed_at).not.toBeNull();
@@ -263,10 +262,7 @@ describeDb("indexSong — deterministic path", () => {
     const result = await pool.query<{
       search_tags: string[] | null;
       last_indexed_at: Date | null;
-    }>(
-      `SELECT search_tags, last_indexed_at FROM saved_songs WHERE id = $1`,
-      [songId],
-    );
+    }>(`SELECT search_tags, last_indexed_at FROM saved_songs WHERE id = $1`, [songId]);
     const row = result.rows[0]!;
 
     expect(row.search_tags).toBeNull();
