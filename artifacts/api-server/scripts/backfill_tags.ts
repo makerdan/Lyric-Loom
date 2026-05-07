@@ -24,7 +24,8 @@ if (!DATABASE_URL) {
 }
 
 const DRY_RUN = process.env.DRY_RUN === "1" || process.env.DRY_RUN?.toLowerCase() === "true";
-const CONCURRENCY = Math.max(1, parseInt(process.env.CONCURRENCY ?? "5", 10));
+const _concurrencyRaw = parseInt(process.env.CONCURRENCY ?? "", 10);
+const CONCURRENCY = Number.isFinite(_concurrencyRaw) && _concurrencyRaw > 0 ? _concurrencyRaw : 5;
 
 const BATCH_SIZE = 100;
 const LLM_TIMEOUT_MS = 8_000;
