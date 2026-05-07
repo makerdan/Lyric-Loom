@@ -152,7 +152,9 @@ async function main(): Promise<void> {
       const newest = new Date(range.newest_event!);
       const dataSpanDays = (newest.getTime() - oldest.getTime()) / 86_400_000;
 
-      console.log(`  Data range      : ${oldest.toISOString().slice(0, 10)} → ${newest.toISOString().slice(0, 10)}`);
+      console.log(
+        `  Data range      : ${oldest.toISOString().slice(0, 10)} → ${newest.toISOString().slice(0, 10)}`,
+      );
       console.log(`  Data span       : ${dataSpanDays.toFixed(1)} days`);
       console.log(`  Total events    : ${totalEvents.toLocaleString()}`);
 
@@ -399,7 +401,9 @@ async function main(): Promise<void> {
     const ref = reformRes.rows[0];
     if (ref) {
       console.log(`  Total searches      : ${parseInt(ref.total_searches, 10).toLocaleString()}`);
-      console.log(`  Reformulations      : ${parseInt(ref.reformulation_count, 10).toLocaleString()}`);
+      console.log(
+        `  Reformulations      : ${parseInt(ref.reformulation_count, 10).toLocaleString()}`,
+      );
       console.log(`  Reformulation rate  : ${ref.reformulation_pct ?? "N/A"}%`);
     } else {
       console.log("  (no data)");
