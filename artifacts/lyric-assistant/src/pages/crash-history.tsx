@@ -143,10 +143,7 @@ export default function CrashHistoryPage() {
   const total = data?.total ?? 0;
 
   return (
-    <div
-      className="max-w-5xl mx-auto px-4 py-8"
-      style={{ color: "hsl(0 0% 92%)" }}
-    >
+    <div className="max-w-5xl mx-auto px-4 py-8" style={{ color: "hsl(0 0% 92%)" }}>
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">

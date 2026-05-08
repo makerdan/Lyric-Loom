@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import supertest from "supertest";
 import express from "express";
 
-const mockExistsSync = vi.fn<[], boolean>();
-const mockReadFileSync = vi.fn<[string, string], string>();
+const mockExistsSync = vi.fn<() => boolean>();
+const mockReadFileSync = vi.fn<(path: string, encoding: BufferEncoding) => string>();
 
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
@@ -15,8 +15,8 @@ vi.mock("node:fs", async (importOriginal) => {
 });
 
 vi.mock("../middleware/requireAuth", () => ({
-  requireAuth: vi.fn(
-    (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
+  requireAuth: vi.fn((_req: express.Request, _res: express.Response, next: express.NextFunction) =>
+    next(),
   ),
 }));
 
