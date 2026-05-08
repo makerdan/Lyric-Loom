@@ -226,7 +226,7 @@ export const ADD_ON_PACKS = {
   generation_pack: {
     id: "generation_pack",
     name: "Generation Pack",
-    description: "+50 lyric generations that never expire (used after monthly quota).",
+    description: "+50 lyric generations that roll over month to month (used after monthly quota).",
     priceUsd: 7,
     creditType: "lyric_generation" as CounterType,
     grants: 50,
