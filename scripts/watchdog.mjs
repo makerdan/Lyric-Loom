@@ -22,10 +22,10 @@ import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const LOCK_FILE = resolve(fileURLToPath(new URL(".", import.meta.url)), "..", ".agent-task-active");
-const LOCK_POLL_INTERVAL_MS = 10_000;
-const BACKOFF_INITIAL_MS = 3_000;
-const BACKOFF_MAX_MS = 60_000;
-const STABLE_UPTIME_RESET_MS = 5 * 60_000;
+const LOCK_POLL_INTERVAL_MS = Number(process.env.WATCHDOG_LOCK_POLL_INTERVAL_MS ?? 10_000);
+const BACKOFF_INITIAL_MS = Number(process.env.WATCHDOG_BACKOFF_INITIAL_MS ?? 3_000);
+const BACKOFF_MAX_MS = Number(process.env.WATCHDOG_BACKOFF_MAX_MS ?? 60_000);
+const STABLE_UPTIME_RESET_MS = Number(process.env.WATCHDOG_STABLE_UPTIME_RESET_MS ?? 5 * 60_000);
 
 const args = process.argv.slice(2);
 if (args.length === 0) {

@@ -31,6 +31,14 @@ export default defineConfig({
           setupFiles: ["./artifacts/lyric-assistant/src/test/setup.ts"],
         },
       },
+      {
+        test: {
+          name: "scripts",
+          include: ["scripts/**/*.test.mjs"],
+          environment: "node",
+          testTimeout: 15000,
+        },
+      },
     ],
   },
 });
