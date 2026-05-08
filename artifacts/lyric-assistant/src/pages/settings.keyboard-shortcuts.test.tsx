@@ -80,7 +80,7 @@ const BASE_SETTINGS = {
 const mockGetSettings = vi.fn(() => ({ data: BASE_SETTINGS, isLoading: false }));
 
 vi.mock("@workspace/api-client-react", () => ({
-  useGetSettings: (...args: unknown[]) => mockGetSettings(...args),
+  useGetSettings: () => mockGetSettings(),
   useUpdateSettings: () => ({ mutate: mockMutate, isPending: false }),
   getGetSettingsQueryKey: () => ["settings"],
 }));
