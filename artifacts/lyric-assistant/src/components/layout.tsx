@@ -12,6 +12,7 @@ import {
   PanelLeftOpen,
   Sun,
   Moon,
+  BarChart3,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUser, useClerk } from "@clerk/react";
@@ -113,6 +114,17 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
               <CreditCard className="w-4 h-4 text-muted-foreground" />
               Pricing
             </Link>
+            {settings?.isAdmin && (
+              <Link
+                href="/admin/search-analytics"
+                className="flex items-center gap-2 px-3 py-2 text-[15px] font-bold text-foreground hover:bg-muted transition-colors"
+                onClick={() => setOpen(false)}
+                data-testid="nav-search-analytics-collapsed"
+              >
+                <BarChart3 className="w-4 h-4 text-muted-foreground" />
+                Analytics
+              </Link>
+            )}
             <button
               onClick={() => signOut({ redirectUrl: "/" })}
               className="flex items-center gap-2 px-3 py-2 text-[15px] font-bold text-destructive hover:bg-destructive/10 transition-colors w-full text-left"
@@ -169,6 +181,17 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
             <CreditCard className="w-4 h-4 text-muted-foreground" />
             Pricing
           </Link>
+          {settings?.isAdmin && (
+            <Link
+              href="/admin/search-analytics"
+              className="flex items-center gap-2 px-3 py-2 text-[15px] font-bold text-foreground hover:bg-muted transition-colors"
+              onClick={() => setOpen(false)}
+              data-testid="nav-search-analytics"
+            >
+              <BarChart3 className="w-4 h-4 text-muted-foreground" />
+              Search Analytics
+            </Link>
+          )}
           <button
             onClick={() => signOut({ redirectUrl: "/" })}
             className="flex items-center gap-2 px-3 py-2 text-[15px] font-bold text-destructive hover:bg-destructive/10 transition-colors w-full text-left"
