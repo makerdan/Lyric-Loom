@@ -3,11 +3,10 @@ set -e
 
 # Signal to the watchdog that an agent task is active so it holds off on
 # auto-restarting servers during this setup window.
-LOCK_FILE="$(dirname "$0")/../.agent-task-active"
-touch "$LOCK_FILE"
+"$(dirname "$0")/lock.sh"
 
 cleanup() {
-  rm -f "$LOCK_FILE"
+  "$(dirname "$0")/unlock.sh"
 }
 trap cleanup EXIT
 
