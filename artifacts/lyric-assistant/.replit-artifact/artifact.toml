@@ -15,7 +15,7 @@ paths = [ "/" ]
 localPort = 22361
 
 [services.development]
-run = "pnpm --filter @workspace/lyric-assistant run dev"
+run = "node ../../scripts/watchdog.mjs pnpm --filter @workspace/lyric-assistant run dev"
 
 [services.production]
 build = [ "pnpm", "--filter", "@workspace/lyric-assistant", "run", "build" ]
