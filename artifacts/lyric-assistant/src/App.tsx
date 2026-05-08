@@ -13,7 +13,7 @@ import {
   useAuth,
 } from "@clerk/react";
 import { shadcn } from "@clerk/themes";
-import { setAuthTokenGetter } from "@workspace/api-client-react";
+import { setAuthTokenGetter, useGetSettings } from "@workspace/api-client-react";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/layout";
@@ -270,30 +270,48 @@ function HomeRedirect() {
   );
 }
 
+function AdminGuard({ children }: { children: React.ReactNode }) {
+  const { data: settings, isLoading } = useGetSettings();
+
+  if (isLoading) return <div className="min-h-[100dvh] bg-background" />;
+  if (!settings?.isAdmin) return <Redirect to="/studio" />;
+  return <>{children}</>;
+}
+
 function ProtectedRoute({
   component: Component,
+  adminOnly,
   onHelpOpen,
   onHelpOpenToSection,
   showHelpBadge,
 }: {
   component: React.ComponentType;
+  adminOnly?: boolean;
   onHelpOpen: () => void;
   onHelpOpenToSection: (section: SectionId) => void;
   showHelpBadge: boolean;
 }) {
+  const inner = (
+    <Layout
+      onHelpOpen={onHelpOpen}
+      onHelpOpenToSection={onHelpOpenToSection}
+      showHelpBadge={showHelpBadge}
+    >
+      <AppErrorBoundary fallback={(reset) => <RouteErrorFallback onReset={reset} />}>
+        {adminOnly ? (
+          <AdminGuard>
+            <Component />
+          </AdminGuard>
+        ) : (
+          <Component />
+        )}
+      </AppErrorBoundary>
+    </Layout>
+  );
+
   return (
     <>
-      <Show when="signed-in">
-        <Layout
-          onHelpOpen={onHelpOpen}
-          onHelpOpenToSection={onHelpOpenToSection}
-          showHelpBadge={showHelpBadge}
-        >
-          <AppErrorBoundary fallback={(reset) => <RouteErrorFallback onReset={reset} />}>
-            <Component />
-          </AppErrorBoundary>
-        </Layout>
-      </Show>
+      <Show when="signed-in">{inner}</Show>
       <Show when="signed-out">
         <Redirect to="/" />
       </Show>
@@ -366,10 +384,11 @@ function Router() {
           <Route path="/pricing" component={PricingPage} />
           <Route path="/sign-in/*?" component={SignInPage} />
           <Route path="/sign-up/*?" component={SignUpPage} />
-          {PROTECTED_ROUTE_CONFIG.map(({ path, component }) => (
+          {PROTECTED_ROUTE_CONFIG.map(({ path, component, adminOnly }) => (
             <Route key={path} path={path}>
               <ProtectedRoute
                 component={component}
+                adminOnly={adminOnly}
                 onHelpOpen={openHelp}
                 onHelpOpenToSection={openHelpToSection}
                 showHelpBadge={showHelpBadge}

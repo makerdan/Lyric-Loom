@@ -41,6 +41,8 @@ export interface ProtectedRouteConfig {
   component: ComponentType;
   /** True if this route should have a corresponding sidebar nav entry. */
   sidebar: boolean;
+  /** True if this route should only be accessible to admin users. */
+  adminOnly?: boolean;
 }
 
 /**
@@ -117,6 +119,7 @@ export const PROTECTED_ROUTE_CONFIG: ProtectedRouteConfig[] = [
     path: ROUTES.ADMIN_SEARCH_ANALYTICS,
     component: lazy(() => import("@/pages/search-analytics")),
     sidebar: false,
+    adminOnly: true,
   },
 ];
 
