@@ -17,11 +17,13 @@
  */
 
 import { spawn } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, statSync, appendFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const LOCK_FILE = resolve(fileURLToPath(new URL(".", import.meta.url)), "..", ".agent-task-active");
+const ROOT_DIR = resolve(fileURLToPath(new URL(".", import.meta.url)), "..");
+const LOCK_FILE = join(ROOT_DIR, ".agent-task-active");
+const CRASH_LOG_FILE = join(ROOT_DIR, ".local", "watchdog-crash.log");
 const LOCK_POLL_INTERVAL_MS = Number(process.env.WATCHDOG_LOCK_POLL_INTERVAL_MS ?? 10_000);
 const LOCK_TTL_MS = Number(process.env.WATCHDOG_LOCK_TTL_MS ?? 30 * 60_000);
 const BACKOFF_INITIAL_MS = Number(process.env.WATCHDOG_BACKOFF_INITIAL_MS ?? 3_000);
@@ -43,6 +45,22 @@ if (DISABLE) {
 function log(msg) {
   const ts = new Date().toISOString();
   process.stdout.write(`[watchdog ${ts}] ${msg}\n`);
+}
+
+function appendCrashLog({ command, reason, uptimeMs, backoffMs, crashCount }) {
+  const entry = JSON.stringify({
+    timestamp: new Date().toISOString(),
+    command,
+    reason,
+    uptimeSeconds: Math.round(uptimeMs / 1000),
+    backoffSeconds: backoffMs / 1000,
+    crashCount,
+  });
+  try {
+    appendFileSync(CRASH_LOG_FILE, entry + "\n", "utf8");
+  } catch (err) {
+    log(`WARNING: Could not write to crash log (${CRASH_LOG_FILE}): ${err.message}`);
+  }
 }
 
 function sleep(ms) {
@@ -133,6 +151,14 @@ async function run() {
     }
 
     crashCount += 1;
+
+    appendCrashLog({
+      command: args.join(" "),
+      reason,
+      uptimeMs,
+      backoffMs,
+      crashCount,
+    });
 
     await waitForLockToClear();
 

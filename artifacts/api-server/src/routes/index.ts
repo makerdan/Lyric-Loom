@@ -24,6 +24,7 @@ import coverArtRouter from "./cover-art";
 import styleRefactorRouter from "./style-refactor";
 import searchRouter from "./search";
 import searchAnalyticsRouter from "./search-analytics";
+import crashLogRouter from "./crash-log";
 
 const router: IRouter = Router();
 
@@ -57,5 +58,6 @@ router.use(coverArtRouter);
 router.use(styleRefactorRouter);
 router.use(searchRouter);
 router.use(searchAnalyticsRouter);
+router.use(crashLogRouter);
 
 export default router;
