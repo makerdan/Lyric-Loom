@@ -62,6 +62,7 @@ const CREATOR_MODELS = [
   "gpt-4o-mini",
   "gpt-4o",
   "kimi-k2.5",
+  "kimi-k2.6",
   "GPT-5.4-Mini",
   "Kimi-K2.5",
   "Gemma-4-31B",
