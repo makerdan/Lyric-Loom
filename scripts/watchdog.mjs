@@ -17,7 +17,7 @@
  */
 
 import { spawn } from "node:child_process";
-import { existsSync, statSync, appendFileSync } from "node:fs";
+import { existsSync, statSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -29,6 +29,7 @@ const LOCK_TTL_MS = Number(process.env.WATCHDOG_LOCK_TTL_MS ?? 30 * 60_000);
 const BACKOFF_INITIAL_MS = Number(process.env.WATCHDOG_BACKOFF_INITIAL_MS ?? 3_000);
 const BACKOFF_MAX_MS = Number(process.env.WATCHDOG_BACKOFF_MAX_MS ?? 60_000);
 const STABLE_UPTIME_RESET_MS = Number(process.env.WATCHDOG_STABLE_UPTIME_RESET_MS ?? 5 * 60_000);
+const CRASH_LOG_MAX_LINES = Number(process.env.WATCHDOG_CRASH_LOG_MAX_LINES ?? 500);
 
 const args = process.argv.slice(2);
 if (args.length === 0) {
@@ -57,7 +58,16 @@ function appendCrashLog({ command, reason, uptimeMs, backoffMs, crashCount }) {
     crashCount,
   });
   try {
-    appendFileSync(CRASH_LOG_FILE, entry + "\n", "utf8");
+    let lines = [];
+    if (existsSync(CRASH_LOG_FILE)) {
+      const raw = readFileSync(CRASH_LOG_FILE, "utf8").trim();
+      if (raw) lines = raw.split("\n").filter(Boolean);
+    }
+    lines.push(entry);
+    if (lines.length > CRASH_LOG_MAX_LINES) {
+      lines = lines.slice(-CRASH_LOG_MAX_LINES);
+    }
+    writeFileSync(CRASH_LOG_FILE, lines.join("\n") + "\n", "utf8");
   } catch (err) {
     log(`WARNING: Could not write to crash log (${CRASH_LOG_FILE}): ${err.message}`);
   }
