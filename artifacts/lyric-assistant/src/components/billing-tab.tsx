@@ -382,7 +382,8 @@ export function BillingTab() {
             <Package className="w-5 h-5 text-primary" /> Add-on packs
           </CardTitle>
           <CardDescription>
-            One-time top-ups that burn down before your monthly quota.
+            Extra credits that roll over month to month until spent — drawn after your included plan
+            quota is used up.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -409,14 +410,20 @@ export function BillingTab() {
                 key={pack.id}
                 variant="outline"
                 size="sm"
+                className="h-auto flex-col items-start py-2 gap-0.5"
                 onClick={() => handleAddon(pack.id)}
                 disabled={busy === pack.id || data.tier === "free"}
                 title={
                   data.tier === "free" ? "Upgrade to Creator or Pro to buy add-on packs" : undefined
                 }
               >
-                {busy === pack.id ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-                {pack.label} — ${pack.price}
+                <span className="flex items-center gap-1.5">
+                  {busy === pack.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                  {pack.label} — ${pack.price}
+                </span>
+                <span className="text-[10px] font-normal text-primary/70">
+                  ↻ Rolls over monthly
+                </span>
               </Button>
             ))}
           </div>
