@@ -49,6 +49,12 @@ export const MODEL_CATALOG: readonly ModelEntry[] = [
 
   // Moonshot — server may have a Moonshot key; falls back to BYOK if not.
   { id: "kimi-k2.5", provider: "moonshot", displayName: "Kimi K2.5" },
+  {
+    id: "kimi-k2.6",
+    provider: "moonshot",
+    displayName: "Kimi K2.6 (BYOK)",
+    requiresBYOK: true,
+  },
 
   // Poe — server has a Poe gateway key that exposes Claude/GPT-5/Gemini etc.
   { id: "Claude-Opus-4.7", provider: "poe", displayName: "Claude Opus 4.7" },

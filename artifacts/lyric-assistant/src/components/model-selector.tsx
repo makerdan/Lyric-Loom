@@ -58,7 +58,10 @@ const STATIC_GROUPS: ModelGroup[] = [
   {
     key: "moonshot",
     label: "Moonshot",
-    models: [{ id: "kimi-k2.5", displayName: "Kimi K2.5" }],
+    models: [
+      { id: "kimi-k2.5", displayName: "Kimi K2.5" },
+      { id: "kimi-k2.6", displayName: "Kimi K2.6 (BYOK)" },
+    ],
   },
   {
     key: "poe",

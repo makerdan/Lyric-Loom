@@ -16,8 +16,11 @@ export const MODEL_GROUPS = [
   },
   {
     label: "Moonshot",
-    models: ["kimi-k2.5"] as const,
-    labels: { "kimi-k2.5": "Kimi-K2.5" } as Record<string, string>,
+    models: ["kimi-k2.5", "kimi-k2.6"] as const,
+    labels: {
+      "kimi-k2.5": "Kimi-K2.5",
+      "kimi-k2.6": "Kimi-K2.6 (BYOK)",
+    } as Record<string, string>,
   },
   {
     label: "Poe",

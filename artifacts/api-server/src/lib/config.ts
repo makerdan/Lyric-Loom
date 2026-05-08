@@ -16,6 +16,7 @@ const MODEL_TOKEN_CAPS: Partial<Record<string, Record<TokenCapUsage, number>>> =
   "o3-mini": { chat: 8000, refine: 6000 },
   "o4-mini": { chat: 8000, refine: 6000 },
   "kimi-k2.5": { chat: 10000, refine: 8000 },
+  "kimi-k2.6": { chat: 10000, refine: 8000 },
   "Claude-Opus-4.7": { chat: 10000, refine: 8000 },
   "Claude-Opus-4.6": { chat: 10000, refine: 8000 },
   "Claude-Haiku-4.5": { chat: 10000, refine: 8000 },
