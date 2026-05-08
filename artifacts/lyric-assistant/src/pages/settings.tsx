@@ -452,12 +452,25 @@ export function SettingsPage() {
   /* Keyboard Shortcuts */
   const [localOverrides, setLocalOverrides] = useState<ShortcutOverrides>({});
 
-  const [dirty, setDirty] = useState(false);
+  /* Per-section dirty flags */
+  const [profileDirty, setProfileDirty] = useState(false);
+  const [appearanceDirty, setAppearanceDirty] = useState(false);
+  const [aiDirty, setAiDirty] = useState(false);
+  const [studioDirty, setStudioDirty] = useState(false);
+  const [accessibilityDirty, setAccessibilityDirty] = useState(false);
+  const [keyboardDirty, setKeyboardDirty] = useState(false);
+  const [sunoDirty, setSunoDirty] = useState(false);
+
+  const anyDirty =
+    profileDirty ||
+    appearanceDirty ||
+    aiDirty ||
+    studioDirty ||
+    accessibilityDirty ||
+    keyboardDirty ||
+    sunoDirty;
+
   const { setIsDirty: setGuardDirty } = useNavigationGuard();
-  const markDirty = () => {
-    setDirty(true);
-    setGuardDirty(true);
-  };
 
   /* Sync from server */
   useEffect(() => {
@@ -536,13 +549,18 @@ export function SettingsPage() {
     };
   }, [setGuardDirty]);
 
+  /* Keep navigation guard in sync with any section being dirty */
+  useEffect(() => {
+    setGuardDirty(anyDirty);
+  }, [anyDirty, setGuardDirty]);
+
   /* beforeunload guard */
   useEffect(() => {
-    if (!dirty) return;
+    if (!anyDirty) return;
     const handler = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [dirty]);
+  }, [anyDirty]);
 
   /* Escape key to close */
   useEffect(() => {
@@ -590,14 +608,13 @@ export function SettingsPage() {
       Object.keys(localOverrides).length > 0 ? JSON.stringify(localOverrides) : null,
   });
 
-  const handleSave = () => {
+  const makeSaveHandler = (clearDirty: () => void) => () => {
     updateMutation.mutate(
       { data: buildPayload() },
       {
         onSuccess: () => {
           toast({ title: "Settings saved" });
-          setDirty(false);
-          setGuardDirty(false);
+          clearDirty();
           queryClient.invalidateQueries({ queryKey: getGetSettingsQueryKey() });
         },
         onError: (err) => {
@@ -611,6 +628,14 @@ export function SettingsPage() {
     );
   };
 
+  const handleSaveProfile = makeSaveHandler(() => setProfileDirty(false));
+  const handleSaveAppearance = makeSaveHandler(() => setAppearanceDirty(false));
+  const handleSaveAi = makeSaveHandler(() => setAiDirty(false));
+  const handleSaveStudio = makeSaveHandler(() => setStudioDirty(false));
+  const handleSaveAccessibility = makeSaveHandler(() => setAccessibilityDirty(false));
+  const handleSaveKeyboard = makeSaveHandler(() => setKeyboardDirty(false));
+  const handleSaveSuno = makeSaveHandler(() => setSunoDirty(false));
+
   const handleSignOut = () => signOut({ redirectUrl: "/" });
 
   /* Avatar upload */
@@ -620,7 +645,7 @@ export function SettingsPage() {
     try {
       const dataUrl = await resizeImageToBase64(file);
       setProfileImage(dataUrl);
-      markDirty();
+      setProfileDirty(true);
     } catch {
       toast({ title: "Failed to process image", variant: "destructive" });
     }
@@ -705,7 +730,7 @@ export function SettingsPage() {
                         className="gap-2 text-xs text-muted-foreground hover:text-destructive"
                         onClick={() => {
                           setProfileImage(null);
-                          markDirty();
+                          setProfileDirty(true);
                         }}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -733,7 +758,7 @@ export function SettingsPage() {
                       value={displayName}
                       onChange={(e) => {
                         setDisplayName(e.target.value);
-                        markDirty();
+                        setProfileDirty(true);
                       }}
                       placeholder="How should we call you?"
                       className="bg-background"
@@ -759,7 +784,7 @@ export function SettingsPage() {
                     checked={emailNotifications}
                     onCheckedChange={(v) => {
                       setEmailNotifications(v);
-                      markDirty();
+                      setProfileDirty(true);
                     }}
                   />
                 </div>
@@ -774,7 +799,11 @@ export function SettingsPage() {
                   Manage Clerk Account
                 </Button>
 
-                <SaveBar dirty={dirty} isPending={updateMutation.isPending} onSave={handleSave} />
+                <SaveBar
+                  dirty={profileDirty}
+                  isPending={updateMutation.isPending}
+                  onSave={handleSaveProfile}
+                />
               </>
             )}
           </CardContent>
@@ -804,7 +833,7 @@ export function SettingsPage() {
                         type="button"
                         onClick={() => {
                           setTheme(t.value);
-                          markDirty();
+                          setAppearanceDirty(true);
                         }}
                         className={cn(
                           "flex flex-col items-center gap-1.5 rounded-lg p-2 border-2 transition-all text-xs font-medium",
@@ -841,7 +870,7 @@ export function SettingsPage() {
                         title={a.label}
                         onClick={() => {
                           setColorAccent(a.value);
-                          markDirty();
+                          setAppearanceDirty(true);
                         }}
                         className={cn(
                           "w-8 h-8 rounded-full border-2 transition-all flex items-center justify-center",
@@ -871,7 +900,7 @@ export function SettingsPage() {
                         value={customAccentHex}
                         onChange={(e) => {
                           setCustomAccentHex(e.target.value);
-                          markDirty();
+                          setAppearanceDirty(true);
                         }}
                         className="w-10 h-10 rounded cursor-pointer border-0 bg-transparent p-0"
                       />
@@ -888,7 +917,7 @@ export function SettingsPage() {
                     value={fontSize}
                     onValueChange={(v) => {
                       setFontSize(v as UserSettingsFontSize);
-                      markDirty();
+                      setAppearanceDirty(true);
                     }}
                   >
                     <SelectTrigger className="w-36 bg-background">
@@ -911,12 +940,16 @@ export function SettingsPage() {
                     checked={compactMode}
                     onCheckedChange={(v) => {
                       setCompactMode(v);
-                      markDirty();
+                      setAppearanceDirty(true);
                     }}
                   />
                 </SettingRow>
 
-                <SaveBar dirty={dirty} isPending={updateMutation.isPending} onSave={handleSave} />
+                <SaveBar
+                  dirty={appearanceDirty}
+                  isPending={updateMutation.isPending}
+                  onSave={handleSaveAppearance}
+                />
               </>
             )}
           </CardContent>
@@ -958,7 +991,7 @@ export function SettingsPage() {
                             } else {
                               setSelectedTones((prev) => [...prev, t.value]);
                             }
-                            markDirty();
+                            setAiDirty(true);
                           }}
                           className={cn(
                             "px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
@@ -1004,7 +1037,7 @@ export function SettingsPage() {
                               // Selecting any real genre removes "none"
                               setSelectedGenres((prev) => [...prev.filter((v) => v !== "none"), g]);
                             }
-                            markDirty();
+                            setAiDirty(true);
                           }}
                           className={cn(
                             "px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
@@ -1027,7 +1060,7 @@ export function SettingsPage() {
                         });
                         // Activating custom genre is mutually exclusive with "none"
                         setSelectedGenres((prev) => prev.filter((v) => v !== "none"));
-                        markDirty();
+                        setAiDirty(true);
                       }}
                       className={cn(
                         "px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
@@ -1044,7 +1077,7 @@ export function SettingsPage() {
                       value={customGenre}
                       onChange={(e) => {
                         setCustomGenre(e.target.value);
-                        markDirty();
+                        setAiDirty(true);
                       }}
                       placeholder="e.g. Bossa Nova, Afropop, Neo-Soul…"
                       className="bg-background max-w-sm"
@@ -1060,7 +1093,7 @@ export function SettingsPage() {
                     value={responseLength}
                     onValueChange={(v) => {
                       setResponseLength(v as UserSettingsResponseLength);
-                      markDirty();
+                      setAiDirty(true);
                     }}
                   >
                     <SelectTrigger className="w-40 bg-background">
@@ -1082,7 +1115,7 @@ export function SettingsPage() {
                     value={emojiInLyrics}
                     onValueChange={(v) => {
                       setEmojiInLyrics(v as UpdateSettingsRequestEmojiInLyrics);
-                      markDirty();
+                      setAiDirty(true);
                     }}
                   >
                     <SelectTrigger className="w-48 bg-background">
@@ -1110,7 +1143,7 @@ export function SettingsPage() {
                       value={langSelect}
                       onValueChange={(v) => {
                         setLangSelect(v);
-                        markDirty();
+                        setAiDirty(true);
                       }}
                     >
                       <SelectTrigger className="w-40 bg-background">
@@ -1131,7 +1164,7 @@ export function SettingsPage() {
                       value={customLang}
                       onChange={(e) => {
                         setCustomLang(e.target.value);
-                        markDirty();
+                        setAiDirty(true);
                       }}
                       placeholder="e.g. Scots Gaelic, Spanglish, Patois…"
                       className="bg-background max-w-sm"
@@ -1147,7 +1180,7 @@ export function SettingsPage() {
                     checked={genreWeighting}
                     onCheckedChange={(v) => {
                       setGenreWeighting(v);
-                      markDirty();
+                      setAiDirty(true);
                     }}
                   />
                 </SettingRow>
@@ -1160,12 +1193,16 @@ export function SettingsPage() {
                     checked={filterCliches}
                     onCheckedChange={(v) => {
                       setFilterCliches(v);
-                      markDirty();
+                      setAiDirty(true);
                     }}
                   />
                 </SettingRow>
 
-                <SaveBar dirty={dirty} isPending={updateMutation.isPending} onSave={handleSave} />
+                <SaveBar
+                  dirty={aiDirty}
+                  isPending={updateMutation.isPending}
+                  onSave={handleSaveAi}
+                />
               </>
             )}
           </CardContent>
@@ -1193,7 +1230,7 @@ export function SettingsPage() {
                     checked={autoSave}
                     onCheckedChange={(v) => {
                       setAutoSave(v);
-                      markDirty();
+                      setStudioDirty(true);
                     }}
                   />
                 </SettingRow>
@@ -1205,7 +1242,7 @@ export function SettingsPage() {
                     checked={showWordCount}
                     onCheckedChange={(v) => {
                       setShowWordCount(v);
-                      markDirty();
+                      setStudioDirty(true);
                     }}
                   />
                 </SettingRow>
@@ -1217,7 +1254,7 @@ export function SettingsPage() {
                     checked={lineNumbers}
                     onCheckedChange={(v) => {
                       setLineNumbers(v);
-                      markDirty();
+                      setStudioDirty(true);
                     }}
                   />
                 </SettingRow>
@@ -1229,7 +1266,7 @@ export function SettingsPage() {
                     checked={spellcheck}
                     onCheckedChange={(v) => {
                       setSpellcheck(v);
-                      markDirty();
+                      setStudioDirty(true);
                     }}
                   />
                 </SettingRow>
@@ -1241,11 +1278,15 @@ export function SettingsPage() {
                     checked={showExcludeStyles}
                     onCheckedChange={(v) => {
                       setShowExcludeStyles(v);
-                      markDirty();
+                      setStudioDirty(true);
                     }}
                   />
                 </SettingRow>
-                <SaveBar dirty={dirty} isPending={updateMutation.isPending} onSave={handleSave} />
+                <SaveBar
+                  dirty={studioDirty}
+                  isPending={updateMutation.isPending}
+                  onSave={handleSaveStudio}
+                />
               </>
             )}
           </CardContent>
@@ -1272,7 +1313,7 @@ export function SettingsPage() {
                     checked={reduceMotion}
                     onCheckedChange={(v) => {
                       setReduceMotion(v);
-                      markDirty();
+                      setAccessibilityDirty(true);
                     }}
                   />
                 </SettingRow>
@@ -1284,7 +1325,7 @@ export function SettingsPage() {
                     checked={highContrast}
                     onCheckedChange={(v) => {
                       setHighContrast(v);
-                      markDirty();
+                      setAccessibilityDirty(true);
                     }}
                   />
                 </SettingRow>
@@ -1296,11 +1337,15 @@ export function SettingsPage() {
                     checked={dyslexiaFont}
                     onCheckedChange={(v) => {
                       setDyslexiaFont(v);
-                      markDirty();
+                      setAccessibilityDirty(true);
                     }}
                   />
                 </SettingRow>
-                <SaveBar dirty={dirty} isPending={updateMutation.isPending} onSave={handleSave} />
+                <SaveBar
+                  dirty={accessibilityDirty}
+                  isPending={updateMutation.isPending}
+                  onSave={handleSaveAccessibility}
+                />
               </>
             )}
           </CardContent>
@@ -1327,10 +1372,14 @@ export function SettingsPage() {
                   value={localOverrides}
                   onChange={(next) => {
                     setLocalOverrides(next);
-                    markDirty();
+                    setKeyboardDirty(true);
                   }}
                 />
-                <SaveBar dirty={dirty} isPending={updateMutation.isPending} onSave={handleSave} />
+                <SaveBar
+                  dirty={keyboardDirty}
+                  isPending={updateMutation.isPending}
+                  onSave={handleSaveKeyboard}
+                />
               </>
             )}
           </CardContent>
@@ -1361,7 +1410,7 @@ export function SettingsPage() {
                       value={sunoProfileUrl}
                       onChange={(e) => {
                         setSunoProfileUrl(e.target.value);
-                        markDirty();
+                        setSunoDirty(true);
                       }}
                       placeholder="https://suno.com/@username"
                       className="bg-background flex-1"
@@ -1388,12 +1437,16 @@ export function SettingsPage() {
                     checked={defaultInstrumental}
                     onCheckedChange={(v) => {
                       setDefaultInstrumental(v);
-                      markDirty();
+                      setSunoDirty(true);
                     }}
                   />
                 </SettingRow>
 
-                <SaveBar dirty={dirty} isPending={updateMutation.isPending} onSave={handleSave} />
+                <SaveBar
+                  dirty={sunoDirty}
+                  isPending={updateMutation.isPending}
+                  onSave={handleSaveSuno}
+                />
               </>
             )}
           </CardContent>
