@@ -1,6 +1,6 @@
 import { describe, test, expect, afterEach } from "vitest";
 import { spawn } from "node:child_process";
-import { writeFileSync, unlinkSync, existsSync } from "node:fs";
+import { writeFileSync, unlinkSync, existsSync, utimesSync } from "node:fs";
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
@@ -137,6 +137,24 @@ describe("watchdog", () => {
     expect(delays.length).toBeGreaterThanOrEqual(2);
 
     expect(delays[1]).toBeCloseTo(delays[0] * 2, 1);
+  });
+
+  test("ignores a stale lock file that has exceeded the TTL", async () => {
+    const STALE_TTL_MS = 200;
+
+    writeFileSync(LOCK_FILE, "");
+    const staleTime = new Date(Date.now() - STALE_TTL_MS - 100);
+    utimesSync(LOCK_FILE, staleTime, staleTime);
+
+    const { lines } = spawnWatchdog(["node", "-e", "process.exit(1)"], {
+      env: { ...FAST_ENV, WATCHDOG_LOCK_TTL_MS: String(STALE_TTL_MS) },
+    });
+
+    await waitForPattern(lines, /stale|orphaned|ignoring/i, 4000);
+
+    expect(lines.some((l) => /stale|orphaned|ignoring/i.test(l))).toBe(true);
+
+    await waitForPattern(lines, /Restart #1/);
   });
 
   test("backoff resets to initial after stable uptime", async () => {

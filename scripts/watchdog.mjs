@@ -17,12 +17,13 @@
  */
 
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const LOCK_FILE = resolve(fileURLToPath(new URL(".", import.meta.url)), "..", ".agent-task-active");
 const LOCK_POLL_INTERVAL_MS = Number(process.env.WATCHDOG_LOCK_POLL_INTERVAL_MS ?? 10_000);
+const LOCK_TTL_MS = Number(process.env.WATCHDOG_LOCK_TTL_MS ?? 30 * 60_000);
 const BACKOFF_INITIAL_MS = Number(process.env.WATCHDOG_BACKOFF_INITIAL_MS ?? 3_000);
 const BACKOFF_MAX_MS = Number(process.env.WATCHDOG_BACKOFF_MAX_MS ?? 60_000);
 const STABLE_UPTIME_RESET_MS = Number(process.env.WATCHDOG_STABLE_UPTIME_RESET_MS ?? 5 * 60_000);
@@ -48,10 +49,35 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function lockAgeMs() {
+  try {
+    return Date.now() - statSync(LOCK_FILE).mtimeMs;
+  } catch {
+    return 0;
+  }
+}
+
 async function waitForLockToClear() {
   if (!existsSync(LOCK_FILE)) return;
+
+  if (lockAgeMs() >= LOCK_TTL_MS) {
+    log(
+      `WARNING: Lock file is stale (age ≥ ${LOCK_TTL_MS / 60_000} min). ` +
+        `Assuming orphaned lock — ignoring and proceeding with restart.`,
+    );
+    return;
+  }
+
   log("Agent task lock detected (.agent-task-active). Holding restart until lock clears…");
   while (existsSync(LOCK_FILE)) {
+    const age = lockAgeMs();
+    if (age >= LOCK_TTL_MS) {
+      log(
+        `WARNING: Lock file exceeded TTL (${LOCK_TTL_MS / 60_000} min) while waiting. ` +
+          `Assuming orphaned lock — ignoring and proceeding with restart.`,
+      );
+      return;
+    }
     await sleep(LOCK_POLL_INTERVAL_MS);
     if (existsSync(LOCK_FILE)) {
       log("Lock still present — retrying in 10 s…");
