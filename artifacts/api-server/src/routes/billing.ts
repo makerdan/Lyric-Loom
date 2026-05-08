@@ -14,6 +14,7 @@ import {
   encryptByokKey,
   hintFromKey,
   validateByokKey,
+  isByokEncryptionConfigured,
   SUPPORTED_BYOK_PROVIDERS,
   type ByokProvider,
 } from "../lib/byok-crypto";
@@ -286,6 +287,15 @@ const ByokSaveSchema = z.object({
 });
 
 router.post("/billing/byok", requireAuth, validateBody(ByokSaveSchema), async (req, res) => {
+  if (!isByokEncryptionConfigured()) {
+    logger.error("billing/byok: BYOK_ENCRYPTION_KEY is not configured — cannot save key");
+    res.status(503).json({
+      error:
+        "Key storage is not available right now (server misconfiguration). Please contact support.",
+    });
+    return;
+  }
+
   const { provider, apiKey } = req.body as z.infer<typeof ByokSaveSchema>;
   const trimmed = apiKey.trim();
 
