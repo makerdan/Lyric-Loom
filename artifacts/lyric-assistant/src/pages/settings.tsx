@@ -347,7 +347,7 @@ function KeyboardShortcutsEditor({
                     )}
                     {isRemappable && (
                       <Button
-                        variant="ghost"
+                        variant="outline"
                         size="sm"
                         className="h-7 px-2 text-xs"
                         onClick={() => setRecording(isRecording ? null : actionId!)}
@@ -357,7 +357,7 @@ function KeyboardShortcutsEditor({
                     )}
                     {isRemappable && isOverridden && !isRecording && (
                       <Button
-                        variant="ghost"
+                        variant="outline"
                         size="sm"
                         className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
                         onClick={() => {
