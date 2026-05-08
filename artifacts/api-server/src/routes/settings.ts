@@ -267,9 +267,10 @@ router.get("/settings/available-models", async (req, res) => {
     .where(eq(subscriptions.userId, req.userId))
     .limit(1);
   const tier = (sub?.tier ?? "free") as Tier;
+  const isAdmin = isAdminUser(req.userId);
   const tierCfg = TIER_CONFIG[tier];
   const tierAllows = (modelId: string) =>
-    tierCfg.allowedModels === "all" || tierCfg.allowedModels.includes(modelId);
+    isAdmin || tierCfg.allowedModels === "all" || tierCfg.allowedModels.includes(modelId);
 
   // User's validated BYOK provider set.
   const userKeys = await db
@@ -290,7 +291,7 @@ router.get("/settings/available-models", async (req, res) => {
     //   - the user has a validated BYOK key for the provider, OR the server
     //     has its own credentials for that provider (and the model is not
     //     BYOK-only).
-    const available = allowedByPlan && (hasUserKey || serverCanServe);
+    const available = isAdmin || (allowedByPlan && (hasUserKey || serverCanServe));
     const source: "byok" | "server" | "locked" = !available
       ? "locked"
       : hasUserKey

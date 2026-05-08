@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import type { Feature } from "@workspace/shared-config";
 import { checkAndConsume, refundConsumed, type ConsumedReceipt } from "../lib/billing-service";
+import { isAdminUser } from "./requireAdmin";
 import { logger } from "../lib/logger";
 
 interface PlanGateOptions {
@@ -37,6 +38,10 @@ export function planGate(options: PlanGateOptions) {
       return;
     }
     if (process.env.NODE_ENV === "test" && process.env.SKIP_PLAN_GATE === "1") {
+      next();
+      return;
+    }
+    if (isAdminUser(req.userId)) {
       next();
       return;
     }
