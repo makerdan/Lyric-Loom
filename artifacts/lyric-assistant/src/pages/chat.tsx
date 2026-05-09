@@ -5,6 +5,7 @@ import { streamChatMessage, ChatStreamError, type StreamedChatResponse } from "@
 import { ModelSelector } from "@/components/model-selector";
 import { triggerPaywall } from "@/contexts/PaywallContext";
 import type { QuotaErrorBody } from "@/lib/billing-client";
+import { BYOK_PROVIDER_INFO } from "@/lib/billing-client";
 import {
   useSendChatMessage,
   useSaveSong,
@@ -55,6 +56,7 @@ import {
   Square,
   Wand2,
   RotateCcw,
+  Key,
 } from "lucide-react";
 import {
   ContextMenu,
@@ -122,6 +124,19 @@ type Interaction = {
    *  message explaining the swap. */
   fallbackModel?: string;
   fallbackNoticeDismissed?: boolean;
+  /** Set when the request failed because the user picked a model that
+   *  requires their own API key and none is on file. The chat renders a
+   *  styled card with deep links to fix it instead of the generic error
+   *  bubble. */
+  byokError?: ByokErrorInfo;
+};
+
+type ByokErrorInfo = {
+  provider: string;
+  providerLabel: string;
+  model: string;
+  settingsUrl: string;
+  message: string;
 };
 
 type OutputFields = {
@@ -2480,6 +2495,42 @@ export function ChatPage() {
             "code" in (err.body as Record<string, unknown>)
           ) {
             triggerPaywall(err.body as QuotaErrorBody);
+          } else if (
+            err instanceof ChatStreamError &&
+            err.status === 400 &&
+            err.body &&
+            typeof err.body === "object" &&
+            (err.body as Record<string, unknown>).code === "byok_required"
+          ) {
+            // BYOK error: store structured info on the failed interaction so the
+            // chat surface can render an actionable card (deep-link + switch to
+            // default) instead of a generic toast.
+            const body = err.body as {
+              error?: string;
+              provider?: string;
+              model?: string;
+              settingsUrl?: string;
+            };
+            const provider = String(body.provider ?? "");
+            const providerLabel =
+              BYOK_PROVIDER_INFO.find((p) => p.id === provider)?.label || provider || "this model";
+            const settingsUrl = body.settingsUrl || `/settings#byok-${provider}`;
+            setInteractions((prev) =>
+              prev.map((ix) =>
+                ix.id === newInteraction.id
+                  ? {
+                      ...ix,
+                      byokError: {
+                        provider,
+                        providerLabel,
+                        model: String(body.model ?? newInteraction.model),
+                        settingsUrl,
+                        message: String(body.error ?? "API key required"),
+                      },
+                    }
+                  : ix,
+              ),
+            );
           } else {
             toast({
               title: "Error generating song",
@@ -3027,7 +3078,82 @@ export function ChatPage() {
                         </div>
                       )}
 
-                      {interaction.status === "error" && (
+                      {interaction.status === "error" && interaction.byokError && (
+                        <div className="flex justify-start">
+                          <div
+                            role="alert"
+                            aria-atomic="true"
+                            className="bg-card border border-amber-500/40 px-5 py-4 rounded-2xl rounded-tl-sm text-sm max-w-[80%] space-y-3"
+                            data-testid={`byok-error-card-${interaction.id}`}
+                          >
+                            <div className="flex items-start gap-3">
+                              <div className="shrink-0 w-8 h-8 rounded-full bg-amber-500/15 text-amber-400 flex items-center justify-center">
+                                <Key className="w-4 h-4" aria-hidden="true" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="font-semibold text-foreground">
+                                  {interaction.byokError.providerLabel} API key required
+                                </div>
+                                <p className="text-muted-foreground text-xs mt-1">
+                                  <span className="font-mono">{interaction.byokError.model}</span>{" "}
+                                  needs your own {interaction.byokError.providerLabel} key. Add a
+                                  key in Settings, or switch to the default model to keep going.
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap gap-2 pl-11">
+                              <Button
+                                size="sm"
+                                onClick={() => navigate(interaction.byokError!.settingsUrl)}
+                                className="gap-1.5"
+                                data-testid={`byok-add-key-${interaction.id}`}
+                              >
+                                <Key className="w-3.5 h-3.5" aria-hidden="true" />
+                                Add your key
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={
+                                  isGenerating ||
+                                  rateLimit.isLimited ||
+                                  interaction.model === DEFAULT_MODEL
+                                }
+                                onClick={() => {
+                                  if (isGenerating || rateLimit.isLimited) return;
+                                  setInteractions((prev) =>
+                                    prev.filter((ix) => ix.id !== interaction.id),
+                                  );
+                                  setSelectedModel(DEFAULT_MODEL as ChatRequestModel);
+                                  void submitPrompt({
+                                    promptText: interaction.prompt,
+                                    model: DEFAULT_MODEL,
+                                  });
+                                }}
+                                className="gap-1.5"
+                                data-testid={`byok-switch-default-${interaction.id}`}
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                                Switch to default model
+                              </Button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setInteractions((prev) =>
+                                    prev.filter((ix) => ix.id !== interaction.id),
+                                  )
+                                }
+                                aria-label="Dismiss"
+                                className="ml-auto text-muted-foreground/60 hover:text-foreground transition-colors text-xs px-2"
+                              >
+                                Dismiss
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {interaction.status === "error" && !interaction.byokError && (
                         <div className="flex justify-start">
                           <div
                             role="alert"

@@ -77,6 +77,23 @@ export function BillingTab() {
     reload();
   }, [reload]);
 
+  // Hash-deep-link support: when the page loads with `#byok-<provider>`
+  // (e.g. from the chat page's BYOK error card), wait until the BYOK rows
+  // have rendered then scroll the matching row into view. The CSS
+  // `target:` ring on the row provides a brief visual confirmation.
+  useEffect(() => {
+    if (loading || !data) return;
+    const hash = window.location.hash;
+    if (!hash.startsWith("#byok-")) return;
+    const id = hash.slice(1);
+    // Defer past the layout flush so the row is mounted.
+    const t = window.setTimeout(() => {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 50);
+    return () => window.clearTimeout(t);
+  }, [loading, data]);
+
   async function handlePortal() {
     setBusy("portal");
     try {
@@ -451,7 +468,11 @@ export function BillingTab() {
               const removingBusy = busy === `byok-${p.id}`;
               const retestBusy = busy === `byok-retest-${p.id}`;
               return (
-                <li key={p.id} className="rounded-md border border-border px-3 py-2 space-y-2">
+                <li
+                  key={p.id}
+                  id={`byok-${p.id}`}
+                  className="rounded-md border border-border px-3 py-2 space-y-2 scroll-mt-24 target:ring-2 target:ring-primary target:ring-offset-2 target:ring-offset-background"
+                >
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 text-sm">
                       <span className="font-medium">{p.label}</span>
