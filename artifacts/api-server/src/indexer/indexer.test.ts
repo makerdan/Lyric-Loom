@@ -27,6 +27,15 @@ vi.mock("@workspace/integrations-openai-ai-server", () => ({
     chat: { completions: { create: mockChatCreate } },
     embeddings: { create: mockEmbeddingsCreate },
   },
+  isRateLimitError: (err: unknown) => {
+    const msg = err instanceof Error ? err.message : String(err);
+    return (
+      msg.includes("429") ||
+      /rate\s*limit/i.test(msg) ||
+      /quota/i.test(msg) ||
+      msg.includes("RATELIMIT_EXCEEDED")
+    );
+  },
 }));
 
 // ── Mock vocabulary resolver ─────────────────────────────────────────────
@@ -42,7 +51,13 @@ vi.mock("../vocabulary/resolve", () => ({
   }),
 }));
 
-import { _parseTagsFromLlmResponse, findStaleSongs, indexSong } from "./index.js";
+import {
+  _parseTagsFromLlmResponse,
+  _callEmbeddings,
+  _RATE_LIMIT_MAX_ATTEMPTS,
+  findStaleSongs,
+  indexSong,
+} from "./index.js";
 import { pool } from "@workspace/db";
 
 // ── Helpers ───────────────────────────────────────────────────────────────
@@ -274,3 +289,132 @@ describeDb("indexSong — deterministic path", () => {
     await expect(indexSong(999_999_999)).resolves.toBeUndefined();
   });
 });
+
+// ── 4. LLM fallback path — bad/empty AI response ──────────────────────────
+//
+// When the LLM call throws or returns an unparseable body, the song must
+// still come out of the pass with deterministic tags written and
+// `last_indexed_at` stamped — i.e. it is NOT left in a broken state.
+
+describeDb("indexSong — LLM fallback path", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockEmbeddingsCreate.mockResolvedValue({
+      data: [
+        { index: 0, embedding: new Array(1536).fill(0.1) },
+        { index: 1, embedding: new Array(1536).fill(0.2) },
+      ],
+      usage: { prompt_tokens: 20, total_tokens: 20 },
+    });
+  });
+
+  it("writes deterministic tags + stamps last_indexed_at when the LLM throws", async () => {
+    // Long style_description forces needsLlm=true so the LLM path is taken.
+    const longDescription = "A really detailed style description that exceeds twenty characters.";
+    const { rows } = await pool.query<{ id: number }>(
+      `INSERT INTO saved_songs
+         (user_id, song_title, lyrics, keyword_styles, style_description, notes, exclude_styles)
+       VALUES ($1, 'LLM Throws Song', 'verse', 'pop', $2, '', '')
+       RETURNING id`,
+      ["indexer-test-llm-fallback-user", longDescription],
+    );
+    const songId = rows[0]!.id;
+    allTestSongIds.push(songId);
+
+    mockChatCreate.mockRejectedValueOnce(new Error("upstream model 503"));
+
+    await indexSong(songId);
+
+    const result = await pool.query<{
+      search_tags: string[] | null;
+      last_indexed_at: Date | null;
+      tag_prompt_version: number;
+    }>(
+      `SELECT search_tags, last_indexed_at, tag_prompt_version
+         FROM saved_songs WHERE id = $1`,
+      [songId],
+    );
+    const row = result.rows[0]!;
+
+    expect(row.last_indexed_at).not.toBeNull();
+    // Deterministic resolution still produced "pop" — song is not blank.
+    expect(row.search_tags).toEqual(expect.arrayContaining(["pop"]));
+    // tag_prompt_version stays 0 because the LLM call did not succeed,
+    // signalling to the next worker pass that it can re-attempt the LLM
+    // path without confusing this run with a successful tag extraction.
+    expect(row.tag_prompt_version).toBe(0);
+  });
+
+  it("writes deterministic tags when the LLM returns an unparseable body", async () => {
+    const longDescription = "A really detailed style description that exceeds twenty characters.";
+    const { rows } = await pool.query<{ id: number }>(
+      `INSERT INTO saved_songs
+         (user_id, song_title, lyrics, keyword_styles, style_description, notes, exclude_styles)
+       VALUES ($1, 'LLM Garbage Song', 'verse', 'folk', $2, '', '')
+       RETURNING id`,
+      ["indexer-test-llm-fallback-user", longDescription],
+    );
+    const songId = rows[0]!.id;
+    allTestSongIds.push(songId);
+
+    // Return a body that parseTagsFromLlmResponse can't extract a string
+    // array from — should be treated as empty without leaving the song
+    // unindexed.
+    mockChatCreate.mockResolvedValueOnce({
+      choices: [{ message: { content: "not valid json {{{" } }],
+      usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+    });
+
+    await indexSong(songId);
+
+    const result = await pool.query<{
+      search_tags: string[] | null;
+      last_indexed_at: Date | null;
+    }>(`SELECT search_tags, last_indexed_at FROM saved_songs WHERE id = $1`, [songId]);
+    const row = result.rows[0]!;
+
+    expect(row.last_indexed_at).not.toBeNull();
+    expect(row.search_tags).toEqual(expect.arrayContaining(["folk"]));
+  });
+});
+
+// ── 5. Embedding rate-limit retry ────────────────────────────────────────
+//
+// `_callEmbeddings` (the retry wrapper around the raw OpenAI call) must
+// retry rate-limit errors with exponential backoff up to
+// `_RATE_LIMIT_MAX_ATTEMPTS` total attempts, and bubble up non-rate-limit
+// errors immediately so the caller's normal "skip embeddings" branch runs.
+
+describe("_callEmbeddings rate-limit retry", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("retries on a rate-limit error and returns the eventual success", async () => {
+    const rateLimitErr = new Error("429 rate limit exceeded");
+    mockEmbeddingsCreate.mockRejectedValueOnce(rateLimitErr).mockResolvedValueOnce({
+      data: [{ index: 0, embedding: new Array(1536).fill(0.5) }],
+      usage: { prompt_tokens: 5, total_tokens: 5 },
+    });
+
+    const result = await _callEmbeddings(["a sample lyric corpus"]);
+
+    expect(mockEmbeddingsCreate).toHaveBeenCalledTimes(2);
+    expect(result.embeddings).toHaveLength(1);
+    expect(result.embeddings[0]).toHaveLength(1536);
+  });
+
+  it(`gives up after ${_RATE_LIMIT_MAX_ATTEMPTS} attempts and re-throws the rate-limit error`, async () => {
+    mockEmbeddingsCreate.mockRejectedValue(new Error("429 rate limit exceeded"));
+
+    await expect(_callEmbeddings(["x"])).rejects.toThrow(/rate limit/i);
+    expect(mockEmbeddingsCreate).toHaveBeenCalledTimes(_RATE_LIMIT_MAX_ATTEMPTS);
+  });
+
+  it("does NOT retry on non-rate-limit errors (single attempt, immediate throw)", async () => {
+    mockEmbeddingsCreate.mockRejectedValue(new Error("invalid api key"));
+
+    await expect(_callEmbeddings(["x"])).rejects.toThrow(/invalid api key/);
+    expect(mockEmbeddingsCreate).toHaveBeenCalledTimes(1);
+  });
+}, 20_000);

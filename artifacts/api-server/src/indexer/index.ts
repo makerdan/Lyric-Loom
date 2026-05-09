@@ -21,7 +21,7 @@
 
 import { createHash } from "node:crypto";
 import { pool } from "@workspace/db";
-import { openai, type OpenAI } from "@workspace/integrations-openai-ai-server";
+import { openai, isRateLimitError, type OpenAI } from "@workspace/integrations-openai-ai-server";
 import { resolveSurfaces } from "../vocabulary/resolve";
 import {
   TAG_EXTRACTION_PROMPT_VERSION,
@@ -38,6 +38,18 @@ const MAX_TAGS = 10;
 const LLM_MODEL = "gpt-4o-mini";
 const LLM_TIMEOUT_MS = 8_000;
 const EMBEDDING_TIMEOUT_MS = 15_000;
+
+// Rate-limit retry config for embedding API calls. Exponential backoff
+// (base 2) with the listed minimum delay; final attempt is the
+// (RATE_LIMIT_MAX_ATTEMPTS)-th call. A short minimum keeps test runtime
+// manageable; in practice OpenAI's Retry-After is usually a few seconds.
+const RATE_LIMIT_MAX_ATTEMPTS = 3;
+const RATE_LIMIT_BASE_DELAY_MS = 500;
+
+/** Sleep helper that respects unref'd timers in tests. */
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 // ── pgvector capability probe ─────────────────────────────────────────────
 // Resolved lazily on first use.  Returns true only when the lyric_embedding
@@ -112,7 +124,7 @@ async function logCost(opts: {
 
 // ── Embedding API ─────────────────────────────────────────────────────────
 
-async function callEmbeddings(inputs: string[]): Promise<{
+async function callEmbeddingsOnce(inputs: string[]): Promise<{
   embeddings: number[][];
   usage: OpenAI.CreateEmbeddingResponse["usage"];
 }> {
@@ -135,6 +147,37 @@ async function callEmbeddings(inputs: string[]): Promise<{
   const embeddings = resp.data.sort((a, b) => a.index - b.index).map((d) => d.embedding);
 
   return { embeddings, usage: resp.usage };
+}
+
+/**
+ * Wraps `callEmbeddingsOnce` with exponential-backoff retry on rate-limit
+ * errors (HTTP 429 / "rate limit" / quota messages). Other errors bubble up
+ * immediately so the caller's normal failure path runs (skip embeddings,
+ * continue with tags). Exposed for testing via the `_callEmbeddings` alias.
+ */
+async function callEmbeddings(inputs: string[]): Promise<{
+  embeddings: number[][];
+  usage: OpenAI.CreateEmbeddingResponse["usage"];
+}> {
+  let lastErr: unknown;
+  for (let attempt = 1; attempt <= RATE_LIMIT_MAX_ATTEMPTS; attempt++) {
+    try {
+      return await callEmbeddingsOnce(inputs);
+    } catch (err) {
+      lastErr = err;
+      if (!isRateLimitError(err) || attempt === RATE_LIMIT_MAX_ATTEMPTS) {
+        throw err;
+      }
+      const delayMs = RATE_LIMIT_BASE_DELAY_MS * 2 ** (attempt - 1);
+      logger.warn(
+        { err: err instanceof Error ? err.message : String(err), attempt, delayMs },
+        "indexer: embedding API rate-limited; retrying after backoff",
+      );
+      await sleep(delayMs);
+    }
+  }
+  // Unreachable — the loop either returns or throws — but satisfies TS.
+  throw lastErr;
 }
 
 // ── findStaleSongs ────────────────────────────────────────────────────────
@@ -677,3 +720,5 @@ function parseTagsFromLlmResponse(raw: string): string[] {
 
 // Exported only for unit testing — not part of the public API.
 export { parseTagsFromLlmResponse as _parseTagsFromLlmResponse };
+export { callEmbeddings as _callEmbeddings };
+export { RATE_LIMIT_MAX_ATTEMPTS as _RATE_LIMIT_MAX_ATTEMPTS };
