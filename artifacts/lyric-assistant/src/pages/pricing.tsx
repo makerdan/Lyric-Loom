@@ -1,15 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useUser } from "@clerk/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Check, Sparkles, ArrowRight, Loader2 } from "lucide-react";
+import { Check, Sparkles, ArrowRight, Loader2, Tag, X, ChevronDown } from "lucide-react";
 import {
   fetchBillingPlans,
   startSubscriptionCheckout,
+  validatePromoCode,
   type BillingPlans,
   type TierConfig,
+  type PromoCodeResult,
 } from "@/lib/billing-client";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +21,17 @@ type Interval = "month" | "year";
 type TierId = "free" | "creator" | "pro";
 
 const TIER_ORDER: TierId[] = ["free", "creator", "pro"];
+
+function applyDiscount(priceUsd: number, promo: PromoCodeResult): number {
+  if (priceUsd <= 0) return 0;
+  if (promo.discountType === "percent" && promo.percentOff != null) {
+    return Math.max(0, Math.round(priceUsd * (1 - promo.percentOff / 100) * 100) / 100);
+  }
+  if (promo.discountType === "amount" && promo.amountOffCents != null) {
+    return Math.max(0, Math.round((priceUsd - promo.amountOffCents / 100) * 100) / 100);
+  }
+  return priceUsd;
+}
 
 export default function PricingPage() {
   const { isSignedIn } = useUser();
@@ -27,6 +42,13 @@ export default function PricingPage() {
   const [loading, setLoading] = useState(true);
   const [checkoutFor, setCheckoutFor] = useState<TierId | null>(null);
 
+  const [promoOpen, setPromoOpen] = useState(false);
+  const [promoInput, setPromoInput] = useState("");
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [appliedPromo, setAppliedPromo] = useState<PromoCodeResult | null>(null);
+  const promoInputRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     fetchBillingPlans()
       .then(setPlans)
@@ -35,6 +57,36 @@ export default function PricingPage() {
       })
       .finally(() => setLoading(false));
   }, [toast]);
+
+  useEffect(() => {
+    if (promoOpen) {
+      setTimeout(() => promoInputRef.current?.focus(), 50);
+    }
+  }, [promoOpen]);
+
+  async function handleApplyPromo() {
+    const code = promoInput.trim().toUpperCase();
+    if (!code) return;
+    setPromoLoading(true);
+    setPromoError(null);
+    try {
+      const result = await validatePromoCode(code);
+      setAppliedPromo(result);
+      setPromoError(null);
+    } catch (err) {
+      setPromoError(err instanceof Error ? err.message : "Invalid promo code.");
+      setAppliedPromo(null);
+    } finally {
+      setPromoLoading(false);
+    }
+  }
+
+  function handleClearPromo() {
+    setAppliedPromo(null);
+    setPromoInput("");
+    setPromoError(null);
+    promoInputRef.current?.focus();
+  }
 
   async function handleSubscribe(tier: TierId) {
     if (tier === "free") {
@@ -47,7 +99,11 @@ export default function PricingPage() {
     }
     setCheckoutFor(tier);
     try {
-      const { url } = await startSubscriptionCheckout({ tier, interval });
+      const { url } = await startSubscriptionCheckout({
+        tier,
+        interval,
+        promotionCodeId: appliedPromo?.promotionCodeId,
+      });
       window.location.href = url;
     } catch (err) {
       toast({
@@ -143,13 +199,86 @@ export default function PricingPage() {
                 tier={plans.tiers[tierId]}
                 interval={interval}
                 isCheckingOut={checkoutFor === tierId}
+                appliedPromo={appliedPromo}
                 onSubscribe={() => handleSubscribe(tierId)}
               />
             ))}
           </div>
         )}
 
-        <div className="mt-16 max-w-3xl mx-auto text-center text-sm text-muted-foreground space-y-2">
+        <div className="mt-10 flex flex-col items-center gap-3">
+          {appliedPromo ? (
+            <div className="flex items-center gap-2 text-sm">
+              <Badge
+                variant="outline"
+                className="border-emerald-500/50 text-emerald-400 bg-emerald-500/10 gap-1.5 py-1 px-3"
+              >
+                <Tag className="w-3 h-3" />
+                {appliedPromo.code} — {appliedPromo.description}
+              </Badge>
+              <button
+                onClick={handleClearPromo}
+                className="text-muted-foreground hover:text-foreground transition-colors"
+                aria-label="Remove promo code"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="w-full max-w-sm">
+              <button
+                onClick={() => setPromoOpen((o) => !o)}
+                className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mx-auto"
+                data-testid="promo-toggle"
+              >
+                <Tag className="w-3.5 h-3.5" />
+                Have a promo code?
+                <ChevronDown
+                  className={cn("w-3.5 h-3.5 transition-transform", promoOpen && "rotate-180")}
+                />
+              </button>
+
+              {promoOpen && (
+                <div className="mt-3 flex flex-col gap-2">
+                  <div className="flex gap-2">
+                    <Input
+                      ref={promoInputRef}
+                      value={promoInput}
+                      onChange={(e) => {
+                        setPromoInput(e.target.value.toUpperCase());
+                        setPromoError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") handleApplyPromo();
+                      }}
+                      placeholder="Enter promo code"
+                      className="uppercase placeholder:normal-case text-sm h-9"
+                      data-testid="promo-input"
+                      disabled={promoLoading}
+                    />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={handleApplyPromo}
+                      disabled={promoLoading || !promoInput.trim()}
+                      data-testid="promo-apply"
+                      className="shrink-0"
+                    >
+                      {promoLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Apply"}
+                    </Button>
+                  </div>
+                  {promoError && (
+                    <p className="text-xs text-destructive" data-testid="promo-error">
+                      {promoError}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="mt-10 max-w-3xl mx-auto text-center text-sm text-muted-foreground space-y-2">
           <p>
             Bring your own OpenAI or Poe API key on Creator/Pro and we&apos;ll automatically apply a
             discount —{" "}
@@ -169,20 +298,26 @@ function PlanCard({
   tier,
   interval,
   isCheckingOut,
+  appliedPromo,
   onSubscribe,
 }: {
   tier: TierConfig;
   interval: Interval;
   isCheckingOut: boolean;
+  appliedPromo: PromoCodeResult | null;
   onSubscribe: () => void;
 }) {
   const isFree = tier.id === "free";
-  const monthlyDisplay =
+  const rawMonthly =
     interval === "year" && tier.annualPriceUsd > 0
       ? Math.round((tier.annualPriceUsd / 12) * 100) / 100
       : tier.monthlyPriceUsd;
   const billedAnnually =
     interval === "year" && tier.annualPriceUsd > 0 ? `Billed $${tier.annualPriceUsd}/year` : null;
+
+  const discountedMonthly =
+    !isFree && appliedPromo ? applyDiscount(rawMonthly, appliedPromo) : null;
+  const hasDiscount = discountedMonthly !== null && discountedMonthly !== rawMonthly;
 
   const isHighlight = !!tier.badge;
 
@@ -202,8 +337,18 @@ function PlanCard({
         <CardTitle className="text-2xl">{tier.name}</CardTitle>
         <CardDescription>{tier.tagline}</CardDescription>
         <div className="pt-4 flex items-baseline gap-1">
-          <span className="text-4xl font-bold">${monthlyDisplay}</span>
-          <span className="text-muted-foreground text-sm">/mo</span>
+          {hasDiscount ? (
+            <>
+              <span className="text-4xl font-bold">${discountedMonthly}</span>
+              <span className="text-muted-foreground text-sm">/mo</span>
+              <span className="ml-2 text-lg text-muted-foreground line-through">${rawMonthly}</span>
+            </>
+          ) : (
+            <>
+              <span className="text-4xl font-bold">${rawMonthly}</span>
+              <span className="text-muted-foreground text-sm">/mo</span>
+            </>
+          )}
         </div>
         {billedAnnually ? (
           <div className="text-xs text-muted-foreground">{billedAnnually}</div>

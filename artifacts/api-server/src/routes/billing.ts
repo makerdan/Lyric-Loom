@@ -71,6 +71,7 @@ router.get("/billing/plans", async (_req, res) => {
 const CheckoutBodySchema = z.object({
   tier: z.enum(["creator", "pro"]),
   interval: z.enum(["month", "year"]),
+  promotionCodeId: z.string().optional(),
   successUrl: z.string().url().optional(),
   cancelUrl: z.string().url().optional(),
 });
@@ -126,6 +127,7 @@ router.post(
           });
       }
 
+      const { promotionCodeId } = req.body as z.infer<typeof CheckoutBodySchema>;
       const session = await stripe.checkout.sessions.create({
         mode: "subscription",
         customer: customerId,
@@ -134,7 +136,9 @@ router.post(
         metadata: { userId: req.userId, tier, interval },
         success_url: successUrl ?? `${origin}/settings?tab=billing&checkout=success`,
         cancel_url: cancelUrl ?? `${origin}/pricing?checkout=cancel`,
-        allow_promotion_codes: true,
+        ...(promotionCodeId
+          ? { discounts: [{ promotion_code: promotionCodeId }] }
+          : { allow_promotion_codes: true }),
       });
       res.json({ url: session.url });
     } catch (err) {
@@ -143,6 +147,72 @@ router.post(
     }
   },
 );
+
+/* ------------------------------------------------------------------ */
+/* POST /billing/validate-promo — look up a Stripe promotion code     */
+/* ------------------------------------------------------------------ */
+
+const ValidatePromoBodySchema = z.object({
+  code: z.string().min(1).max(50).trim(),
+});
+
+router.post("/billing/validate-promo", validateBody(ValidatePromoBodySchema), async (req, res) => {
+  const stripe = await getStripeClient();
+  if (!stripe) {
+    res.status(503).json({ error: "Billing isn't configured yet." });
+    return;
+  }
+  const { code } = req.body as z.infer<typeof ValidatePromoBodySchema>;
+  try {
+    // In Stripe SDK v22 the coupon lives at promotion.coupon (nested under the
+    // promotion object). Expanding 'data.promotion.coupon' ensures we get the
+    // full Coupon object instead of just a string ID.
+    const result = await stripe.promotionCodes.list({
+      code,
+      active: true,
+      limit: 1,
+      expand: ["data.promotion.coupon"],
+    });
+    const promoCode = result.data[0];
+    if (!promoCode) {
+      res.status(404).json({ error: "Promo code not found or has expired." });
+      return;
+    }
+    const promotion = promoCode.promotion;
+    // After expansion, promotion.coupon is a full Coupon object.
+    // Guard for the (unexpected) case where it remains a bare string ID.
+    const coupon =
+      promotion && typeof promotion.coupon === "object" && promotion.coupon !== null
+        ? promotion.coupon
+        : null;
+    if (!coupon || !coupon.valid) {
+      res.status(404).json({ error: "This promo code is no longer valid." });
+      return;
+    }
+    const percentOff = coupon.percent_off ?? null;
+    const amountOffCents = coupon.amount_off ?? null;
+    const amountOffCurrency = coupon.currency ?? null;
+    let description = "Discount applied";
+    if (percentOff != null) {
+      description = `${percentOff}% off`;
+    } else if (amountOffCents != null) {
+      description = `$${(amountOffCents / 100).toFixed(2)} off`;
+    }
+    res.json({
+      valid: true,
+      promotionCodeId: promoCode.id,
+      code: promoCode.code,
+      discountType: percentOff != null ? "percent" : "amount",
+      percentOff,
+      amountOffCents,
+      amountOffCurrency,
+      description,
+    });
+  } catch (err) {
+    logger.error({ err }, "POST /billing/validate-promo failed");
+    res.status(500).json({ error: "Failed to validate promo code." });
+  }
+});
 
 /* ------------------------------------------------------------------ */
 /* POST /billing/portal — Stripe customer portal session               */

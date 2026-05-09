@@ -101,9 +101,28 @@ export function fetchBillingPlans(): Promise<BillingPlans> {
   return jsonFetch<BillingPlans>("/billing/plans");
 }
 
+export interface PromoCodeResult {
+  valid: true;
+  promotionCodeId: string;
+  code: string;
+  discountType: "percent" | "amount";
+  percentOff: number | null;
+  amountOffCents: number | null;
+  amountOffCurrency: string | null;
+  description: string;
+}
+
+export function validatePromoCode(code: string): Promise<PromoCodeResult> {
+  return jsonFetch<PromoCodeResult>("/billing/validate-promo", {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
+}
+
 export function startSubscriptionCheckout(args: {
   tier: "creator" | "pro";
   interval: "month" | "year";
+  promotionCodeId?: string;
 }): Promise<{ url: string }> {
   return jsonFetch<{ url: string }>("/billing/checkout", {
     method: "POST",
