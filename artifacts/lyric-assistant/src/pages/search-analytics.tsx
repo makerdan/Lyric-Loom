@@ -86,6 +86,20 @@ function validateRange(from: string, to: string): string | null {
   return null;
 }
 
+// ── Quick range presets ───────────────────────────────────────────────────
+
+const RANGE_PRESETS = [
+  { label: "7d", days: 7 },
+  { label: "30d", days: 30 },
+  { label: "90d", days: 90 },
+] as const;
+
+function presetRange(days: number, todayYmd: string): { from: string; to: string } {
+  const today = new Date(`${todayYmd}T00:00:00Z`);
+  const from = new Date(today.getTime() - (days - 1) * MS_PER_DAY);
+  return { from: formatYmd(from), to: todayYmd };
+}
+
 // ── SVG mini line chart ───────────────────────────────────────────────────
 
 const SVG_W = 360;
@@ -537,6 +551,14 @@ export default function SearchAnalyticsPage() {
     setAppliedTo(draftTo);
   }
 
+  function applyPreset(days: number): void {
+    const { from, to } = presetRange(days, today);
+    setDraftFrom(from);
+    setDraftTo(to);
+    setAppliedFrom(from);
+    setAppliedTo(to);
+  }
+
   // Reusable header so it renders even on loading/error states — admins
   // need to be able to change the range to escape an empty-window error.
   const today = formatYmd(new Date());
@@ -549,6 +571,34 @@ export default function SearchAnalyticsPage() {
       }}
       data-testid="search-analytics-range-form"
     >
+      <div className="flex flex-col gap-1">
+        <span className="text-xs" style={{ color: "hsl(240 5% 55%)" }}>
+          Quick
+        </span>
+        <div className="flex gap-1">
+          {RANGE_PRESETS.map((p) => {
+            const { from: pFrom, to: pTo } = presetRange(p.days, today);
+            const isActive = appliedFrom === pFrom && appliedTo === pTo;
+            return (
+              <button
+                key={p.label}
+                type="button"
+                onClick={() => applyPreset(p.days)}
+                data-testid={`search-analytics-preset-${p.label}`}
+                aria-pressed={isActive}
+                className="rounded px-2 py-1 text-xs font-medium tabular-nums transition-colors"
+                style={{
+                  background: isActive ? "hsl(250 100% 65% / 0.2)" : "hsl(240 10% 14%)",
+                  border: `1px solid ${isActive ? "hsl(250 100% 65% / 0.6)" : "hsl(240 10% 22%)"}`,
+                  color: isActive ? "hsl(250 100% 78%)" : "hsl(240 5% 60%)",
+                }}
+              >
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
       <label className="flex flex-col gap-1 text-xs" style={{ color: "hsl(240 5% 55%)" }}>
         <span>From</span>
         <input
