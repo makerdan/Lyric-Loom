@@ -269,7 +269,13 @@ router.post("/billing/validate-promo", validateBody(ValidatePromoBodySchema), as
     if (percentOff != null) {
       description = `${percentOff}% off`;
     } else if (amountOffCents != null) {
-      description = `$${(amountOffCents / 100).toFixed(2)} off`;
+      // Use the currency symbol only for USD; fall back to the currency code
+      // for other currencies to avoid incorrect symbols.
+      const sym =
+        amountOffCurrency?.toLowerCase() === "usd"
+          ? "$"
+          : `${(amountOffCurrency ?? "").toUpperCase()} `;
+      description = `${sym}${(amountOffCents / 100).toFixed(2)} off`;
     }
     res.json({
       valid: true,

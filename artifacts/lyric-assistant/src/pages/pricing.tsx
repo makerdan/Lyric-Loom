@@ -22,15 +22,30 @@ type TierId = "free" | "creator" | "pro";
 
 const TIER_ORDER: TierId[] = ["free", "creator", "pro"];
 
-function applyDiscount(priceUsd: number, promo: PromoCodeResult): number {
-  if (priceUsd <= 0) return 0;
+// Returns the monthly-equivalent display price after applying the promo.
+// billedAmount is the actual Stripe invoice total (annualPriceUsd for yearly
+// plans, monthlyPriceUsd for monthly plans). For amount-off coupons the
+// discount must be applied to the billed invoice, not to the monthly-equivalent
+// slice — otherwise annual plans show an ~12x over-discount in the preview.
+function applyDiscount(
+  monthlyDisplay: number,
+  billedAmount: number,
+  interval: Interval,
+  promo: PromoCodeResult,
+): number {
+  if (monthlyDisplay <= 0) return 0;
   if (promo.discountType === "percent" && promo.percentOff != null) {
-    return Math.max(0, Math.round(priceUsd * (1 - promo.percentOff / 100) * 100) / 100);
+    return Math.max(0, Math.round(monthlyDisplay * (1 - promo.percentOff / 100) * 100) / 100);
   }
   if (promo.discountType === "amount" && promo.amountOffCents != null) {
-    return Math.max(0, Math.round((priceUsd - promo.amountOffCents / 100) * 100) / 100);
+    const amountOff = promo.amountOffCents / 100;
+    if (interval === "year") {
+      const discountedAnnual = Math.max(0, billedAmount - amountOff);
+      return Math.round((discountedAnnual / 12) * 100) / 100;
+    }
+    return Math.max(0, Math.round((monthlyDisplay - amountOff) * 100) / 100);
   }
-  return priceUsd;
+  return monthlyDisplay;
 }
 
 export default function PricingPage() {
@@ -327,9 +342,14 @@ function PlanCard({
   const billedAnnually =
     interval === "year" && tier.annualPriceUsd > 0 ? `Billed $${tier.annualPriceUsd}/year` : null;
 
+  const billedAmount =
+    interval === "year" && tier.annualPriceUsd > 0 ? tier.annualPriceUsd : tier.monthlyPriceUsd;
+
   const promoApplies =
     !isFree && appliedPromo != null && isPromoApplicable(appliedPromo, tier.id, interval);
-  const discountedMonthly = promoApplies ? applyDiscount(rawMonthly, appliedPromo!) : null;
+  const discountedMonthly = promoApplies
+    ? applyDiscount(rawMonthly, billedAmount, interval, appliedPromo!)
+    : null;
   const hasDiscount = discountedMonthly !== null && discountedMonthly !== rawMonthly;
   const promoNotApplicable =
     !isFree && appliedPromo != null && !promoApplies && appliedPromo.applicableTiers !== "all";
