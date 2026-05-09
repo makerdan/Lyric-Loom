@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -470,14 +471,60 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  // React state holds only the *committed* transform — used by Fit/Reset math
+  // and by the zoom-level indicator. During gestures we mutate the DOM directly
+  // via writeXform so very large trees don't trigger a React re-render per frame.
   const [xform, setXform] = useState<XformState>({ scale: 1, tx: 0, ty: 0 });
-  // Keep a ref so event handlers (added imperatively) always read fresh state.
   const xformRef = useRef(xform);
-  xformRef.current = xform;
 
-  const applyXform = useCallback((next: XformState) => {
+  // writeXform updates the ref + the DOM transform without touching React state.
+  const writeXform = useCallback((next: XformState) => {
     xformRef.current = next;
-    setXform(next);
+    const el = contentRef.current;
+    if (el) {
+      el.style.transform = `translate(${next.tx}px, ${next.ty}px) scale(${next.scale})`;
+    }
+  }, []);
+
+  const commitTimer = useRef<number | null>(null);
+  const commitXform = useCallback(() => {
+    if (commitTimer.current != null) {
+      window.clearTimeout(commitTimer.current);
+      commitTimer.current = null;
+    }
+    setXform(xformRef.current);
+  }, []);
+
+  // Debounced commit for continuous gestures (wheel zoom, pinch) that don't
+  // have a clear "end" event. The committed value lags slightly but Fit/Reset
+  // and the zoom indicator settle to the right value once the gesture stops.
+  const scheduleCommit = useCallback(() => {
+    if (commitTimer.current != null) window.clearTimeout(commitTimer.current);
+    commitTimer.current = window.setTimeout(() => {
+      commitTimer.current = null;
+      setXform(xformRef.current);
+    }, 150);
+  }, []);
+
+  const applyXform = useCallback(
+    (next: XformState) => {
+      writeXform(next);
+      setXform(next);
+    },
+    [writeXform],
+  );
+
+  // Sync DOM with the initial / committed transform on mount and after any
+  // committed change (Fit/Reset). Gesture-driven writes already updated the DOM.
+  useLayoutEffect(() => {
+    writeXform(xformRef.current);
+  }, [writeXform]);
+
+  useEffect(() => {
+    return () => {
+      if (commitTimer.current != null) window.clearTimeout(commitTimer.current);
+    };
   }, []);
 
   // Track drag state imperatively (avoids stale closure in event handlers).
@@ -517,11 +564,12 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
       const { scale, tx, ty } = xformRef.current;
       const newScale = Math.min(Math.max(scale * factor, SCALE_MIN), SCALE_MAX);
       const ratio = newScale / scale;
-      applyXform({
+      writeXform({
         scale: newScale,
         tx: cx - (cx - tx) * ratio,
         ty: cy - (cy - ty) * ratio,
       });
+      scheduleCommit();
     }
 
     function onWheel(e: WheelEvent) {
@@ -554,7 +602,7 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
       el.removeEventListener("wheel", onWheel);
       el.removeEventListener("touchmove", onTouchMove);
     };
-  }, [applyXform]);
+  }, [writeXform, scheduleCommit]);
 
   /* ---- Pointer drag handlers (React events are fine for these) ---- */
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
@@ -574,7 +622,9 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
     const dy = e.clientY - drag.current.sy;
     if (!hasDragged.current && Math.hypot(dx, dy) > 4) hasDragged.current = true;
     if (hasDragged.current) {
-      applyXform({
+      // Imperative DOM write — does NOT trigger a React re-render. The committed
+      // value is snapped on pointer-up so Fit/Reset math stays accurate.
+      writeXform({
         ...xformRef.current,
         tx: drag.current.stx + dx,
         ty: drag.current.sty + dy,
@@ -583,7 +633,12 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
   }
 
   function onPointerUp() {
+    const wasDragging = drag.current != null && hasDragged.current;
     drag.current = null;
+    if (wasDragging) {
+      // Snap React state to the final position from the gesture.
+      commitXform();
+    }
     // Reset hasDragged after click event fires so node onClick can check it.
     setTimeout(() => {
       hasDragged.current = false;
@@ -602,6 +657,10 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
   }
 
   function onTouchEnd() {
+    if (lastPinchDist.current != null) {
+      // Pinch ended — commit the latest gesture-driven transform to React state.
+      commitXform();
+    }
     lastPinchDist.current = null;
   }
 
@@ -627,8 +686,8 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
       )}
 
       <div
+        ref={contentRef}
         style={{
-          transform: `translate(${xform.tx}px, ${xform.ty}px) scale(${xform.scale})`,
           transformOrigin: "0 0",
           willChange: "transform",
         }}
