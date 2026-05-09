@@ -38,6 +38,9 @@ export type StreamedChatResponse = {
   alternativeTitles?: string[];
   debugTerms?: DebugTerm[];
   generationRecordId?: number | null;
+  /** Set when the server transparently swapped to a backup model
+   *  because the user's chosen model failed or returned nothing. */
+  fallbackModel?: string;
 };
 
 export type ChatStreamCallbacks = {

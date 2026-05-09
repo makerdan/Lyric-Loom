@@ -117,6 +117,11 @@ type Interaction = {
   model: string;
   status: "loading" | "complete" | "error";
   responseSnapshot?: OutputFields;
+  /** Backup model the server actually used when the requested model failed.
+   *  When set (and not dismissed), an inline notice is shown on the assistant
+   *  message explaining the swap. */
+  fallbackModel?: string;
+  fallbackNoticeDismissed?: boolean;
 };
 
 type OutputFields = {
@@ -2385,7 +2390,12 @@ export function ChatPage() {
               setInteractions((prev) =>
                 prev.map((ix) =>
                   ix.id === newInteraction.id
-                    ? { ...ix, status: "complete", responseSnapshot: snapshot }
+                    ? {
+                        ...ix,
+                        status: "complete",
+                        responseSnapshot: snapshot,
+                        fallbackModel: response.fallbackModel,
+                      }
                     : ix,
                 ),
               );
@@ -2955,6 +2965,51 @@ export function ChatPage() {
                           </span>
                         </div>
                       )}
+
+                      {interaction.status === "complete" &&
+                        interaction.fallbackModel &&
+                        !interaction.fallbackNoticeDismissed && (
+                          <div className="flex justify-start">
+                            <div
+                              role="status"
+                              aria-live="polite"
+                              className="bg-muted/40 border border-border text-muted-foreground px-3 py-2 rounded-lg text-xs flex items-start gap-2 max-w-[80%]"
+                              data-testid={`fallback-notice-${interaction.id}`}
+                            >
+                              <Info
+                                className="w-3.5 h-3.5 mt-0.5 shrink-0 text-primary"
+                                aria-hidden="true"
+                              />
+                              <span className="flex-1">
+                                We had to use{" "}
+                                <span className="font-mono text-foreground">
+                                  {interaction.fallbackModel}
+                                </span>{" "}
+                                because{" "}
+                                <span className="font-mono text-foreground">
+                                  {interaction.model}
+                                </span>{" "}
+                                wasn't responding.
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setInteractions((prev) =>
+                                    prev.map((ix) =>
+                                      ix.id === interaction.id
+                                        ? { ...ix, fallbackNoticeDismissed: true }
+                                        : ix,
+                                    ),
+                                  )
+                                }
+                                aria-label="Dismiss fallback model notice"
+                                className="shrink-0 text-muted-foreground/60 hover:text-foreground transition-colors"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
 
                       {interaction.status === "loading" && (
                         <div className="flex justify-start">
