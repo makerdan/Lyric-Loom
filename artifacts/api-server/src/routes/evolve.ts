@@ -7,7 +7,6 @@ import { aiRateLimit } from "../middleware/aiRateLimit";
 import { planGate, refundQuotaIfConsumed } from "../middleware/planGate";
 import { AI_MODEL, type AllowedModel, getTokenCap } from "../lib/config";
 import { logger } from "../lib/logger";
-import { sanitizeUserInput } from "../lib/sanitize-input";
 import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
 import { extractJsonFromAiResponse, AiJsonParseError } from "../lib/extract-json";
 import {
@@ -114,7 +113,8 @@ router.post(
   async (req, res) => {
     const body = req.body as z.infer<typeof EvolveBodySchema>;
     const { model, deepPass } = body;
-    const lyrics = sanitizeUserInput(body.lyrics);
+    // body.lyrics already sanitized by the global `sanitizeBody` middleware.
+    const lyrics = body.lyrics;
     const metadata = body.metadata as Record<string, unknown> | undefined;
     const suggestions = body.suggestions as EvolveSuggestion[] | undefined;
 

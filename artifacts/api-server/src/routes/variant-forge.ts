@@ -5,7 +5,6 @@ import { aiRateLimit } from "../middleware/aiRateLimit";
 import { planGate, refundQuotaIfConsumed } from "../middleware/planGate";
 import { validateBody } from "../middleware/validate";
 import { logger } from "../lib/logger";
-import { sanitizeUserInput } from "../lib/sanitize-input";
 import { computeSyllableConsistency, computeRhymeStrength } from "../lib/variant-metrics";
 import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
 import { extractJsonFromAiResponse, AiJsonParseError } from "../lib/extract-json";
@@ -95,7 +94,8 @@ router.post(
   async (req, res) => {
     const body = req.body as z.infer<typeof VariantForgeBodySchema>;
 
-    const lines = body.lines.map((l) => sanitizeUserInput(l)).filter((l) => l.length > 0);
+    // Strings already sanitized by the global `sanitizeBody` middleware.
+    const lines = body.lines.filter((l) => l.length > 0);
     if (lines.length === 0) {
       res.status(400).json({ error: "lines must contain at least one non-empty string" });
       return;

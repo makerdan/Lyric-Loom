@@ -5,7 +5,6 @@ import { aiRateLimit } from "../middleware/aiRateLimit";
 import { planGate, refundQuotaIfConsumed } from "../middleware/planGate";
 import { validateBody } from "../middleware/validate";
 import { logger } from "../lib/logger";
-import { sanitizeUserInput } from "../lib/sanitize-input";
 import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
 import { extractJsonFromAiResponse, AiJsonParseError } from "../lib/extract-json";
 import {
@@ -55,15 +54,10 @@ router.post(
   validateBody(RhymesmithBodySchema),
   planGate({ feature: "rhymesmith" }),
   async (req, res) => {
-    const {
-      word: rawWord,
-      lineText: rawLineText,
-      songContext,
-      localSuggestions,
-    } = req.body as z.infer<typeof RhymesmithBodySchema>;
-
-    const word = sanitizeUserInput(rawWord);
-    const lineText = sanitizeUserInput(rawLineText);
+    // Text fields already sanitized by the global `sanitizeBody` middleware.
+    const { word, lineText, songContext, localSuggestions } = req.body as z.infer<
+      typeof RhymesmithBodySchema
+    >;
 
     let aiClient;
     try {

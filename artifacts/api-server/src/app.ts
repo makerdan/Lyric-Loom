@@ -3,6 +3,7 @@ import cors from "cors";
 import pinoHttp from "pino-http";
 import { clerkMiddleware } from "@clerk/express";
 import { CLERK_PROXY_PATH, clerkProxyMiddleware } from "./middlewares/clerkProxyMiddleware";
+import { sanitizeBody } from "./middleware/sanitizeBody";
 import router from "./routes";
 import { processStripeWebhook } from "./routes/billing";
 import { logger } from "./lib/logger";
@@ -65,6 +66,12 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.use(clerkMiddleware());
+
+// Boundary defence: strip prompt-injection patterns from every text field on
+// the parsed body BEFORE any route handler runs, and flag repeat offenders.
+// Mounted after clerkMiddleware so we can key offenders by Clerk userId when
+// available, and after body parsing so req.body is the parsed object.
+app.use(sanitizeBody);
 
 app.use("/api", router);
 

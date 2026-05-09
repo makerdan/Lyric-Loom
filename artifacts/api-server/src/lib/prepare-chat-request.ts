@@ -3,7 +3,6 @@ import { knowledgeDocs, userSettings } from "@workspace/db";
 import { KIMI_MODELS, POE_MODELS, VISION_MODELS } from "@workspace/shared-config";
 import { sql, eq, or, and } from "drizzle-orm";
 import { logger } from "./logger";
-import { sanitizeUserInput } from "./sanitize-input";
 import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "./byok-resolver";
 import { AI_MODEL, AllowedModel } from "./config";
 
@@ -60,8 +59,10 @@ export async function prepareChatRequest(
   userId: string,
   body: ChatRequestBody,
 ): Promise<ChatPrepResult | ChatPrepError> {
+  // body.message and other text fields are sanitized at the request boundary
+  // by the global `sanitizeBody` middleware in app.ts.
   const {
-    message: rawMessage,
+    message,
     history,
     model,
     tone: bodyTone,
@@ -70,8 +71,6 @@ export async function prepareChatRequest(
     filterCliches: bodyFilterCliches,
     attachments,
   } = body;
-
-  const message = sanitizeUserInput(rawMessage);
   const searchQuery = message.trim().slice(0, 500);
 
   const orQuery = [

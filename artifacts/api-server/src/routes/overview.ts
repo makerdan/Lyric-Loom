@@ -8,7 +8,6 @@ import { validateBody } from "../middleware/validate";
 import { aiRateLimit } from "../middleware/aiRateLimit";
 import { planGate, refundQuotaIfConsumed } from "../middleware/planGate";
 import { logger } from "../lib/logger";
-import { sanitizeUserInput } from "../lib/sanitize-input";
 import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
 import { extractJsonFromAiResponse, AiJsonParseError } from "../lib/extract-json";
 import {
@@ -73,13 +72,7 @@ router.post("/overview/arc", aiRateLimit, validateBody(ArcBodySchema), async (re
   }
 
   const sectionBlocks = sections
-    .map(
-      (s) =>
-        `[${s.label}]\n${s.lines
-          .slice(0, 8)
-          .map((l) => sanitizeUserInput(l))
-          .join("\n")}${s.lines.length > 8 ? "\n…" : ""}`,
-    )
+    .map((s) => `[${s.label}]\n${s.lines.slice(0, 8).join("\n")}${s.lines.length > 8 ? "\n…" : ""}`)
     .join("\n\n");
 
   const systemPrompt = `You are a professional songwriting analyst. Your task is to assign a narrative role to each section of a song and provide a short rationale.
@@ -306,7 +299,8 @@ router.post(
       throw err;
     }
 
-    const existingSnippet = sanitizeUserInput(lyrics.trim()).slice(0, 600);
+    // Body-level sanitization runs in the global `sanitizeBody` middleware.
+    const existingSnippet = lyrics.trim().slice(0, 600);
     const styleContext = [
       keywordStyles ? `Style keywords: ${keywordStyles.slice(0, 300)}` : null,
       styleDescription ? `Style description: ${styleDescription.slice(0, 300)}` : null,
@@ -493,15 +487,12 @@ Example C — whole-song summary (≤80 words)
   GOOD  : "The narrator is driving alone late at night, replaying a relationship that just ended. They're not ready to be home yet, so they keep moving — half running away, half hoping the road will help them figure out what comes next."
   BAD   : "This is a song about driving after a breakup that uses car imagery as a metaphor..." (explains, doesn't translate)`;
 
-  const titleLine = songTitle?.trim()
-    ? `Title: ${sanitizeUserInput(songTitle.slice(0, 200))}\n\n`
-    : "";
+  // Body-level sanitization runs in the global `sanitizeBody` middleware.
+  const titleLine = songTitle?.trim() ? `Title: ${songTitle.slice(0, 200)}\n\n` : "";
   const blocks = sections
     .map((s) => {
-      const lineList = s.lines
-        .map((l) => `${l.id}\t${sanitizeUserInput(l.text).slice(0, 200)}`)
-        .join("\n");
-      return `[${sanitizeUserInput(s.label)}] (id=${s.id})\n${lineList || "(empty)"}`;
+      const lineList = s.lines.map((l) => `${l.id}\t${l.text.slice(0, 200)}`).join("\n");
+      return `[${s.label}] (id=${s.id})\n${lineList || "(empty)"}`;
     })
     .join("\n\n");
 

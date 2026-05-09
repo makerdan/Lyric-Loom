@@ -4,7 +4,6 @@ import { requireAuth } from "../middleware/requireAuth";
 import { aiRateLimit } from "../middleware/aiRateLimit";
 import { validateBody } from "../middleware/validate";
 import { logger } from "../lib/logger";
-import { sanitizeUserInput } from "../lib/sanitize-input";
 import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
 import {
   runAiCompletion,
@@ -43,11 +42,10 @@ router.post(
   aiRateLimit,
   validateBody(StyleRefactorBodySchema),
   async (req, res) => {
-    const { keywordStyles: rawKeywords, model: modelParam } = req.body as z.infer<
+    const { keywordStyles, model: modelParam } = req.body as z.infer<
       typeof StyleRefactorBodySchema
     >;
-
-    const keywordStyles = sanitizeUserInput(rawKeywords);
+    // Body-level sanitization runs in the global `sanitizeBody` middleware.
     const selectedModel = (modelParam ?? AI_MODEL) as AllowedModel;
 
     let aiClient;

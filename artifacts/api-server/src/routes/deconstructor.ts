@@ -7,7 +7,6 @@ import { planGate, refundQuotaIfConsumed } from "../middleware/planGate";
 import { validateBody } from "../middleware/validate";
 import { AI_MODEL, type AllowedModel, getTokenCap } from "../lib/config";
 import { logger } from "../lib/logger";
-import { sanitizeUserInput } from "../lib/sanitize-input";
 import { resolveAiClient, BYOKRequiredError, byokErrorResponse } from "../lib/byok-resolver";
 import { extractJsonFromAiResponse, AiJsonParseError } from "../lib/extract-json";
 import {
@@ -40,19 +39,17 @@ router.post(
   validateBody(DeconstructorBodySchema),
   planGate({ feature: "deconstructor", modelField: "model" }),
   async (req, res) => {
+    // Text fields are already passed through `sanitizeUserInput` by the
+    // global `sanitizeBody` middleware before the request reaches here.
     const {
-      line: rawLine,
+      line,
       lineIndex,
       sectionType,
-      surroundingLines,
-      fullLyrics,
-      songTitle,
+      surroundingLines: sanitizedSurroundingLines,
+      fullLyrics: sanitizedFullLyrics,
+      songTitle: sanitizedSongTitle,
       model,
     } = req.body as z.infer<typeof DeconstructorBodySchema>;
-    const line = sanitizeUserInput(rawLine);
-    const sanitizedSongTitle = songTitle ? sanitizeUserInput(songTitle) : undefined;
-    const sanitizedSurroundingLines = surroundingLines?.map((l) => sanitizeUserInput(l));
-    const sanitizedFullLyrics = fullLyrics ? sanitizeUserInput(fullLyrics) : undefined;
 
     const selectedModel = (model as AllowedModel | undefined) ?? AI_MODEL;
     const isKimi = KIMI_MODELS.has(selectedModel);
