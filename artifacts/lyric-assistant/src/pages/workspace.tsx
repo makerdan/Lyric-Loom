@@ -59,6 +59,11 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
+import {
+  applyOptimisticFolderDelete,
+  rollbackOptimisticFolderDelete,
+  type FolderDeleteOptimisticContext,
+} from "@/lib/folder-trash-optimistic";
 import { FolderTree } from "@/components/workspace/FolderTree";
 import { SongCardFull } from "@/components/workspace/SongCardFull";
 import { FolderDialog, type FolderDialogValues } from "@/components/workspace/FolderDialog";
@@ -276,7 +281,33 @@ export function WorkspacePage() {
   /* Mutations */
   const createFolderMutation = useCreateFolder();
   const updateFolderMutation = useUpdateFolder();
-  const deleteFolderMutation = useDeleteFolder();
+  // Delete folder: optimistically remove the folder (and descendants) from
+  // the folders cache, move their songs to the trash cache, and roll back
+  // every touched cache if the server rejects. Mirrors the song trash
+  // patterns below so the UI feels instant. See folder-trash-optimistic.ts
+  // for the cache surgery and its dedicated rollback test.
+  const deleteFolderMutation = useDeleteFolder<Error, FolderDeleteOptimisticContext>({
+    mutation: {
+      onMutate: async ({ id }) => {
+        await Promise.all([
+          queryClient.cancelQueries({ queryKey: getListFoldersQueryKey() }),
+          queryClient.cancelQueries({ queryKey: getListSongsQueryKey() }),
+        ]);
+        return applyOptimisticFolderDelete(queryClient, id);
+      },
+      onError: (err, _vars, context) => {
+        if (context) rollbackOptimisticFolderDelete(queryClient, context);
+        toast({
+          title: "Failed to delete folder",
+          description: err.message,
+          variant: "destructive",
+        });
+      },
+      onSettled: () => {
+        invalidateAll();
+      },
+    },
+  });
 
   // Restore: optimistically remove the song from the trash cache immediately,
   // and re-insert it into non-trash, non-search active-list caches so the
@@ -608,23 +639,12 @@ export function WorkspacePage() {
 
   const handleDeleteFolder = () => {
     if (!deleteFolderTarget) return;
-    deleteFolderMutation.mutate(
-      { id: deleteFolderTarget.id },
-      {
-        onSuccess: () => {
-          toast({ title: "Folder deleted" });
-          setDeleteFolderTarget(null);
-          invalidateAll();
-        },
-        onError: (err) => {
-          toast({
-            title: "Failed to delete folder",
-            description: err.message,
-            variant: "destructive",
-          });
-        },
-      },
-    );
+    const folderId = deleteFolderTarget.id;
+    // Close dialog and toast immediately for instant feel; the mutation
+    // hook handles optimistic cache updates, rollback, and the error toast.
+    setDeleteFolderTarget(null);
+    toast({ title: "Folder deleted" });
+    deleteFolderMutation.mutate({ id: folderId });
   };
 
   const handleFolderMove = (folder: Folder) => {

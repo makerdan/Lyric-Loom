@@ -69,7 +69,9 @@ describe("parseDateRangeQuery — validation", () => {
   });
 
   it("rejects from > to", () => {
-    expect(() => parseDateRangeQuery("2026-05-09", "2026-05-01", FIXED_NOW)).toThrow(/on or before/);
+    expect(() => parseDateRangeQuery("2026-05-09", "2026-05-01", FIXED_NOW)).toThrow(
+      /on or before/,
+    );
   });
 
   it("rejects a `to` in the future", () => {
