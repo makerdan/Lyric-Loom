@@ -57,7 +57,7 @@ export interface TierConfig {
   maxSavedSongs: number;
 }
 
-const FREE_MODELS = ["gpt-4o-mini", "kimi-k2.5"] as const;
+const FREE_MODELS = ["gpt-4o-mini", "kimi-k2.5", "kimi-k2.6"] as const;
 const CREATOR_MODELS = [
   "gpt-4o-mini",
   "gpt-4o",
