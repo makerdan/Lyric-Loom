@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach } from "vitest";
+import { describe, test, expect, beforeEach, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import {
   getListFoldersQueryKey,
@@ -11,6 +11,7 @@ import {
   applyOptimisticFolderDelete,
   rollbackOptimisticFolderDelete,
   buildFolderUndoPayload,
+  orchestrateUndoFolderDelete,
 } from "./folder-trash-optimistic";
 
 /**
@@ -120,6 +121,72 @@ describe("buildFolderUndoPayload", () => {
     const payload = buildFolderUndoPayload(qc, emptyFolder);
 
     expect(payload.songIds).toEqual([]);
+  });
+});
+
+describe("orchestrateUndoFolderDelete", () => {
+  test("calls createFolder then restoreSong + moveSong for each song", async () => {
+    const createdFolder: Folder = { ...FOLDER_A, id: 42, name: "Folder A" };
+
+    const createFolder = vi.fn().mockResolvedValue(createdFolder);
+    const restoreSong = vi.fn().mockResolvedValue(undefined);
+    const moveSong = vi.fn().mockResolvedValue(undefined);
+
+    const payload = {
+      folder: {
+        name: FOLDER_A.name,
+        color: FOLDER_A.color,
+        icon: FOLDER_A.icon,
+        parentId: FOLDER_A.parentId,
+        sortOrder: FOLDER_A.sortOrder,
+      },
+      songIds: [10, 11],
+    };
+
+    await orchestrateUndoFolderDelete(payload, { createFolder, restoreSong, moveSong });
+
+    expect(createFolder).toHaveBeenCalledOnce();
+    expect(createFolder).toHaveBeenCalledWith(payload.folder);
+
+    // Each song should be restored then moved into the new folder (id=42).
+    expect(restoreSong).toHaveBeenCalledTimes(2);
+    expect(moveSong).toHaveBeenCalledTimes(2);
+    expect(restoreSong).toHaveBeenNthCalledWith(1, 10);
+    expect(moveSong).toHaveBeenNthCalledWith(1, 10, 42);
+    expect(restoreSong).toHaveBeenNthCalledWith(2, 11);
+    expect(moveSong).toHaveBeenNthCalledWith(2, 11, 42);
+  });
+
+  test("does nothing beyond createFolder when songIds is empty", async () => {
+    const createdFolder: Folder = { ...FOLDER_A, id: 42, name: "Empty Folder" };
+    const createFolder = vi.fn().mockResolvedValue(createdFolder);
+    const restoreSong = vi.fn().mockResolvedValue(undefined);
+    const moveSong = vi.fn().mockResolvedValue(undefined);
+
+    await orchestrateUndoFolderDelete(
+      { folder: { name: "Empty Folder", color: "#fff", icon: "folder", parentId: null, sortOrder: FOLDER_A.sortOrder }, songIds: [] },
+      { createFolder, restoreSong, moveSong },
+    );
+
+    expect(createFolder).toHaveBeenCalledOnce();
+    expect(restoreSong).not.toHaveBeenCalled();
+    expect(moveSong).not.toHaveBeenCalled();
+  });
+
+  test("propagates createFolder errors so the caller can show an error toast", async () => {
+    const createFolder = vi.fn().mockRejectedValue(new Error("Network error"));
+    const restoreSong = vi.fn();
+    const moveSong = vi.fn();
+
+    await expect(
+      orchestrateUndoFolderDelete(
+        { folder: { name: "A", color: "#fff", icon: "folder", parentId: null, sortOrder: FOLDER_A.sortOrder }, songIds: [10] },
+        { createFolder, restoreSong, moveSong },
+      ),
+    ).rejects.toThrow("Network error");
+
+    expect(restoreSong).not.toHaveBeenCalled();
+    expect(moveSong).not.toHaveBeenCalled();
   });
 });
 

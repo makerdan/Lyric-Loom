@@ -200,6 +200,46 @@ export function buildFolderUndoPayload(qc: QueryClient, folder: Folder): FolderU
   };
 }
 
+// ── Undo orchestration ────────────────────────────────────────────────────
+
+/**
+ * Callbacks the caller must supply to execute the undo sequence.
+ * Using callbacks instead of React mutation hooks keeps this function
+ * pure (no React context required) and makes it unit-testable.
+ */
+export interface UndoFolderDeleteCallbacks {
+  /** Create a new folder; must return the created Folder with its server ID. */
+  createFolder: (
+    data: Pick<Folder, "name" | "color" | "icon" | "parentId" | "sortOrder">,
+  ) => Promise<Folder>;
+  /** Restore a single trashed song (by ID) back to the active list. */
+  restoreSong: (songId: number) => Promise<void>;
+  /** Move a song (by ID) into the specified folder. */
+  moveSong: (songId: number, folderId: number) => Promise<void>;
+}
+
+/**
+ * Execute the undo sequence for a folder delete:
+ *   1. Re-create the folder with the same metadata.
+ *   2. For each song that was in the folder (or its descendants):
+ *      a. Restore it from trash.
+ *      b. Move it into the newly created folder.
+ *
+ * The function is intentionally framework-free so it can be tested in
+ * plain Vitest without mounting any React components.
+ */
+export async function orchestrateUndoFolderDelete(
+  payload: FolderUndoPayload,
+  callbacks: UndoFolderDeleteCallbacks,
+): Promise<void> {
+  const newFolder = await callbacks.createFolder(payload.folder);
+
+  for (const songId of payload.songIds) {
+    await callbacks.restoreSong(songId);
+    await callbacks.moveSong(songId, newFolder.id);
+  }
+}
+
 /**
  * Restore every cache that `applyOptimisticFolderDelete` modified back
  * to its pre-mutation snapshot. Safe to call even if some caches were

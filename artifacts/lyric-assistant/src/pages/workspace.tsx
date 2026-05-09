@@ -63,6 +63,7 @@ import {
   applyOptimisticFolderDelete,
   rollbackOptimisticFolderDelete,
   buildFolderUndoPayload,
+  orchestrateUndoFolderDelete,
   type FolderDeleteOptimisticContext,
   type FolderUndoPayload,
 } from "@/lib/folder-trash-optimistic";
@@ -643,25 +644,22 @@ export function WorkspacePage() {
 
   const handleUndoFolderDelete = async (payload: FolderUndoPayload) => {
     try {
-      // 1. Re-create the folder with its original metadata.
-      const newFolder = await createFolderMutation.mutateAsync({
-        data: {
-          name: payload.folder.name,
-          color: payload.folder.color,
-          icon: payload.folder.icon,
-          parentId: payload.folder.parentId,
-          sortOrder: payload.folder.sortOrder,
-        },
+      await orchestrateUndoFolderDelete(payload, {
+        createFolder: (data) =>
+          createFolderMutation.mutateAsync({
+            data: {
+              name: data.name,
+              color: data.color,
+              icon: data.icon,
+              parentId: data.parentId,
+              sortOrder: data.sortOrder,
+            },
+          }),
+        restoreSong: (songId) =>
+          restoreTrashMutation.mutateAsync({ type: "song", id: songId }).then(() => undefined),
+        moveSong: (songId, folderId) =>
+          moveSongMutation.mutateAsync({ id: songId, data: { folderId } }).then(() => undefined),
       });
-
-      // 2. Restore each trashed song and move it back into the new folder.
-      for (const songId of payload.songIds) {
-        await restoreTrashMutation.mutateAsync({ type: "song", id: songId });
-        if (newFolder?.id) {
-          await moveSongMutation.mutateAsync({ id: songId, data: { folderId: newFolder.id } });
-        }
-      }
-
       toast({ title: "Folder restored" });
       invalidateAll();
     } catch (err) {
@@ -685,11 +683,6 @@ export function WorkspacePage() {
     // Close dialog immediately for instant feel.
     setDeleteFolderTarget(null);
 
-    let windowExpired = false;
-    const expireTimeout = setTimeout(() => {
-      windowExpired = true;
-    }, 5000);
-
     const { dismiss } = toast({
       title: "Folder deleted",
       // Auto-dismiss after 5 s so the Undo window is clearly time-bounded.
@@ -699,11 +692,6 @@ export function WorkspacePage() {
           altText="Undo folder delete"
           data-testid="undo-folder-delete"
           onClick={() => {
-            clearTimeout(expireTimeout);
-            if (windowExpired) {
-              toast({ title: "Too late — restore songs from Trash" });
-              return;
-            }
             dismiss();
             void handleUndoFolderDelete(undoPayload);
           }}
