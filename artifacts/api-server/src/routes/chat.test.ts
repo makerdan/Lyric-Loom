@@ -812,6 +812,78 @@ describe("Task #401 — refund regression — quota refunded on every failure pa
       );
     });
 
+    /* Task #415 — mid-stream outage: once any delta has been emitted, the
+     * route MUST NOT switch songs by falling back. It surfaces the upstream
+     * failure as `event: error`, refunds with reason `ai_stream_failed`,
+     * and never attempts the fallback resolver. */
+
+    it("does NOT switch to fallback mid-stream once partial tokens have been emitted to the client", async () => {
+      const { resetBreaker } = await import("../lib/ai-circuit-breaker.js");
+      resetBreaker();
+
+      // Primary yields a usable JSON fragment (parsePartialChatJson can
+      // extract `songTitle` from it), then throws — simulating an upstream
+      // connection drop after partial output already reached the client.
+      async function* partialThenFail() {
+        yield {
+          choices: [{ delta: { content: '{"songTitle":"Mid-stream Song",' } }],
+        };
+        throw new Error("Moonshot upstream connection reset");
+      }
+
+      const partialPrimary = {
+        chat: {
+          completions: { create: vi.fn().mockResolvedValueOnce(partialThenFail()) },
+        },
+      };
+
+      mockPrepareChatRequest.mockResolvedValueOnce({
+        ok: true as const,
+        prepared: {
+          ...MOCK_PREPARED.prepared,
+          selectedModel: "kimi-k2.5",
+          useCompatMode: true,
+          aiClient: partialPrimary,
+        },
+      });
+
+      // The post-stream parse on a truncated JSON payload should fail so
+      // the route surfaces an error (rather than emitting a malformed
+      // "done" event) — mirrors what `parseAiResponse` does in production
+      // for incomplete JSON.
+      const { AiParseError } = await import("../lib/parse-ai-response.js");
+      mockParseAiResponse.mockImplementationOnce(() => {
+        throw new AiParseError("AI returned an incomplete response");
+      });
+
+      const { resolveAiClient } = await import("../lib/byok-resolver.js");
+      vi.mocked(resolveAiClient).mockClear();
+      vi.mocked(refundQuotaIfConsumed).mockClear();
+
+      const res = await supertest(app).post("/api/chat/stream").send(VALID_BODY);
+
+      expect(res.status).toBe(200);
+      // The partial delta WAS streamed to the client …
+      expect(res.text).toContain("event: delta");
+      expect(res.text).toContain("Mid-stream Song");
+      // … and a terminal error event closed the stream.
+      expect(res.text).toContain("event: error");
+      // The route must NOT silently emit a successful `done` event
+      // built from the truncated payload.
+      expect(res.text).not.toContain("event: done");
+      // Critically: NO fallback attempt was made — the resolver is the
+      // entry point to the universal-fallback path, and switching songs
+      // mid-stream is forbidden once the client has rendered partial
+      // output.
+      expect(resolveAiClient).not.toHaveBeenCalled();
+      // The user is refunded for the failed attempt (ai_parse_failed,
+      // since the upstream gave us an unparseable partial payload).
+      expect(refundQuotaIfConsumed).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.objectContaining({ route: "chat/stream", reason: "ai_parse_failed" }),
+      );
+    });
+
     it("calls refundQuotaIfConsumed with client_cancelled when the HTTP connection closes mid-stream", async () => {
       let capturedReq: express.Request | undefined;
       vi.mocked(requireAuth).mockImplementationOnce(

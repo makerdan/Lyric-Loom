@@ -137,6 +137,86 @@ describe("POST /api/evolve — byok_required", () => {
     );
   });
 
+  /* ------------------------------------------------------------------
+   * Task #415 — BYOK outage / fallback coverage
+   * When resolveAiClient returns a BYOK client successfully but the BYOK
+   * provider call itself fails, the universal Gemini-3.1-Pro fallback
+   * should kick in (X-AI-Fallback) — and a total outage of both BYOK
+   * primary + fallback should still surface the standard ai_unavailable
+   * envelope.
+   * ------------------------------------------------------------------ */
+
+  describe("BYOK outage paths", () => {
+    const VALID_AI_RESPONSE = {
+      suggestions: [
+        { type: "Structure", title: "Add a bridge", detail: "Insert after second chorus." },
+        { type: "Motif", title: "Water imagery", detail: "Weave water throughout." },
+        { type: "Rhyme", title: "Slant rhyme", detail: "Try slant rhymes." },
+        { type: "Emotion", title: "Urgency", detail: "Increase tension." },
+        { type: "Imagery", title: "Concrete imagery", detail: "Use specific details." },
+      ],
+    };
+
+    it("falls back to Gemini-3.1-Pro and returns 200 with X-AI-Fallback when the BYOK primary throws", async () => {
+      const byokClient = { chat: { completions: { create: vi.fn() } } };
+      const fallbackClient = { chat: { completions: { create: vi.fn() } } };
+
+      // 1st resolve = BYOK primary, 2nd resolve = fallback Poe/Gemini.
+      mockResolveAiClient
+        .mockResolvedValueOnce({ client: byokClient, source: "byok", provider: "anthropic" })
+        .mockResolvedValueOnce({ client: fallbackClient, source: "server", provider: "poe" });
+
+      (byokClient.chat.completions.create as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+        new Error("Anthropic 503 service unavailable"),
+      );
+      (fallbackClient.chat.completions.create as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+        choices: [{ message: { content: JSON.stringify(VALID_AI_RESPONSE) } }],
+      });
+
+      const resp = await supertest(app)
+        .post("/api/evolve")
+        .send({ lyrics: LYRICS, model: "claude-sonnet-4-5" });
+
+      expect(resp.status).toBe(200);
+      expect(resp.headers["x-ai-fallback"]).toBe("Gemini-3.1-Pro");
+      expect(resp.body.fallbackModel).toBe("Gemini-3.1-Pro");
+      expect(Array.isArray(resp.body.suggestions)).toBe(true);
+    });
+
+    it("returns 502 ai_unavailable when both the BYOK primary and the fallback fail", async () => {
+      const byokClient = { chat: { completions: { create: vi.fn() } } };
+      const fallbackClient = { chat: { completions: { create: vi.fn() } } };
+
+      mockResolveAiClient
+        .mockResolvedValueOnce({ client: byokClient, source: "byok", provider: "anthropic" })
+        .mockResolvedValueOnce({ client: fallbackClient, source: "server", provider: "poe" });
+
+      (byokClient.chat.completions.create as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+        new Error("Anthropic 503 service unavailable"),
+      );
+      (fallbackClient.chat.completions.create as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+        new Error("Poe 502 bad gateway"),
+      );
+
+      const resp = await supertest(app)
+        .post("/api/evolve")
+        .send({ lyrics: LYRICS, model: "claude-sonnet-4-5" });
+
+      expect(resp.status).toBe(502);
+      expect(resp.body).toMatchObject({
+        error: "ai_unavailable",
+        fallbackModel: "Gemini-3.1-Pro",
+      });
+      expect(mockRefund).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ reason: "ai_unavailable" }),
+      );
+      // Provider error details must not leak to the client.
+      expect(JSON.stringify(resp.body)).not.toContain("Anthropic 503");
+      expect(JSON.stringify(resp.body)).not.toContain("Poe 502");
+    });
+  });
+
   it("does NOT return byok_required when resolveAiClient succeeds (normal flow proceeds)", async () => {
     const mockClient = { chat: { completions: { create: vi.fn() } } };
     mockResolveAiClient.mockResolvedValueOnce({

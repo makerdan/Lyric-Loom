@@ -93,7 +93,8 @@ router.post(
       usedFallback = out.usedFallback;
     } catch (err) {
       if (err instanceof AiUnavailableError) {
-        res.status(503).json(aiUnavailableResponse(err));
+        const { status, body } = aiUnavailableResponse(err, req);
+        res.status(status).json(body);
         return;
       }
       logger.error({ err }, "style-refactor: AI call failed");

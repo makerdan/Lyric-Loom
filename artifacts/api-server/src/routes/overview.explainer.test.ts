@@ -340,6 +340,38 @@ describe("POST /api/overview/explainer (full)", () => {
     expect(typeof res.body.detail).toBe("string");
     expect(mockUpdateSet).not.toHaveBeenCalled();
   });
+
+  /* ------------------------------------------------------------------ */
+  /* Task #415 — outage / fallback coverage for the full route          */
+  /* ------------------------------------------------------------------ */
+
+  it("returns 200 with X-AI-Fallback header when the primary throws and the fallback succeeds", async () => {
+    mockCreate.mockRejectedValueOnce(new Error("Primary upstream timeout")).mockResolvedValueOnce({
+      choices: [{ message: { content: JSON.stringify(FULL_AI_RESPONSE) } }],
+    });
+
+    const res = await supertest(app).post("/api/overview/explainer").send(SAMPLE_BODY);
+
+    expect(res.status).toBe(200);
+    expect(res.headers["x-ai-fallback"]).toBe("Gemini-3.1-Pro");
+    expect(res.body.fallbackModel).toBe("Gemini-3.1-Pro");
+    expect(res.body.explainer.songSummary).toContain("late-night drive");
+  });
+
+  it("returns 502 ai_unavailable when both primary and fallback fail", async () => {
+    mockCreate.mockRejectedValue(new Error("sk-secret-key connection refused"));
+
+    const res = await supertest(app).post("/api/overview/explainer").send(SAMPLE_BODY);
+
+    expect(res.status).toBe(502);
+    expect(res.body).toMatchObject({
+      error: "ai_unavailable",
+      fallbackModel: "Gemini-3.1-Pro",
+    });
+    expect(JSON.stringify(res.body)).not.toContain("sk-secret-key");
+    expect(JSON.stringify(res.body)).not.toContain("connection refused");
+    expect(mockUpdateSet).not.toHaveBeenCalled();
+  });
 });
 
 describe("POST /api/overview/explainer/section (single section)", () => {
@@ -478,6 +510,41 @@ describe("POST /api/overview/explainer/section (single section)", () => {
     };
     expect(persisted.explainer.sections.v1.text).toBe("Old verse paragraph");
     expect(persisted.explainer.lines["v1-l1"].paraphrase).toBe("old v1-l1");
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* Task #415 — outage / fallback coverage for the section route       */
+  /* ------------------------------------------------------------------ */
+
+  it("returns 200 with X-AI-Fallback header when the primary throws and the fallback succeeds", async () => {
+    mockCreate.mockRejectedValueOnce(new Error("Primary upstream timeout")).mockResolvedValueOnce({
+      choices: [{ message: { content: JSON.stringify(SECTION_AI_RESPONSE) } }],
+    });
+
+    const res = await supertest(app)
+      .post("/api/overview/explainer/section")
+      .send({ ...SAMPLE_BODY, sectionId: "c1" });
+
+    expect(res.status).toBe(200);
+    expect(res.headers["x-ai-fallback"]).toBe("Gemini-3.1-Pro");
+    expect(res.body.explainer.sections.c1.text).toContain("updated chorus");
+  });
+
+  it("returns 502 ai_unavailable when both primary and fallback fail", async () => {
+    mockCreate.mockRejectedValue(new Error("sk-secret-key connection refused"));
+
+    const res = await supertest(app)
+      .post("/api/overview/explainer/section")
+      .send({ ...SAMPLE_BODY, sectionId: "c1" });
+
+    expect(res.status).toBe(502);
+    expect(res.body).toMatchObject({
+      error: "ai_unavailable",
+      fallbackModel: "Gemini-3.1-Pro",
+    });
+    expect(JSON.stringify(res.body)).not.toContain("sk-secret-key");
+    expect(JSON.stringify(res.body)).not.toContain("connection refused");
+    expect(mockUpdateSet).not.toHaveBeenCalled();
   });
 
   it("returns 422 when AI omits the target section paragraph entirely", async () => {
