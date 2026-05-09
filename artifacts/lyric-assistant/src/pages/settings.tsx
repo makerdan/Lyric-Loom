@@ -57,6 +57,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { BillingTab } from "@/components/billing-tab";
@@ -683,6 +684,16 @@ export function SettingsPage() {
             <div className="flex items-center gap-2">
               <User className="w-4 h-4 text-primary" />
               <CardTitle>Profile</CardTitle>
+              {settings?.isAdmin && (
+                <Badge
+                  variant="outline"
+                  data-testid="admin-mode-badge-settings"
+                  title="Admin mode active — tier and quota gates are bypassed for your account."
+                  className="text-[10px] px-1.5 py-0 h-5 leading-none uppercase tracking-wider text-primary border-primary/40 bg-primary/10"
+                >
+                  Admin
+                </Badge>
+              )}
             </div>
             <CardDescription>Your identity in Lyric Loom.</CardDescription>
           </CardHeader>

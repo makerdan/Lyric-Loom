@@ -29,6 +29,7 @@ import { useSidebarState } from "@/contexts/SidebarStateContext";
 import { isChildItem, isNavItemActive, isParentItem, getParentHref } from "@/lib/sidebar-hierarchy";
 import { navItems } from "@/lib/nav-items";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Badge } from "@/components/ui/badge";
 import { CommandPalette } from "@/components/command-palette";
 import {
   AlertDialog,
@@ -71,7 +72,9 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
 
   const avatarSrc = profileImage || user?.imageUrl || null;
 
-  const avatar = avatarSrc ? (
+  const isAdmin = !!settings?.isAdmin;
+
+  const avatarImg = avatarSrc ? (
     <img
       src={avatarSrc}
       alt={displayName}
@@ -83,16 +86,53 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
     </div>
   );
 
+  // In the collapsed sidebar there's no room for a pill, so we anchor a small
+  // primary-colored dot to the avatar's bottom-right corner — consistent with
+  // common "online status"/badge patterns and visible at a glance.
+  const avatar = (
+    <span className="relative inline-block">
+      {avatarImg}
+      {isAdmin && (
+        <span
+          aria-hidden="true"
+          data-testid="admin-avatar-dot"
+          className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-primary border-2 border-background"
+        />
+      )}
+    </span>
+  );
+
+  const adminBadge = isAdmin ? (
+    <Badge
+      variant="outline"
+      data-testid="admin-mode-badge"
+      title="Admin mode active — tier and quota gates are bypassed for your account."
+      className="text-[10px] px-1.5 py-0 h-5 leading-none uppercase tracking-wider text-primary border-primary/40 bg-primary/10 shrink-0"
+    >
+      Admin
+    </Badge>
+  ) : null;
+
   if (collapsed) {
     return (
       <div className="relative flex justify-center" ref={menuRef}>
         <Tooltip>
           <TooltipTrigger asChild>
-            <button onClick={() => setOpen((v) => !v)} aria-label="User menu">
+            <button
+              onClick={() => setOpen((v) => !v)}
+              aria-label={isAdmin ? `User menu (admin mode)` : "User menu"}
+            >
               {avatar}
             </button>
           </TooltipTrigger>
-          <TooltipContent side="right">{displayName}</TooltipContent>
+          <TooltipContent side="right">
+            {displayName}
+            {isAdmin && (
+              <span className="block text-[10px] uppercase tracking-wider text-primary mt-0.5">
+                Admin mode
+              </span>
+            )}
+          </TooltipContent>
         </Tooltip>
 
         {open && (
@@ -160,7 +200,10 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
       >
         {avatar}
         <div className="flex flex-col flex-1 min-w-0">
-          <span className="text-[15px] font-bold leading-none truncate">{displayName}</span>
+          <span className="flex items-center gap-1.5 min-w-0">
+            <span className="text-[15px] font-bold leading-none truncate">{displayName}</span>
+            {adminBadge}
+          </span>
           <span className="text-[13px] font-bold text-muted-foreground mt-1 truncate">
             {user?.primaryEmailAddress?.emailAddress ?? ""}
           </span>
