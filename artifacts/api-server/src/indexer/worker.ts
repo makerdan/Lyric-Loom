@@ -96,10 +96,37 @@ const defaultDeps: IndexerPassDeps = {
  * Production callers use `startTagIndexerWorker()` which schedules this on
  * an interval.
  */
+/**
+ * In-flight pass counter. We use a counter (not a boolean) so overlapping
+ * passes — which can happen because the scheduler fires every 10s but a
+ * single pass can take longer when LLM/embedding calls are slow — don't
+ * cause an early-finishing pass to clear the running signal while another
+ * is still in progress. `running` is true iff at least one pass is active.
+ */
+let passesInFlight = 0;
+
+/** Returns whether at least one worker pass is currently in flight. */
+export function isIndexerPassRunning(): boolean {
+  return passesInFlight > 0;
+}
+
 export async function runIndexerPass(deps: IndexerPassDeps = defaultDeps): Promise<void> {
   const failureCounts = deps.failureCounts ?? new Map<number, number>();
   const alertedSongs = deps.alertedSongs ?? new Set<number>();
 
+  passesInFlight += 1;
+  try {
+    await runIndexerPassInner(deps, failureCounts, alertedSongs);
+  } finally {
+    passesInFlight -= 1;
+  }
+}
+
+async function runIndexerPassInner(
+  deps: IndexerPassDeps,
+  failureCounts: Map<number, number>,
+  alertedSongs: Set<number>,
+): Promise<void> {
   let stale: number[];
   try {
     stale = await deps.findStaleSongs(BATCH_LIMIT);

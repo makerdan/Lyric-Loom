@@ -32,6 +32,7 @@ import type {
   HelpRequest,
   HelpResponse,
   ImportKnowledgeDocBody,
+  IndexerStatusResponse,
   KnowledgeDoc,
   KnowledgeDocToggleResponse,
   ListSongsParams,
@@ -131,6 +132,73 @@ export function useHealthCheck<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getHealthCheckQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Returns lightweight counters describing the background tag/embedding
+indexer's progress across the entire saved-songs library: the number
+of songs still pending indexing (`stale`), the total non-deleted
+library size (`total`), and whether an indexing pass is currently
+running (`running`). Intended for a small in-app progress indicator;
+cheap to poll every few seconds.
+
+ * @summary Background indexer progress
+ */
+export const getGetIndexerStatusUrl = () => {
+  return `/api/indexer/status`;
+};
+
+export const getIndexerStatus = async (options?: RequestInit): Promise<IndexerStatusResponse> => {
+  return customFetch<IndexerStatusResponse>(getGetIndexerStatusUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetIndexerStatusQueryKey = () => {
+  return [`/api/indexer/status`] as const;
+};
+
+export const getGetIndexerStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getIndexerStatus>>,
+  TError = ErrorType<UnauthorizedResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getIndexerStatus>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetIndexerStatusQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getIndexerStatus>>> = ({ signal }) =>
+    getIndexerStatus({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getIndexerStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetIndexerStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getIndexerStatus>>>;
+export type GetIndexerStatusQueryError = ErrorType<UnauthorizedResponse>;
+
+/**
+ * @summary Background indexer progress
+ */
+
+export function useGetIndexerStatus<
+  TData = Awaited<ReturnType<typeof getIndexerStatus>>,
+  TError = ErrorType<UnauthorizedResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getIndexerStatus>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetIndexerStatusQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

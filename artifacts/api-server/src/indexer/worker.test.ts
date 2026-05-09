@@ -8,7 +8,12 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { runIndexerPass, STUCK_SONG_THRESHOLD, type IndexerPassDeps } from "./worker";
+import {
+  runIndexerPass,
+  isIndexerPassRunning,
+  STUCK_SONG_THRESHOLD,
+  type IndexerPassDeps,
+} from "./worker";
 
 function makeDeps(overrides: Partial<IndexerPassDeps> = {}): {
   deps: IndexerPassDeps;
@@ -252,5 +257,90 @@ describe("runIndexerPass — stuck-song detection", () => {
     await runIndexerPass(deps);
     expect(alertedSongs.has(99)).toBe(false);
     expect(failureCounts.has(99)).toBe(false);
+  });
+});
+
+describe("isIndexerPassRunning — in-flight tracking", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("reports false when no pass is in flight", () => {
+    expect(isIndexerPassRunning()).toBe(false);
+  });
+
+  it("reports true while a pass is running and false after it resolves", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const { deps } = makeDeps({
+      findStaleSongs: vi.fn(async () => {
+        await gate;
+        return [];
+      }),
+    });
+
+    const pending = runIndexerPass(deps);
+    // microtask flush so the in-flight counter has incremented before we assert
+    await Promise.resolve();
+    expect(isIndexerPassRunning()).toBe(true);
+
+    release();
+    await pending;
+    expect(isIndexerPassRunning()).toBe(false);
+  });
+
+  it("stays true while overlapping passes are in flight (counter, not boolean)", async () => {
+    // Reproduces the scheduler-overlap race: pass A finishes first while
+    // pass B is still working — running must remain true until B finishes.
+    let releaseA!: () => void;
+    let releaseB!: () => void;
+    const gateA = new Promise<void>((r) => {
+      releaseA = r;
+    });
+    const gateB = new Promise<void>((r) => {
+      releaseB = r;
+    });
+
+    const depsA = makeDeps({
+      findStaleSongs: vi.fn(async () => {
+        await gateA;
+        return [];
+      }),
+    }).deps;
+    const depsB = makeDeps({
+      findStaleSongs: vi.fn(async () => {
+        await gateB;
+        return [];
+      }),
+    }).deps;
+
+    const pendingA = runIndexerPass(depsA);
+    const pendingB = runIndexerPass(depsB);
+    await Promise.resolve();
+    expect(isIndexerPassRunning()).toBe(true);
+
+    // Finish A first — running must still be true because B is in flight.
+    releaseA();
+    await pendingA;
+    expect(isIndexerPassRunning()).toBe(true);
+
+    // Finish B — now running should flip back to false.
+    releaseB();
+    await pendingB;
+    expect(isIndexerPassRunning()).toBe(false);
+  });
+
+  it("decrements the counter even when the pass throws", async () => {
+    const { deps } = makeDeps({
+      findStaleSongs: vi.fn(async () => {
+        throw new Error("db down");
+      }),
+    });
+    // The pass swallows query errors internally and returns normally,
+    // but in either case the in-flight counter must reset to 0.
+    await runIndexerPass(deps);
+    expect(isIndexerPassRunning()).toBe(false);
   });
 });

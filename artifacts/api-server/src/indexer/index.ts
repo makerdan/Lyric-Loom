@@ -718,6 +718,54 @@ function parseTagsFromLlmResponse(raw: string): string[] {
   }
 }
 
+// ── Status counters ───────────────────────────────────────────────────────
+
+/**
+ * Returns the number of non-deleted songs still pending indexing — i.e.
+ * the same staleness predicate used by `findStaleSongs` but without the
+ * LIMIT. Cheap enough to call from a status endpoint polled every few
+ * seconds (single COUNT query, indexed columns).
+ */
+export async function countStaleSongs(): Promise<number> {
+  const hasVector = await pgvectorAvailable();
+
+  if (hasVector) {
+    const res = await pool.query<{ count: string }>(
+      `SELECT COUNT(*)::bigint AS count FROM saved_songs
+        WHERE is_deleted = false
+          AND (
+            last_indexed_at IS NULL
+            OR tag_prompt_version < $1
+            OR embedding_version IS NULL
+            OR embedding_version < $2
+          )`,
+      [TAG_EXTRACTION_PROMPT_VERSION, EMBEDDING_VERSION],
+    );
+    return Number(res.rows[0]?.count ?? 0);
+  }
+
+  const res = await pool.query<{ count: string }>(
+    `SELECT COUNT(*)::bigint AS count FROM saved_songs
+      WHERE is_deleted = false
+        AND (
+          last_indexed_at IS NULL
+          OR tag_prompt_version < $1
+        )`,
+    [TAG_EXTRACTION_PROMPT_VERSION],
+  );
+  return Number(res.rows[0]?.count ?? 0);
+}
+
+/**
+ * Returns the total number of non-deleted songs in the library.
+ */
+export async function countTotalSongs(): Promise<number> {
+  const res = await pool.query<{ count: string }>(
+    `SELECT COUNT(*)::bigint AS count FROM saved_songs WHERE is_deleted = false`,
+  );
+  return Number(res.rows[0]?.count ?? 0);
+}
+
 // Exported only for unit testing — not part of the public API.
 export { parseTagsFromLlmResponse as _parseTagsFromLlmResponse };
 export { callEmbeddings as _callEmbeddings };

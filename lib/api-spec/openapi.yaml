@@ -26,6 +26,8 @@ tags:
     description: Per-user Studio draft autosave
   - name: search
     description: Cross-library song search (FTS + tag + vector pipeline)
+  - name: indexer
+    description: Background tag/embedding indexer status
 
 paths:
   /healthz:
@@ -41,6 +43,28 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /indexer/status:
+    get:
+      operationId: getIndexerStatus
+      tags: [indexer]
+      summary: Background indexer progress
+      description: |
+        Returns lightweight counters describing the background tag/embedding
+        indexer's progress across the entire saved-songs library: the number
+        of songs still pending indexing (`stale`), the total non-deleted
+        library size (`total`), and whether an indexing pass is currently
+        running (`running`). Intended for a small in-app progress indicator;
+        cheap to poll every few seconds.
+      responses:
+        "200":
+          description: Indexer status snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndexerStatusResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
   /terms/{id}/verified:
     patch:
@@ -1579,6 +1603,25 @@ components:
           type: string
       required:
         - status
+
+    IndexerStatusResponse:
+      type: object
+      properties:
+        stale:
+          type: integer
+          minimum: 0
+          description: Number of non-deleted songs still pending indexing.
+        total:
+          type: integer
+          minimum: 0
+          description: Total non-deleted songs in the library.
+        running:
+          type: boolean
+          description: True while a worker pass is currently in flight.
+      required:
+        - stale
+        - total
+        - running
 
     ErrorResponse:
       type: object

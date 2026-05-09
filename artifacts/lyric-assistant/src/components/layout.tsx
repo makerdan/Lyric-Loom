@@ -31,6 +31,7 @@ import { navItems } from "@/lib/nav-items";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import { CommandPalette } from "@/components/command-palette";
+import { IndexerProgressIndicator } from "@/components/indexer-progress-indicator";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -597,6 +598,7 @@ export function Layout({
           </nav>
 
           <div className={cn("border-t border-border", collapsed ? "p-2" : "p-4")}>
+            <IndexerProgressIndicator collapsed={collapsed} />
             <UserMenu collapsed={collapsed} />
           </div>
         </aside>

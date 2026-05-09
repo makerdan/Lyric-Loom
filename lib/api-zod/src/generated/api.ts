@@ -17,6 +17,32 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
+ * Returns lightweight counters describing the background tag/embedding
+indexer's progress across the entire saved-songs library: the number
+of songs still pending indexing (`stale`), the total non-deleted
+library size (`total`), and whether an indexing pass is currently
+running (`running`). Intended for a small in-app progress indicator;
+cheap to poll every few seconds.
+
+ * @summary Background indexer progress
+ */
+export const getIndexerStatusResponseStaleMin = 0;
+
+export const getIndexerStatusResponseTotalMin = 0;
+
+export const GetIndexerStatusResponse = zod.object({
+  stale: zod
+    .number()
+    .min(getIndexerStatusResponseStaleMin)
+    .describe("Number of non-deleted songs still pending indexing."),
+  total: zod
+    .number()
+    .min(getIndexerStatusResponseTotalMin)
+    .describe("Total non-deleted songs in the library."),
+  running: zod.boolean().describe("True while a worker pass is currently in flight."),
+});
+
+/**
  * @summary Set verified status of a term (admin only)
  */
 export const PatchTermVerifiedParams = zod.object({

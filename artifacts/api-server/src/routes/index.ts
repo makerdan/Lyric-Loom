@@ -25,6 +25,7 @@ import styleRefactorRouter from "./style-refactor";
 import searchRouter from "./search";
 import searchAnalyticsRouter from "./search-analytics";
 import crashLogRouter from "./crash-log";
+import indexerRouter from "./indexer";
 
 const router: IRouter = Router();
 
@@ -59,5 +60,6 @@ router.use(styleRefactorRouter);
 router.use(searchRouter);
 router.use(searchAnalyticsRouter);
 router.use(crashLogRouter);
+router.use(indexerRouter);
 
 export default router;

@@ -10,6 +10,21 @@ export interface HealthStatus {
   status: string;
 }
 
+export interface IndexerStatusResponse {
+  /**
+   * Number of non-deleted songs still pending indexing.
+   * @minimum 0
+   */
+  stale: number;
+  /**
+   * Total non-deleted songs in the library.
+   * @minimum 0
+   */
+  total: number;
+  /** True while a worker pass is currently in flight. */
+  running: boolean;
+}
+
 export interface ErrorResponse {
   error: string;
 }
