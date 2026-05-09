@@ -96,6 +96,9 @@ vi.mock("../lib/ai-call", () => ({
       if (usedFallback) res.setHeader("X-AI-Fallback", model);
     },
   ),
+  FALLBACK_MODEL: "Gemini-3.1-Pro",
+  FALLBACK_PROVIDER: "poe",
+  FALLBACK_HEADER: "X-AI-Fallback",
 }));
 
 /* ------------------------------------------------------------------ */
@@ -567,7 +570,10 @@ describe("Task #401 — refund regression — quota refunded on every failure pa
       expect(mockRefundConsumed).toHaveBeenCalledOnce();
     });
 
-    it("calls refundQuotaIfConsumed with ai_stream_failed when the AI stream creation throws", async () => {
+    it("calls refundQuotaIfConsumed with ai_stream_failed when the AI stream creation throws and the fallback resolver also fails", async () => {
+      const { resetBreaker } = await import("../lib/ai-circuit-breaker.js");
+      resetBreaker();
+
       const throwingClient = {
         chat: {
           completions: {
@@ -575,10 +581,16 @@ describe("Task #401 — refund regression — quota refunded on every failure pa
           },
         },
       };
-      mockPrepareChatRequest.mockResolvedValue({
+      mockPrepareChatRequest.mockResolvedValueOnce({
         ...MOCK_PREPARED,
         prepared: { ...MOCK_PREPARED.prepared, aiClient: throwingClient },
       });
+
+      // Force the fallback path to fail at client-resolution so the route
+      // surfaces the original ai_stream_failed reason rather than swapping to
+      // ai_unavailable.
+      const { resolveAiClient } = await import("../lib/byok-resolver.js");
+      vi.mocked(resolveAiClient).mockRejectedValueOnce(new Error("fallback resolver unavailable"));
 
       await supertest(app).post("/api/chat/stream").send(VALID_BODY);
 
@@ -614,6 +626,190 @@ describe("Task #401 — refund regression — quota refunded on every failure pa
         expect.objectContaining({ route: "chat/stream", reason: "ai_parse_failed" }),
       );
       expect(mockRefundConsumed).toHaveBeenCalledOnce();
+    });
+
+    /* Task #540 — Kimi K2.5 retry failures: streaming-fallback regression -- */
+
+    it("falls back to Gemini-3.1-Pro and streams a song when the primary stream throws before any token", async () => {
+      const { resetBreaker } = await import("../lib/ai-circuit-breaker.js");
+      resetBreaker();
+
+      const completeJson = JSON.stringify({
+        songTitle: "Fallback Song",
+        lyrics: "B".repeat(350),
+        keywordStyles: "synthwave",
+        styleDescription: "Glittery analog synth pads.",
+        excludeStyles: "",
+        alternativeTitles: ["Alt"],
+      });
+
+      async function* fallbackStream() {
+        yield { choices: [{ delta: { content: completeJson } }] };
+      }
+
+      const failingPrimary = {
+        chat: {
+          completions: {
+            create: vi.fn().mockRejectedValueOnce(new Error("Moonshot 502: upstream error")),
+          },
+        },
+      };
+      const fallbackClient = {
+        chat: { completions: { create: vi.fn().mockResolvedValueOnce(fallbackStream()) } },
+      };
+
+      mockPrepareChatRequest.mockResolvedValueOnce({
+        ok: true as const,
+        prepared: {
+          ...MOCK_PREPARED.prepared,
+          selectedModel: "kimi-k2.5",
+          useCompatMode: true,
+          aiClient: failingPrimary,
+        },
+      });
+
+      const { resolveAiClient } = await import("../lib/byok-resolver.js");
+      vi.mocked(resolveAiClient).mockResolvedValueOnce({
+        client: fallbackClient as unknown as Awaited<ReturnType<typeof resolveAiClient>>["client"],
+        source: "server",
+        provider: "poe",
+      });
+
+      mockParseAiResponse.mockReturnValue({
+        songTitle: "Fallback Song",
+        lyrics: "B".repeat(350),
+        keywordStyles: "synthwave",
+        styleDescription: "Glittery analog synth pads.",
+        excludeStyles: "",
+        alternativeTitles: ["Alt"],
+      });
+
+      const res = await supertest(app).post("/api/chat/stream").send(VALID_BODY);
+
+      expect(res.status).toBe(200);
+      expect(res.text).toContain("event: done");
+      expect(res.text).toContain('"fallbackModel":"Gemini-3.1-Pro"');
+      expect(res.text).not.toContain("event: error");
+      // Quota MUST NOT be refunded — the user got a usable song via fallback.
+      expect(refundQuotaIfConsumed).not.toHaveBeenCalled();
+      // Both upstreams were called once (primary failed, fallback succeeded).
+      expect(failingPrimary.chat.completions.create).toHaveBeenCalledTimes(1);
+      expect(fallbackClient.chat.completions.create).toHaveBeenCalledTimes(1);
+    });
+
+    it("falls back to Gemini-3.1-Pro when the primary returns an empty stream", async () => {
+      const { resetBreaker } = await import("../lib/ai-circuit-breaker.js");
+      resetBreaker();
+
+      // Primary stream completes without yielding any content — exactly the
+      // failure mode that surfaced as the unhelpful "AI returned an empty
+      // response" / "Failed to parse AI response" error in production.
+      async function* emptyStream() {
+        // no yields
+      }
+      const completeJson = JSON.stringify({
+        songTitle: "Recovered",
+        lyrics: "C".repeat(350),
+        keywordStyles: "indie",
+        styleDescription: "Dreamy indie pop with airy vocals.",
+        excludeStyles: "",
+        alternativeTitles: [],
+      });
+      async function* fallbackStream() {
+        yield { choices: [{ delta: { content: completeJson } }] };
+      }
+
+      const emptyPrimary = {
+        chat: {
+          completions: { create: vi.fn().mockResolvedValueOnce(emptyStream()) },
+        },
+      };
+      const fallbackClient = {
+        chat: { completions: { create: vi.fn().mockResolvedValueOnce(fallbackStream()) } },
+      };
+
+      mockPrepareChatRequest.mockResolvedValueOnce({
+        ok: true as const,
+        prepared: {
+          ...MOCK_PREPARED.prepared,
+          selectedModel: "kimi-k2.5",
+          useCompatMode: true,
+          aiClient: emptyPrimary,
+        },
+      });
+
+      const { resolveAiClient } = await import("../lib/byok-resolver.js");
+      vi.mocked(resolveAiClient).mockResolvedValueOnce({
+        client: fallbackClient as unknown as Awaited<ReturnType<typeof resolveAiClient>>["client"],
+        source: "server",
+        provider: "poe",
+      });
+
+      mockParseAiResponse.mockReturnValue({
+        songTitle: "Recovered",
+        lyrics: "C".repeat(350),
+        keywordStyles: "indie",
+        styleDescription: "Dreamy indie pop with airy vocals.",
+        excludeStyles: "",
+        alternativeTitles: [],
+      });
+
+      const res = await supertest(app).post("/api/chat/stream").send(VALID_BODY);
+
+      expect(res.status).toBe(200);
+      expect(res.text).toContain("event: done");
+      expect(res.text).toContain('"fallbackModel":"Gemini-3.1-Pro"');
+      expect(res.text).not.toContain("event: error");
+      expect(emptyPrimary.chat.completions.create).toHaveBeenCalledTimes(1);
+      expect(fallbackClient.chat.completions.create).toHaveBeenCalledTimes(1);
+      expect(refundQuotaIfConsumed).not.toHaveBeenCalled();
+    });
+
+    it("emits ai_unavailable when both primary and fallback streams fail", async () => {
+      const { resetBreaker } = await import("../lib/ai-circuit-breaker.js");
+      resetBreaker();
+
+      const failingPrimary = {
+        chat: {
+          completions: {
+            create: vi.fn().mockRejectedValueOnce(new Error("Moonshot down")),
+          },
+        },
+      };
+      const failingFallback = {
+        chat: {
+          completions: {
+            create: vi.fn().mockRejectedValueOnce(new Error("Poe down too")),
+          },
+        },
+      };
+
+      mockPrepareChatRequest.mockResolvedValueOnce({
+        ok: true as const,
+        prepared: {
+          ...MOCK_PREPARED.prepared,
+          selectedModel: "kimi-k2.5",
+          useCompatMode: true,
+          aiClient: failingPrimary,
+        },
+      });
+
+      const { resolveAiClient } = await import("../lib/byok-resolver.js");
+      vi.mocked(resolveAiClient).mockResolvedValueOnce({
+        client: failingFallback as unknown as Awaited<ReturnType<typeof resolveAiClient>>["client"],
+        source: "server",
+        provider: "poe",
+      });
+
+      const res = await supertest(app).post("/api/chat/stream").send(VALID_BODY);
+
+      expect(res.status).toBe(200);
+      expect(res.text).toContain("event: error");
+      expect(res.text).toContain("ai_unavailable");
+      expect(refundQuotaIfConsumed).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.objectContaining({ route: "chat/stream", reason: "ai_unavailable" }),
+      );
     });
 
     it("calls refundQuotaIfConsumed with client_cancelled when the HTTP connection closes mid-stream", async () => {

@@ -285,7 +285,10 @@ export async function indexSong(
           });
         }
       } catch (err) {
-        logger.error({ err, songId }, "indexer: embedding API call failed; skipping embeddings");
+        const message = err instanceof Error ? err.message : String(err);
+        const isTimeout = /timed out/i.test(message);
+        const log = isTimeout ? logger.debug.bind(logger) : logger.warn.bind(logger);
+        log({ err: message, songId }, "indexer: embedding API call failed; skipping embeddings");
       }
     }
   }
@@ -456,8 +459,11 @@ export async function batchIndexSongs(
         "indexer: batch embedding complete",
       );
     } catch (err) {
-      logger.error(
-        { err },
+      const message = err instanceof Error ? err.message : String(err);
+      const isTimeout = /timed out/i.test(message);
+      const log = isTimeout ? logger.debug.bind(logger) : logger.warn.bind(logger);
+      log(
+        { err: message },
         "indexer: batch embedding API call failed; skipping embeddings for batch",
       );
     }
@@ -510,8 +516,15 @@ async function resolveTagsForSong(
       llmTags = await extractTagsWithLlm(song, unresolvedKeywords, songId, billedTo);
       usedLlm = true;
     } catch (err) {
-      logger.error(
-        { err, songId },
+      // Timeouts are expected and recoverable (we keep deterministic tags)
+      // — demote to debug so they don't drown out the rest of the
+      // api-server logs. Genuine errors (auth, schema, etc.) still surface
+      // at warn level.
+      const message = err instanceof Error ? err.message : String(err);
+      const isTimeout = /timed out/i.test(message);
+      const log = isTimeout ? logger.debug.bind(logger) : logger.warn.bind(logger);
+      log(
+        { err: message, songId },
         "indexer: LLM tag extraction failed; falling back to deterministic tags only",
       );
     }

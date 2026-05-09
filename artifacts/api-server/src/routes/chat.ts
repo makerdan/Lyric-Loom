@@ -17,7 +17,12 @@ import {
   AiUnavailableError,
   aiUnavailableResponse,
   applyFallbackHeader,
+  FALLBACK_MODEL,
+  FALLBACK_PROVIDER,
 } from "../lib/ai-call";
+import { canAttempt, recordSuccess, recordFailure } from "../lib/ai-circuit-breaker";
+import { modelProvider } from "@workspace/shared-config";
+import { resolveAiClient } from "../lib/byok-resolver";
 
 const router = Router();
 
@@ -259,18 +264,34 @@ router.post(
 
     let raw = "";
     let lastEmitted: Record<string, string | string[]> = {};
-    try {
-      const stream = await p.aiClient.chat.completions.create(
+    let deltasEmitted = 0;
+    let activeModel = p.selectedModel;
+    let activeClient = p.aiClient;
+    let usedFallback = false;
+    const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+    /**
+     * Run one streaming attempt against `client`/`model`. Appends to `raw`
+     * and emits SSE `delta` events. Returns when the stream completes
+     * normally; throws on upstream/transport errors so the caller can
+     * decide whether to fall back.
+     */
+    const runStreamAttempt = async (
+      client: typeof p.aiClient,
+      model: string,
+      useCompatMode: boolean,
+    ): Promise<void> => {
+      const stream = await client.chat.completions.create(
         {
-          model: p.selectedModel,
-          max_completion_tokens: getTokenCap(p.selectedModel, "chat"),
-          ...buildJsonResponseFormat(p.useCompatMode),
+          model,
+          max_completion_tokens: getTokenCap(model, "chat"),
+          ...buildJsonResponseFormat(useCompatMode),
           messages: p.messages as unknown as Parameters<
-            typeof p.aiClient.chat.completions.create
+            typeof client.chat.completions.create
           >[0]["messages"],
           stream: true,
         },
-        { signal: upstreamAbort.signal },
+        { signal: upstreamAbort!.signal },
       );
 
       for await (const chunk of stream as AsyncIterable<{
@@ -281,7 +302,6 @@ router.post(
         if (!piece) continue;
         raw += piece;
         const partial = parsePartialChatJson(raw);
-        // Only emit fields that have changed since last emit
         const diff: Record<string, string | string[]> = {};
         for (const [k, v] of Object.entries(partial)) {
           if (v === undefined) continue;
@@ -302,6 +322,127 @@ router.post(
         }
         if (Object.keys(diff).length > 0) {
           sendEvent("delta", diff);
+          deltasEmitted++;
+        }
+      }
+    };
+
+    /**
+     * Resolve and switch to the universal fallback model. Resets `raw`
+     * and `lastEmitted` so the fallback attempt re-streams cleanly.
+     * Returns `true` when the swap succeeded, `false` when the fallback
+     * is unreachable (e.g. POE_API_KEY not configured).
+     */
+    const switchToFallback = async (): Promise<boolean> => {
+      if (activeModel === FALLBACK_MODEL) return false;
+      if (!canAttempt(FALLBACK_PROVIDER)) {
+        logger.error(
+          { primaryModel: p.selectedModel, fallbackModel: FALLBACK_MODEL },
+          "chat/stream: fallback breaker open; cannot retry",
+        );
+        return false;
+      }
+      try {
+        const resolved = await resolveAiClient({ userId: req.userId, model: FALLBACK_MODEL });
+        activeClient = resolved.client;
+        activeModel = FALLBACK_MODEL;
+        usedFallback = true;
+        raw = "";
+        lastEmitted = {};
+        deltasEmitted = 0;
+        // Replace abort controller — the old one may have been aborted.
+        upstreamAbort = new AbortController();
+        if (clientClosed) {
+          try {
+            upstreamAbort.abort();
+          } catch {}
+        }
+        return true;
+      } catch (resolveErr) {
+        logger.error(
+          { err: errMsg(resolveErr), primaryModel: p.selectedModel },
+          "chat/stream: failed to resolve fallback client",
+        );
+        return false;
+      }
+    };
+
+    try {
+      const primaryProvider = modelProvider(p.selectedModel) ?? "openai";
+      const breakerOpen = !canAttempt(primaryProvider);
+      let primaryError: unknown = null;
+
+      if (breakerOpen) {
+        logger.warn(
+          { primaryModel: p.selectedModel, provider: primaryProvider },
+          "chat/stream: primary breaker open; going straight to fallback",
+        );
+        primaryError = new Error(`circuit breaker open for ${primaryProvider}`);
+      } else {
+        try {
+          await runStreamAttempt(activeClient, activeModel, p.useCompatMode);
+          recordSuccess(primaryProvider);
+        } catch (err) {
+          if (clientClosed) throw err;
+          primaryError = err;
+          recordFailure(primaryProvider);
+          logger.warn(
+            {
+              primaryModel: p.selectedModel,
+              provider: primaryProvider,
+              deltasEmitted,
+              err: errMsg(err),
+            },
+            "chat/stream: primary stream failed; will attempt fallback",
+          );
+        }
+      }
+
+      // After the primary attempt: decide whether to fall back. We can
+      // ONLY fall back when no usable deltas have been streamed yet —
+      // once the client has rendered partial output we can't safely
+      // switch the song mid-stream.
+      const primaryFailed = primaryError !== null;
+      const primaryEmpty = !primaryFailed && raw.trim() === "";
+      const shouldFallback = (primaryFailed || primaryEmpty) && deltasEmitted === 0;
+
+      if (shouldFallback) {
+        const swapped = await switchToFallback();
+        if (!swapped) {
+          // Surface the original failure (or "empty response") rather
+          // than masking it with a fallback error.
+          if (primaryFailed) throw primaryError;
+          throw new AiParseError("AI returned an empty response");
+        }
+        try {
+          await runStreamAttempt(activeClient, activeModel, true);
+          recordSuccess(FALLBACK_PROVIDER);
+        } catch (fallbackErr) {
+          if (clientClosed) throw fallbackErr;
+          recordFailure(FALLBACK_PROVIDER);
+          logger.error(
+            {
+              primaryModel: p.selectedModel,
+              fallbackModel: FALLBACK_MODEL,
+              primaryErr: errMsg(primaryError),
+              fallbackErr: errMsg(fallbackErr),
+            },
+            "chat/stream: fallback stream also failed",
+          );
+          throw new AiUnavailableError({
+            primaryModel: p.selectedModel,
+            fallbackModel: FALLBACK_MODEL,
+            primaryError,
+            fallbackError: fallbackErr,
+            detail: "AI provider is unavailable. Please try again shortly.",
+          });
+        }
+
+        // Even after a successful fallback attempt, the response may
+        // still be empty — surface that as a clear parse error rather
+        // than a generic "failed to generate".
+        if (raw.trim() === "") {
+          throw new AiParseError("AI returned an empty response");
         }
       }
     } catch (err) {
@@ -312,6 +453,29 @@ router.post(
           route: "chat/stream",
           reason: "client_cancelled",
         });
+        try {
+          res.end();
+        } catch {}
+        return;
+      }
+      if (err instanceof AiUnavailableError) {
+        await refundQuotaIfConsumed(req, {
+          route: "chat/stream",
+          reason: "ai_unavailable",
+        });
+        const { body } = aiUnavailableResponse(err, req);
+        sendEvent("error", body);
+        try {
+          res.end();
+        } catch {}
+        return;
+      }
+      if (err instanceof AiParseError) {
+        await refundQuotaIfConsumed(req, {
+          route: "chat/stream",
+          reason: "ai_parse_failed",
+        });
+        sendEvent("error", { error: err.message });
         try {
           res.end();
         } catch {}
@@ -341,6 +505,8 @@ router.post(
     }
 
     void streamFinished; // touch to satisfy lint
+    // NOTE: cannot setHeader() here — flushHeaders() already sent them.
+    // Fallback information is surfaced via the SSE `done` event payload.
     try {
       const output = parseAiResponse(raw);
 
@@ -353,12 +519,7 @@ router.post(
           .filter(Boolean)
           .join("\n");
         try {
-          output.lyrics = await refineLyrics(
-            output.lyrics,
-            songContext,
-            p.aiClient,
-            p.selectedModel,
-          );
+          output.lyrics = await refineLyrics(output.lyrics, songContext, activeClient, activeModel);
         } catch (refineErr) {
           logger.warn({ err: refineErr }, "refineLyrics failed — using original lyrics");
         }
@@ -383,7 +544,7 @@ router.post(
           snapshotId: null,
           parentRecordId: body.parentRecordId ?? null,
           prompt: p.message,
-          model: p.selectedModel,
+          model: activeModel,
           settings: {
             tone: p.toneDisplay,
             genre: p.genreDisplay,
@@ -407,7 +568,12 @@ router.post(
         .returning({ id: generationRecords.id });
       const generationRecordId = inserted?.id ?? null;
 
-      sendEvent("done", { ...output, debugTerms, generationRecordId });
+      sendEvent("done", {
+        ...output,
+        debugTerms,
+        generationRecordId,
+        ...(usedFallback ? { fallbackModel: activeModel } : {}),
+      });
     } catch (err) {
       await refundQuotaIfConsumed(req, {
         route: "chat/stream",
