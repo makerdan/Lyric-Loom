@@ -437,6 +437,8 @@ describe("POST /api/chat", () => {
 
       expect(res.status).toBe(200);
       expect(refineLyrics).not.toHaveBeenCalled();
+      // Lyrics flow through unmodified when the gate is off.
+      expect(res.body.lyrics).toBe(MOCK_PARSED_OUTPUT.lyrics);
     });
 
     it("calls refineLyrics when filterCliches is true", async () => {
@@ -448,6 +450,71 @@ describe("POST /api/chat", () => {
       const res = await supertest(app).post("/api/chat").send(VALID_BODY);
 
       expect(res.status).toBe(200);
+      expect(refineLyrics).toHaveBeenCalledOnce();
+      expect(refineLyrics).toHaveBeenCalledWith(
+        MOCK_PARSED_OUTPUT.lyrics,
+        expect.stringContaining("Blues"),
+        expect.anything(),
+        expect.any(String),
+      );
+    });
+  });
+
+  /* ---------------------------------------------------------------- */
+  /* filterCliches gate — streaming route                              */
+  /* Task #418: ensure the /chat/stream path honours the same toggle  */
+  /* so the gate can't silently regress on either route.              */
+  /* ---------------------------------------------------------------- */
+
+  describe("filterCliches gate — POST /api/chat/stream", () => {
+    const STREAM_JSON = JSON.stringify(MOCK_PARSED_OUTPUT);
+
+    function makeStreamingClient() {
+      async function* fakeStream() {
+        yield { choices: [{ delta: { content: STREAM_JSON } }] };
+      }
+      return {
+        chat: { completions: { create: vi.fn().mockResolvedValueOnce(fakeStream()) } },
+      };
+    }
+
+    beforeEach(() => {
+      mockParseAiResponse.mockReturnValue({ ...MOCK_PARSED_OUTPUT });
+    });
+
+    it("does NOT call refineLyrics when filterCliches is false", async () => {
+      mockPrepareChatRequest.mockResolvedValueOnce({
+        ok: true as const,
+        prepared: {
+          ...MOCK_PREPARED.prepared,
+          filterCliches: false,
+          aiClient: makeStreamingClient(),
+        },
+      });
+
+      const res = await supertest(app).post("/api/chat/stream").send(VALID_BODY);
+
+      expect(res.status).toBe(200);
+      expect(res.text).toContain("event: done");
+      expect(refineLyrics).not.toHaveBeenCalled();
+      // Lyrics flow through the SSE `done` event unmodified.
+      expect(res.text).toContain(JSON.stringify(MOCK_PARSED_OUTPUT.lyrics));
+    });
+
+    it("calls refineLyrics when filterCliches is true", async () => {
+      mockPrepareChatRequest.mockResolvedValueOnce({
+        ok: true as const,
+        prepared: {
+          ...MOCK_PREPARED.prepared,
+          filterCliches: true,
+          aiClient: makeStreamingClient(),
+        },
+      });
+
+      const res = await supertest(app).post("/api/chat/stream").send(VALID_BODY);
+
+      expect(res.status).toBe(200);
+      expect(res.text).toContain("event: done");
       expect(refineLyrics).toHaveBeenCalledOnce();
       expect(refineLyrics).toHaveBeenCalledWith(
         MOCK_PARSED_OUTPUT.lyrics,
