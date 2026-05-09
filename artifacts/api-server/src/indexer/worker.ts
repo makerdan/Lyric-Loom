@@ -207,17 +207,32 @@ export function _resetProductionFailureTracker(): void {
  * Register the polling interval. Call once after the server starts listening.
  * The interval is unref'd so it does not prevent Node.js from exiting during
  * tests or graceful shutdown.
+ *
+ * @param runPass - Override the pass runner (injectable for tests). Defaults
+ *   to `runIndexerPass`. The scheduler will still skip the tick when a pass
+ *   is already in flight regardless of which runner is provided.
  */
-export function startTagIndexerWorker(): void {
+export function startTagIndexerWorker(runPass: () => Promise<void> = runIndexerPass): void {
   logger.info(
     { intervalMs: POLL_INTERVAL_MS, batchLimit: BATCH_LIMIT },
     "tag-indexer: worker registered",
   );
 
+  let tickInFlight = false;
+
   const handle = setInterval(() => {
-    runIndexerPass().catch((err: unknown) => {
-      logger.error({ err }, "tag-indexer: unexpected crash in pass");
-    });
+    if (tickInFlight) {
+      logger.info("tag-indexer: skipping tick — pass already in flight");
+      return;
+    }
+    tickInFlight = true;
+    runPass()
+      .catch((err: unknown) => {
+        logger.error({ err }, "tag-indexer: unexpected crash in pass");
+      })
+      .finally(() => {
+        tickInFlight = false;
+      });
   }, POLL_INTERVAL_MS);
 
   handle.unref();

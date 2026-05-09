@@ -7,9 +7,10 @@
  * indexer module is never invoked.
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   runIndexerPass,
+  startTagIndexerWorker,
   isIndexerPassRunning,
   STUCK_SONG_THRESHOLD,
   type IndexerPassDeps,
@@ -342,5 +343,76 @@ describe("isIndexerPassRunning — in-flight tracking", () => {
     // but in either case the in-flight counter must reset to 0.
     await runIndexerPass(deps);
     expect(isIndexerPassRunning()).toBe(false);
+  });
+});
+
+describe("startTagIndexerWorker — single-flight scheduler", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("skips a second tick when the first pass is still in flight", async () => {
+    // Gate the fake pass so it stays in flight across two timer ticks.
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+
+    const runPass = vi.fn(async () => {
+      await gate;
+    });
+
+    startTagIndexerWorker(runPass);
+
+    // Fire tick 1 — pass starts.
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(runPass).toHaveBeenCalledTimes(1);
+
+    // Fire tick 2 — pass is still in flight; should be skipped.
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(runPass).toHaveBeenCalledTimes(1);
+
+    // Unblock the pass so its promise chain settles before afterEach tears down
+    // fake timers. Do NOT run all timers here — the setInterval would loop forever.
+    release();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+  it("resumes scheduling once the in-flight pass finishes", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+
+    let callCount = 0;
+    const runPass = vi.fn(async () => {
+      if (callCount === 0) await gate;
+      callCount += 1;
+    });
+
+    startTagIndexerWorker(runPass);
+
+    // Tick 1 starts (and blocks on gate).
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(runPass).toHaveBeenCalledTimes(1);
+
+    // Tick 2 skipped — pass still in flight.
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(runPass).toHaveBeenCalledTimes(1);
+
+    // Unblock the first pass.
+    release();
+    // Allow the promise chain (.finally) to settle.
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Tick 3 — pass has finished, a new one should start.
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(runPass).toHaveBeenCalledTimes(2);
   });
 });
