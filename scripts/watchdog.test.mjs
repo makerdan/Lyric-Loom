@@ -157,6 +157,41 @@ describe("watchdog", () => {
     await waitForPattern(lines, /Restart #1/);
   });
 
+  test("circuit breaker cools down once and retries before giving up", async () => {
+    // Setup: a process that always exits(1), threshold of 3 crashes within
+    // a 10s window, and a tiny 200ms cool-down so the test runs fast. The
+    // watchdog should:
+    //   crashes 1–3 → CB trips → cool-down log → "final restart" log →
+    //   crashes 4–6 → CB trips again with cooldownUsed=true → exit(1)
+    const COOLDOWN_MS = 200;
+    const env = {
+      ...FAST_ENV,
+      WATCHDOG_CB_THRESHOLD: "3",
+      WATCHDOG_CB_WINDOW_MS: "10000",
+      WATCHDOG_CB_COOLDOWN_MS: String(COOLDOWN_MS),
+    };
+
+    const { proc, lines } = spawnWatchdog(["node", "-e", "process.exit(1)"], { env });
+
+    const { code } = await waitForExit(proc, 15000);
+
+    // Cool-down was attempted exactly once.
+    const cooldownLines = lines.filter((l) => /Cooling down for/i.test(l));
+    expect(cooldownLines).toHaveLength(1);
+
+    // The watchdog announced the final retry after the cool-down…
+    expect(lines.some((l) => /Cool-down complete/i.test(l))).toBe(true);
+
+    // …and ultimately gave up with the post-cool-down FATAL message.
+    expect(lines.some((l) => /after the cool-down retry already ran/i.test(l))).toBe(true);
+    expect(code).toBe(1);
+
+    // Sanity: more than one spawn — confirms we actually re-attempted after
+    // the cool-down rather than just logging and exiting.
+    const spawnCount = lines.filter((l) => /Spawning:/i.test(l)).length;
+    expect(spawnCount).toBeGreaterThanOrEqual(4);
+  }, 20000);
+
   test("backoff resets to initial after stable uptime", async () => {
     const stableMs = STABLE_UPTIME_RESET_MS + 100;
     const counterFile = join(tmpdir(), `wd_test_${Date.now()}.txt`);

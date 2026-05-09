@@ -17,6 +17,9 @@
  *  - Forwards SIGTERM/SIGINT to the child and exits cleanly once the child exits.
  *  - Validates backoff constants and falls back to safe defaults if misconfigured.
  *  - Trips a circuit breaker after N rapid crashes within a rolling window.
+ *    On the first trip the watchdog cools down for WATCHDOG_CB_COOLDOWN_MS
+ *    (default 5 min), clears its rapid-crash history, and tries one final
+ *    spawn. If the breaker trips again after that retry, it exits(1).
  */
 
 import { spawn } from "node:child_process";
@@ -72,6 +75,11 @@ const CB_WINDOW_MS = validatePositiveFinite(
   process.env.WATCHDOG_CB_WINDOW_MS ?? 60_000,
   "WATCHDOG_CB_WINDOW_MS",
   60_000,
+);
+const CB_COOLDOWN_MS = validatePositiveFinite(
+  process.env.WATCHDOG_CB_COOLDOWN_MS ?? 5 * 60_000,
+  "WATCHDOG_CB_COOLDOWN_MS",
+  5 * 60_000,
 );
 
 const args = process.argv.slice(2);
@@ -183,6 +191,11 @@ async function run() {
   let backoffMs = BACKOFF_INITIAL_MS;
   let crashCount = 0;
   const rapidCrashTimestamps = [];
+  // Tracks whether we've already used our one-shot cool-down + retry. Once
+  // true, the next circuit-breaker trip exits(1) for good. We keep this as
+  // a single use rather than reusable so a genuinely broken deploy still
+  // surfaces a hard failure to the operator instead of looping silently.
+  let cooldownUsed = false;
 
   while (true) {
     const startedAt = Date.now();
@@ -241,11 +254,37 @@ async function run() {
       rapidCrashTimestamps.shift();
     }
     if (rapidCrashTimestamps.length >= CB_THRESHOLD) {
+      if (cooldownUsed) {
+        log(
+          `FATAL: ${rapidCrashTimestamps.length} crashes in the last ${CB_WINDOW_MS / 1000}s ` +
+            `(threshold: ${CB_THRESHOLD}) after the cool-down retry already ran. ` +
+            `Giving up.`,
+        );
+        process.exit(1);
+      }
       log(
-        `FATAL: ${rapidCrashTimestamps.length} crashes in the last ${CB_WINDOW_MS / 1000}s ` +
-          `(threshold: ${CB_THRESHOLD}). Circuit breaker tripped — giving up.`,
+        `Circuit breaker tripped (${rapidCrashTimestamps.length} crashes in the last ` +
+          `${CB_WINDOW_MS / 1000}s, threshold ${CB_THRESHOLD}). ` +
+          `Cooling down for ${CB_COOLDOWN_MS / 1000}s before one final restart attempt…`,
       );
-      process.exit(1);
+      appendCrashLog({
+        command: args.join(" "),
+        reason: `circuit-breaker-trip:${reason}`,
+        uptimeMs,
+        backoffMs,
+        crashCount,
+      });
+      await sleep(CB_COOLDOWN_MS);
+      if (shuttingDown) {
+        log("Watchdog shutting down gracefully (signal received during cool-down).");
+        process.exit(0);
+      }
+      cooldownUsed = true;
+      rapidCrashTimestamps.length = 0;
+      crashCount = 0;
+      backoffMs = BACKOFF_INITIAL_MS;
+      log("Cool-down complete — attempting one final restart.");
+      continue;
     }
 
     appendCrashLog({
