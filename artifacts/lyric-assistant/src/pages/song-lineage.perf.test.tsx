@@ -99,7 +99,7 @@ afterEach(() => {
 describe("SongLineagePage pan performance", () => {
   it("does not trigger React re-renders on each pointer-move during pan; only on pointer-up", async () => {
     const Wrapper = makeWrapper();
-    const { container, findByText } = render(
+    const { container } = render(
       <Wrapper>
         <SongLineagePage />
       </Wrapper>,
