@@ -288,6 +288,26 @@ describeDb("indexSong — deterministic path", () => {
   it("handles a non-existent song ID without throwing", async () => {
     await expect(indexSong(999_999_999)).resolves.toBeUndefined();
   });
+
+  it("does NOT re-appear in findStaleSongs after a fully-deterministic index pass", async () => {
+    // All keywords resolve via the vocabulary mock (needsLlm=false, no LLM call).
+    // After indexSong the song must be stamped with the current TAG_EXTRACTION_PROMPT_VERSION
+    // so it is invisible to the next findStaleSongs poll — the core regression for task #545.
+    const { rows } = await pool.query<{ id: number }>(
+      `INSERT INTO saved_songs
+         (user_id, song_title, lyrics, keyword_styles, style_description, notes, exclude_styles)
+       VALUES ($1, 'No-LLM Regression Song', 'verse one\nchorus', 'pop, folk', '', '', '')
+       RETURNING id`,
+      [TEST_USER_INDEX],
+    );
+    const songId = rows[0]!.id;
+    allTestSongIds.push(songId);
+
+    await indexSong(songId);
+
+    const stale = await findStaleSongs(10_000);
+    expect(stale).not.toContain(songId);
+  });
 });
 
 // ── 4. LLM fallback path — bad/empty AI response ──────────────────────────

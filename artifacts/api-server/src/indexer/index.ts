@@ -574,7 +574,12 @@ async function resolveTagsForSong(
   }
 
   const allTags = [...new Set([...deterministicTags, ...llmTags])].slice(0, MAX_TAGS);
-  const tagPromptVersion = usedLlm ? TAG_EXTRACTION_PROMPT_VERSION : 0;
+  // Stamp the current prompt version if:
+  //   a) the LLM was called and succeeded (usedLlm), OR
+  //   b) the LLM was not needed at all — all keywords resolved deterministically.
+  // Keep version at 0 only when the LLM was needed but failed, so the next
+  // worker pass will retry instead of silently skipping the song forever.
+  const tagPromptVersion = !needsLlm || usedLlm ? TAG_EXTRACTION_PROMPT_VERSION : 0;
 
   return { allTags, tagPromptVersion };
 }
