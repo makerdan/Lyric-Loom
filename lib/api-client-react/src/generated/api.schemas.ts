@@ -396,6 +396,8 @@ export interface SavedSongSummary {
   deletedAt: string | null;
   /** @nullable */
   originalFolderId: number | null;
+  /** @nullable */
+  originalFolderName: string | null;
   /** @minimum 0 */
   branchCount: number;
   /** @nullable */

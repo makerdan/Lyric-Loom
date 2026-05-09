@@ -1044,25 +1044,51 @@ export function WorkspacePage() {
                 />
                 {trashOpen && (
                   <div className="space-y-1.5 pl-5">
-                    {trashedSongs.map((song) => (
-                      <div
-                        key={song.id}
-                        className="flex items-center gap-3 px-3 py-2 rounded-lg border border-border bg-card/30 opacity-60 hover:opacity-80 transition-opacity"
-                      >
-                        <Trash2 className="w-3.5 h-3.5 text-destructive shrink-0" />
-                        <span className="text-sm truncate flex-1">
-                          {song.songTitle.split("\n")[0] || "Untitled"}
-                        </span>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 text-xs shrink-0"
-                          onClick={() => handleRestoreSong(song)}
+                    {trashedSongs.map((song) => {
+                      // Determine the label for where this song came from.
+                      // originalFolderName is written at delete time (denormalized);
+                      // we check the live folders list to decide whether to suffix
+                      // "(deleted)" — the folder may still exist if the song was
+                      // individually trashed rather than trashed via a folder delete.
+                      const folderStillExists =
+                        song.originalFolderId != null &&
+                        folders.some((f) => f.id === song.originalFolderId);
+                      const folderLabel =
+                        song.originalFolderId == null
+                          ? "Unfiled"
+                          : song.originalFolderName
+                            ? folderStillExists
+                              ? song.originalFolderName
+                              : `${song.originalFolderName} (deleted)`
+                            : folderStillExists
+                              ? (folders.find((f) => f.id === song.originalFolderId)?.name ??
+                                "Unknown folder")
+                              : `Folder #${song.originalFolderId} (deleted)`;
+                      return (
+                        <div
+                          key={song.id}
+                          className="flex items-center gap-3 px-3 py-2 rounded-lg border border-border bg-card/30 opacity-60 hover:opacity-80 transition-opacity"
                         >
-                          Restore
-                        </Button>
-                      </div>
-                    ))}
+                          <Trash2 className="w-3.5 h-3.5 text-destructive shrink-0" />
+                          <div className="flex flex-col min-w-0 flex-1">
+                            <span className="text-sm truncate">
+                              {song.songTitle.split("\n")[0] || "Untitled"}
+                            </span>
+                            <span className="text-xs text-muted-foreground truncate">
+                              from {folderLabel}
+                            </span>
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 text-xs shrink-0"
+                            onClick={() => handleRestoreSong(song)}
+                          >
+                            Restore
+                          </Button>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </section>

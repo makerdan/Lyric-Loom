@@ -192,26 +192,39 @@ router.delete("/folders/:id", validateParams(IdParamsSchema), async (req, res) =
   await db.transaction(async (tx) => {
     // Collect the target folder and all of its descendants using BFS so that
     // child folders are never left pointing at a non-existent parent.
+    // Also build a map of folderId → folderName so we can persist the name on
+    // each trashed song (the folder rows will be hard-deleted below, so a JOIN
+    // at read time would find nothing — denormalization is the right approach).
     const allIds: number[] = [id];
+    const folderNames = new Map<number, string>();
+    folderNames.set(id, folder[0]!.name);
+
     const queue: number[] = [id];
     while (queue.length > 0) {
       const current = queue.shift()!;
       const children = await tx
-        .select({ id: folders.id })
+        .select({ id: folders.id, name: folders.name })
         .from(folders)
         .where(and(eq(folders.parentId, current), eq(folders.userId, req.userId)));
       for (const child of children) {
         allIds.push(child.id);
+        folderNames.set(child.id, child.name);
         queue.push(child.id);
       }
     }
 
     // Soft-delete songs in every affected folder, recording which folder each
-    // song belonged to so it can be surfaced correctly in the trash view.
+    // song belonged to (id + name) so the trash UI can display the origin even
+    // after the folder row is gone.
     for (const fid of allIds) {
       await tx
         .update(savedSongs)
-        .set({ isDeleted: true, deletedAt: now, originalFolderId: fid })
+        .set({
+          isDeleted: true,
+          deletedAt: now,
+          originalFolderId: fid,
+          originalFolderName: folderNames.get(fid) ?? null,
+        })
         .where(and(eq(savedSongs.folderId, fid), eq(savedSongs.userId, req.userId)));
     }
 

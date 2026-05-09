@@ -72,6 +72,7 @@ export const savedSongs = pgTable(
     isDeleted: boolean("is_deleted").notNull().default(false),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     originalFolderId: integer("original_folder_id"),
+    originalFolderName: text("original_folder_name"),
     explainer: jsonb("explainer").$type<SongExplainer>(),
     explainerGeneratedAt: timestamp("explainer_generated_at", { withTimezone: true }),
     sunoUrl: text("suno_url"),

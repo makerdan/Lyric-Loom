@@ -43,7 +43,7 @@ import { logger } from "../lib/logger";
 const SONG_SUMMARY_COLS = `
   id, user_id, song_title, lyrics, keyword_styles, style_description,
   notes, exclude_styles, created_at, folder_id, is_starred,
-  last_opened_at, is_deleted, deleted_at, original_folder_id,
+  last_opened_at, is_deleted, deleted_at, original_folder_id, original_folder_name,
   explainer_generated_at, suno_url
 `;
 
@@ -63,6 +63,7 @@ type SongSummaryRow = {
   is_deleted: boolean;
   deleted_at: Date | null;
   original_folder_id: number | null;
+  original_folder_name: string | null;
   explainer_generated_at: Date | null;
   suno_url: string | null;
 };
@@ -84,6 +85,7 @@ function rowToSummary(r: SongSummaryRow): SavedSongSummary {
     isDeleted: r.is_deleted,
     deletedAt: r.deleted_at?.toISOString() ?? null,
     originalFolderId: r.original_folder_id,
+    originalFolderName: r.original_folder_name ?? null,
     branchCount: 0,
     explainerGeneratedAt: r.explainer_generated_at?.toISOString() ?? null,
     sunoUrl: r.suno_url ?? null,

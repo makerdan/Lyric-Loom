@@ -94,7 +94,10 @@ describe("pushSample", () => {
   });
 
   test("clears the buffer when stale=0 and running=false (session complete)", () => {
-    const existing = [{ stale: 5, at: T }, { stale: 2, at: T + 5000 }];
+    const existing = [
+      { stale: 5, at: T },
+      { stale: 2, at: T + 5000 },
+    ];
     expect(pushSample(existing, 0, false, T + 10000)).toEqual([]);
   });
 

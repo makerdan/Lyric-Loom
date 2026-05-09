@@ -50,6 +50,7 @@ function makeSong(id: number, folderId: number | null, title = `Song ${id}`): Sa
     isDeleted: false,
     deletedAt: null,
     originalFolderId: null,
+    originalFolderName: null,
     branchCount: 0,
     explainerGeneratedAt: null,
     sunoUrl: null,

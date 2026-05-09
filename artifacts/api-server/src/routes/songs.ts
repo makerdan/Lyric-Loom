@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { savedSongs, songBranches, songSnapshots, generationRecords } from "@workspace/db";
+import { savedSongs, songBranches, songSnapshots, generationRecords, folders } from "@workspace/db";
 import { eq, and, desc, isNotNull, inArray, count, isNull, or, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { validateBody, validateParams, validateQuery } from "../middleware/validate";
@@ -69,6 +69,7 @@ export type SavedSongSummary = {
   isDeleted: boolean;
   deletedAt: string | null;
   originalFolderId: number | null;
+  originalFolderName: string | null;
   branchCount: number;
   explainerGeneratedAt: string | null;
   sunoUrl: string | null;
@@ -101,6 +102,7 @@ export function formatSongSummary(
     isDeleted: song.isDeleted,
     deletedAt: song.deletedAt?.toISOString() ?? null,
     originalFolderId: song.originalFolderId,
+    originalFolderName: song.originalFolderName ?? null,
     branchCount: branchCount ?? 0,
     explainerGeneratedAt: song.explainerGeneratedAt?.toISOString() ?? null,
     sunoUrl: song.sunoUrl ?? null,
@@ -152,6 +154,7 @@ export function formatSong(song: typeof savedSongs.$inferSelect, branchCount?: n
     isDeleted: song.isDeleted,
     deletedAt: song.deletedAt?.toISOString() ?? null,
     originalFolderId: song.originalFolderId,
+    originalFolderName: song.originalFolderName ?? null,
     branchCount: branchCount ?? 0,
     explainer: song.explainer ?? null,
     explainerGeneratedAt: song.explainerGeneratedAt?.toISOString() ?? null,
@@ -480,9 +483,29 @@ router.delete("/songs/:id", validateParams(IdParamsSchema), async (req, res) => 
     return;
   }
   const song = existing[0]!;
+
+  // Capture the folder name now, before the song loses its folderId reference.
+  // The folder may still exist (individual delete) or may have already been
+  // removed (bulk folder delete calls this path indirectly), so we tolerate
+  // a missing row gracefully.
+  let originalFolderName: string | null = null;
+  if (song.folderId != null) {
+    const folderRows = await db
+      .select({ name: folders.name })
+      .from(folders)
+      .where(eq(folders.id, song.folderId))
+      .limit(1);
+    originalFolderName = folderRows[0]?.name ?? null;
+  }
+
   await db
     .update(savedSongs)
-    .set({ isDeleted: true, deletedAt: new Date(), originalFolderId: song.folderId })
+    .set({
+      isDeleted: true,
+      deletedAt: new Date(),
+      originalFolderId: song.folderId,
+      originalFolderName,
+    })
     .where(and(eq(savedSongs.id, id), eq(savedSongs.userId, req.userId)));
   res.status(204).send();
 });

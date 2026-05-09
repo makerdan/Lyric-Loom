@@ -316,8 +316,16 @@ export function FolderTree({
     // collapsed child would also collapse the open parent.  Stop propagation
     // for every key this handler owns so the child handler always "wins".
     const OWNED_KEYS = new Set([
-      "ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight",
-      "Enter", " ", "Delete", "Home", "End", "ContextMenu",
+      "ArrowDown",
+      "ArrowUp",
+      "ArrowLeft",
+      "ArrowRight",
+      "Enter",
+      " ",
+      "Delete",
+      "Home",
+      "End",
+      "ContextMenu",
     ]);
     if (OWNED_KEYS.has(e.key) || (e.shiftKey && e.key === "F10")) {
       e.stopPropagation();

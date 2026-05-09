@@ -54,6 +54,7 @@ function makeSong(id: number, folderId: number | null): SavedSongSummary {
     isDeleted: false,
     deletedAt: null,
     originalFolderId: null,
+    originalFolderName: null,
     branchCount: 0,
     explainerGeneratedAt: null,
     sunoUrl: null,
@@ -164,7 +165,16 @@ describe("orchestrateUndoFolderDelete", () => {
     const moveSong = vi.fn().mockResolvedValue(undefined);
 
     await orchestrateUndoFolderDelete(
-      { folder: { name: "Empty Folder", color: "#fff", icon: "folder", parentId: null, sortOrder: FOLDER_A.sortOrder }, songIds: [] },
+      {
+        folder: {
+          name: "Empty Folder",
+          color: "#fff",
+          icon: "folder",
+          parentId: null,
+          sortOrder: FOLDER_A.sortOrder,
+        },
+        songIds: [],
+      },
       { createFolder, restoreSong, moveSong },
     );
 
@@ -180,7 +190,16 @@ describe("orchestrateUndoFolderDelete", () => {
 
     await expect(
       orchestrateUndoFolderDelete(
-        { folder: { name: "A", color: "#fff", icon: "folder", parentId: null, sortOrder: FOLDER_A.sortOrder }, songIds: [10] },
+        {
+          folder: {
+            name: "A",
+            color: "#fff",
+            icon: "folder",
+            parentId: null,
+            sortOrder: FOLDER_A.sortOrder,
+          },
+          songIds: [10],
+        },
         { createFolder, restoreSong, moveSong },
       ),
     ).rejects.toThrow("Network error");
