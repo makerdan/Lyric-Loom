@@ -242,7 +242,7 @@ async function compressImage(file: File, maxBytes: number): Promise<File | null>
   });
 }
 
-const DEFAULT_MODEL = "o4-mini";
+const DEFAULT_MODEL = "kimi-k2.5";
 
 const SHARED_AUTO_SAVE_KEY = "lyric-loom-autosave";
 const LENS_LOAD_KEY = "lyric-loom-lens-load";

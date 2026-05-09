@@ -2,7 +2,7 @@ import { ALLOWED_MODELS } from "@workspace/shared-config";
 
 export { ALLOWED_MODELS, type AllowedModel } from "@workspace/shared-config";
 
-export const AI_MODEL: (typeof ALLOWED_MODELS)[number] = "o4-mini";
+export const AI_MODEL: (typeof ALLOWED_MODELS)[number] = "kimi-k2.5";
 
 export type TokenCapUsage = "chat" | "refine";
 
