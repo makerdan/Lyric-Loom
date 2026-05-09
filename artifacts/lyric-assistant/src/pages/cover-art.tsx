@@ -423,17 +423,7 @@ async function exportCanvasBlob(
 }
 
 type CropRect = { x: number; y: number; w: number; h: number };
-type CropDragMode =
-  | "create"
-  | "move"
-  | "n"
-  | "s"
-  | "e"
-  | "w"
-  | "ne"
-  | "nw"
-  | "se"
-  | "sw";
+type CropDragMode = "create" | "move" | "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 
 const CROP_MIN = 5;
 
@@ -453,15 +443,12 @@ export function CropOverlay({
   onCancel?: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState<
-    | {
-        mode: CropDragMode;
-        startX: number;
-        startY: number;
-        startRect: CropRect;
-      }
-    | null
-  >(null);
+  const [drag, setDrag] = useState<{
+    mode: CropDragMode;
+    startX: number;
+    startY: number;
+    startRect: CropRect;
+  } | null>(null);
 
   function toPercent(clientX: number, clientY: number) {
     const r = containerRef.current?.getBoundingClientRect();
@@ -577,8 +564,7 @@ export function CropOverlay({
     }
   }
 
-  const handleClass =
-    "absolute w-3 h-3 bg-white border border-primary rounded-sm shadow";
+  const handleClass = "absolute w-3 h-3 bg-white border border-primary rounded-sm shadow";
 
   return (
     <div

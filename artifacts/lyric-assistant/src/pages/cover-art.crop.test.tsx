@@ -18,13 +18,9 @@ function Harness({
   return (
     <div>
       <div data-testid="rect-readout">
-        {rect.x.toFixed(0)},{rect.y.toFixed(0)},{rect.w.toFixed(0)},
-        {rect.h.toFixed(0)}
+        {rect.x.toFixed(0)},{rect.y.toFixed(0)},{rect.w.toFixed(0)},{rect.h.toFixed(0)}
       </div>
-      <div
-        style={{ position: "relative", width: 200, height: 200 }}
-        data-testid="container"
-      >
+      <div style={{ position: "relative", width: 200, height: 200 }} data-testid="container">
         <CropOverlay
           cropRect={rect}
           setCropRect={setRect}
@@ -59,9 +55,7 @@ describe("CropOverlay", () => {
 
     fireEvent.pointerDown(overlay, { button: 0, clientX: 20, clientY: 30 });
     act(() => {
-      window.dispatchEvent(
-        new PointerEvent("pointermove", { clientX: 120, clientY: 130 }),
-      );
+      window.dispatchEvent(new PointerEvent("pointermove", { clientX: 120, clientY: 130 }));
       window.dispatchEvent(new PointerEvent("pointerup"));
     });
 
@@ -75,9 +69,7 @@ describe("CropOverlay", () => {
 
     fireEvent.pointerDown(rectEl, { button: 0, clientX: 60, clientY: 60 });
     act(() => {
-      window.dispatchEvent(
-        new PointerEvent("pointermove", { clientX: 100, clientY: 80 }),
-      );
+      window.dispatchEvent(new PointerEvent("pointermove", { clientX: 100, clientY: 80 }));
       window.dispatchEvent(new PointerEvent("pointerup"));
     });
 
@@ -91,9 +83,7 @@ describe("CropOverlay", () => {
 
     fireEvent.pointerDown(handle, { button: 0, clientX: 100, clientY: 100 });
     act(() => {
-      window.dispatchEvent(
-        new PointerEvent("pointermove", { clientX: 160, clientY: 140 }),
-      );
+      window.dispatchEvent(new PointerEvent("pointermove", { clientX: 160, clientY: 140 }));
       window.dispatchEvent(new PointerEvent("pointerup"));
     });
 
@@ -107,9 +97,7 @@ describe("CropOverlay", () => {
 
     fireEvent.pointerDown(handle, { button: 0, clientX: 40, clientY: 40 });
     act(() => {
-      window.dispatchEvent(
-        new PointerEvent("pointermove", { clientX: 20, clientY: 20 }),
-      );
+      window.dispatchEvent(new PointerEvent("pointermove", { clientX: 20, clientY: 20 }));
       window.dispatchEvent(new PointerEvent("pointerup"));
     });
 
@@ -124,9 +112,7 @@ describe("CropOverlay", () => {
     fireEvent.pointerDown(rectEl, { button: 0, clientX: 170, clientY: 170 });
     act(() => {
       // try to move way off-screen
-      window.dispatchEvent(
-        new PointerEvent("pointermove", { clientX: 500, clientY: 500 }),
-      );
+      window.dispatchEvent(new PointerEvent("pointermove", { clientX: 500, clientY: 500 }));
       window.dispatchEvent(new PointerEvent("pointerup"));
     });
 
@@ -136,12 +122,7 @@ describe("CropOverlay", () => {
 
   it("calls onCancel when Escape is pressed", () => {
     const onCancel = vi.fn();
-    render(
-      <Harness
-        initial={{ x: 0, y: 0, w: 50, h: 50 }}
-        onCancel={onCancel}
-      />,
-    );
+    render(<Harness initial={{ x: 0, y: 0, w: 50, h: 50 }} onCancel={onCancel} />);
     const overlay = screen.getByTestId("crop-overlay");
 
     fireEvent.keyDown(overlay, { key: "Escape" });
@@ -151,12 +132,7 @@ describe("CropOverlay", () => {
 
   it("calls onConfirm when Enter is pressed", () => {
     const onConfirm = vi.fn();
-    render(
-      <Harness
-        initial={{ x: 0, y: 0, w: 50, h: 50 }}
-        onConfirm={onConfirm}
-      />,
-    );
+    render(<Harness initial={{ x: 0, y: 0, w: 50, h: 50 }} onConfirm={onConfirm} />);
     const overlay = screen.getByTestId("crop-overlay");
 
     fireEvent.keyDown(overlay, { key: "Enter" });

@@ -108,18 +108,12 @@ describe("SongLineagePage pan performance", () => {
     // Wait for the lineage canvas to mount (the inner transformed div has
     // will-change: transform applied).
     await waitFor(() => {
-      const el = container.querySelector<HTMLDivElement>(
-        'div[style*="will-change"]',
-      );
+      const el = container.querySelector<HTMLDivElement>('div[style*="will-change"]');
       expect(el).toBeTruthy();
     });
 
-    const panEl = container.querySelector<HTMLDivElement>(
-      'div[style*="touch-action"]',
-    );
-    const contentEl = container.querySelector<HTMLDivElement>(
-      'div[style*="will-change"]',
-    );
+    const panEl = container.querySelector<HTMLDivElement>('div[style*="touch-action"]');
+    const contentEl = container.querySelector<HTMLDivElement>('div[style*="will-change"]');
     expect(panEl).toBeTruthy();
     expect(contentEl).toBeTruthy();
 
@@ -158,8 +152,6 @@ describe("SongLineagePage pan performance", () => {
 
     // After the gesture ends, the transform stays at the final dragged
     // position (Fit/Reset math reads it from committed React state).
-    expect(contentEl!.style.transform).toBe(
-      transformsDuringDrag[transformsDuringDrag.length - 1],
-    );
+    expect(contentEl!.style.transform).toBe(transformsDuringDrag[transformsDuringDrag.length - 1]);
   });
 });
