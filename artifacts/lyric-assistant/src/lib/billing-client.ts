@@ -53,7 +53,7 @@ export interface TierConfig {
 }
 
 export interface BillingPlans {
-  tiers: Record<"free" | "creator" | "pro" | "admin", TierConfig>;
+  tiers: Record<"free" | "creator" | "pro", TierConfig>;
   addOns: Record<
     string,
     {
