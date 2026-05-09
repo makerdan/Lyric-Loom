@@ -1599,6 +1599,10 @@ export function ChatPage() {
     excludeStyles: true,
   });
   const [loadedSongId] = useState<number | null>(() => peekStudioLoad()?.id ?? null);
+  // Captured synchronously during render (before any effects fire) so the
+  // restore-on-mount effect can still detect a library load even after the
+  // consume effect has cleared the sessionStorage payload.
+  const hadLibraryLoadRef = useRef(peekStudioLoad() !== null);
   const [debugTerms, setDebugTerms] = useState<DebugTerm[]>(() => {
     if (peekStudioLoad()) return [];
     if (prefs.autoSave) {
@@ -2050,7 +2054,7 @@ export function ChatPage() {
   const didRestoreRef = useRef(false);
   useEffect(() => {
     if (didRestoreRef.current) return;
-    if (peekStudioLoad()) {
+    if (hadLibraryLoadRef.current) {
       // A Song-Library load takes precedence; nothing to restore.
       didRestoreRef.current = true;
       setHydrated(true);
