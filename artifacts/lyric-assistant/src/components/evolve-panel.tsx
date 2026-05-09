@@ -14,6 +14,7 @@ import {
 import { isAiParseFailedError, throwForAiResponse } from "@/lib/ai-error";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 import { AiParseFailedBanner } from "@/components/ai-parse-failed-banner";
+import { useAnnouncer } from "@/hooks/use-announcer";
 
 export interface EvolveSuggestion {
   type: "Structure" | "Motif" | "Rhyme" | "Emotion" | "Imagery";
@@ -92,21 +93,7 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
 
   const abortRef = useRef<AbortController | null>(null);
 
-  const liveRegionRef = useRef<HTMLDivElement | null>(null);
-  const announceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const announce = useCallback((message: string) => {
-    if (announceTimerRef.current) clearTimeout(announceTimerRef.current);
-    announceTimerRef.current = setTimeout(() => {
-      if (liveRegionRef.current) {
-        liveRegionRef.current.textContent = message;
-      }
-    }, 500);
-  }, []);
-  useEffect(() => {
-    return () => {
-      if (announceTimerRef.current) clearTimeout(announceTimerRef.current);
-    };
-  }, []);
+  const { announce, liveRegionProps } = useAnnouncer();
 
   useEffect(() => {
     if (!hasUserSelectedModel && prefs.defaultModel) {
@@ -257,13 +244,7 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
 
   return (
     <div className="flex flex-col h-full">
-      <div
-        ref={liveRegionRef}
-        aria-live="polite"
-        aria-atomic="true"
-        className="sr-only"
-        data-testid="evolve-live-region"
-      />
+      <div {...liveRegionProps} data-testid="evolve-live-region" />
       <div className="shrink-0 flex items-center justify-between px-4 py-2.5 border-b border-border">
         <div className="flex items-center gap-2">
           <Button

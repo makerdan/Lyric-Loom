@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
+import { useAnnouncer } from "@/hooks/use-announcer";
 import { useLocation } from "wouter";
 import { useAuth } from "@clerk/react";
 import {
@@ -521,21 +522,7 @@ export function LyricLensPage() {
     [],
   );
 
-  const liveRegionRef = useRef<HTMLDivElement | null>(null);
-  const announceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const announce = useCallback((message: string) => {
-    if (announceTimerRef.current) clearTimeout(announceTimerRef.current);
-    announceTimerRef.current = setTimeout(() => {
-      if (liveRegionRef.current) {
-        liveRegionRef.current.textContent = message;
-      }
-    }, 500);
-  }, []);
-  useEffect(() => {
-    return () => {
-      if (announceTimerRef.current) clearTimeout(announceTimerRef.current);
-    };
-  }, []);
+  const { announce, liveRegionProps } = useAnnouncer();
 
   const { toast } = useToast();
   const rateLimit = useRateLimit();
@@ -1123,13 +1110,7 @@ export function LyricLensPage() {
       {/* ---- ARIA live region ---- */}
       <div id="lyric-lens-live" aria-live="polite" aria-atomic="false" className="sr-only" />
       {/* Deconstructor completion announcer */}
-      <div
-        ref={liveRegionRef}
-        aria-live="polite"
-        aria-atomic="true"
-        className="sr-only"
-        data-testid="deconstructor-live-region"
-      />
+      <div {...liveRegionProps} data-testid="deconstructor-live-region" />
 
       {/* ---- Page header ---- */}
       <div className="shrink-0 px-4 pt-5 pb-3 border-b border-border">

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import { useAnnouncer } from "@/hooks/use-announcer";
 import { useLocation } from "wouter";
 import { useAuth } from "@clerk/react";
 import { streamChatMessage, ChatStreamError, type StreamedChatResponse } from "@/lib/stream-chat";
@@ -394,23 +395,14 @@ function OutputBox({
   const { toast } = useToast();
   const { words, syllables } = getWordSyllableCount(value);
 
-  const liveRegionRef = useRef<HTMLDivElement | null>(null);
+  const { announce, liveRegionProps } = useAnnouncer();
   const prevValueRef = useRef(value);
-  const announceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (value === prevValueRef.current) return;
     prevValueRef.current = value;
-    if (announceTimerRef.current) clearTimeout(announceTimerRef.current);
-    announceTimerRef.current = setTimeout(() => {
-      if (liveRegionRef.current) {
-        liveRegionRef.current.textContent = value ? `${label} updated` : `${label} cleared`;
-      }
-    }, 500);
-    return () => {
-      if (announceTimerRef.current) clearTimeout(announceTimerRef.current);
-    };
-  }, [value, label]);
+    announce(value ? `${label} updated` : `${label} cleared`);
+  }, [value, label, announce]);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(value);
@@ -530,13 +522,7 @@ function OutputBox({
           {value.length.toLocaleString()} / {maxChars.toLocaleString()} chars
         </div>
       )}
-      <div
-        ref={liveRegionRef}
-        aria-live="polite"
-        aria-atomic="true"
-        className="sr-only"
-        data-testid={`live-region-${testId}`}
-      />
+      <div {...liveRegionProps} data-testid={`live-region-${testId}`} />
     </div>
   );
 }
