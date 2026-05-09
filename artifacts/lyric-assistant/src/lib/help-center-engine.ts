@@ -1,7 +1,6 @@
 const PROGRESS_KEY = "lyric-loom-walkthrough-progress";
 const LAST_SECTION_KEY = "lyric-loom-help-last-section";
 const LAST_TAB_KEY = "lyric-loom-help-last-tab";
-const FIRST_OPEN_KEY = "lyric-loom-help-first-opened";
 
 export type HelpTab = "guide" | "ai";
 
@@ -82,20 +81,6 @@ export class HelpCenterEngine {
     } catch {
       return null;
     }
-  }
-
-  static hasEverOpened(): boolean {
-    try {
-      return !!localStorage.getItem(FIRST_OPEN_KEY);
-    } catch {
-      return false;
-    }
-  }
-
-  static markOpened(): void {
-    try {
-      localStorage.setItem(FIRST_OPEN_KEY, "1");
-    } catch {}
   }
 
   static getLastTab(): HelpTab | null {

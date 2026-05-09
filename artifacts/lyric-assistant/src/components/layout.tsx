@@ -338,12 +338,10 @@ export function Layout({
   children,
   onHelpOpen,
   onHelpOpenToSection,
-  showHelpBadge,
 }: {
   children: React.ReactNode;
   onHelpOpen?: () => void;
   onHelpOpenToSection?: (section: SectionId) => void;
-  showHelpBadge?: boolean;
 }) {
   const [location, navigate] = useLocation();
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -579,9 +577,6 @@ export function Layout({
                 >
                   <span className="relative shrink-0">
                     <HelpCircle className="w-4 h-4" />
-                    {showHelpBadge && (
-                      <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-primary animate-pulse" />
-                    )}
                   </span>
                   <span
                     className={cn(

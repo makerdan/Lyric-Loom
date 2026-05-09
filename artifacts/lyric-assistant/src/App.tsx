@@ -283,20 +283,14 @@ function ProtectedRoute({
   adminOnly,
   onHelpOpen,
   onHelpOpenToSection,
-  showHelpBadge,
 }: {
   component: React.ComponentType;
   adminOnly?: boolean;
   onHelpOpen: () => void;
   onHelpOpenToSection: (section: SectionId) => void;
-  showHelpBadge: boolean;
 }) {
   const inner = (
-    <Layout
-      onHelpOpen={onHelpOpen}
-      onHelpOpenToSection={onHelpOpenToSection}
-      showHelpBadge={showHelpBadge}
-    >
+    <Layout onHelpOpen={onHelpOpen} onHelpOpenToSection={onHelpOpenToSection}>
       <AppErrorBoundary fallback={(reset) => <RouteErrorFallback onReset={reset} />}>
         {adminOnly ? (
           <AdminGuard>
@@ -327,7 +321,6 @@ function Router() {
   const [helpSectionControl, setHelpSectionControl] = useState<SectionControl | undefined>(
     undefined,
   );
-  const [showHelpBadge, setShowHelpBadge] = useState(() => !HelpCenterEngine.hasEverOpened());
   const [location] = useLocation();
   const engineRef = useRef(new HelpCenterEngine());
 
@@ -352,26 +345,17 @@ function Router() {
   }, []);
   /* ---------------------------- */
 
-  const markFirstOpen = () => {
-    if (!HelpCenterEngine.hasEverOpened()) {
-      HelpCenterEngine.markOpened();
-      setShowHelpBadge(false);
-    }
-  };
-
   const openHelp = () => {
     if (!helpOpen) {
       const section = engineRef.current.searchSection(location);
       setHelpSectionControl((prev) => ({ section, v: (prev?.v ?? 0) + 1, targeted: false }));
     }
     setHelpOpen(true);
-    markFirstOpen();
   };
 
   const openHelpToSection = (section: SectionId) => {
     setHelpSectionControl((prev) => ({ section, v: (prev?.v ?? 0) + 1, targeted: true }));
     setHelpOpen(true);
-    markFirstOpen();
   };
 
   return (
@@ -391,7 +375,6 @@ function Router() {
                 adminOnly={adminOnly}
                 onHelpOpen={openHelp}
                 onHelpOpenToSection={openHelpToSection}
-                showHelpBadge={showHelpBadge}
               />
             </Route>
           ))}
