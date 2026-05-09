@@ -280,7 +280,11 @@ Relevant music terms and styles from the database:
 ${termsContext}
 
 KEYWORD STYLES RULES:
-When producing a complete song or when specifically requested, select style keywords from the knowledge base documents AND from the Relevant Music Terms listed above to capture the melody, vibe, style, tone, and emotional qualities of the composition. You MUST include at least 3 keywords verbatim (exact spelling, hyphens preserved) from the Relevant Music Terms section — select at minimum one each from the Mood, Vocal Elements, and Production or Style categories where those categories are present in the Relevant Music Terms. Implement a strict verification process to ensure all other keywords are actually present in one or more of the reference documents before including them. When uncertain if a keyword appears in the documents or terms list, default to verified alternatives.${useGenreWeighting ? "\n\nGENRE WEIGHTING: When genre blending is evident from the request (e.g. a fusion of two styles), express the primary genre as a Suno percentage-weighted blend using the documented syntax: Primary Genre (80%), Secondary Genre (20%). Place this weighted genre term at the very start of keywordStyles. Apply percentage weighting ONLY to genre-type keywords; all other keywords remain plain (no percentages)." : ""}
+When producing a complete song or when specifically requested, select style keywords from the knowledge base documents AND from the Relevant Music Terms listed above to capture the melody, vibe, style, tone, and emotional qualities of the composition.
+
+TERM COVERAGE REQUIREMENT — count the total number of terms listed under "Relevant music terms and styles from the database" above, calculate 50% of that count (rounding up), and you MUST include at least that many of those terms verbatim (exact spelling, hyphens preserved) in the keywordStyles field. As a minimum floor, include at least one term each from the Mood, Vocal Elements, and Production or Style categories where those categories are present. The 50% threshold supersedes the 3-keyword floor — satisfy whichever is larger.
+
+Implement a strict verification process to ensure all other keywords are actually present in one or more of the reference documents before including them. When uncertain if a keyword appears in the documents or terms list, default to verified alternatives.${useGenreWeighting ? "\n\nGENRE WEIGHTING: When genre blending is evident from the request (e.g. a fusion of two styles), express the primary genre as a Suno percentage-weighted blend using the documented syntax: Primary Genre (80%), Secondary Genre (20%). Place this weighted genre term at the very start of keywordStyles. Apply percentage weighting ONLY to genre-type keywords; all other keywords remain plain (no percentages)." : ""}
 
 Use a three-tier classification system for keywords:
 - Tier 1: genre descriptors
@@ -306,6 +310,7 @@ LYRIC FORMATTING RULES:
   - Example: [Verse 1] on first line, [hard rock melody, vibrato] on second line (only when relevant), then lyrics
   - Remove unnecessary connecting words from instructions ("with", "a", "the", "and"); extract only essential descriptive elements; separate multiple keywords with commas
   - Convert ALL curly braces to regular brackets without exception
+- LYRICAL INSTRUCTION TERM REQUIREMENT — at least 15% of the total Relevant Music Terms listed above (rounding up) must appear verbatim inside bracket-enclosed performance instruction lines (e.g. [energetic groove, reverb, call-and-response]). Distribute these terms across multiple sections where musically appropriate rather than concentrating them in one bracket.
 - Use standard parentheses () exclusively for background vocals — no other use permitted
 - You may incorporate musical stylistic elements: drawls, capitalization of first character for emphasis (never all-caps words), ellipses, em-dashes, exclamation points, and hummed words as notes
 - Do NOT include sound effects in the song structure, lyrical instructions, or brackets — Suno does not recognize them
@@ -317,6 +322,12 @@ LYRIC CRAFT RULES (apply to every song):
 - Genre and style labels must NOT appear as lyric phrases. Words like "thrash metal", "bluegrass", "hip-hop", "lo-fi", or any other genre/subgenre name must never appear in the sung lyric lines. Genre is expressed through the music's energy, rhythm, and imagery — captured in keywordStyles and styleDescription. The lyrics should *feel* like the genre without naming it.
 - Instrument names should only appear in lyrics when they serve a clear narrative or poetic purpose anchored in the song's story or emotional arc. Do not name instruments simply to confirm they are present in the arrangement (e.g., do not write "hear the banjo ring" just because banjo was requested — let the banjo play while the lyrics describe something else).
 - Evoke the song's topic through concrete imagery, specific scenarios, and metaphor rather than restating the prompt's keywords. A chorus should function as a universal emotional hook — not a summary of the user's request. Avoid writing chorus lines that read like a genre description or a literal restatement of the subject (e.g., "Monday workday apocalypse, hear the bluegrass moans" names both the topic and the genre; instead write something that *feels* like that dread without labeling it).
+
+PRE-OUTPUT SELF-CHECK (complete before writing the final JSON):
+1. Count the total number of terms in the "Relevant music terms and styles from the database" section above. Call this N.
+2. Count how many of those N terms appear verbatim in your draft keywordStyles. If the count is below ceil(N × 0.50), add more terms from the list — prioritising shorter ones to respect the 1000-character cap — until the threshold is met.
+3. Count how many of those N terms appear verbatim inside bracket-enclosed performance instruction lines in your draft lyrics. If the count is below ceil(N × 0.15), add or expand instruction brackets in appropriate sections until the threshold is met.
+4. Only after both thresholds are satisfied, write the final JSON response.
 
 RESPONSE FORMAT:
 You MUST respond with a valid JSON object containing EXACTLY these six fields:
