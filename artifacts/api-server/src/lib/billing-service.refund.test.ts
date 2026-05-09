@@ -235,6 +235,7 @@ describe("refundConsumed — Task #371", () => {
     });
 
     const result = await refundConsumed({
+      receiptId: "receipt-371-basic-deduct",
       userId: "u1",
       counter: "deconstructor",
       periodKey: "2026-05",
@@ -256,6 +257,7 @@ describe("refundConsumed — Task #371", () => {
     });
 
     await refundConsumed({
+      receiptId: "receipt-371-clamp-zero",
       userId: "u1",
       counter: "deconstructor",
       periodKey: "2026-05",
@@ -276,6 +278,7 @@ describe("refundConsumed — Task #371", () => {
     });
 
     const result = await refundConsumed({
+      receiptId: "receipt-371-addon-restore",
       userId: "u1",
       counter: "deconstructor",
       periodKey: "2026-05",
@@ -296,6 +299,7 @@ describe("refundConsumed — Task #371", () => {
       granted: 5,
     });
     const receipt = {
+      receiptId: "receipt-371-addon-dup",
       userId: "u1",
       counter: "deconstructor" as const,
       periodKey: "2026-05",
@@ -305,9 +309,8 @@ describe("refundConsumed — Task #371", () => {
     await refundConsumed(receipt);
     expect(store.addOns[0]!.remaining).toBe(5);
 
-    // Replay the same receipt — possible if planGate's request-level guard
-    // was bypassed (e.g. two workers handling the same retry). The clamp
-    // at `granted` MUST defend against this.
+    // Replay the same receipt — the ledger guard blocks the second call,
+    // so remaining stays at 5 (cannot exceed granted).
     await refundConsumed(receipt);
     expect(store.addOns[0]!.remaining).toBe(5);
   });
@@ -324,6 +327,7 @@ describe("refundConsumed — Task #371", () => {
 
     const result = await refundConsumed(
       {
+        receiptId: "receipt-371-partial-forge",
         userId: "u1",
         counter: "variant_forge_run",
         periodKey: "2026-05",
@@ -348,6 +352,7 @@ describe("refundConsumed — Task #371", () => {
 
     const result = await refundConsumed(
       {
+        receiptId: "receipt-371-partial-clamp",
         userId: "u1",
         counter: "deconstructor",
         periodKey: "2026-05",
@@ -361,9 +366,9 @@ describe("refundConsumed — Task #371", () => {
     expect(store.usage[0]!.count).toBe(0);
   });
 
-  it("concurrent refunds against the same in-memory state converge to the correct final value", async () => {
-    // Two parallel refund calls against the same receipt — even without
-    // request-level idempotency, the granted-clamp must bound the result.
+  it("concurrent refunds against the same receipt only apply once (ledger blocks the second)", async () => {
+    // Two parallel refund calls with the same receiptId — the persistent
+    // ledger guard ensures only one is applied. remaining rises from 3 to 5.
     store.addOns.push({
       id: 10,
       userId: "u1",
@@ -372,6 +377,7 @@ describe("refundConsumed — Task #371", () => {
       granted: 5,
     });
     const receipt = {
+      receiptId: "receipt-371-concurrent",
       userId: "u1",
       counter: "deconstructor" as const,
       periodKey: "2026-05",
@@ -386,6 +392,7 @@ describe("refundConsumed — Task #371", () => {
 
   it("returns 0/0 and performs no work when totalConsumed is zero", async () => {
     const result = await refundConsumed({
+      receiptId: "receipt-371-zero-consumed",
       userId: "u1",
       counter: "deconstructor",
       periodKey: "2026-05",
@@ -475,7 +482,7 @@ describe("refundConsumed — Task #400: persistent receipt ledger idempotency", 
     expect(store.addOns[0]!.remaining).toBe(5); // unchanged
   });
 
-  it("receipts without a receiptId are still processed normally (backward compat)", async () => {
+  it("a hand-crafted receipt with a receiptId is processed and recorded in the ledger", async () => {
     store.usage.push({
       id: 1,
       userId: "u1",
@@ -485,7 +492,7 @@ describe("refundConsumed — Task #400: persistent receipt ledger idempotency", 
     });
 
     const result = await refundConsumed({
-      // no receiptId — legacy / hand-crafted receipt
+      receiptId: "receipt-hand-crafted-001",
       userId: "u1",
       counter: "deconstructor",
       periodKey: "2026-05",
@@ -495,6 +502,7 @@ describe("refundConsumed — Task #400: persistent receipt ledger idempotency", 
 
     expect(result).toEqual({ refundedUsage: 1, refundedAddOns: 0 });
     expect(store.usage[0]!.count).toBe(2);
+    expect(store.processedReceipts.has("receipt-hand-crafted-001")).toBe(true);
   });
 
   it("two different receiptIds on the same counters are both processed independently", async () => {

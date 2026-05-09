@@ -145,11 +145,10 @@ export interface ConsumedReceipt {
    * UUID stamped by `checkAndConsume` at consumption time. Used by
    * `refundConsumed` as the key in `processed_refund_receipts` to prevent
    * cross-request double-refunds (e.g. retried jobs, LB redelivery).
-   * Optional for backwards compat with hand-crafted receipts in tests;
-   * when absent the ledger check is skipped and only the in-process
-   * `delete req.aiQuotaConsumed` guard applies.
+   * Required: every receipt must carry an id so the ledger guard is always
+   * active. Use `randomUUID()` when constructing receipts in tests.
    */
-  receiptId?: string;
+  receiptId: string;
   userId: string;
   counter: CounterType;
   periodKey: string;
@@ -388,10 +387,10 @@ export async function checkAndConsume(opts: {
  *   - Request-level: caller's responsibility — the planGate
  *     `refundQuotaIfConsumed` helper clears `req.aiQuotaConsumed` after
  *     refunding so a second call in the same request is a no-op.
- *   - Cross-request: when `consumed.receiptId` is present, the id is
- *     written to `processed_refund_receipts` inside the same transaction.
- *     A duplicate call (retried job, LB redelivery) finds the row already
- *     there and returns 0/0 without touching any counter.
+ *   - Cross-request: the receipt id is written to `processed_refund_receipts`
+ *     inside the same transaction. A duplicate call (retried job, LB
+ *     redelivery) finds the row already there and returns 0/0 without
+ *     touching any counter.
  */
 
 /** Thrown inside the refund transaction to signal the receipt was already processed. */
@@ -445,15 +444,13 @@ export async function refundConsumed(
       // Claim the receipt id inside this transaction. If the insert returns
       // no rows (conflict on PRIMARY KEY), a prior call already processed
       // this receipt — bail out immediately so no counters are touched.
-      if (consumed.receiptId) {
-        const claimed = await tx
-          .insert(processedRefundReceipts)
-          .values({ id: consumed.receiptId, userId: consumed.userId })
-          .onConflictDoNothing()
-          .returning({ id: processedRefundReceipts.id });
-        if (claimed.length === 0) {
-          throw new AlreadyRefundedError();
-        }
+      const claimed = await tx
+        .insert(processedRefundReceipts)
+        .values({ id: consumed.receiptId, userId: consumed.userId })
+        .onConflictDoNothing()
+        .returning({ id: processedRefundReceipts.id });
+      if (claimed.length === 0) {
+        throw new AlreadyRefundedError();
       }
       if (usageRefund > 0) {
         // Lock the row first to serialize against concurrent refunds and

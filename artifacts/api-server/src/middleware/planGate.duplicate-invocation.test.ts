@@ -23,7 +23,7 @@ interface FakeStore {
   addOnRemaining: number;
   addOnGranted: number;
   ledger: Set<string>;
-  refundCallLog: Array<{ receiptId: string | undefined; usageInc: number }>;
+  refundCallLog: Array<{ receiptId: string; usageInc: number }>;
 }
 
 const store: FakeStore = {
@@ -47,13 +47,11 @@ vi.mock("../lib/billing-service", () => ({
       receiptId: consumed.receiptId,
       usageInc: consumed.usageInc,
     });
-    if (consumed.receiptId) {
-      if (store.ledger.has(consumed.receiptId)) {
-        // Persistent ledger says: already processed — no-op.
-        return { refundedUsage: 0, refundedAddOns: 0 };
-      }
-      store.ledger.add(consumed.receiptId);
+    if (store.ledger.has(consumed.receiptId)) {
+      // Persistent ledger says: already processed — no-op.
+      return { refundedUsage: 0, refundedAddOns: 0 };
     }
+    store.ledger.add(consumed.receiptId);
     let refundedUsage = 0;
     let refundedAddOns = 0;
     if (consumed.usageInc > 0) {
@@ -194,13 +192,15 @@ describe("Task #453: refund safety net under retried route invocations", () => {
     expect(store.ledger.has("receipt-B-453")).toBe(true);
   });
 
-  it("a receipt missing receiptId still refunds — and a replay of it would NOT be blocked (documents the contract)", async () => {
-    // Backwards-compat documentation: hand-constructed receipts without a
-    // receiptId skip the ledger guard. Production routes never construct
-    // such receipts (audited under Task #453); planGate always stamps a
-    // receiptId via checkAndConsume. This test exists so any future code
-    // path that bypasses the helper trips a clear, intentional regression.
-    const noIdReceipt: ConsumedReceipt = {
+  it("the ledger guard always fires — every receipt carries a receiptId so no replay can bypass deduplication", async () => {
+    // Task #568: ConsumedReceipt.receiptId is now required (non-optional).
+    // This test documents the resulting invariant: because every receipt
+    // that planGate produces via checkAndConsume carries a receiptId, the
+    // persistent ledger guard is unconditionally active. A replay of the
+    // same logical request is always blocked by the ledger.
+    const REPLAY_RECEIPT_ID = "receipt-replay-canary-568";
+    const receipt: ConsumedReceipt = {
+      receiptId: REPLAY_RECEIPT_ID,
       userId: USER_ID,
       counter: "deconstructor",
       periodKey: "2026-05",
@@ -211,7 +211,7 @@ describe("Task #453: refund safety net under retried route invocations", () => {
       allowed: true,
       config: { features: {}, quotas: {} },
       plan: { tier: "free" },
-      consumed: noIdReceipt,
+      consumed: receipt,
     });
 
     const app = buildApp();
@@ -220,10 +220,9 @@ describe("Task #453: refund safety net under retried route invocations", () => {
     await supertest(app).post("/gated").send({});
     await supertest(app).post("/gated").send({});
 
-    // Without a receiptId the ledger cannot dedupe — counter dropped twice.
-    // This is the exact failure mode Task #453's audit was meant to prevent
-    // in real routes. Keep this test as the canary.
-    expect(store.usageCount).toBe(startCount - 2);
-    expect(store.ledger.size).toBe(0);
+    // Ledger blocks the second refund — counter decremented exactly once.
+    expect(store.usageCount).toBe(startCount - 1);
+    expect(store.ledger.has(REPLAY_RECEIPT_ID)).toBe(true);
+    expect(store.ledger.size).toBe(1);
   });
 });
