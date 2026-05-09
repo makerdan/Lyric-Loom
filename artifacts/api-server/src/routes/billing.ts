@@ -5,6 +5,7 @@ import { subscriptions, addOnCredits, billingEvents } from "@workspace/db";
 import { eq, and, sql } from "drizzle-orm";
 import { TIER_CONFIG, ADD_ON_PACKS, type Tier } from "@workspace/shared-config";
 import { requireAuth } from "../middleware/requireAuth";
+import { isAdminUser } from "../middleware/requireAdmin";
 import { validateBody } from "../middleware/validate";
 import { byokKeys } from "@workspace/db";
 import { getBillingSnapshot, getAddOnPack } from "../lib/billing-service";
@@ -31,6 +32,23 @@ const router = Router();
 
 router.get("/billing/me", requireAuth, async (req, res) => {
   try {
+    if (isAdminUser(req.userId)) {
+      res.json({
+        tier: "admin",
+        status: "active",
+        cancelAtPeriodEnd: false,
+        currentPeriodEnd: null,
+        byokDiscount: false,
+        hasStripeCustomer: false,
+        tierConfig: TIER_CONFIG.admin,
+        usage: {},
+        addOns: [],
+        byok: [],
+        periodKey: "",
+        stripeConfigured: false,
+      });
+      return;
+    }
     const snapshot = await getBillingSnapshot(req.userId);
     res.json({
       tier: snapshot.plan.tier,
@@ -62,8 +80,11 @@ router.get("/billing/me", requireAuth, async (req, res) => {
 /* ------------------------------------------------------------------ */
 
 router.get("/billing/plans", async (_req, res) => {
+  const publicTiers = Object.fromEntries(
+    Object.entries(TIER_CONFIG).filter(([, cfg]) => !cfg.hidden),
+  );
   res.json({
-    tiers: TIER_CONFIG,
+    tiers: publicTiers,
     addOns: ADD_ON_PACKS,
   });
 });

@@ -1,4 +1,4 @@
-export const TIERS = ["free", "creator", "pro"] as const;
+export const TIERS = ["free", "creator", "pro", "admin"] as const;
 export type Tier = (typeof TIERS)[number];
 
 export const COUNTER_TYPES = [
@@ -49,6 +49,11 @@ export interface TierConfig {
   byokDiscountUsd: number;
   highlights: string[];
   badge?: string;
+  /**
+   * Hidden tiers are not returned by the public /billing/plans endpoint and
+   * must never appear on the pricing page. Currently only "admin".
+   */
+  hidden?: boolean;
   quotas: Partial<Record<CounterType, number>>;
   features: Record<Feature, FeatureGate>;
   allowedModels: readonly string[] | "all";
@@ -71,7 +76,58 @@ const CREATOR_MODELS = [
   "Claude-Haiku-4.5",
 ] as const;
 
+const UNLIMITED = 999_000_000;
+
 export const TIER_CONFIG: Record<Tier, TierConfig> = {
+  admin: {
+    id: "admin",
+    name: "Admin",
+    tagline: "Complimentary full access — $0 forever.",
+    monthlyPriceUsd: 0,
+    annualPriceUsd: 0,
+    byokDiscountUsd: 0,
+    hidden: true,
+    highlights: [
+      "Unlimited lyric generations",
+      "All models unlocked",
+      "All features enabled",
+      "Unlimited Knowledge Base storage",
+      "Unlimited saved songs",
+    ],
+    quotas: {
+      lyric_generation: UNLIMITED,
+      cover_art: UNLIMITED,
+      kb_storage_mb: UNLIMITED,
+      deep_pass: UNLIMITED,
+      variant_forge_run: UNLIMITED,
+      rhymesmith: UNLIMITED,
+      deconstructor: UNLIMITED,
+      style_discovery: UNLIMITED,
+      help: UNLIMITED,
+      song_explainer: UNLIMITED,
+    },
+    features: {
+      chat: { allowed: true, counter: "lyric_generation", weight: 1 },
+      evolve: { allowed: true, counter: "lyric_generation", weight: 1 },
+      evolve_deep_pass: { allowed: true, counter: "deep_pass", weight: 1 },
+      variant_forge: { allowed: true, counter: "variant_forge_run", weight: 1 },
+      rhymesmith: { allowed: true, counter: "rhymesmith", weight: 1 },
+      deconstructor: { allowed: true, counter: "deconstructor", weight: 1 },
+      style_discovery: { allowed: true, counter: "style_discovery", weight: 1 },
+      help: { allowed: true, counter: "help", weight: 1 },
+      knowledge_upload: { allowed: true, counter: "kb_storage_mb", weight: 1 },
+      cover_art: { allowed: true, counter: "cover_art", weight: 1 },
+      suno_send: { allowed: true },
+      byok: { allowed: true },
+      song_branches: { allowed: true },
+      song_overview: { allowed: true },
+      song_explainer: { allowed: true, counter: "song_explainer", weight: 1 },
+    },
+    allowedModels: "all",
+    maxKnowledgeDocs: UNLIMITED,
+    maxKnowledgeStorageMb: UNLIMITED,
+    maxSavedSongs: UNLIMITED,
+  },
   free: {
     id: "free",
     name: "Free",

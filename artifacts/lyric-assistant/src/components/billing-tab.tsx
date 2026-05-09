@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   AlertCircle,
   ShieldCheck,
+  Crown,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -267,6 +268,37 @@ export function BillingTab() {
           <Loader2 className="w-5 h-5 animate-spin mr-2" /> Loading billing…
         </CardContent>
       </Card>
+    );
+  }
+
+  if (data.tier === "admin") {
+    return (
+      <div className="space-y-6">
+        <Card className="bg-card border-t-2 border-t-primary/60">
+          <CardHeader>
+            <div className="flex items-start justify-between flex-wrap gap-3">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Crown className="w-5 h-5 text-primary" />
+                  Admin plan
+                </CardTitle>
+                <CardDescription>Complimentary full access — $0 forever.</CardDescription>
+              </div>
+              <Badge className="bg-primary/15 text-primary border-primary/40">Admin</Badge>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <ul className="text-sm text-muted-foreground space-y-1.5">
+              {data.tierConfig.highlights.map((h) => (
+                <li key={h} className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
+                  {h}
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 

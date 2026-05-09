@@ -16,7 +16,7 @@ export interface QuotaErrorBody {
 }
 
 export interface BillingMe {
-  tier: "free" | "creator" | "pro";
+  tier: "free" | "creator" | "pro" | "admin";
   status: string;
   cancelAtPeriodEnd: boolean;
   currentPeriodEnd: string | null;
@@ -36,7 +36,7 @@ export interface BillingMe {
 }
 
 export interface TierConfig {
-  id: "free" | "creator" | "pro";
+  id: "free" | "creator" | "pro" | "admin";
   name: string;
   tagline: string;
   monthlyPriceUsd: number;
@@ -53,7 +53,7 @@ export interface TierConfig {
 }
 
 export interface BillingPlans {
-  tiers: Record<"free" | "creator" | "pro", TierConfig>;
+  tiers: Record<"free" | "creator" | "pro" | "admin", TierConfig>;
   addOns: Record<
     string,
     {
