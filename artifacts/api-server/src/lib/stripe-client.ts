@@ -1,20 +1,22 @@
 /**
- * Stripe client wrapper.
+ * Stripe client wrapper using the Replit connector integration.
  *
- * Phase A: returns null until Stripe credentials are configured. Endpoints
- * that need Stripe respond 503 in this state. Phase B (after the Stripe
- * Replit integration is connected) will replace `getStripeCredentials` with
- * the connector-based fetch from the official Stripe code template.
+ * Field names from the connector: `secret` (secret key), `publishable` (publishable key).
+ * The client must never be cached — tokens expire. Call getUncachableStripeClient()
+ * fresh on every request.
+ *
+ * Falls back to STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET env vars for local dev
+ * when the connector is not available.
  */
 import Stripe from "stripe";
 
-let stripeSingleton: Stripe | null = null;
-
-async function getStripeCredentials(): Promise<{
+interface StripeCredentials {
   secretKey: string;
+  publishableKey: string;
   webhookSecret: string;
-} | null> {
-  // 1. Try the Replit Stripe connector first.
+}
+
+async function getCredentials(): Promise<StripeCredentials | null> {
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
   const xReplitToken = process.env.REPL_IDENTITY
     ? "repl " + process.env.REPL_IDENTITY
@@ -24,21 +26,33 @@ async function getStripeCredentials(): Promise<{
 
   if (hostname && xReplitToken) {
     try {
-      const resp = await fetch(
-        `https://${hostname}/api/v2/connection?include_secrets=true&connector_names=stripe`,
-        {
-          headers: { Accept: "application/json", X_REPLIT_TOKEN: xReplitToken },
-          signal: AbortSignal.timeout(10_000),
+      const isProduction = process.env.REPLIT_DEPLOYMENT === "1";
+      const targetEnvironment = isProduction ? "production" : "development";
+
+      const url = new URL(`https://${hostname}/api/v2/connection`);
+      url.searchParams.set("include_secrets", "true");
+      url.searchParams.set("connector_names", "stripe");
+      url.searchParams.set("environment", targetEnvironment);
+
+      const response = await fetch(url.toString(), {
+        headers: {
+          Accept: "application/json",
+          "X-Replit-Token": xReplitToken,
         },
-      );
-      if (resp.ok) {
-        const data = (await resp.json()) as {
-          items?: Array<{ settings?: { secret_key?: string; webhook_secret?: string } }>;
+        signal: AbortSignal.timeout(10_000),
+      });
+
+      if (response.ok) {
+        const data = (await response.json()) as {
+          items?: Array<{
+            settings?: { secret?: string; publishable?: string; webhook_secret?: string };
+          }>;
         };
         const settings = data.items?.[0]?.settings;
-        if (settings?.secret_key) {
+        if (settings?.secret) {
           return {
-            secretKey: settings.secret_key,
+            secretKey: settings.secret,
+            publishableKey: settings.publishable ?? "",
             webhookSecret: settings.webhook_secret ?? "",
           };
         }
@@ -48,10 +62,10 @@ async function getStripeCredentials(): Promise<{
     }
   }
 
-  // 2. Fallback to direct env vars (useful for local dev / tests).
   if (process.env.STRIPE_SECRET_KEY) {
     return {
       secretKey: process.env.STRIPE_SECRET_KEY,
+      publishableKey: process.env.STRIPE_PUBLISHABLE_KEY ?? "",
       webhookSecret: process.env.STRIPE_WEBHOOK_SECRET ?? "",
     };
   }
@@ -59,19 +73,26 @@ async function getStripeCredentials(): Promise<{
   return null;
 }
 
-export async function getStripeClient(): Promise<Stripe | null> {
-  if (stripeSingleton) return stripeSingleton;
-  const creds = await getStripeCredentials();
+/**
+ * Returns a fresh Stripe client on every call. Never cache the returned object.
+ * Returns null when Stripe is not configured.
+ */
+export async function getUncachableStripeClient(): Promise<Stripe | null> {
+  const creds = await getCredentials();
   if (!creds) return null;
-  stripeSingleton = new Stripe(creds.secretKey);
-  return stripeSingleton;
+  return new Stripe(creds.secretKey);
+}
+
+export async function getStripePublishableKey(): Promise<string | null> {
+  const creds = await getCredentials();
+  return creds?.publishableKey || null;
 }
 
 export async function getWebhookSecret(): Promise<string | null> {
-  const creds = await getStripeCredentials();
+  const creds = await getCredentials();
   return creds?.webhookSecret || null;
 }
 
 export async function isStripeConfigured(): Promise<boolean> {
-  return (await getStripeCredentials()) !== null;
+  return (await getCredentials()) !== null;
 }

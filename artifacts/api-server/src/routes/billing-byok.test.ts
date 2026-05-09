@@ -81,12 +81,11 @@ vi.mock("@workspace/db", () => {
   };
 });
 
-vi.mock("../lib/stripe", () => ({
-  stripe: {
-    customers: { update: vi.fn() },
-    subscriptions: { update: vi.fn() },
-  },
-  isStripeConfigured: () => false,
+vi.mock("../lib/stripe-client", () => ({
+  getUncachableStripeClient: async () => null,
+  isStripeConfigured: async () => false,
+  getWebhookSecret: async () => null,
+  getStripePublishableKey: async () => null,
 }));
 
 const { default: billingRouter } = await import("./billing.js");

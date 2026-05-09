@@ -144,7 +144,7 @@ vi.mock("@clerk/express", () => ({
 }));
 
 vi.mock("../lib/stripe-client", () => ({
-  getStripeClient: async () => null,
+  getUncachableStripeClient: async () => null,
   isStripeConfigured: async () => false,
   getWebhookSecret: async () => null,
 }));

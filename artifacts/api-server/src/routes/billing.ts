@@ -8,7 +8,11 @@ import { requireAuth } from "../middleware/requireAuth";
 import { validateBody } from "../middleware/validate";
 import { byokKeys } from "@workspace/db";
 import { getBillingSnapshot, getAddOnPack } from "../lib/billing-service";
-import { getStripeClient, isStripeConfigured, getWebhookSecret } from "../lib/stripe-client";
+import {
+  getUncachableStripeClient,
+  isStripeConfigured,
+  getWebhookSecret,
+} from "../lib/stripe-client";
 import { logger } from "../lib/logger";
 import {
   encryptByokKey,
@@ -88,7 +92,7 @@ router.post(
     const { tier, interval, successUrl, cancelUrl } = req.body as z.infer<
       typeof CheckoutBodySchema
     >;
-    const stripe = await getStripeClient();
+    const stripe = await getUncachableStripeClient();
     if (!stripe) {
       res.status(503).json({
         error: "Billing isn't fully configured yet. Please connect Stripe in the workspace.",
@@ -186,7 +190,7 @@ const PRICE_ENV_MATRIX = [
 ] as const;
 
 router.post("/billing/validate-promo", validateBody(ValidatePromoBodySchema), async (req, res) => {
-  const stripe = await getStripeClient();
+  const stripe = await getUncachableStripeClient();
   if (!stripe) {
     res.status(503).json({ error: "Billing isn't configured yet." });
     return;
@@ -299,7 +303,7 @@ router.post("/billing/validate-promo", validateBody(ValidatePromoBodySchema), as
 /* ------------------------------------------------------------------ */
 
 router.post("/billing/portal", requireAuth, async (req, res) => {
-  const stripe = await getStripeClient();
+  const stripe = await getUncachableStripeClient();
   if (!stripe) {
     res.status(503).json({
       error: "Billing isn't fully configured yet. Please connect Stripe in the workspace.",
@@ -347,7 +351,7 @@ router.post(
       res.status(400).json({ error: "Unknown add-on pack." });
       return;
     }
-    const stripe = await getStripeClient();
+    const stripe = await getUncachableStripeClient();
     if (!stripe) {
       res.status(503).json({
         error: "Billing isn't fully configured yet. Please connect Stripe in the workspace.",
@@ -407,7 +411,7 @@ router.post("/billing/cancel", requireAuth, async (req, res) => {
     res.status(404).json({ error: "No active subscription to cancel." });
     return;
   }
-  const stripe = await getStripeClient();
+  const stripe = await getUncachableStripeClient();
   if (!stripe) {
     res.status(503).json({ error: "Stripe is not configured." });
     return;
@@ -590,7 +594,7 @@ async function applyByokDiscount(userId: string): Promise<void> {
 
   if (!sub.stripeSubscriptionId) return;
 
-  const stripe = await getStripeClient();
+  const stripe = await getUncachableStripeClient();
   if (!stripe) return;
 
   const couponEnv =
@@ -624,7 +628,7 @@ async function applyByokDiscount(userId: string): Promise<void> {
 /* ------------------------------------------------------------------ */
 
 export async function processStripeWebhook(payload: Buffer, signature: string): Promise<void> {
-  const stripe = await getStripeClient();
+  const stripe = await getUncachableStripeClient();
   const webhookSecret = await getWebhookSecret();
   if (!stripe || !webhookSecret) {
     throw new Error("Stripe webhook is not configured");
