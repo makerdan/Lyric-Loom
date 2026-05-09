@@ -873,6 +873,7 @@ describe("Task #401 — refund regression — quota refunded on every failure pa
       expect(res.status).toBe(200);
       expect(res.text).toContain("event: error");
       expect(res.text).toContain("ai_unavailable");
+      expect(refundQuotaIfConsumed).toHaveBeenCalledOnce();
       expect(refundQuotaIfConsumed).toHaveBeenCalledWith(
         expect.any(Object),
         expect.objectContaining({ route: "chat/stream", reason: "ai_unavailable" }),
@@ -945,6 +946,7 @@ describe("Task #401 — refund regression — quota refunded on every failure pa
       expect(resolveAiClient).not.toHaveBeenCalled();
       // The user is refunded for the failed attempt (ai_parse_failed,
       // since the upstream gave us an unparseable partial payload).
+      expect(refundQuotaIfConsumed).toHaveBeenCalledOnce();
       expect(refundQuotaIfConsumed).toHaveBeenCalledWith(
         expect.any(Object),
         expect.objectContaining({ route: "chat/stream", reason: "ai_parse_failed" }),
