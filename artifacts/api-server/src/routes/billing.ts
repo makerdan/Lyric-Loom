@@ -128,18 +128,37 @@ router.post(
       }
 
       const { promotionCodeId } = req.body as z.infer<typeof CheckoutBodySchema>;
-      const session = await stripe.checkout.sessions.create({
-        mode: "subscription",
-        customer: customerId,
-        line_items: [{ price: priceId, quantity: 1 }],
-        client_reference_id: req.userId,
-        metadata: { userId: req.userId, tier, interval },
-        success_url: successUrl ?? `${origin}/settings?tab=billing&checkout=success`,
-        cancel_url: cancelUrl ?? `${origin}/pricing?checkout=cancel`,
-        ...(promotionCodeId
-          ? { discounts: [{ promotion_code: promotionCodeId }] }
-          : { allow_promotion_codes: true }),
-      });
+      let session;
+      try {
+        session = await stripe.checkout.sessions.create({
+          mode: "subscription",
+          customer: customerId,
+          line_items: [{ price: priceId, quantity: 1 }],
+          client_reference_id: req.userId,
+          metadata: { userId: req.userId, tier, interval },
+          success_url: successUrl ?? `${origin}/settings?tab=billing&checkout=success`,
+          cancel_url: cancelUrl ?? `${origin}/pricing?checkout=cancel`,
+          ...(promotionCodeId
+            ? { discounts: [{ promotion_code: promotionCodeId }] }
+            : { allow_promotion_codes: true }),
+        });
+      } catch (err) {
+        // Surface promo-code-specific Stripe errors as 400s so the frontend
+        // can show a user-friendly message rather than a generic failure.
+        const stripeErr = err as { type?: string; param?: string; message?: string };
+        if (
+          stripeErr.type === "StripeInvalidRequestError" &&
+          (stripeErr.param === "discounts" ||
+            stripeErr.message?.toLowerCase().includes("promotion"))
+        ) {
+          res.status(400).json({
+            error:
+              stripeErr.message ?? "The promo code cannot be applied to this plan or interval.",
+          });
+          return;
+        }
+        throw err;
+      }
       res.json({ url: session.url });
     } catch (err) {
       logger.error({ err }, "POST /billing/checkout failed");
@@ -155,6 +174,16 @@ router.post(
 const ValidatePromoBodySchema = z.object({
   code: z.string().min(1).max(50).trim(),
 });
+
+// Price-env matrix used for applicability resolution in validate-promo and
+// the checkout guard. Stored at module level so it can be referenced by both
+// routes without duplication.
+const PRICE_ENV_MATRIX = [
+  { env: "STRIPE_PRICE_CREATOR_MONTHLY", tier: "creator", interval: "month" },
+  { env: "STRIPE_PRICE_CREATOR_YEARLY", tier: "creator", interval: "year" },
+  { env: "STRIPE_PRICE_PRO_MONTHLY", tier: "pro", interval: "month" },
+  { env: "STRIPE_PRICE_PRO_YEARLY", tier: "pro", interval: "year" },
+] as const;
 
 router.post("/billing/validate-promo", validateBody(ValidatePromoBodySchema), async (req, res) => {
   const stripe = await getStripeClient();
@@ -189,6 +218,46 @@ router.post("/billing/validate-promo", validateBody(ValidatePromoBodySchema), as
       res.status(404).json({ error: "This promo code is no longer valid." });
       return;
     }
+
+    // Determine which of our configured tiers/intervals this coupon applies to.
+    // coupon.applies_to.products is a list of Stripe product IDs; if empty the
+    // coupon applies to everything. We resolve each configured price env var to
+    // its Stripe product ID in parallel and filter against the restriction list.
+    const restrictedProducts = coupon.applies_to?.products ?? [];
+    let applicableTiers: "all" | Array<{ tier: "creator" | "pro"; interval: "month" | "year" }>;
+    if (restrictedProducts.length === 0) {
+      applicableTiers = "all";
+    } else {
+      const configured = PRICE_ENV_MATRIX.filter(({ env }) => !!process.env[env]);
+      const checks = await Promise.allSettled(
+        configured.map(async ({ env, tier, interval }) => {
+          const priceId = process.env[env]!;
+          const price = await stripe.prices.retrieve(priceId);
+          const productId = typeof price.product === "string" ? price.product : null;
+          return {
+            tier,
+            interval,
+            matches: productId ? restrictedProducts.includes(productId) : false,
+          };
+        }),
+      );
+      const applicable = checks
+        .filter(
+          (
+            r,
+          ): r is PromiseFulfilledResult<{
+            tier: "creator" | "pro";
+            interval: "month" | "year";
+            matches: boolean;
+          }> => r.status === "fulfilled",
+        )
+        .map((r) => r.value)
+        .filter(({ matches }) => matches)
+        .map(({ tier, interval }) => ({ tier, interval }));
+      // Fallback to "all" if env vars are not configured — can't determine restrictions
+      applicableTiers = applicable.length > 0 ? applicable : "all";
+    }
+
     const percentOff = coupon.percent_off ?? null;
     const amountOffCents = coupon.amount_off ?? null;
     const amountOffCurrency = coupon.currency ?? null;
@@ -207,6 +276,7 @@ router.post("/billing/validate-promo", validateBody(ValidatePromoBodySchema), as
       amountOffCents,
       amountOffCurrency,
       description,
+      applicableTiers,
     });
   } catch (err) {
     logger.error({ err }, "POST /billing/validate-promo failed");

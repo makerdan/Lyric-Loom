@@ -294,6 +294,11 @@ export default function PricingPage() {
   );
 }
 
+function isPromoApplicable(promo: PromoCodeResult, tierId: string, interval: Interval): boolean {
+  if (promo.applicableTiers === "all") return true;
+  return promo.applicableTiers.some((a) => a.tier === tierId && a.interval === interval);
+}
+
 function PlanCard({
   tier,
   interval,
@@ -315,9 +320,12 @@ function PlanCard({
   const billedAnnually =
     interval === "year" && tier.annualPriceUsd > 0 ? `Billed $${tier.annualPriceUsd}/year` : null;
 
-  const discountedMonthly =
-    !isFree && appliedPromo ? applyDiscount(rawMonthly, appliedPromo) : null;
+  const promoApplies =
+    !isFree && appliedPromo != null && isPromoApplicable(appliedPromo, tier.id, interval);
+  const discountedMonthly = promoApplies ? applyDiscount(rawMonthly, appliedPromo!) : null;
   const hasDiscount = discountedMonthly !== null && discountedMonthly !== rawMonthly;
+  const promoNotApplicable =
+    !isFree && appliedPromo != null && !promoApplies && appliedPromo.applicableTiers !== "all";
 
   const isHighlight = !!tier.badge;
 
@@ -387,6 +395,11 @@ function PlanCard({
             </>
           )}
         </Button>
+        {promoNotApplicable && (
+          <p className="text-xs text-muted-foreground text-center">
+            Code doesn&apos;t apply to this plan
+          </p>
+        )}
       </CardContent>
     </Card>
   );

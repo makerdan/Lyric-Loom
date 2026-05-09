@@ -110,6 +110,7 @@ export interface PromoCodeResult {
   amountOffCents: number | null;
   amountOffCurrency: string | null;
   description: string;
+  applicableTiers: "all" | Array<{ tier: "creator" | "pro"; interval: "month" | "year" }>;
 }
 
 export function validatePromoCode(code: string): Promise<PromoCodeResult> {
