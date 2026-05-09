@@ -1,6 +1,7 @@
 import tsPlugin from "@typescript-eslint/eslint-plugin";
 import tsParser from "@typescript-eslint/parser";
 import reactHooksPlugin from "eslint-plugin-react-hooks";
+import { requireTreeitemStopPropagation } from "./tools/eslint-rules/require-treeitem-stop-propagation.mjs";
 
 export default [
   {
@@ -34,6 +35,11 @@ export default [
     plugins: {
       "@typescript-eslint": tsPlugin,
       "react-hooks": reactHooksPlugin,
+      "local-rules": {
+        rules: {
+          "require-treeitem-stop-propagation": requireTreeitemStopPropagation,
+        },
+      },
     },
     rules: {
       ...tsPlugin.configs.recommended.rules,
@@ -44,6 +50,10 @@ export default [
       ],
       "@typescript-eslint/no-explicit-any": "error",
       "no-console": "error",
+      // Prevent the event-bubbling class of bug where a nested treeitem's
+      // onKeyDown handler forgets stopPropagation, causing the parent
+      // treeitem's handler to fire as well (see FolderTree.tsx incident).
+      "local-rules/require-treeitem-stop-propagation": "error",
     },
   },
   // model-probe is a CLI script — console output is intentional

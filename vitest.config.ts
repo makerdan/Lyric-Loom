@@ -39,6 +39,13 @@ export default defineConfig({
           testTimeout: 15000,
         },
       },
+      {
+        test: {
+          name: "tools",
+          include: ["tools/**/*.test.mjs"],
+          environment: "node",
+        },
+      },
     ],
   },
 });
