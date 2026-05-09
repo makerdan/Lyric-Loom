@@ -131,6 +131,35 @@ export async function sendByokKeyInvalidEmail(args: {
   return sendEmail({ to: args.to, subject, text, html });
 }
 
+/**
+ * Compose + send the "your BYOK key is working again" confirmation.
+ * Mirrors the shape of `sendByokKeyInvalidEmail` so callers handle it
+ * identically — both return SendEmailResult and both swallow errors
+ * internally if the underlying sendEmail call fails.
+ */
+export async function sendByokKeyRecoveredEmail(args: {
+  to: string;
+  provider: string;
+}): Promise<SendEmailResult> {
+  const niceProvider = providerDisplayName(args.provider);
+  const subject = `Your ${niceProvider} API key is working again`;
+  const text =
+    `Hi,\n\n` +
+    `Great news — we re-checked your saved ${niceProvider} API key and it is ` +
+    `now passing validation. Generations that use ${niceProvider} should work ` +
+    `as expected from this point on.\n\n` +
+    `No further action is needed.\n\n` +
+    `— Lyric Loom`;
+  const html =
+    `<p>Hi,</p>` +
+    `<p>Great news — we re-checked your saved <strong>${niceProvider}</strong> API key ` +
+    `and it is now passing validation. Generations that use ${niceProvider} should work ` +
+    `as expected from this point on.</p>` +
+    `<p>No further action is needed.</p>` +
+    `<p>— Lyric Loom</p>`;
+  return sendEmail({ to: args.to, subject, text, html });
+}
+
 function escapeHtml(s: string): string {
   return s
     .replace(/&/g, "&amp;")

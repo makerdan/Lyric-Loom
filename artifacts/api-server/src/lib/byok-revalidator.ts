@@ -14,7 +14,7 @@ import { db, byokKeys } from "@workspace/db";
 import { sql, lt, or, isNull } from "drizzle-orm";
 import { clerkClient } from "@clerk/express";
 import { decryptByokKey, validateByokKey, type ByokProvider } from "./byok-crypto";
-import { sendByokKeyInvalidEmail } from "./email";
+import { sendByokKeyInvalidEmail, sendByokKeyRecoveredEmail } from "./email";
 import { logger } from "./logger";
 
 const REVALIDATION_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -81,9 +81,12 @@ export async function revalidateStoredKey(row: {
       })
       .where(sql`${byokKeys.id} = ${row.id}`);
     logger.info(
-      { userId: row.userId, provider: row.provider },
+      { userId: row.userId, provider: row.provider, wasAlreadyBroken },
       "byok-revalidator: key still valid",
     );
+    if (wasAlreadyBroken) {
+      await notifyUserOfRecoveredKey(row.userId, row.provider);
+    }
     return true;
   } else {
     const reason = result.reason ?? "Revalidation failed.";
@@ -93,6 +96,38 @@ export async function revalidateStoredKey(row: {
     );
     await markFailed(reason);
     return false;
+  }
+}
+
+/**
+ * Look up the user's primary email address via Clerk and send the
+ * "key is working again" confirmation. All errors are swallowed and
+ * logged — a transient Clerk or email outage must NEVER abort the
+ * revalidation loop.
+ */
+async function notifyUserOfRecoveredKey(userId: string, provider: string): Promise<void> {
+  try {
+    const user = await clerkClient.users.getUser(userId);
+    const email =
+      user?.emailAddresses?.find((e) => e.id === user.primaryEmailAddressId)?.emailAddress ??
+      user?.emailAddresses?.[0]?.emailAddress;
+    if (!email) {
+      logger.warn(
+        { userId, provider },
+        "byok-revalidator: cannot notify user of recovery — no email address on file",
+      );
+      return;
+    }
+    const result = await sendByokKeyRecoveredEmail({ to: email, provider });
+    logger.info(
+      { userId, provider, emailOk: result.ok, skipped: result.skipped ?? false },
+      "byok-revalidator: key-recovered notification dispatched",
+    );
+  } catch (err) {
+    logger.warn(
+      { err, userId, provider },
+      "byok-revalidator: failed to notify user of key recovery",
+    );
   }
 }
 

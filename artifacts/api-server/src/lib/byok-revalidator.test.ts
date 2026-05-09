@@ -78,8 +78,10 @@ vi.mock("./byok-crypto", () => ({
 }));
 
 const sendByokKeyInvalidEmailMock = vi.fn();
+const sendByokKeyRecoveredEmailMock = vi.fn();
 vi.mock("./email", () => ({
   sendByokKeyInvalidEmail: (...a: unknown[]) => sendByokKeyInvalidEmailMock(...a),
+  sendByokKeyRecoveredEmail: (...a: unknown[]) => sendByokKeyRecoveredEmailMock(...a),
 }));
 
 const getUserMock = vi.fn();
@@ -115,6 +117,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   selectRows = [];
   sendByokKeyInvalidEmailMock.mockResolvedValue({ ok: true });
+  sendByokKeyRecoveredEmailMock.mockResolvedValue({ ok: true });
   getUserMock.mockResolvedValue(userWithEmail("user@example.com"));
 });
 
@@ -139,6 +142,80 @@ describe("revalidateStoredKey — happy path (key still valid)", () => {
     expect(set.validationError).toBeNull();
     expect(set.modelsAvailable).toBe(JSON.stringify(["gpt-4o"]));
     expect(sendByokKeyInvalidEmailMock).not.toHaveBeenCalled();
+    expect(sendByokKeyRecoveredEmailMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("revalidateStoredKey — key recovered (broken → healthy)", () => {
+  it("sends a recovery email when the key transitions from broken to passing", async () => {
+    decryptByokKeyMock.mockReturnValue("sk-decrypted");
+    validateByokKeyMock.mockResolvedValue({ ok: true, models: ["gpt-4o"] });
+
+    const ok = await revalidateStoredKey({
+      id: 44,
+      provider: "openai",
+      encryptedKey: "ciphertext",
+      userId: "user-1",
+      prevValidationError: "openai rejected the key (HTTP 401).", // was broken
+    });
+
+    expect(ok).toBe(true);
+    expect(sendByokKeyInvalidEmailMock).not.toHaveBeenCalled();
+    expect(sendByokKeyRecoveredEmailMock).toHaveBeenCalledOnce();
+    expect(sendByokKeyRecoveredEmailMock).toHaveBeenCalledWith({
+      to: "user@example.com",
+      provider: "openai",
+    });
+  });
+
+  it("does NOT send a recovery email when the key was already healthy (healthy → healthy)", async () => {
+    decryptByokKeyMock.mockReturnValue("sk-decrypted");
+    validateByokKeyMock.mockResolvedValue({ ok: true, models: ["gpt-4o"] });
+
+    const ok = await revalidateStoredKey({
+      id: 45,
+      provider: "anthropic",
+      encryptedKey: "ciphertext",
+      userId: "user-1",
+      prevValidationError: null, // was already passing
+    });
+
+    expect(ok).toBe(true);
+    expect(sendByokKeyRecoveredEmailMock).not.toHaveBeenCalled();
+    expect(sendByokKeyInvalidEmailMock).not.toHaveBeenCalled();
+  });
+
+  it("does NOT send a recovery email when the key remains broken (broken → broken)", async () => {
+    decryptByokKeyMock.mockReturnValue("sk-decrypted");
+    validateByokKeyMock.mockResolvedValue({ ok: false, reason: "still failing" });
+
+    const ok = await revalidateStoredKey({
+      id: 46,
+      provider: "anthropic",
+      encryptedKey: "ciphertext",
+      userId: "user-1",
+      prevValidationError: "old error",
+    });
+
+    expect(ok).toBe(false);
+    expect(sendByokKeyRecoveredEmailMock).not.toHaveBeenCalled();
+  });
+
+  it("never throws to the caller even if the recovery email lookup blows up", async () => {
+    decryptByokKeyMock.mockReturnValue("sk-decrypted");
+    validateByokKeyMock.mockResolvedValue({ ok: true, models: [] });
+    getUserMock.mockRejectedValue(new Error("Clerk down"));
+
+    const ok = await revalidateStoredKey({
+      id: 47,
+      provider: "openai",
+      encryptedKey: "ciphertext",
+      userId: "user-1",
+      prevValidationError: "previous error", // triggers recovery path
+    });
+
+    expect(ok).toBe(true);
+    expect(sendByokKeyRecoveredEmailMock).not.toHaveBeenCalled();
   });
 });
 
