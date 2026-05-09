@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ImageIcon,
   Sparkles,
@@ -422,6 +422,262 @@ async function exportCanvasBlob(
   });
 }
 
+type CropRect = { x: number; y: number; w: number; h: number };
+type CropDragMode =
+  | "create"
+  | "move"
+  | "n"
+  | "s"
+  | "e"
+  | "w"
+  | "ne"
+  | "nw"
+  | "se"
+  | "sw";
+
+const CROP_MIN = 5;
+
+function clampNum(v: number, lo: number, hi: number) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+export function CropOverlay({
+  cropRect,
+  setCropRect,
+  onConfirm,
+  onCancel,
+}: {
+  cropRect: CropRect;
+  setCropRect: (r: CropRect) => void;
+  onConfirm?: () => void;
+  onCancel?: () => void;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<
+    | {
+        mode: CropDragMode;
+        startX: number;
+        startY: number;
+        startRect: CropRect;
+      }
+    | null
+  >(null);
+
+  function toPercent(clientX: number, clientY: number) {
+    const r = containerRef.current?.getBoundingClientRect();
+    if (!r || r.width === 0 || r.height === 0) return { x: 0, y: 0 };
+    return {
+      x: clampNum(((clientX - r.left) / r.width) * 100, 0, 100),
+      y: clampNum(((clientY - r.top) / r.height) * 100, 0, 100),
+    };
+  }
+
+  useEffect(() => {
+    if (!drag) return;
+    const current = drag;
+
+    function applyDrag(clientX: number, clientY: number) {
+      const { x, y } = toPercent(clientX, clientY);
+      const r = current.startRect;
+      let next: CropRect = { ...r };
+
+      if (current.mode === "create") {
+        const nx = Math.min(current.startX, x);
+        const ny = Math.min(current.startY, y);
+        const nw = Math.max(CROP_MIN, Math.abs(x - current.startX));
+        const nh = Math.max(CROP_MIN, Math.abs(y - current.startY));
+        next = {
+          x: clampNum(nx, 0, 100 - nw),
+          y: clampNum(ny, 0, 100 - nh),
+          w: nw,
+          h: nh,
+        };
+      } else if (current.mode === "move") {
+        next.x = clampNum(r.x + (x - current.startX), 0, 100 - r.w);
+        next.y = clampNum(r.y + (y - current.startY), 0, 100 - r.h);
+      } else {
+        const dx = x - current.startX;
+        const dy = y - current.startY;
+        const m = current.mode;
+        if (m.includes("w")) {
+          const nx = clampNum(r.x + dx, 0, r.x + r.w - CROP_MIN);
+          next.w = r.w + (r.x - nx);
+          next.x = nx;
+        } else if (m.includes("e")) {
+          next.w = clampNum(r.w + dx, CROP_MIN, 100 - r.x);
+        }
+        if (m.includes("n")) {
+          const ny = clampNum(r.y + dy, 0, r.y + r.h - CROP_MIN);
+          next.h = r.h + (r.y - ny);
+          next.y = ny;
+        } else if (m.includes("s")) {
+          next.h = clampNum(r.h + dy, CROP_MIN, 100 - r.y);
+        }
+      }
+      setCropRect(next);
+    }
+
+    function onMove(e: PointerEvent) {
+      applyDrag(e.clientX, e.clientY);
+    }
+    function onUp() {
+      setDrag(null);
+    }
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  }, [drag, setCropRect]);
+
+  function startCreate(e: React.PointerEvent) {
+    if (e.button !== 0) return;
+    if (e.target !== e.currentTarget) return;
+    e.preventDefault();
+    const { x, y } = toPercent(e.clientX, e.clientY);
+    const seed: CropRect = {
+      x: clampNum(x, 0, 100 - CROP_MIN),
+      y: clampNum(y, 0, 100 - CROP_MIN),
+      w: CROP_MIN,
+      h: CROP_MIN,
+    };
+    setCropRect(seed);
+    setDrag({ mode: "create", startX: x, startY: y, startRect: seed });
+  }
+
+  function startMove(e: React.PointerEvent) {
+    if (e.button !== 0) return;
+    if (e.target !== e.currentTarget) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const { x, y } = toPercent(e.clientX, e.clientY);
+    setDrag({ mode: "move", startX: x, startY: y, startRect: cropRect });
+  }
+
+  function makeStartResize(mode: CropDragMode) {
+    return (e: React.PointerEvent) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const { x, y } = toPercent(e.clientX, e.clientY);
+      setDrag({ mode, startX: x, startY: y, startRect: cropRect });
+    };
+  }
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onCancel?.();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      onConfirm?.();
+    }
+  }
+
+  const handleClass =
+    "absolute w-3 h-3 bg-white border border-primary rounded-sm shadow";
+
+  return (
+    <div
+      ref={containerRef}
+      className="absolute inset-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      style={{ cursor: "crosshair", touchAction: "none" }}
+      onPointerDown={startCreate}
+      onKeyDown={onKeyDown}
+      tabIndex={0}
+      role="application"
+      aria-label="Drag to draw a crop region. Drag handles to resize. Press Escape to cancel, Enter to confirm."
+      data-testid="crop-overlay"
+    >
+      <div
+        className="absolute border-2 border-primary"
+        style={{
+          left: `${cropRect.x}%`,
+          top: `${cropRect.y}%`,
+          width: `${cropRect.w}%`,
+          height: `${cropRect.h}%`,
+          cursor: "move",
+          boxShadow: "0 0 0 9999px rgba(0,0,0,0.55)",
+        }}
+        onPointerDown={startMove}
+        data-testid="crop-rect"
+      >
+        <div
+          className={handleClass}
+          style={{ left: -6, top: -6, cursor: "nwse-resize" }}
+          onPointerDown={makeStartResize("nw")}
+          data-testid="crop-handle-nw"
+        />
+        <div
+          className={handleClass}
+          style={{ right: -6, top: -6, cursor: "nesw-resize" }}
+          onPointerDown={makeStartResize("ne")}
+          data-testid="crop-handle-ne"
+        />
+        <div
+          className={handleClass}
+          style={{ left: -6, bottom: -6, cursor: "nesw-resize" }}
+          onPointerDown={makeStartResize("sw")}
+          data-testid="crop-handle-sw"
+        />
+        <div
+          className={handleClass}
+          style={{ right: -6, bottom: -6, cursor: "nwse-resize" }}
+          onPointerDown={makeStartResize("se")}
+          data-testid="crop-handle-se"
+        />
+        <div
+          className={handleClass}
+          style={{
+            left: "50%",
+            top: -6,
+            transform: "translateX(-50%)",
+            cursor: "ns-resize",
+          }}
+          onPointerDown={makeStartResize("n")}
+          data-testid="crop-handle-n"
+        />
+        <div
+          className={handleClass}
+          style={{
+            left: "50%",
+            bottom: -6,
+            transform: "translateX(-50%)",
+            cursor: "ns-resize",
+          }}
+          onPointerDown={makeStartResize("s")}
+          data-testid="crop-handle-s"
+        />
+        <div
+          className={handleClass}
+          style={{
+            left: -6,
+            top: "50%",
+            transform: "translateY(-50%)",
+            cursor: "ew-resize",
+          }}
+          onPointerDown={makeStartResize("w")}
+          data-testid="crop-handle-w"
+        />
+        <div
+          className={handleClass}
+          style={{
+            right: -6,
+            top: "50%",
+            transform: "translateY(-50%)",
+            cursor: "ew-resize",
+          }}
+          onPointerDown={makeStartResize("e")}
+          data-testid="crop-handle-e"
+        />
+      </div>
+    </div>
+  );
+}
+
 function EditTab() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -574,10 +830,17 @@ function EditTab() {
             }}
           />
           {cropEnabled && (
-            <div
-              className="absolute inset-0 pointer-events-none"
-              style={{
-                boxShadow: `inset 0 0 0 ${Math.min(cropRect.y, cropRect.x, 100 - cropRect.y - cropRect.h, 100 - cropRect.x - cropRect.w)}% rgba(0,0,0,0.55)`,
+            <CropOverlay
+              cropRect={cropRect}
+              setCropRect={(r) => setCropRect(r)}
+              onCancel={() => {
+                setCropEnabled(false);
+                setCropRect({ x: 0, y: 0, w: 100, h: 100 });
+              }}
+              onConfirm={() => {
+                if (hasBasicChanges && !saveBasicMutation.isPending) {
+                  saveBasicMutation.mutate();
+                }
               }}
             />
           )}
@@ -701,11 +964,14 @@ function EditTab() {
               </div>
               {cropEnabled && (
                 <div className="space-y-2">
+                  <p className="text-[11px] text-muted-foreground">
+                    Drag on the preview to draw a crop region, or fine-tune below.
+                  </p>
                   {[
-                    { label: "Left offset %", key: "x" as const, min: 0, max: 40 },
-                    { label: "Top offset %", key: "y" as const, min: 0, max: 40 },
-                    { label: "Width %", key: "w" as const, min: 20, max: 100 },
-                    { label: "Height %", key: "h" as const, min: 20, max: 100 },
+                    { label: "Left offset %", key: "x" as const, min: 0, max: 95 },
+                    { label: "Top offset %", key: "y" as const, min: 0, max: 95 },
+                    { label: "Width %", key: "w" as const, min: CROP_MIN, max: 100 },
+                    { label: "Height %", key: "h" as const, min: CROP_MIN, max: 100 },
                   ].map(({ label, key, min, max }) => (
                     <div key={key} className="space-y-0.5">
                       <div className="flex justify-between">
