@@ -10,6 +10,7 @@ import {
 import {
   applyOptimisticFolderDelete,
   rollbackOptimisticFolderDelete,
+  buildFolderUndoPayload,
 } from "./folder-trash-optimistic";
 
 /**
@@ -79,6 +80,48 @@ function seed(qc: QueryClient) {
     total: 1,
   });
 }
+
+describe("buildFolderUndoPayload", () => {
+  let qc: QueryClient;
+
+  beforeEach(() => {
+    qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    seed(qc);
+  });
+
+  test("captures the deleted folder's own fields verbatim", () => {
+    const payload = buildFolderUndoPayload(qc, FOLDER_A);
+
+    expect(payload.folder.name).toBe("Folder A");
+    expect(payload.folder.color).toBe("#fff");
+    expect(payload.folder.icon).toBe("folder");
+    expect(payload.folder.parentId).toBeNull();
+    expect(payload.folder.sortOrder).toBe(0);
+  });
+
+  test("captures songs from the target folder and all its descendants", () => {
+    // Folder A (id=1) owns songs 10, 11; its child (id=2) owns song 12.
+    const payload = buildFolderUndoPayload(qc, FOLDER_A);
+
+    expect(payload.songIds.sort((a, b) => a - b)).toEqual([10, 11, 12]);
+  });
+
+  test("does NOT include songs from unrelated folders", () => {
+    // Folder B (id=3) owns song 13; deleting Folder A should not touch it.
+    const payload = buildFolderUndoPayload(qc, FOLDER_A);
+
+    expect(payload.songIds).not.toContain(13);
+  });
+
+  test("returns an empty songIds array when the folder has no songs", () => {
+    // Folder B has song 13, but if we delete a leaf with no songs …
+    // Use a fresh folder that doesn't own any cache entries.
+    const emptyFolder: Folder = { ...FOLDER_A, id: 99, name: "Empty" };
+    const payload = buildFolderUndoPayload(qc, emptyFolder);
+
+    expect(payload.songIds).toEqual([]);
+  });
+});
 
 describe("folder-trash-optimistic", () => {
   let qc: QueryClient;

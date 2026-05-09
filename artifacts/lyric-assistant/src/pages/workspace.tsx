@@ -62,8 +62,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   applyOptimisticFolderDelete,
   rollbackOptimisticFolderDelete,
+  buildFolderUndoPayload,
   type FolderDeleteOptimisticContext,
+  type FolderUndoPayload,
 } from "@/lib/folder-trash-optimistic";
+import { ToastAction } from "@/components/ui/toast";
 import { FolderTree } from "@/components/workspace/FolderTree";
 import { KeyboardSongList } from "@/components/workspace/KeyboardSongList";
 import { SongCardFull } from "@/components/workspace/SongCardFull";
@@ -638,13 +641,80 @@ export function WorkspacePage() {
     );
   };
 
+  const handleUndoFolderDelete = async (payload: FolderUndoPayload) => {
+    try {
+      // 1. Re-create the folder with its original metadata.
+      const newFolder = await createFolderMutation.mutateAsync({
+        data: {
+          name: payload.folder.name,
+          color: payload.folder.color,
+          icon: payload.folder.icon,
+          parentId: payload.folder.parentId,
+          sortOrder: payload.folder.sortOrder,
+        },
+      });
+
+      // 2. Restore each trashed song and move it back into the new folder.
+      for (const songId of payload.songIds) {
+        await restoreTrashMutation.mutateAsync({ type: "song", id: songId });
+        if (newFolder?.id) {
+          await moveSongMutation.mutateAsync({ id: songId, data: { folderId: newFolder.id } });
+        }
+      }
+
+      toast({ title: "Folder restored" });
+      invalidateAll();
+    } catch (err) {
+      toast({
+        title: "Failed to restore folder",
+        description: err instanceof Error ? err.message : "Please try again",
+        variant: "destructive",
+      });
+    }
+  };
+
   const handleDeleteFolder = () => {
     if (!deleteFolderTarget) return;
-    const folderId = deleteFolderTarget.id;
-    // Close dialog and toast immediately for instant feel; the mutation
-    // hook handles optimistic cache updates, rollback, and the error toast.
+    const folder = deleteFolderTarget;
+    const folderId = folder.id;
+
+    // Capture the undo payload while the folder and its songs are still
+    // visible in the QueryClient cache (before the optimistic update fires).
+    const undoPayload = buildFolderUndoPayload(queryClient, folder);
+
+    // Close dialog immediately for instant feel.
     setDeleteFolderTarget(null);
-    toast({ title: "Folder deleted" });
+
+    let windowExpired = false;
+    const expireTimeout = setTimeout(() => {
+      windowExpired = true;
+    }, 5000);
+
+    const { dismiss } = toast({
+      title: "Folder deleted",
+      // Auto-dismiss after 5 s so the Undo window is clearly time-bounded.
+      duration: 5000,
+      action: (
+        <ToastAction
+          altText="Undo folder delete"
+          data-testid="undo-folder-delete"
+          onClick={() => {
+            clearTimeout(expireTimeout);
+            if (windowExpired) {
+              toast({ title: "Too late — restore songs from Trash" });
+              return;
+            }
+            dismiss();
+            void handleUndoFolderDelete(undoPayload);
+          }}
+        >
+          Undo
+        </ToastAction>
+      ),
+    });
+
+    // Mutation handles optimistic cache updates, rollback on error, and
+    // the error toast — nothing extra needed here.
     deleteFolderMutation.mutate({ id: folderId });
   };
 

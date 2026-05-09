@@ -153,6 +153,53 @@ export function applyOptimisticFolderDelete(
   return { foldersSnapshot, songSnapshots };
 }
 
+// ── Undo payload ──────────────────────────────────────────────────────────
+
+/**
+ * Everything needed to undo a folder delete in the UI:
+ *   - The deleted folder's own fields so it can be recreated exactly.
+ *   - The IDs of the songs that were in the folder (and its descendants)
+ *     so they can be restored from trash and re-filed.
+ *
+ * Build this with `buildFolderUndoPayload` BEFORE calling the delete
+ * mutation — the caches will be wiped by the optimistic update.
+ */
+export interface FolderUndoPayload {
+  folder: Pick<Folder, "name" | "color" | "icon" | "parentId" | "sortOrder">;
+  songIds: number[];
+}
+
+/**
+ * Capture the folder's metadata and the IDs of its songs from the
+ * QueryClient caches.  Must be called before the delete mutation fires.
+ */
+export function buildFolderUndoPayload(qc: QueryClient, folder: Folder): FolderUndoPayload {
+  const allFolders = qc.getQueryData<Folder[]>(getListFoldersQueryKey()) ?? [];
+  const affected = collectAffectedFolderIds(allFolders, folder.id);
+
+  const songIds = new Set<number>();
+  const allCaches = qc.getQueriesData<SavedSongList>({ queryKey: getListSongsQueryKey() });
+  for (const [, data] of allCaches) {
+    if (!data) continue;
+    for (const s of data.items) {
+      if (s.folderId !== null && affected.has(s.folderId)) {
+        songIds.add(s.id);
+      }
+    }
+  }
+
+  return {
+    folder: {
+      name: folder.name,
+      color: folder.color,
+      icon: folder.icon,
+      parentId: folder.parentId,
+      sortOrder: folder.sortOrder,
+    },
+    songIds: Array.from(songIds),
+  };
+}
+
 /**
  * Restore every cache that `applyOptimisticFolderDelete` modified back
  * to its pre-mutation snapshot. Safe to call even if some caches were
