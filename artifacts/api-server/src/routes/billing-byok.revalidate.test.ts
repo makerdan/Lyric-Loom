@@ -46,7 +46,7 @@ vi.mock("@workspace/db", () => {
   const selectChain = (_cols?: unknown) => ({
     from: (_table: unknown) => ({
       where: (_w: unknown) => {
-        const rows = storedByokRow ? [storedByokRow] : ([] as typeof storedByokRow[]);
+        const rows = storedByokRow ? [storedByokRow] : ([] as (typeof storedByokRow)[]);
         const result = Promise.resolve(rows);
         return Object.assign(result, {
           limit: (_n: number) => Promise.resolve(rows),
@@ -114,8 +114,16 @@ vi.mock("../lib/byok-crypto", () => ({
   encryptByokKey: (s: string) => `enc:${s}`,
   hintFromKey: (s: string) => String(s).slice(0, 6) + "...",
   SUPPORTED_BYOK_PROVIDERS: [
-    "openai", "anthropic", "google", "xai", "mistral",
-    "deepseek", "groq", "openrouter", "moonshot", "poe",
+    "openai",
+    "anthropic",
+    "google",
+    "xai",
+    "mistral",
+    "deepseek",
+    "groq",
+    "openrouter",
+    "moonshot",
+    "poe",
   ],
 }));
 

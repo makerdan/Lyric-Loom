@@ -49,10 +49,7 @@ export async function runAutosaveCleanupOnce(
   return { deletedCount };
 }
 
-function scheduleCleanup(
-  delayMs: number,
-  cleanup: () => Promise<{ deletedCount: number }>,
-): void {
+function scheduleCleanup(delayMs: number, cleanup: () => Promise<{ deletedCount: number }>): void {
   setTimeout(() => {
     runAutosaveCleanupOnce(cleanup)
       .catch((err: unknown) => {
@@ -74,9 +71,6 @@ function scheduleCleanup(
 export function startAutosaveCleanupScheduler(
   cleanup: () => Promise<{ deletedCount: number }> = cleanupOrphanedAutosaves,
 ): void {
-  logger.info(
-    { nextRunIn: "2m", interval: "24h" },
-    "autosave-cleanup: scheduler registered",
-  );
+  logger.info({ nextRunIn: "2m", interval: "24h" }, "autosave-cleanup: scheduler registered");
   scheduleCleanup(CLEANUP_BOOT_DELAY_MS, cleanup);
 }

@@ -406,7 +406,7 @@ const SPLASH_FADE_MS = 300;
  * Cheap (one cookie read), runs once at module/component init — does not
  * delay cold loads where the cookie is absent.
  */
-function hasCachedClerkSession(): boolean {
+export function hasCachedClerkSession(): boolean {
   if (typeof document === "undefined") return false;
   const match = document.cookie.match(/(?:^|;\s*)__client_uat=([^;]+)/);
   if (!match) return false;
@@ -414,7 +414,7 @@ function hasCachedClerkSession(): boolean {
   return Number.isFinite(value) && value > 0;
 }
 
-function ClerkProviderWithRoutes() {
+export function ClerkProviderWithRoutes() {
   const [, setLocation] = useLocation();
   // Start at "gone" — the splash is only shown if <ClerkLoading> actually
   // renders (i.e. Clerk was still initialising on first paint).
