@@ -42,6 +42,8 @@ import {
   parseShortcutOverrides,
   resolveBinding,
   formatBindingKeys,
+  findConflictingActionId,
+  ACTION_META,
 } from "@/lib/keyboard-shortcut-actions";
 import { KEYBOARD_SHORTCUTS } from "@/lib/help-content";
 import { useNavigationGuard } from "@/contexts/NavigationGuardContext";
@@ -275,6 +277,15 @@ function KeyboardShortcutsEditor({
   onChange: (next: ShortcutOverrides) => void;
 }) {
   const [recording, setRecording] = useState<ShortcutActionId | null>(null);
+  // When a captured combo collides with another action's effective binding,
+  // we stash a per-action warning here instead of applying the override.
+  // Cleared when the user starts re-recording the same row, dismisses it,
+  // or successfully records a non-conflicting combo. (Task #439.)
+  const [conflict, setConflict] = useState<{
+    actionId: ShortcutActionId;
+    attempted: ShortcutBinding;
+    conflictsWith: ShortcutActionId;
+  } | null>(null);
 
   useEffect(() => {
     if (!recording) return;
@@ -292,6 +303,14 @@ function KeyboardShortcutsEditor({
         shift: e.shiftKey || undefined,
         alt: e.altKey || undefined,
       };
+      const conflictsWith = findConflictingActionId(binding, recording, value);
+      if (conflictsWith) {
+        // Block the save and surface a banner naming the other action.
+        setConflict({ actionId: recording, attempted: binding, conflictsWith });
+        setRecording(null);
+        return;
+      }
+      setConflict((c) => (c?.actionId === recording ? null : c));
       onChange({ ...value, [recording]: binding });
       setRecording(null);
     };
@@ -317,60 +336,90 @@ function KeyboardShortcutsEditor({
                 : shortcut.keys;
               const isOverridden = isRemappable && !!value[actionId!];
               const isRecording = isRemappable && recording === actionId;
+              const rowConflict = isRemappable && conflict?.actionId === actionId ? conflict : null;
               return (
                 <div
                   key={`${category}-${idx}`}
-                  className="flex items-center justify-between py-2 px-3 rounded-md hover:bg-muted/30"
+                  className="flex flex-col py-2 px-3 rounded-md hover:bg-muted/30"
                 >
-                  <span className="text-sm text-foreground">{shortcut.label}</span>
-                  <div className="flex items-center gap-2">
-                    {isRecording ? (
-                      <span className="text-xs text-primary animate-pulse px-2 py-1 bg-primary/10 border border-primary/30 rounded">
-                        Press keys… (Esc to cancel)
-                      </span>
-                    ) : (
-                      <div className="flex items-center gap-1">
-                        {displayKeys.map((k, i) => (
-                          <React.Fragment key={i}>
-                            {i > 0 && <span className="text-muted-foreground text-xs">+</span>}
-                            <kbd className="px-1.5 py-0.5 bg-muted border border-border rounded text-xs font-mono">
-                              {k}
-                            </kbd>
-                          </React.Fragment>
-                        ))}
-                        {isOverridden && (
-                          <span className="text-xs text-primary ml-1">(custom)</span>
-                        )}
-                        {!isRemappable && (
-                          <span className="text-xs text-muted-foreground ml-1">Fixed</span>
-                        )}
-                      </div>
-                    )}
-                    {isRemappable && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-7 px-2 text-xs"
-                        onClick={() => setRecording(isRecording ? null : actionId!)}
-                      >
-                        {isRecording ? "Cancel" : "Change"}
-                      </Button>
-                    )}
-                    {isRemappable && isOverridden && !isRecording && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
-                        onClick={() => {
-                          const next = { ...value };
-                          delete next[actionId!];
-                          onChange(next);
-                        }}
-                      >
-                        Reset
-                      </Button>
-                    )}
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-foreground">{shortcut.label}</span>
+                    <div className="flex items-center gap-2">
+                      {isRecording ? (
+                        <span className="text-xs text-primary animate-pulse px-2 py-1 bg-primary/10 border border-primary/30 rounded">
+                          Press keys… (Esc to cancel)
+                        </span>
+                      ) : (
+                        <div className="flex items-center gap-1">
+                          {displayKeys.map((k, i) => (
+                            <React.Fragment key={i}>
+                              {i > 0 && <span className="text-muted-foreground text-xs">+</span>}
+                              <kbd className="px-1.5 py-0.5 bg-muted border border-border rounded text-xs font-mono">
+                                {k}
+                              </kbd>
+                            </React.Fragment>
+                          ))}
+                          {isOverridden && (
+                            <span className="text-xs text-primary ml-1">(custom)</span>
+                          )}
+                          {!isRemappable && (
+                            <span className="text-xs text-muted-foreground ml-1">Fixed</span>
+                          )}
+                        </div>
+                      )}
+                      {isRemappable && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 px-2 text-xs"
+                          onClick={() => {
+                            // Starting a new recording for this row clears any
+                            // previously captured conflict for the same row.
+                            if (conflict?.actionId === actionId) setConflict(null);
+                            setRecording(isRecording ? null : actionId!);
+                          }}
+                        >
+                          {isRecording ? "Cancel" : "Change"}
+                        </Button>
+                      )}
+                      {isRemappable && isOverridden && !isRecording && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
+                          onClick={() => {
+                            const next = { ...value };
+                            delete next[actionId!];
+                            onChange(next);
+                          }}
+                        >
+                          Reset
+                        </Button>
+                      )}
+                    </div>
                   </div>
+                  {rowConflict && (
+                    <div
+                      role="alert"
+                      data-testid={`shortcut-conflict-${actionId}`}
+                      className="mt-1 ml-0 text-xs text-destructive bg-destructive/10 border border-destructive/30 rounded px-2 py-1 flex items-start justify-between gap-2"
+                    >
+                      <span>
+                        <strong>{formatBindingKeys(rowConflict.attempted).join(" + ")}</strong> is
+                        already used by{" "}
+                        <strong>{ACTION_META[rowConflict.conflictsWith].label}</strong> (
+                        {ACTION_META[rowConflict.conflictsWith].category}). Pick a different combo.
+                      </span>
+                      <button
+                        type="button"
+                        className="text-destructive hover:underline shrink-0"
+                        onClick={() => setConflict(null)}
+                        aria-label="Dismiss shortcut conflict warning"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })}

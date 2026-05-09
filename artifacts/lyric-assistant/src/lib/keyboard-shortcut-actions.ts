@@ -94,6 +94,48 @@ export function resolveBinding(
   return overrides[actionId] ?? DEFAULT_BINDINGS[actionId];
 }
 
+/**
+ * Compare two bindings for combo equality. Two bindings collide when the
+ * pressed key (case-insensitive for single letters) and every modifier flag
+ * match. Used by the settings editor's conflict detector.
+ */
+export function bindingsEqual(a: ShortcutBinding, b: ShortcutBinding): boolean {
+  const normalizeKey = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
+  return (
+    normalizeKey(a.key) === normalizeKey(b.key) &&
+    !!a.ctrlOrMeta === !!b.ctrlOrMeta &&
+    !!a.shift === !!b.shift &&
+    !!a.alt === !!b.alt
+  );
+}
+
+/**
+ * Find the first action (other than `excludeActionId`) whose *effective*
+ * binding (override or default) matches `binding`. Returns null when no
+ * other action would fire on the same combo.
+ *
+ * The settings editor uses this when a user finishes recording a new combo
+ * to warn them that another remappable action would also be triggered. Note
+ * that the registry intentionally ships with overlapping defaults (e.g.
+ * studio.save and lens.save both default to Ctrl+S because they're scoped to
+ * different views). Those overlaps are pre-existing — this helper is only
+ * meaningful when called for a *newly recorded* binding the user is about to
+ * apply.
+ */
+export function findConflictingActionId(
+  binding: ShortcutBinding,
+  excludeActionId: ShortcutActionId,
+  overrides: ShortcutOverrides,
+): ShortcutActionId | null {
+  for (const id of ALL_ACTION_IDS) {
+    if (id === excludeActionId) continue;
+    if (bindingsEqual(binding, resolveBinding(id, overrides))) {
+      return id;
+    }
+  }
+  return null;
+}
+
 /** Format a ShortcutBinding as an array of human-readable key labels. */
 export function formatBindingKeys(binding: ShortcutBinding): string[] {
   const keys: string[] = [];
