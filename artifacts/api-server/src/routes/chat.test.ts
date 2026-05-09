@@ -329,6 +329,7 @@ describe("POST /api/chat", () => {
     it("calls prepareChatRequest with the authenticated userId", async () => {
       await supertest(app).post("/api/chat").send(VALID_BODY);
 
+      expect(mockPrepareChatRequest).toHaveBeenCalledOnce();
       expect(mockPrepareChatRequest).toHaveBeenCalledWith("test-user-chat", expect.any(Object));
     });
   });

@@ -207,6 +207,7 @@ describe("POST /api/evolve — byok_required", () => {
         error: "ai_unavailable",
         fallbackModel: "Gemini-3.1-Pro",
       });
+      expect(mockRefund).toHaveBeenCalledTimes(1);
       expect(mockRefund).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ reason: "ai_unavailable" }),

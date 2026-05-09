@@ -212,6 +212,7 @@ describe("Settings page — dirty state isolation", () => {
     // Only one mutate call (for Profile save).
     expect(mockMutate).toHaveBeenCalledTimes(1);
     // Toast fired for the successful save.
+    expect(mockToast).toHaveBeenCalledOnce();
     expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Settings saved" }));
   });
 

@@ -167,6 +167,7 @@ describe("EvolvePanel — cache miss", () => {
       expect(mockSaveEvolveCache).toHaveBeenCalledTimes(1);
     });
 
+    expect(mockSaveEvolveCache).toHaveBeenCalledTimes(1);
     expect(mockSaveEvolveCache).toHaveBeenCalledWith(expect.any(String), MOCK_SUGGESTIONS);
   });
 

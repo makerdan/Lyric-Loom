@@ -180,6 +180,7 @@ describe("CommandPalette — song search bar", () => {
     typeQuery("  hi  ");
     await advanceDebounce();
 
+    expect(mockSearchSongs).toHaveBeenCalledOnce();
     expect(mockSearchSongs).toHaveBeenCalledWith({ query: "hi" });
   });
 
@@ -262,8 +263,10 @@ describe("CommandPalette — song search bar", () => {
       await Promise.resolve();
     });
 
+    expect(mockGetSong).toHaveBeenCalledOnce();
     expect(mockGetSong).toHaveBeenCalledWith(42);
 
+    expect(mockSetStudioLoadPayload).toHaveBeenCalledOnce();
     expect(mockSetStudioLoadPayload).toHaveBeenCalledWith(
       expect.objectContaining({
         id: 42,
@@ -275,6 +278,7 @@ describe("CommandPalette — song search bar", () => {
       }),
     );
 
+    expect(mockLogSearchClickEvent).toHaveBeenCalledOnce();
     expect(mockLogSearchClickEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         searchEventId: "evt-click",
@@ -284,6 +288,7 @@ describe("CommandPalette — song search bar", () => {
       }),
     );
 
+    expect(mockNavigate).toHaveBeenCalledOnce();
     expect(mockNavigate).toHaveBeenCalledWith("/studio");
   });
 
@@ -323,6 +328,7 @@ describe("CommandPalette — song search bar", () => {
       await Promise.resolve();
     });
 
+    expect(mockLogSearchClickEvent).toHaveBeenCalledOnce();
     expect(mockLogSearchClickEvent).toHaveBeenCalledWith(expect.objectContaining({ position: 1 }));
   });
 
@@ -381,6 +387,7 @@ describe("CommandPalette — song search bar", () => {
       await Promise.resolve();
     });
 
+    expect(mockToast).toHaveBeenCalledOnce();
     expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" }));
     expect(mockNavigate).not.toHaveBeenCalled();
   });

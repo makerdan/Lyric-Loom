@@ -94,6 +94,7 @@ describe("ChatPage — empty-state guards", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /copy song/i }));
 
+    expect(mockToast).toHaveBeenCalledOnce();
     expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
         title: "Nothing to copy yet — generate a song first",
@@ -107,6 +108,7 @@ describe("ChatPage — empty-state guards", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /save song/i }));
 
+    expect(mockToast).toHaveBeenCalledOnce();
     expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
         title: "Nothing to save yet — generate a song first",
@@ -515,6 +517,7 @@ describe("DebugTermsPanel — Refactor Style Description button", () => {
       fireEvent.click(screen.getByTestId("btn-refactor-style"));
     });
 
+    expect(global.fetch).toHaveBeenCalledOnce();
     expect(global.fetch).toHaveBeenCalledWith(
       "/api/style/refactor",
       expect.objectContaining({ method: "POST" }),
@@ -535,6 +538,7 @@ describe("DebugTermsPanel — Refactor Style Description button", () => {
       fireEvent.click(screen.getByTestId("btn-refactor-style"));
     });
 
+    expect(mockToast).toHaveBeenCalledOnce();
     expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" }));
   });
 });

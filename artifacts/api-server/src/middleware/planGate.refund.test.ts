@@ -190,6 +190,7 @@ describe("planGate refund flow — Task #371", () => {
       .send({});
 
     expect(res.status).toBe(200);
+    expect(refundConsumedMock).toHaveBeenCalledOnce();
     expect(refundConsumedMock).toHaveBeenCalledWith(receiptWithDebits, { partialRefund: 2 });
   });
 

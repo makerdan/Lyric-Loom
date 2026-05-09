@@ -2,6 +2,7 @@ import tsPlugin from "@typescript-eslint/eslint-plugin";
 import tsParser from "@typescript-eslint/parser";
 import reactHooksPlugin from "eslint-plugin-react-hooks";
 import { requireTreeitemStopPropagation } from "./tools/eslint-rules/require-treeitem-stop-propagation.mjs";
+import { requireCallCountBeforeCalledWith } from "./tools/eslint-rules/require-call-count-before-called-with.mjs";
 
 export default [
   {
@@ -38,6 +39,7 @@ export default [
       "local-rules": {
         rules: {
           "require-treeitem-stop-propagation": requireTreeitemStopPropagation,
+          "require-call-count-before-called-with": requireCallCountBeforeCalledWith,
         },
       },
     },
@@ -54,6 +56,12 @@ export default [
       // onKeyDown handler forgets stopPropagation, causing the parent
       // treeitem's handler to fire as well (see FolderTree.tsx incident).
       "local-rules/require-treeitem-stop-propagation": "error",
+      // Prevent expect(spy).toHaveBeenCalledWith(...) from silently passing
+      // when the spy was never called. Require a call-count assertion
+      // (toHaveBeenCalledOnce, toHaveBeenCalledTimes, not.toHaveBeenCalled)
+      // to precede every toHaveBeenCalledWith for the same spy within the
+      // same it() block. Only applies inside it()/test() callback bodies.
+      "local-rules/require-call-count-before-called-with": "error",
     },
   },
   // model-probe is a CLI script — console output is intentional

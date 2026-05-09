@@ -208,6 +208,7 @@ describe("POST /api/knowledge/import", () => {
         });
 
       expect(res.status).toBe(201);
+      expect(mockCheckAndConsume).toHaveBeenCalledOnce();
       expect(mockCheckAndConsume).toHaveBeenCalledWith(
         expect.objectContaining({ userId: "test-user-knowledge", feature: "knowledge_upload" }),
       );

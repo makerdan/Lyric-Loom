@@ -69,6 +69,7 @@ describe("runIndexerPass — happy paths", () => {
       findStaleSongs: vi.fn(async () => [10, 20, 30]),
     });
     await runIndexerPass(deps);
+    expect(batchIndexSongs).toHaveBeenCalledOnce();
     expect(batchIndexSongs).toHaveBeenCalledWith([10, 20, 30], "platform");
     expect(indexSong).not.toHaveBeenCalled();
   });
