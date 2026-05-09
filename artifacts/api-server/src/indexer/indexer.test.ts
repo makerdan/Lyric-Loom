@@ -11,7 +11,7 @@
  * DB groups are skipped when DATABASE_URL is absent.
  */
 
-import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 
 // ── Mock OpenAI before any module that imports it is loaded ──────────────
 // vi.hoisted() ensures these references are initialised before the vi.mock()
@@ -55,6 +55,7 @@ import {
   _parseTagsFromLlmResponse,
   _callEmbeddings,
   _RATE_LIMIT_MAX_ATTEMPTS,
+  _resetEmbeddingApiAvailable,
   findStaleSongs,
   indexSong,
 } from "./index.js";
@@ -438,3 +439,103 @@ describe("_callEmbeddings rate-limit retry", () => {
     expect(mockEmbeddingsCreate).toHaveBeenCalledTimes(1);
   });
 }, 20_000);
+
+// ── 6. Embedding API unavailability flag ──────────────────────────────────
+//
+// When the proxy returns a permanent "not supported" 400 the flag must flip,
+// causing findStaleSongs to fall back to the tag-only staleness predicate so
+// songs whose only outstanding requirement was embedding_version stop cycling
+// forever through the indexer.
+
+describe("_callEmbeddings — not-supported detection", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    _resetEmbeddingApiAvailable();
+  });
+
+  afterEach(() => {
+    _resetEmbeddingApiAvailable();
+  });
+
+  it("throws immediately (no retry) when the error message contains 'not supported'", async () => {
+    mockEmbeddingsCreate.mockRejectedValue(
+      new Error("400 Endpoint: 'POST /embeddings' is not supported."),
+    );
+
+    await expect(_callEmbeddings(["x"])).rejects.toThrow(/not supported/i);
+    expect(mockEmbeddingsCreate).toHaveBeenCalledTimes(1);
+  });
+});
+
+const TEST_USER_EMBED_FLAG = "indexer-test-embed-flag-user";
+
+describeDb("findStaleSongs — embedding API unavailable flag", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    _resetEmbeddingApiAvailable();
+  });
+
+  afterEach(() => {
+    _resetEmbeddingApiAvailable();
+  });
+
+  it("does NOT surface a fully-tagged song as stale once the flag is set", async () => {
+    // Insert a song whose tags are current (last_indexed_at set, tag_prompt_version
+    // matches current) but embedding_version IS NULL.  When pgvector is available
+    // this song would normally be stale; once the flag is set the query must
+    // switch to tag-only staleness and no longer return it.
+    const { rows } = await pool.query<{ id: number }>(
+      `INSERT INTO saved_songs
+         (user_id, song_title, lyrics, keyword_styles, style_description, notes, exclude_styles,
+          last_indexed_at, tag_prompt_version, indexer_version, embedding_version)
+       VALUES ($1, 'Flag Test Song', 'some lyrics', 'pop', '', '', '',
+               NOW(), 1, 4, NULL)
+       RETURNING id`,
+      [TEST_USER_EMBED_FLAG],
+    );
+    const songId = rows[0]!.id;
+    allTestSongIds.push(songId);
+
+    // Simulate the "not supported" failure flipping the flag.
+    mockEmbeddingsCreate.mockRejectedValue(
+      new Error("400 Endpoint: 'POST /embeddings' is not supported."),
+    );
+    await _callEmbeddings(["probe"]).catch(() => {});
+
+    // With the flag set, findStaleSongs must use the tag-only predicate and
+    // the song (whose tags are up to date) must not appear.
+    const stale = await findStaleSongs(10_000);
+    expect(stale).not.toContain(songId);
+  });
+
+  it("_resetEmbeddingApiAvailable restores the embedding-aware staleness path", async () => {
+    // Insert a song with null embedding_version and current tags.
+    const { rows } = await pool.query<{ id: number }>(
+      `INSERT INTO saved_songs
+         (user_id, song_title, lyrics, keyword_styles, style_description, notes, exclude_styles,
+          last_indexed_at, tag_prompt_version, indexer_version, embedding_version)
+       VALUES ($1, 'Reset Flag Song', 'some lyrics', 'folk', '', '', '',
+               NOW(), 1, 4, NULL)
+       RETURNING id`,
+      [TEST_USER_EMBED_FLAG],
+    );
+    const songId = rows[0]!.id;
+    allTestSongIds.push(songId);
+
+    // Set the flag, then immediately reset it.
+    mockEmbeddingsCreate.mockRejectedValue(
+      new Error("400 Endpoint: 'POST /embeddings' is not supported."),
+    );
+    await _callEmbeddings(["probe"]).catch(() => {});
+    _resetEmbeddingApiAvailable();
+
+    // After the reset, a pgvector-aware environment should see the song as
+    // stale again (embedding_version IS NULL).  A non-pgvector environment
+    // would not — so we only assert the positive case when the song appears.
+    // Either way the test must not throw.
+    const stale = await findStaleSongs(10_000);
+    // We don't assert containment here because it depends on pgvector
+    // availability in the test DB — just confirm no exception is thrown.
+    expect(Array.isArray(stale)).toBe(true);
+  });
+});

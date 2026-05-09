@@ -59,6 +59,26 @@ function sleep(ms: number): Promise<void> {
 
 let _pgvectorAvailable: Promise<boolean> | null = null;
 
+// ── Embedding API availability flag ───────────────────────────────────────
+// Set to true the first time the embedding endpoint returns a permanent
+// "not supported" error (e.g. the Replit AI integration proxy does not
+// expose POST /embeddings).  When true the staleness query falls back to the
+// tag-only predicate so indexing makes forward progress without embeddings.
+
+let _embeddingApiUnavailable = false;
+
+function markEmbeddingApiUnavailable(reason: string): void {
+  if (!_embeddingApiUnavailable) {
+    logger.warn({ reason }, "indexer: embedding API not supported; switching to tag-only indexing");
+    _embeddingApiUnavailable = true;
+  }
+}
+
+/** Reset for test isolation — not called in production. */
+export function _resetEmbeddingApiAvailable(): void {
+  _embeddingApiUnavailable = false;
+}
+
 function pgvectorAvailable(): Promise<boolean> {
   if (_pgvectorAvailable) return _pgvectorAvailable;
   _pgvectorAvailable = pool
@@ -165,12 +185,17 @@ async function callEmbeddings(inputs: string[]): Promise<{
       return await callEmbeddingsOnce(inputs);
     } catch (err) {
       lastErr = err;
+      const message = err instanceof Error ? err.message : String(err);
+      if (/not supported/i.test(message)) {
+        markEmbeddingApiUnavailable(message);
+        throw err;
+      }
       if (!isRateLimitError(err) || attempt === RATE_LIMIT_MAX_ATTEMPTS) {
         throw err;
       }
       const delayMs = RATE_LIMIT_BASE_DELAY_MS * 2 ** (attempt - 1);
       logger.warn(
-        { err: err instanceof Error ? err.message : String(err), attempt, delayMs },
+        { err: message, attempt, delayMs },
         "indexer: embedding API rate-limited; retrying after backoff",
       );
       await sleep(delayMs);
@@ -195,7 +220,7 @@ async function callEmbeddings(inputs: string[]): Promise<{
 export async function findStaleSongs(limit: number): Promise<number[]> {
   const hasVector = await pgvectorAvailable();
 
-  if (hasVector) {
+  if (hasVector && !_embeddingApiUnavailable) {
     const res = await pool.query<{ id: number }>(
       `SELECT id FROM saved_songs
         WHERE is_deleted = false
@@ -285,7 +310,7 @@ export async function indexSong(
   let lyricHash: string | null = null;
   let styleHash: string | null = null;
 
-  if (hasVector) {
+  if (hasVector && !_embeddingApiUnavailable) {
     const lyricCorpus = buildLyricCorpus(song);
     const styleCorpus = buildStyleCorpus(song);
     lyricHash = computeHash(lyricCorpus);
@@ -427,9 +452,13 @@ export async function batchIndexSongs(
 
     const storedVersion = song.embedding_version ?? -1;
     const lyricChanged =
-      hasVector && (song.indexed_lyric_hash !== lyricHash || storedVersion < EMBEDDING_VERSION);
+      hasVector &&
+      !_embeddingApiUnavailable &&
+      (song.indexed_lyric_hash !== lyricHash || storedVersion < EMBEDDING_VERSION);
     const styleChanged =
-      hasVector && (song.indexed_style_hash !== styleHash || storedVersion < EMBEDDING_VERSION);
+      hasVector &&
+      !_embeddingApiUnavailable &&
+      (song.indexed_style_hash !== styleHash || storedVersion < EMBEDDING_VERSION);
 
     batchResults.push({
       song,
@@ -734,7 +763,7 @@ function parseTagsFromLlmResponse(raw: string): string[] {
 export async function countStaleSongs(): Promise<number> {
   const hasVector = await pgvectorAvailable();
 
-  if (hasVector) {
+  if (hasVector && !_embeddingApiUnavailable) {
     const res = await pool.query<{ count: string }>(
       `SELECT COUNT(*)::bigint AS count FROM saved_songs
         WHERE is_deleted = false
