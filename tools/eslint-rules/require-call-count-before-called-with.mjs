@@ -144,10 +144,7 @@ function findDirectItBody(exprStmt) {
   if (!block || block.type !== "BlockStatement") return null;
 
   const fn = block.parent;
-  if (
-    !fn ||
-    (fn.type !== "ArrowFunctionExpression" && fn.type !== "FunctionExpression")
-  ) {
+  if (!fn || (fn.type !== "ArrowFunctionExpression" && fn.type !== "FunctionExpression")) {
     return null;
   }
 
