@@ -54,6 +54,7 @@ import {
   History,
   Square,
   Wand2,
+  RotateCcw,
 } from "lucide-react";
 import {
   ContextMenu,
@@ -2215,8 +2216,13 @@ export function ChatPage() {
 
   // Core submit pipeline factored out so both the form's onSubmit/Enter path
   // and the Cmd/Ctrl+Enter shortcut share one codepath (no synthetic events).
-  const submitPrompt = async () => {
-    if (!input.trim() || isGenerating) return;
+  // `override` lets the Retry button on a failed interaction re-run the
+  // exact same prompt + model without disturbing whatever the user has
+  // since typed into the input box.
+  const submitPrompt = async (override?: { promptText: string; model: string }) => {
+    const promptText = override?.promptText ?? input.trim();
+    const modelToUse = override?.model ?? selectedModel;
+    if (!promptText || isGenerating) return;
     // Hard-gate at the submit source so the Enter-key path also respects
     // the rate-limit countdown — the disabled button alone is not enough.
     if (rateLimit.isLimited) {
@@ -2232,13 +2238,13 @@ export function ChatPage() {
 
     const newInteraction: Interaction = {
       id: Date.now().toString(),
-      prompt: input.trim(),
-      model: selectedModel,
+      prompt: promptText,
+      model: modelToUse,
       status: "loading",
     };
 
     setInteractions((prev) => [...prev, newInteraction]);
-    setInput("");
+    if (!override) setInput("");
     setAttachmentError(null);
 
     const capturedAttachments = attachments;
@@ -2306,7 +2312,7 @@ export function ChatPage() {
           {
             message: newInteraction.prompt,
             history,
-            model: selectedModel,
+            model: modelToUse,
             tone: Array.isArray(prefs.defaultTone)
               ? prefs.defaultTone.filter((t) => t !== "none").join(",") || undefined
               : (prefs.defaultTone ?? undefined),
@@ -2970,6 +2976,35 @@ export function ChatPage() {
                             <span className="flex-1">
                               Failed to generate response. Please try again.
                             </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                // Re-check guards synchronously: state may have flipped
+                                // between render and click (rate limit kicking in, another
+                                // generation starting). Removing the failed bubble before
+                                // confirming submitPrompt will accept it would silently
+                                // drop the user's message.
+                                if (isGenerating || rateLimit.isLimited) return;
+                                setInteractions((prev) =>
+                                  prev.filter((ix) => ix.id !== interaction.id),
+                                );
+                                // Attachments aren't snapshotted on the Interaction (File
+                                // objects don't survive the localStorage persist round-trip).
+                                // The error path leaves `attachments` state intact, so a
+                                // prompt retry will replay whatever attachments are still
+                                // in the input strip — matches what the user sees.
+                                void submitPrompt({
+                                  promptText: interaction.prompt,
+                                  model: interaction.model,
+                                });
+                              }}
+                              disabled={isGenerating || rateLimit.isLimited}
+                              aria-label="Retry generating response"
+                              className="shrink-0 inline-flex items-center gap-1 text-xs font-medium text-destructive border border-destructive/30 hover:bg-destructive/10 disabled:opacity-50 disabled:cursor-not-allowed rounded-md px-2 py-1 transition-colors"
+                            >
+                              <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                              Retry
+                            </button>
                             <button
                               type="button"
                               onClick={() =>
