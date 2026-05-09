@@ -12,7 +12,9 @@
 
 import { db, byokKeys } from "@workspace/db";
 import { sql, lt, or, isNull } from "drizzle-orm";
+import { clerkClient } from "@clerk/express";
 import { decryptByokKey, validateByokKey, type ByokProvider } from "./byok-crypto";
+import { sendByokKeyInvalidEmail } from "./email";
 import { logger } from "./logger";
 
 const REVALIDATION_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -22,13 +24,37 @@ const BOOT_DELAY_MS = 60_000; // 60 s after startup to let the DB settle
 /**
  * Re-validates a single `byok_keys` row in-place.
  * Returns true on success, false on failure.
+ *
+ * `prevValidationError` is the row's `validation_error` value as observed by
+ * the caller BEFORE this run. We use it to decide whether to send the
+ * "your key stopped working" email — only fresh failures (transitions from
+ * a healthy or never-validated state into a broken state) trigger an email.
+ * Keys that were already broken stay silent so users aren't spammed every
+ * 24 hours.
  */
 export async function revalidateStoredKey(row: {
   id: number;
   provider: string;
   encryptedKey: string;
   userId: string;
+  prevValidationError: string | null;
 }): Promise<boolean> {
+  const wasAlreadyBroken = !!row.prevValidationError && row.prevValidationError.length > 0;
+
+  const markFailed = async (reason: string): Promise<void> => {
+    await db
+      .update(byokKeys)
+      .set({
+        validationError: reason,
+        validatedAt: null,
+        updatedAt: sql`now()`,
+      })
+      .where(sql`${byokKeys.id} = ${row.id}`);
+    if (!wasAlreadyBroken) {
+      await notifyUserOfInvalidKey(row.userId, row.provider, reason);
+    }
+  };
+
   let plaintext: string;
   try {
     plaintext = decryptByokKey(row.encryptedKey);
@@ -38,14 +64,7 @@ export async function revalidateStoredKey(row: {
       { err, userId: row.userId, provider: row.provider },
       "byok-revalidator: decrypt failed",
     );
-    await db
-      .update(byokKeys)
-      .set({
-        validationError: reason,
-        validatedAt: null,
-        updatedAt: sql`now()`,
-      })
-      .where(sql`${byokKeys.id} = ${row.id}`);
+    await markFailed(reason);
     return false;
   }
 
@@ -67,20 +86,60 @@ export async function revalidateStoredKey(row: {
     );
     return true;
   } else {
-    await db
-      .update(byokKeys)
-      .set({
-        validationError: result.reason ?? "Revalidation failed.",
-        validatedAt: null,
-        updatedAt: sql`now()`,
-      })
-      .where(sql`${byokKeys.id} = ${row.id}`);
+    const reason = result.reason ?? "Revalidation failed.";
     logger.warn(
-      { userId: row.userId, provider: row.provider, reason: result.reason },
+      { userId: row.userId, provider: row.provider, reason },
       "byok-revalidator: key is no longer valid",
     );
+    await markFailed(reason);
     return false;
   }
+}
+
+/**
+ * Look up the user's primary email address via Clerk and send the
+ * "key stopped working" alert. All errors are swallowed and logged —
+ * a transient Clerk or email outage must NEVER abort the revalidation
+ * loop.
+ */
+async function notifyUserOfInvalidKey(
+  userId: string,
+  provider: string,
+  reason: string,
+): Promise<void> {
+  try {
+    const user = await clerkClient.users.getUser(userId);
+    const email =
+      user?.emailAddresses?.find((e) => e.id === user.primaryEmailAddressId)?.emailAddress ??
+      user?.emailAddresses?.[0]?.emailAddress;
+    if (!email) {
+      logger.warn(
+        { userId, provider },
+        "byok-revalidator: cannot notify user — no email address on file",
+      );
+      return;
+    }
+    const result = await sendByokKeyInvalidEmail({ to: email, provider, reason });
+    logger.info(
+      { userId, provider, emailOk: result.ok, skipped: result.skipped ?? false },
+      "byok-revalidator: invalid-key notification dispatched",
+    );
+  } catch (err) {
+    logger.warn(
+      { err, userId, provider },
+      "byok-revalidator: failed to notify user of invalid key",
+    );
+  }
+}
+
+/**
+ * Single revalidation pass. Exported for test coverage of the scheduler's
+ * stale-threshold filtering and column projection — the recurring timer
+ * itself is just `setTimeout(runRevalidationOnce, INTERVAL)` and not worth
+ * unit-testing in isolation.
+ */
+export async function runRevalidationOnce(): Promise<void> {
+  return runRevalidation();
 }
 
 async function runRevalidation(): Promise<void> {
@@ -92,6 +151,11 @@ async function runRevalidation(): Promise<void> {
       userId: byokKeys.userId,
       provider: byokKeys.provider,
       encryptedKey: byokKeys.encryptedKey,
+      // We need the prior validationError so revalidateStoredKey can decide
+      // whether the row is transitioning from healthy → broken (the only
+      // case in which we should email the user). Snapshotting it here in
+      // the same query also avoids an extra round-trip per key.
+      prevValidationError: byokKeys.validationError,
     })
     .from(byokKeys)
     .where(or(isNull(byokKeys.validatedAt), lt(byokKeys.validatedAt, staleThreshold)));

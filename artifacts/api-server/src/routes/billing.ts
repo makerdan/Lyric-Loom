@@ -375,6 +375,11 @@ router.post("/billing/byok/:provider/revalidate", requireAuth, async (req, res) 
     userId: row.userId,
     provider: row.provider,
     encryptedKey: row.encryptedKey,
+    // Pass the row's prior validationError so the revalidator's
+    // transition-aware email logic can decide whether this run is the
+    // first failure (worth notifying) or just a repeat of an already-
+    // known broken state (silent).
+    prevValidationError: row.validationError ?? null,
   });
 
   if (ok) {
