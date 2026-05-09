@@ -62,10 +62,7 @@ vi.mock("../lib/billing-service", () => ({
       store.usageCount = newCount;
     }
     for (const debit of consumed.addOnDebits) {
-      const newRemaining = Math.min(
-        store.addOnGranted,
-        store.addOnRemaining + debit.amount,
-      );
+      const newRemaining = Math.min(store.addOnGranted, store.addOnRemaining + debit.amount);
       refundedAddOns += newRemaining - store.addOnRemaining;
       store.addOnRemaining = newRemaining;
     }

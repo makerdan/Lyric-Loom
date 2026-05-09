@@ -396,14 +396,35 @@ function Router() {
 type SplashPhase = "gone" | "visible" | "fading";
 const SPLASH_FADE_MS = 300;
 
+/**
+ * Synchronously detects whether Clerk has a cached signed-in session for this
+ * browser. Clerk sets the `__client_uat` cookie to a positive Unix timestamp
+ * whenever a user is signed in (and to `0` when signed out). When present and
+ * positive, Clerk will resolve to a signed-in state without a network round
+ * trip, so the splash is just a flash and we can skip it entirely.
+ *
+ * Cheap (one cookie read), runs once at module/component init — does not
+ * delay cold loads where the cookie is absent.
+ */
+function hasCachedClerkSession(): boolean {
+  if (typeof document === "undefined") return false;
+  const match = document.cookie.match(/(?:^|;\s*)__client_uat=([^;]+)/);
+  if (!match) return false;
+  const value = parseInt(decodeURIComponent(match[1]), 10);
+  return Number.isFinite(value) && value > 0;
+}
+
 function ClerkProviderWithRoutes() {
   const [, setLocation] = useLocation();
   // Start at "gone" — the splash is only shown if <ClerkLoading> actually
   // renders (i.e. Clerk was still initialising on first paint).
   const [splashPhase, setSplashPhase] = useState<SplashPhase>("gone");
   const fadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Captured once on mount so the decision is stable across re-renders.
+  const skipSplashRef = useRef(hasCachedClerkSession());
 
   const handleLoadingStart = useCallback(() => {
+    if (skipSplashRef.current) return;
     // Cancel any pending fade timer (handles React StrictMode double-invoke)
     if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
     fadeTimerRef.current = null;
@@ -411,6 +432,7 @@ function ClerkProviderWithRoutes() {
   }, []);
 
   const handleLoadingEnd = useCallback(() => {
+    if (skipSplashRef.current) return;
     setSplashPhase("fading");
     fadeTimerRef.current = setTimeout(() => setSplashPhase("gone"), SPLASH_FADE_MS);
   }, []);

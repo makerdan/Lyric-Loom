@@ -253,7 +253,7 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
     } finally {
       setDeepLoading(false);
     }
-  }, [suggestions, getToken, lyrics, metadata, selectedModel, lyricsHash, rateLimit]);
+  }, [suggestions, getToken, lyrics, metadata, selectedModel, lyricsHash, rateLimit, announce]);
 
   return (
     <div className="flex flex-col h-full">

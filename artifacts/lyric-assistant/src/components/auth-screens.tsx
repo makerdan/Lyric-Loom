@@ -17,7 +17,7 @@ export function SplashScreen({ fading = false }: { fading?: boolean }) {
           src="/lyre-icon.png"
           alt=""
           aria-hidden="true"
-          className="h-16 w-16 rounded-2xl shadow-lg shadow-black/40"
+          className="h-16 w-16 rounded-2xl shadow-lg shadow-black/40 animate-splash-pulse"
         />
         <Loader2
           className="absolute -bottom-2 -right-2 h-5 w-5 animate-spin text-[hsl(250_100%_65%)]"
