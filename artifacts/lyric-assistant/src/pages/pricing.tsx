@@ -150,8 +150,18 @@ export default function PricingPage() {
         </Link>
         <div className="flex items-center gap-3">
           {isSignedIn ? (
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/studio">Open app</Link>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                if (window.history.length > 1) {
+                  window.history.back();
+                } else {
+                  window.location.href = "/studio";
+                }
+              }}
+            >
+              Back to Lyric Loom
             </Button>
           ) : (
             <>
