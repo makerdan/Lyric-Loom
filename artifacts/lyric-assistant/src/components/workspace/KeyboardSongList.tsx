@@ -34,12 +34,16 @@ export function KeyboardSongList({
 
   const getItems = (): HTMLElement[] =>
     Array.from(
-      containerRef.current?.querySelectorAll<HTMLElement>(
-        ':scope > [role="listitem"]',
-      ) ?? [],
+      containerRef.current?.querySelectorAll<HTMLElement>(':scope > [role="listitem"]') ?? [],
     );
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    // Only act when the listitem wrapper itself is focused. If the user
+    // is on an inner control (Star, Edit, More-actions, links, the
+    // expand toggle, etc.), let the native control handle Enter/Space
+    // and let arrows pass through. Without this guard, pressing Enter
+    // on the favorite button would be hijacked into expanding the card.
+    if (e.target !== e.currentTarget) return;
     const NAV_KEYS = new Set(["ArrowDown", "ArrowUp", "Enter", " ", "Home", "End"]);
     if (!NAV_KEYS.has(e.key)) return;
     e.stopPropagation();
@@ -69,12 +73,7 @@ export function KeyboardSongList({
   };
 
   return (
-    <div
-      ref={containerRef}
-      role="list"
-      aria-label={ariaLabel}
-      className="space-y-1.5 pl-5"
-    >
+    <div ref={containerRef} role="list" aria-label={ariaLabel} className="space-y-1.5 pl-5">
       {songs.map((song) => (
         <div
           key={song.id}

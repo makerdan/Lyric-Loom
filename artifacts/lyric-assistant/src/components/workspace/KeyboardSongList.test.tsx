@@ -18,10 +18,7 @@ import { KeyboardSongList } from "./KeyboardSongList";
  *      can open a card without a mouse.
  */
 
-function makeSong(
-  id: number,
-  overrides: Partial<SavedSongSummary> = {},
-): SavedSongSummary {
+function makeSong(id: number, overrides: Partial<SavedSongSummary> = {}): SavedSongSummary {
   return {
     id,
     songTitle: `Song ${id}`,
@@ -170,6 +167,80 @@ describe("KeyboardSongList — flat-section keyboard navigation (task #434)", ()
 
     fireEvent.keyDown(item, { key: " " });
     expect(toggle().getAttribute("aria-label")).toBe("Expand song");
+  });
+
+  test("Enter on a descendant button activates that button, not the card toggle (regression)", () => {
+    // SongCardFull contains many inner buttons (Star, Edit, More actions,
+    // Open in Studio, Delete, etc.). The listitem wrapper must NOT
+    // hijack Enter/Space when focus is on one of those inner controls.
+    function RowWithChildButton({ song }: { song: SavedSongSummary }) {
+      const [expanded, setExpanded] = useState(false);
+      const [starClicks, setStarClicks] = useState(0);
+      return (
+        <div data-testid={`row-${song.id}`}>
+          <button
+            type="button"
+            aria-label={expanded ? "Collapse song" : "Expand song"}
+            onClick={() => setExpanded((v) => !v)}
+          >
+            {expanded ? "-" : "+"}
+          </button>
+          <button
+            type="button"
+            aria-label="Star"
+            data-testid="star-btn"
+            data-clicks={starClicks}
+            onClick={() => setStarClicks((n) => n + 1)}
+          >
+            star
+          </button>
+          <span>{song.songTitle}</span>
+        </div>
+      );
+    }
+
+    const songs = [makeSong(1, { songTitle: "WithChild" })];
+    render(
+      <KeyboardSongList
+        songs={songs}
+        renderSong={(song) => <RowWithChildButton song={song} />}
+        folderIdOf={(s) => s.folderId}
+        ariaLabel="Starred songs"
+      />,
+    );
+
+    const item = listitemFor(screen.getByText("WithChild"));
+    const star = screen.getByTestId("star-btn") as HTMLButtonElement;
+    const toggle = () =>
+      item.querySelector<HTMLButtonElement>(
+        '[aria-label="Expand song"], [aria-label="Collapse song"]',
+      )!;
+
+    expect(toggle().getAttribute("aria-label")).toBe("Expand song");
+    expect(star.getAttribute("data-clicks")).toBe("0");
+
+    // Focus the inner star button and press Enter. The listitem handler
+    // must NOT preventDefault or activate the card toggle.
+    act(() => star.focus());
+    const enterEvent = new KeyboardEvent("keydown", {
+      key: "Enter",
+      bubbles: true,
+      cancelable: true,
+    });
+    star.dispatchEvent(enterEvent);
+    expect(enterEvent.defaultPrevented).toBe(false);
+    // The card expand toggle must remain in the "Expand" state — the
+    // listitem handler must NOT have clicked it.
+    expect(toggle().getAttribute("aria-label")).toBe("Expand song");
+
+    // ArrowDown on a descendant must also pass through (not be hijacked).
+    const arrowEvent = new KeyboardEvent("keydown", {
+      key: "ArrowDown",
+      bubbles: true,
+      cancelable: true,
+    });
+    star.dispatchEvent(arrowEvent);
+    expect(arrowEvent.defaultPrevented).toBe(false);
   });
 
   test("non-navigation keys are not preventDefault'd (do not interfere with typing)", () => {
