@@ -3,6 +3,7 @@ import { buildConnectionMap } from "./connection-map";
 import { buildConnections, analyzeLineFiveD } from "./deconstructor";
 import type { FiveDResult, ConnectionLink } from "./deconstructor";
 import type { LyricLine, LyricSection, ParsedLyrics } from "./lyric-parser";
+import { lineSyllables } from "./flow-analyzer";
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                               */
@@ -864,4 +865,55 @@ describe("buildConnections — edge cases", () => {
       expect(c.strength).toBeLessThanOrEqual(5);
     }
   });
+});
+
+/* ------------------------------------------------------------------ */
+/* Syllable parity — deconstructor vs. Singability panel               */
+/*                                                                     */
+/* Both surfaces delegate to lineSyllables() from flow-analyzer.ts,   */
+/* which wraps @workspace/syllables. This describe block asserts that  */
+/* analyzeLineFiveD().singability.syllables and lineSyllables() return */
+/* identical values for the same text.                                 */
+/*                                                                     */
+/* If someone re-introduces a local countSyllables override inside     */
+/* deconstructor.ts the two paths will diverge and every test here     */
+/* will fail immediately, surfacing the regression before it ships.    */
+/*                                                                     */
+/* Lines include the previously-divergent words (year, smile,          */
+/* precious, beautiful) that motivated the unification in Task #447.   */
+/* ------------------------------------------------------------------ */
+
+describe("syllable parity — analyzeLineFiveD matches lineSyllables for every input", () => {
+  function fiveDSyllables(text: string): number {
+    const line = makeLine("par-l", text, 0);
+    const sec = makeSection("par-s", "Verse 1", "verse", [line]);
+    const song = makeSong(sec);
+    return analyzeLineFiveD(line, sec, song).singability.syllables;
+  }
+
+  const PARITY_CASES: Array<{ label: string; text: string }> = [
+    // Previously-divergent words — the primary regression targets.
+    { label: "year", text: "year" },
+    { label: "years", text: "years" },
+    { label: "smile", text: "smile" },
+    { label: "precious", text: "precious" },
+    { label: "beautiful", text: "beautiful" },
+    // Multi-word lines containing the divergent words.
+    { label: "line with year", text: "another year goes by without a sound" },
+    { label: "line with smile", text: "I smile and watch the seasons change" },
+    { label: "line with precious", text: "these precious moments fade away" },
+    { label: "line with beautiful", text: "the most beautiful thing I have ever seen" },
+    // Representative lines that should be stable across any counter.
+    { label: "simple chorus", text: "we carry the weight of the world" },
+    { label: "short hook", text: "lost in the night" },
+    { label: "long verse", text: "every river runs into the ocean in the end" },
+    { label: "single word", text: "love" },
+    { label: "empty string", text: "" },
+  ];
+
+  for (const { label, text } of PARITY_CASES) {
+    it(`parity holds for: "${label}"`, () => {
+      expect(fiveDSyllables(text)).toBe(lineSyllables(text));
+    });
+  }
 });
