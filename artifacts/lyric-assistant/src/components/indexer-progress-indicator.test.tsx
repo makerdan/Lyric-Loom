@@ -18,6 +18,7 @@ const mockUseGetIndexerStatus = vi.fn();
 
 vi.mock("@workspace/api-client-react", () => ({
   useGetIndexerStatus: (...args: unknown[]) => mockUseGetIndexerStatus(...args),
+  getGetIndexerStatusQueryKey: () => ["/api/indexer/status"],
 }));
 
 import { IndexerProgressIndicator } from "./indexer-progress-indicator";

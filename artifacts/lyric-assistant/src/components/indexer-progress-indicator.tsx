@@ -14,7 +14,7 @@
  *     by collapsing into a single spinner with a tooltip.
  */
 
-import { useGetIndexerStatus } from "@workspace/api-client-react";
+import { useGetIndexerStatus, getGetIndexerStatusQueryKey } from "@workspace/api-client-react";
 import { Loader2 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -29,9 +29,11 @@ interface IndexerProgressIndicatorProps {
 export function IndexerProgressIndicator({ collapsed = false }: IndexerProgressIndicatorProps) {
   const { data } = useGetIndexerStatus({
     query: {
-      // Adaptive polling: fast while there's work in flight, slow otherwise.
-      // We never disable polling entirely because the worker may pick up new
-      // stale songs (e.g. a freshly-saved song) without a page reload.
+      queryKey: getGetIndexerStatusQueryKey(),
+      // Adaptive polling: fast while there's work in flight, slower while
+      // idle. We keep a slow heartbeat (rather than disabling polling
+      // entirely) so the indicator wakes up automatically when the worker
+      // picks up a freshly-saved stale song without a page reload.
       refetchInterval: (query) => {
         const last = query.state.data;
         if (last && (last.stale > 0 || last.running)) return ACTIVE_POLL_MS;
