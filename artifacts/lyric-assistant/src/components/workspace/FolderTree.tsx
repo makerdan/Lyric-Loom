@@ -310,6 +310,19 @@ export function FolderTree({
   ) => {
     const el = e.currentTarget as HTMLElement;
 
+    // Folder treeitems can be nested inside other folder treeitems.  Without
+    // stopPropagation, a key fired on a child folder bubbles up and triggers
+    // the parent folder's handler a second time — e.g. ArrowLeft on a
+    // collapsed child would also collapse the open parent.  Stop propagation
+    // for every key this handler owns so the child handler always "wins".
+    const OWNED_KEYS = new Set([
+      "ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight",
+      "Enter", " ", "Delete", "Home", "End", "ContextMenu",
+    ]);
+    if (OWNED_KEYS.has(e.key) || (e.shiftKey && e.key === "F10")) {
+      e.stopPropagation();
+    }
+
     if (e.key === "ArrowRight") {
       e.preventDefault();
       if (hasChildren && !isOpen) {

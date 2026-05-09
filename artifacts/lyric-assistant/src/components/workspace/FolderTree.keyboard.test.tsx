@@ -116,6 +116,201 @@ function treeitemFor(node: Element): HTMLElement {
   return item as HTMLElement;
 }
 
+const EXPAND_KEY = "lyric-loom-folder-expand";
+
+// ---------------------------------------------------------------------------
+// Folder keyboard navigation tests (task #558)
+// ---------------------------------------------------------------------------
+
+/**
+ * A harness variant dedicated to folder–to–folder navigation tests.
+ * Unlike the song harness below, it does NOT auto-expand all folders via
+ * expandAll so individual tests can control which folders are open by
+ * pre-seeding sessionStorage before rendering.
+ */
+function FolderHarness({
+  folders,
+  songs = [],
+  onFolderDelete = vi.fn(),
+  announceRef,
+  expandAll = 0,
+}: {
+  folders: Folder[];
+  songs?: SavedSongSummary[];
+  onFolderDelete?: (f: Folder) => void;
+  announceRef: React.RefObject<((msg: string) => void) | null>;
+  expandAll?: number;
+}) {
+  return (
+    <FolderTree
+      folders={folders}
+      songs={songs}
+      renderSong={(song) => <TestSongRow song={song} />}
+      onFolderEdit={vi.fn()}
+      onFolderDelete={onFolderDelete}
+      onFolderMove={vi.fn()}
+      onFolderExport={vi.fn()}
+      collapseAll={0}
+      expandAll={expandAll}
+      announceRef={announceRef}
+      cutItemId={null}
+      onPaste={undefined}
+    />
+  );
+}
+
+function folderItem(name: string): HTMLElement {
+  return screen.getByText(name).closest('[role="treeitem"]') as HTMLElement;
+}
+
+describe("FolderTree — folder keyboard navigation (regression for task #558)", () => {
+  let announceMock: ReturnType<typeof vi.fn>;
+  let onFolderDeleteMock: ReturnType<typeof vi.fn>;
+  let announceRef: React.RefObject<((msg: string) => void) | null>;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    announceMock = vi.fn();
+    onFolderDeleteMock = vi.fn();
+    announceRef = { current: announceMock };
+  });
+
+  test("ArrowDown / ArrowUp move focus between sibling root folders", () => {
+    const folders = [makeFolder(1, "Alpha"), makeFolder(2, "Beta")];
+    render(<FolderHarness folders={folders} announceRef={announceRef} />);
+
+    const alpha = folderItem("Alpha");
+    const beta = folderItem("Beta");
+
+    act(() => alpha.focus());
+    expect(document.activeElement).toBe(alpha);
+
+    fireEvent.keyDown(alpha, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(beta);
+
+    fireEvent.keyDown(beta, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(alpha);
+  });
+
+  test("ArrowDown from an open parent folder focuses its first child folder", () => {
+    const parent = makeFolder(1, "Parent");
+    const child = makeFolder(2, "Child", 1);
+    sessionStorage.setItem(EXPAND_KEY, JSON.stringify({ 1: true }));
+    render(<FolderHarness folders={[parent, child]} announceRef={announceRef} />);
+
+    const parentItem = folderItem("Parent");
+    const childItem = folderItem("Child");
+
+    act(() => parentItem.focus());
+    fireEvent.keyDown(parentItem, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(childItem);
+  });
+
+  test("ArrowUp from a child folder focuses its parent folder", () => {
+    const parent = makeFolder(1, "Parent");
+    const child = makeFolder(2, "Child", 1);
+    sessionStorage.setItem(EXPAND_KEY, JSON.stringify({ 1: true }));
+    render(<FolderHarness folders={[parent, child]} announceRef={announceRef} />);
+
+    const parentItem = folderItem("Parent");
+    const childItem = folderItem("Child");
+
+    act(() => childItem.focus());
+    fireEvent.keyDown(childItem, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(parentItem);
+  });
+
+  test("ArrowLeft on a collapsed child folder moves focus to its parent folder", () => {
+    const parent = makeFolder(1, "ParentFolder");
+    const child = makeFolder(2, "ChildFolder", 1);
+    // Parent is expanded so the child is visible; child stays collapsed (default).
+    sessionStorage.setItem(EXPAND_KEY, JSON.stringify({ 1: true }));
+    render(<FolderHarness folders={[parent, child]} announceRef={announceRef} />);
+
+    const parentItem = folderItem("ParentFolder");
+    const childItem = folderItem("ChildFolder");
+
+    act(() => childItem.focus());
+    fireEvent.keyDown(childItem, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(parentItem);
+    // No announce expected — the child was already collapsed.
+    expect(announceMock).not.toHaveBeenCalled();
+  });
+
+  test("ArrowLeft on an open folder collapses it and announces", () => {
+    const folder = makeFolder(1, "Collapsible");
+    const inner = makeFolder(2, "Inner", 1);
+    sessionStorage.setItem(EXPAND_KEY, JSON.stringify({ 1: true }));
+    render(<FolderHarness folders={[folder, inner]} announceRef={announceRef} />);
+
+    const item = folderItem("Collapsible");
+    expect(item.getAttribute("aria-expanded")).toBe("true");
+
+    act(() => item.focus());
+    fireEvent.keyDown(item, { key: "ArrowLeft" });
+
+    expect(item.getAttribute("aria-expanded")).toBe("false");
+    expect(announceMock).toHaveBeenCalledOnce();
+    expect(announceMock).toHaveBeenCalledWith("Collapsible collapsed");
+  });
+
+  test("Enter on a closed folder expands it and announces", () => {
+    const folder = makeFolder(1, "Openable");
+    const inner = makeFolder(2, "Inner", 1);
+    // No sessionStorage seed → folder starts collapsed.
+    render(<FolderHarness folders={[folder, inner]} announceRef={announceRef} />);
+
+    const item = folderItem("Openable");
+    expect(item.getAttribute("aria-expanded")).toBe("false");
+
+    act(() => item.focus());
+    fireEvent.keyDown(item, { key: "Enter" });
+
+    expect(item.getAttribute("aria-expanded")).toBe("true");
+    expect(announceMock).toHaveBeenCalledOnce();
+    expect(announceMock).toHaveBeenCalledWith("Openable expanded");
+  });
+
+  test("Space on an open folder collapses it and announces", () => {
+    const folder = makeFolder(1, "Toggleable");
+    const inner = makeFolder(2, "Inner", 1);
+    sessionStorage.setItem(EXPAND_KEY, JSON.stringify({ 1: true }));
+    render(<FolderHarness folders={[folder, inner]} announceRef={announceRef} />);
+
+    const item = folderItem("Toggleable");
+    expect(item.getAttribute("aria-expanded")).toBe("true");
+
+    act(() => item.focus());
+    fireEvent.keyDown(item, { key: " " });
+
+    expect(item.getAttribute("aria-expanded")).toBe("false");
+    expect(announceMock).toHaveBeenCalledOnce();
+    expect(announceMock).toHaveBeenCalledWith("Toggleable collapsed");
+  });
+
+  test("Delete calls onFolderDelete with the correct folder", () => {
+    const folder = makeFolder(1, "Deletable");
+    render(
+      <FolderHarness
+        folders={[folder]}
+        onFolderDelete={onFolderDeleteMock}
+        announceRef={announceRef}
+      />,
+    );
+
+    const item = folderItem("Deletable");
+    act(() => item.focus());
+    fireEvent.keyDown(item, { key: "Delete" });
+
+    expect(onFolderDeleteMock).toHaveBeenCalledOnce();
+    expect(onFolderDeleteMock).toHaveBeenCalledWith(folder);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Song keyboard navigation tests (task #435, original suite)
+// ---------------------------------------------------------------------------
+
 describe("FolderTree — song keyboard navigation (regression for task #347)", () => {
   beforeEach(() => {
     sessionStorage.clear();
