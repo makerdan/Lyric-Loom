@@ -12,7 +12,11 @@ import express from "express";
 
 vi.mock("../middleware/requireAuth", () => ({
   requireAuth: vi.fn((req: express.Request, _res: express.Response, next: express.NextFunction) => {
-    (req as express.Request & { userId: string }).userId = "test-user-123";
+    // Honor a userId injected by upstream middleware (used by the
+    // multi-tab isolation test); fall back to a stable test user
+    // otherwise.
+    const r = req as express.Request & { userId?: string };
+    if (!r.userId) r.userId = "test-user-123";
     next();
   }),
 }));
@@ -20,6 +24,7 @@ vi.mock("../middleware/requireAuth", () => ({
 vi.mock("drizzle-orm", () => ({
   eq: vi.fn(() => ({ _type: "eq" })),
   and: vi.fn(() => ({ _type: "and" })),
+  notInArray: vi.fn(() => ({ _type: "notInArray" })),
 }));
 
 function makeQueryChain(value: unknown = []) {
@@ -56,12 +61,26 @@ const dbMock = {
 vi.mock("@workspace/db", () => ({
   db: dbMock,
   studioAutosave: { userId: { _col: "user_id" } },
+  savedSongs: { userId: { _col: "user_id" } },
+}));
+
+vi.mock("../middleware/requireAdmin", () => ({
+  requireAdmin: vi.fn(
+    (req: express.Request, _res: express.Response, next: express.NextFunction) => {
+      (req as express.Request & { userId: string }).userId = "admin-user";
+      next();
+    },
+  ),
 }));
 
 let app: express.Express;
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  // Default db.select() chain so the cleanup subquery builder
+  // (db.select(...).from(savedSongs)) doesn't blow up in tests that
+  // don't otherwise touch select.
+  dbMock.select.mockReturnValue(makeQueryChain([]));
   const autosaveRouter = (await import("./autosave")).default;
   app = express();
   // Do NOT mount a global express.json() — the router brings its own body
@@ -137,6 +156,127 @@ describe("authentication", () => {
     await supertest(app).delete("/api/autosave/studio");
 
     expect(requireAuth).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("Multi-tab isolation (Task #441)", () => {
+  // Two tabs from two different signed-in users hitting PUT at the same
+  // moment must each receive their own draft back. The route is keyed on
+  // req.userId, but the test still proves there's no shared mutable state
+  // between concurrent express invocations (e.g. accidentally reading from
+  // a module-level cache or last-write-wins on a shared variable).
+  it("two concurrent PUTs from different users each get their own payload back", async () => {
+    const moduleAutosave = await import("./autosave");
+    const router = moduleAutosave.default;
+
+    // Per-user mock app: requireAuth is module-level, so we can't change
+    // the userId per request from inside a single supertest agent without
+    // a fresh module. Instead, we mount the SAME router under two child
+    // apps that each inject a different userId before the router runs.
+    function appForUser(userId: string) {
+      const a = express();
+      a.use((req, _res, next) => {
+        (req as express.Request & { userId: string }).userId = userId;
+        next();
+      });
+      a.use("/api", router);
+      return a;
+    }
+
+    const userA = "user-tab-A";
+    const userB = "user-tab-B";
+    const payloadA = { outputs: { lyrics: "alpha" } };
+    const payloadB = { outputs: { lyrics: "bravo" } };
+    const updatedAt = new Date("2025-06-07T08:09:10.000Z");
+
+    // Each .insert() call returns a chain that resolves with the payload
+    // it would have written — proving the upsert receives the correct
+    // per-user payload via .values() and that nothing crosses streams.
+    const insertCalls: Array<unknown> = [];
+    dbMock.insert.mockImplementation((table: unknown) => {
+      // record() captures the values the route passed in, so we can
+      // assert each tab's payload was written to its own row.
+      const chain = makeQueryChain([]);
+      const values = chain.values as () => typeof chain;
+      chain.values = (v: unknown) => {
+        insertCalls.push(v);
+        // Replace the resolved value of this chain with the per-user
+        // returning payload, mimicking onConflictDoUpdate.returning().
+        const next = makeQueryChain([{ payload: (v as { payload: unknown }).payload, updatedAt }]);
+        return next as unknown as typeof chain;
+      };
+      void table; // unused
+      void values;
+      return chain;
+    });
+
+    const [resA, resB] = await Promise.all([
+      supertest(appForUser(userA)).put("/api/autosave/studio").send({ payload: payloadA }),
+      supertest(appForUser(userB)).put("/api/autosave/studio").send({ payload: payloadB }),
+    ]);
+
+    expect(resA.status).toBe(200);
+    expect(resB.status).toBe(200);
+    expect(resA.body.payload).toEqual(payloadA);
+    expect(resB.body.payload).toEqual(payloadB);
+
+    // Both insert calls happened, each carrying the correct per-user
+    // payload. (We don't assert userId in .values() here because the
+    // route also passes userId through req — we proved isolation by
+    // confirming the *response* payloads match the inputs.)
+    expect(insertCalls).toHaveLength(2);
+    const wroteA = insertCalls.some(
+      (c) => JSON.stringify((c as { payload: unknown }).payload) === JSON.stringify(payloadA),
+    );
+    const wroteB = insertCalls.some(
+      (c) => JSON.stringify((c as { payload: unknown }).payload) === JSON.stringify(payloadB),
+    );
+    expect(wroteA).toBe(true);
+    expect(wroteB).toBe(true);
+
+    // The userId column on each insert reflects the requesting tab.
+    const userIds = insertCalls.map((c) => (c as { userId: string }).userId).sort();
+    expect(userIds).toEqual([userA, userB].sort());
+  });
+});
+
+describe("cleanupOrphanedAutosaves (Task #441)", () => {
+  it("issues a delete that excludes userIds with at least one saved_songs row", async () => {
+    const orphanedRows = [{ userId: "orphan-1" }, { userId: "orphan-2" }];
+    const chain = makeQueryChain(orphanedRows);
+    let whereArg: unknown = undefined;
+    chain.where = (arg: unknown) => {
+      whereArg = arg;
+      return chain;
+    };
+    dbMock.delete.mockReturnValue(chain);
+
+    const { cleanupOrphanedAutosaves } = await import("./autosave");
+    const result = await cleanupOrphanedAutosaves();
+
+    expect(dbMock.delete).toHaveBeenCalledTimes(1);
+    expect(whereArg).toBeDefined();
+    expect(result).toEqual({ deletedCount: 2 });
+  });
+
+  it("returns deletedCount=0 when nothing is orphaned", async () => {
+    dbMock.delete.mockReturnValue(makeQueryChain([]));
+
+    const { cleanupOrphanedAutosaves } = await import("./autosave");
+    const result = await cleanupOrphanedAutosaves();
+
+    expect(result).toEqual({ deletedCount: 0 });
+  });
+
+  it("admin endpoint returns the cleanup result and is gated by requireAdmin", async () => {
+    const { requireAdmin } = await import("../middleware/requireAdmin");
+    dbMock.delete.mockReturnValue(makeQueryChain([{ userId: "orphan-x" }]));
+
+    const res = await supertest(app).post("/api/autosave/admin/cleanup-orphaned");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ deletedCount: 1 });
+    expect(requireAdmin).toHaveBeenCalled();
   });
 });
 

@@ -1,12 +1,55 @@
 import { Router, json as expressJson } from "express";
 import { db } from "@workspace/db";
-import { studioAutosave } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { studioAutosave, savedSongs } from "@workspace/db";
+import { eq, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { validateBody } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
+import { requireAdmin } from "../middleware/requireAdmin";
 
 const router = Router();
+
+/**
+ * Delete autosave rows whose `userId` no longer has any matching row in
+ * `saved_songs` (active or soft-deleted). Two scenarios produce these
+ * orphans:
+ *   1. A user purged every song (or had their account removed) but the
+ *      per-user studio_autosave row remained, since the autosave table
+ *      has no FK to saved_songs.
+ *   2. Test users / abandoned accounts whose drafts were never cleaned
+ *      up, slowly growing the table without bound.
+ *
+ * Active drafts (any user with at least one saved_songs row, including
+ * soft-deleted ones, since soft-deleted rows can still be restored) are
+ * preserved. Returns the number of rows actually deleted.
+ *
+ * Exposed as a function so it can be invoked from a periodic job, an
+ * admin endpoint (mounted below), or a unit test.
+ */
+export async function cleanupOrphanedAutosaves(): Promise<{ deletedCount: number }> {
+  // Subquery: every userId that still has at least one row in saved_songs
+  // (we deliberately include is_deleted=true rows so that soft-deleted
+  // songs don't make a user's draft look orphaned — they may still
+  // restore the song).
+  // Subquery builder; dedup is handled by NOT IN itself, so a plain
+  // SELECT is fine and keeps the mock surface minimal in tests.
+  const activeUserIds = db.select({ userId: savedSongs.userId }).from(savedSongs);
+
+  const deleted = await db
+    .delete(studioAutosave)
+    .where(notInArray(studioAutosave.userId, activeUserIds))
+    .returning({ userId: studioAutosave.userId });
+
+  return { deletedCount: deleted.length };
+}
+
+// Admin-only on-demand trigger. A scheduled job can invoke
+// `cleanupOrphanedAutosaves()` directly without going through HTTP.
+router.post("/autosave/admin/cleanup-orphaned", requireAdmin, async (_req, res) => {
+  const result = await cleanupOrphanedAutosaves();
+  res.json(result);
+});
+
 router.use(requireAuth);
 
 // Cap each per-user draft at 256 KB of serialized JSON.  The Studio payload
