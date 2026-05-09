@@ -25,6 +25,8 @@ interface LatencyRow {
 
 interface AnalyticsData {
   windowDays: number;
+  from: string;
+  to: string;
   summary: {
     totalSearches: number;
     avgMrr: number;
@@ -36,6 +38,52 @@ interface AnalyticsData {
   zeroClickByDay: DayPoint[];
   reformulationByDay: ReformPoint[];
   latencyByLayer: LatencyRow[];
+}
+
+// ── Date range helpers ────────────────────────────────────────────────────
+//
+// The backend caps the window at 90 days; mirroring that here lets us show
+// a friendly message before issuing a request that would 400 anyway.
+
+const MAX_WINDOW_DAYS = 90;
+const DEFAULT_WINDOW_DAYS = 30;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+function formatYmd(d: Date): string {
+  const utc = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  return utc.toISOString().slice(0, 10);
+}
+
+function defaultRange(): { from: string; to: string } {
+  const today = new Date();
+  const from = new Date(today.getTime() - (DEFAULT_WINDOW_DAYS - 1) * MS_PER_DAY);
+  return { from: formatYmd(from), to: formatYmd(today) };
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isRealCalendarDate(ymd: string): boolean {
+  if (!ISO_DATE_RE.test(ymd)) return false;
+  // Reject things like "2026-02-30" that parse but normalise away.
+  const d = new Date(`${ymd}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === ymd;
+}
+
+function diffDaysInclusive(fromYmd: string, toYmd: string): number {
+  const f = Date.parse(`${fromYmd}T00:00:00Z`);
+  const t = Date.parse(`${toYmd}T00:00:00Z`);
+  if (Number.isNaN(f) || Number.isNaN(t)) return 0;
+  return Math.round((t - f) / MS_PER_DAY) + 1;
+}
+
+function validateRange(from: string, to: string): string | null {
+  if (!from || !to) return "Pick both a start and end date.";
+  if (!isRealCalendarDate(from) || !isRealCalendarDate(to)) return "Pick valid calendar dates.";
+  const days = diffDaysInclusive(from, to);
+  if (days <= 0) return "Start date must be on or before end date.";
+  if (days > MAX_WINDOW_DAYS) return `Range too large (max ${MAX_WINDOW_DAYS} days).`;
+  if (Date.parse(`${to}T00:00:00Z`) > Date.now()) return "End date must not be in the future.";
+  return null;
 }
 
 // ── SVG mini line chart ───────────────────────────────────────────────────
@@ -426,13 +474,27 @@ export default function SearchAnalyticsPage() {
   const [loading, setLoading] = useState(true);
   const [errorKind, setErrorKind] = useState<"forbidden" | "server" | null>(null);
 
+  // Date-range state. `applied` is what the latest fetch used; `draft` is
+  // what the inputs currently show. We only refetch when the user commits
+  // a valid range, so per-keystroke typing doesn't fire a request.
+  const initial = defaultRange();
+  const [appliedFrom, setAppliedFrom] = useState<string>(initial.from);
+  const [appliedTo, setAppliedTo] = useState<string>(initial.to);
+  const [draftFrom, setDraftFrom] = useState<string>(initial.from);
+  const [draftTo, setDraftTo] = useState<string>(initial.to);
+
+  const draftError = validateRange(draftFrom, draftTo);
+  const draftDirty = draftFrom !== appliedFrom || draftTo !== appliedTo;
+
   useEffect(() => {
     let cancelled = false;
 
     async function load() {
       try {
+        setLoading(true);
         const token = await getToken();
-        const res = await fetch("/api/admin/search-analytics", {
+        const params = new URLSearchParams({ from: appliedFrom, to: appliedTo });
+        const res = await fetch(`/api/admin/search-analytics?${params.toString()}`, {
           credentials: "include",
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
@@ -452,6 +514,7 @@ export default function SearchAnalyticsPage() {
         const json = (await res.json()) as AnalyticsData;
         if (!cancelled) {
           setData(json);
+          setErrorKind(null);
           setLoading(false);
         }
       } catch {
@@ -466,10 +529,88 @@ export default function SearchAnalyticsPage() {
     return () => {
       cancelled = true;
     };
-  }, [getToken]);
+  }, [getToken, appliedFrom, appliedTo]);
+
+  function applyDraftRange(): void {
+    if (draftError) return;
+    setAppliedFrom(draftFrom);
+    setAppliedTo(draftTo);
+  }
+
+  // Reusable header so it renders even on loading/error states — admins
+  // need to be able to change the range to escape an empty-window error.
+  const today = formatYmd(new Date());
+  const rangeControls = (
+    <form
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        applyDraftRange();
+      }}
+      data-testid="search-analytics-range-form"
+    >
+      <label className="flex flex-col gap-1 text-xs" style={{ color: "hsl(240 5% 55%)" }}>
+        <span>From</span>
+        <input
+          type="date"
+          value={draftFrom}
+          max={draftTo || today}
+          onChange={(e) => setDraftFrom(e.target.value)}
+          className="rounded-md px-2 py-1 text-sm font-mono"
+          style={{
+            background: "hsl(240 10% 12%)",
+            border: "1px solid hsl(240 10% 20%)",
+            color: "hsl(0 0% 92%)",
+          }}
+          data-testid="search-analytics-from"
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-xs" style={{ color: "hsl(240 5% 55%)" }}>
+        <span>To</span>
+        <input
+          type="date"
+          value={draftTo}
+          min={draftFrom}
+          max={today}
+          onChange={(e) => setDraftTo(e.target.value)}
+          className="rounded-md px-2 py-1 text-sm font-mono"
+          style={{
+            background: "hsl(240 10% 12%)",
+            border: "1px solid hsl(240 10% 20%)",
+            color: "hsl(0 0% 92%)",
+          }}
+          data-testid="search-analytics-to"
+        />
+      </label>
+      <button
+        type="submit"
+        disabled={!!draftError || !draftDirty || loading}
+        className="rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+        style={{
+          background: "hsl(250 100% 65%)",
+          color: "hsl(240 10% 6%)",
+        }}
+        data-testid="search-analytics-apply"
+      >
+        Apply
+      </button>
+      {draftError && (
+        <span
+          className="text-xs self-center"
+          style={{ color: "hsl(38 92% 60%)" }}
+          data-testid="search-analytics-range-error"
+        >
+          {draftError}
+        </span>
+      )}
+    </form>
+  );
 
   // ── Loading ──────────────────────────────────────────────────────────────
-  if (loading) {
+  // Only show the full-page spinner on the very first load. Subsequent
+  // refetches keep the previous data visible behind a subtle dim so the
+  // dashboard doesn't blink to white whenever the range changes.
+  if (loading && data === null && errorKind === null) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <Loader2 className="animate-spin" style={{ color: "hsl(250 100% 65%)" }} size={28} />
@@ -525,17 +666,18 @@ export default function SearchAnalyticsPage() {
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 space-y-8">
       {/* Header */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 flex-wrap">
         <BarChart3 size={22} style={{ color: "hsl(250 100% 65%)" }} />
         <div>
           <h1 className="text-xl font-bold" style={{ color: "hsl(0 0% 96%)" }}>
             Search Analytics
           </h1>
           <p className="text-sm mt-0.5" style={{ color: "hsl(240 5% 55%)" }}>
-            Last {data.windowDays} days
+            {data.from} → {data.to} · {data.windowDays} days
             {summary.dataSpanDays > 0 && ` · ${summary.dataSpanDays.toFixed(1)} days of data`}
           </p>
         </div>
+        <div className="ml-auto">{rangeControls}</div>
         {summary.dataSpanDays < 14 && summary.totalSearches > 0 && (
           <div
             className="ml-auto flex items-center gap-2 text-xs px-3 py-1.5 rounded-md"
