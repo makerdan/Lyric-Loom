@@ -510,7 +510,13 @@ function OutputBox({
           {value.length.toLocaleString()} / {maxChars.toLocaleString()} chars
         </div>
       )}
-      <div ref={liveRegionRef} aria-live="polite" aria-atomic="true" className="sr-only" />
+      <div
+        ref={liveRegionRef}
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+        data-testid={`live-region-${testId}`}
+      />
     </div>
   );
 }

@@ -398,6 +398,58 @@ describe("SendToSunoModal — content matches Studio Session output", () => {
   });
 });
 
+describe("OutputBox — aria-live announcements", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("renders an aria-live=polite region for each output box", () => {
+    render(<ChatPage />);
+
+    for (const testId of [
+      "live-region-keywords",
+      "live-region-description",
+      "live-region-lyrics",
+      "live-region-notes",
+    ]) {
+      const region = screen.getByTestId(testId);
+      expect(region).toHaveAttribute("aria-live", "polite");
+      expect(region).toHaveAttribute("aria-atomic", "true");
+    }
+  });
+
+  it("announces a content update on the live region after the value changes", async () => {
+    render(<ChatPage />);
+
+    fireEvent.change(screen.getByTestId("input-notes"), { target: { value: "fresh notes" } });
+
+    await act(async () => {
+      vi.advanceTimersByTime(600);
+    });
+
+    expect(screen.getByTestId("live-region-notes").textContent).toMatch(/Notes.*updated/);
+  });
+
+  it("announces a cleared state when the value becomes empty", async () => {
+    render(<ChatPage />);
+
+    fireEvent.change(screen.getByTestId("input-notes"), { target: { value: "fresh notes" } });
+    await act(async () => {
+      vi.advanceTimersByTime(600);
+    });
+    fireEvent.change(screen.getByTestId("input-notes"), { target: { value: "" } });
+    await act(async () => {
+      vi.advanceTimersByTime(600);
+    });
+
+    expect(screen.getByTestId("live-region-notes").textContent).toMatch(/Notes.*cleared/);
+  });
+});
+
 describe("DebugTermsPanel — Refactor Style Description button", () => {
   // AUTO_SAVE_KEY is imported from chat.tsx — it is a per-tab scoped key.
 

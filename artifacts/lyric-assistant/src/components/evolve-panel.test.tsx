@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import "@testing-library/jest-dom";
 import type { EvolveSuggestion } from "./evolve-panel";
 
 /* ------------------------------------------------------------------ */
@@ -250,6 +251,50 @@ describe("EvolvePanel — refresh", () => {
 /* ------------------------------------------------------------------ */
 /* onClose                                                              */
 /* ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------ */
+/* aria-live announcements                                              */
+/* ------------------------------------------------------------------ */
+
+describe("EvolvePanel — aria-live announcements", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("renders an aria-live=polite region for screen readers", () => {
+    mockLoadEvolveCache.mockReturnValue({
+      suggestions: MOCK_SUGGESTIONS,
+      savedAt: Date.now(),
+    });
+    vi.stubGlobal("fetch", vi.fn());
+
+    render(<EvolvePanel {...BASE_PROPS} />);
+
+    const region = screen.getByTestId("evolve-live-region");
+    expect(region).toHaveAttribute("aria-live", "polite");
+    expect(region).toHaveAttribute("aria-atomic", "true");
+  });
+
+  it("announces the suggestion count after the fetch completes", async () => {
+    mockLoadEvolveCache.mockReturnValue(null);
+    vi.stubGlobal("fetch", makeFetch());
+
+    render(<EvolvePanel {...BASE_PROPS} />);
+
+    await vi.waitFor(() => {
+      expect(mockSaveEvolveCache).toHaveBeenCalled();
+    });
+
+    await vi.advanceTimersByTimeAsync(600);
+
+    const region = screen.getByTestId("evolve-live-region");
+    expect(region.textContent).toBe("2 evolve suggestions ready");
+  });
+});
 
 describe("EvolvePanel — onClose", () => {
   it("calls onClose when the back button is pressed", () => {
