@@ -705,26 +705,16 @@ describe("buildConnections — structure strength", () => {
 /* ------------------------------------------------------------------ */
 
 /* ------------------------------------------------------------------ */
-/* Syllable counter — divergence snapshot                              */
+/* Syllable counter — unified with shared @workspace/syllables          */
 /*                                                                     */
-/* The deconstructor keeps a local countSyllables that strips a        */
-/* leading "y" before counting vowel groups. This diverges from        */
-/* @workspace/syllables in two ways:                                   */
-/*                                                                     */
-/*   (A) Leading-y strip: "year"/"youth" count as 1 syllable here      */
-/*       (correct), but the shared package returns 2 (wrong).          */
-/*                                                                     */
-/*   (B) No Task-#398 improvements: "smile", "precious", "beautiful"   */
-/*       etc. return the OLD counts here; the shared package returns   */
-/*       the improved (linguistically correct) counts.                 */
-/*                                                                     */
-/* These tests lock the current outputs. If the deconstructor ever     */
-/* migrates to the shared package, update these assertions to match    */
-/* the new shared-package values and verify that cached 5D scores      */
-/* are invalidated or that the change is intentional.                  */
+/* Task #447 removed the deconstructor's local countSyllables and now  */
+/* delegates to lineSyllables from flow-analyzer.ts, which wraps the   */
+/* shared @workspace/syllables package. These tests lock in the        */
+/* shared-package outputs so that the Deconstructor and the            */
+/* Singability panel (also flow-analyzer-backed) stay in agreement.    */
 /* ------------------------------------------------------------------ */
 
-describe("syllable counter — divergence snapshot (deconstructor-local algorithm)", () => {
+describe("syllable counter — unified with shared @workspace/syllables", () => {
   function syllablesOf(text: string): number {
     const line = makeLine("snap-l", text, 0);
     const sec = makeSection("snap-s", "Verse 1", "verse", [line]);
@@ -732,63 +722,63 @@ describe("syllable counter — divergence snapshot (deconstructor-local algorith
     return analyzeLineFiveD(line, sec, song).singability.syllables;
   }
 
-  describe("leading-y strip — words where local and shared differ", () => {
-    it("counts 'year' as 1 (local strips leading y; shared returns 2)", () => {
-      expect(syllablesOf("year")).toBe(1);
+  describe("leading-y words match the shared package", () => {
+    it("counts 'year' as 2", () => {
+      expect(syllablesOf("year")).toBe(2);
     });
 
-    it("counts 'years' as 1 (local strips leading y; shared returns 2)", () => {
-      expect(syllablesOf("years")).toBe(1);
+    it("counts 'years' as 2", () => {
+      expect(syllablesOf("years")).toBe(2);
     });
 
-    it("counts 'youth' as 1 (local strips leading y; shared returns 2)", () => {
-      expect(syllablesOf("youth")).toBe(1);
+    it("counts 'youth' as 2", () => {
+      expect(syllablesOf("youth")).toBe(2);
     });
 
-    it("counts 'yesterday' as 3 (local strips leading y but the rest still gives 3)", () => {
+    it("counts 'yesterday' as 3", () => {
       expect(syllablesOf("yesterday")).toBe(3);
     });
   });
 
-  describe("no Task-#398 ile/yle fix — local counts silent-e vowel groups", () => {
-    it("counts 'smile' as 2 (local has no -ile fix; shared returns 1)", () => {
-      expect(syllablesOf("smile")).toBe(2);
+  describe("ile/yle words use the shared silent-e fix", () => {
+    it("counts 'smile' as 1", () => {
+      expect(syllablesOf("smile")).toBe(1);
     });
 
-    it("counts 'file' as 2 (local has no -ile fix; shared returns 1)", () => {
-      expect(syllablesOf("file")).toBe(2);
+    it("counts 'file' as 1", () => {
+      expect(syllablesOf("file")).toBe(1);
     });
 
-    it("counts 'style' as 2 (local has no -yle fix; shared returns 1)", () => {
-      expect(syllablesOf("style")).toBe(2);
+    it("counts 'style' as 1", () => {
+      expect(syllablesOf("style")).toBe(1);
     });
 
-    it("counts 'while' as 2 (local has no -ile fix; shared returns 1)", () => {
-      expect(syllablesOf("while")).toBe(2);
-    });
-  });
-
-  describe("no Task-#398 cious/tious fix — local counts each vowel group separately", () => {
-    it("counts 'precious' as 3 (local has no -cious collapse; shared returns 2)", () => {
-      expect(syllablesOf("precious")).toBe(3);
-    });
-
-    it("counts 'gracious' as 3 (local has no -cious collapse; shared returns 2)", () => {
-      expect(syllablesOf("gracious")).toBe(3);
-    });
-
-    it("counts 'cautious' as 3 (local has no -tious collapse; shared returns 2)", () => {
-      expect(syllablesOf("cautious")).toBe(3);
+    it("counts 'while' as 1", () => {
+      expect(syllablesOf("while")).toBe(1);
     });
   });
 
-  describe("no Task-#398 eau fix — local counts each vowel in the trigram separately", () => {
-    it("counts 'beautiful' as 4 (local has no -eau collapse; shared returns 3)", () => {
-      expect(syllablesOf("beautiful")).toBe(4);
+  describe("cious/tious words use the shared collapse", () => {
+    it("counts 'precious' as 2", () => {
+      expect(syllablesOf("precious")).toBe(2);
     });
 
-    it("counts 'beauty' as 3 (local has no -eau collapse; shared returns 2)", () => {
-      expect(syllablesOf("beauty")).toBe(3);
+    it("counts 'gracious' as 2", () => {
+      expect(syllablesOf("gracious")).toBe(2);
+    });
+
+    it("counts 'cautious' as 2", () => {
+      expect(syllablesOf("cautious")).toBe(2);
+    });
+  });
+
+  describe("eau words use the shared collapse", () => {
+    it("counts 'beautiful' as 3", () => {
+      expect(syllablesOf("beautiful")).toBe(3);
+    });
+
+    it("counts 'beauty' as 2", () => {
+      expect(syllablesOf("beauty")).toBe(2);
     });
   });
 

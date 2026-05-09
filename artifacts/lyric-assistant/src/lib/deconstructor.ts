@@ -1,3 +1,4 @@
+import { lineSyllables } from "./flow-analyzer";
 import type { LyricLine, LyricSection, ParsedLyrics } from "./lyric-parser";
 
 export interface ConnectionLink {
@@ -72,28 +73,6 @@ const MOTIF_FIELDS: Record<string, RegExp> = {
   "journey/motion":
     /road|path|walk|run|fly|drift|lost|found|wander|journey|travel|arrive|leave|go|come/i,
 };
-
-/**
- * Deliberately divergent from the canonical `@workspace/syllables`
- * counter: the deconstructor additionally strips a leading "y" before
- * counting vowel groups (so "yellow" → 1 vowel run instead of 2). This
- * tweak is load-bearing for the existing 5D / connection-map outputs
- * and their cached results, so it stays local. If the shared algorithm
- * ever changes, mirror only the parts that should drift; otherwise keep
- * this implementation byte-for-byte stable.
- */
-function countSyllables(word: string): number {
-  word = word.toLowerCase().replace(/[^a-z]/g, "");
-  if (!word) return 0;
-  if (word.length <= 2) return 1;
-  word = word.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "").replace(/^y/, "");
-  const m = word.match(/[aeiouy]{1,2}/g);
-  return m ? Math.max(1, m.length) : 1;
-}
-
-function lineSyllables(text: string): number {
-  return text.split(/\s+/).reduce((s, w) => s + countSyllables(w), 0);
-}
 
 function getLastWord(line: string): string {
   return (line.match(/[a-zA-Z']+/g) ?? []).slice(-1)[0] ?? "";
