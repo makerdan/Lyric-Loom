@@ -65,6 +65,7 @@ import {
   type FolderDeleteOptimisticContext,
 } from "@/lib/folder-trash-optimistic";
 import { FolderTree } from "@/components/workspace/FolderTree";
+import { KeyboardSongList } from "@/components/workspace/KeyboardSongList";
 import { SongCardFull } from "@/components/workspace/SongCardFull";
 import { FolderDialog, type FolderDialogValues } from "@/components/workspace/FolderDialog";
 import {
@@ -868,9 +869,12 @@ export function WorkspacePage() {
                   onToggle={() => setStarredOpen((v) => !v)}
                 />
                 {starredOpen && (
-                  <div className="space-y-1.5 pl-5">
-                    {starredSongs.map((song) => renderSong(song, song.folderId))}
-                  </div>
+                  <KeyboardSongList
+                    songs={starredSongs}
+                    renderSong={renderSong}
+                    folderIdOf={(s) => s.folderId}
+                    ariaLabel="Starred songs"
+                  />
                 )}
               </section>
             )}
@@ -886,9 +890,12 @@ export function WorkspacePage() {
                   onToggle={() => setRecentOpen((v) => !v)}
                 />
                 {recentOpen && (
-                  <div className="space-y-1.5 pl-5">
-                    {recentSongs.map((song) => renderSong(song, song.folderId))}
-                  </div>
+                  <KeyboardSongList
+                    songs={recentSongs}
+                    renderSong={renderSong}
+                    folderIdOf={(s) => s.folderId}
+                    ariaLabel="Recently opened songs"
+                  />
                 )}
               </section>
             )}
@@ -945,9 +952,12 @@ export function WorkspacePage() {
                   onToggle={() => setUnfiledOpen((v) => !v)}
                 />
                 {unfiledOpen && (
-                  <div className="space-y-1.5 pl-5">
-                    {filteredUnfiled.map((song) => renderSong(song, null))}
-                  </div>
+                  <KeyboardSongList
+                    songs={filteredUnfiled}
+                    renderSong={renderSong}
+                    folderIdOf={() => null}
+                    ariaLabel="Unfiled songs"
+                  />
                 )}
               </section>
             )}

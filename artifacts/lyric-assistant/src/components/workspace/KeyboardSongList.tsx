@@ -1,0 +1,94 @@
+import { useState, useRef } from "react";
+import type { SavedSongSummary } from "@workspace/api-client-react";
+
+/**
+ * Keyboard-navigable flat list of songs used by the Starred, Recently
+ * Opened, and Unfiled sections of the workspace page. Mirrors the
+ * song-treeitem keyboard contract that FolderTree provides for songs
+ * nested inside folders (task #347):
+ *
+ *   - Each song is wrapped in role="listitem" with a roving tabindex
+ *     so Tab lands on exactly one item per list.
+ *   - ArrowDown / ArrowUp move focus between sibling listitems in the
+ *     same list. Home / End jump to the first / last item.
+ *   - Enter or Space activates the song card's expand/collapse toggle
+ *     (the button with aria-label "Expand song" / "Collapse song"),
+ *     so keyboard users can open a card without reaching for the mouse.
+ *   - Section headings continue to use a native <button>, which is
+ *     reachable via Tab and toggles on Enter/Space natively.
+ */
+export function KeyboardSongList({
+  songs,
+  renderSong,
+  folderIdOf,
+  ariaLabel,
+}: {
+  songs: SavedSongSummary[];
+  renderSong: (song: SavedSongSummary, folderId: number | null) => React.ReactNode;
+  folderIdOf: (song: SavedSongSummary) => number | null;
+  ariaLabel: string;
+}) {
+  const [rovingId, setRovingId] = useState<number | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const effectiveRovingId = rovingId ?? songs[0]?.id ?? null;
+
+  const getItems = (): HTMLElement[] =>
+    Array.from(
+      containerRef.current?.querySelectorAll<HTMLElement>(
+        ':scope > [role="listitem"]',
+      ) ?? [],
+    );
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    const NAV_KEYS = new Set(["ArrowDown", "ArrowUp", "Enter", " ", "Home", "End"]);
+    if (!NAV_KEYS.has(e.key)) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const el = e.currentTarget as HTMLElement;
+    const all = getItems();
+    const idx = all.indexOf(el);
+    if (e.key === "ArrowDown") {
+      if (idx >= 0 && idx < all.length - 1) all[idx + 1].focus();
+    } else if (e.key === "ArrowUp") {
+      if (idx > 0) all[idx - 1].focus();
+    } else if (e.key === "Home") {
+      all[0]?.focus();
+    } else if (e.key === "End") {
+      all[all.length - 1]?.focus();
+    } else if (e.key === "Enter" || e.key === " ") {
+      const toggle = el.querySelector<HTMLElement>(
+        '[aria-label="Expand song"], [aria-label="Collapse song"]',
+      );
+      if (toggle) {
+        toggle.click();
+      } else {
+        const first = el.querySelector<HTMLElement>("button, a, [role='button']");
+        first?.click();
+      }
+    }
+  };
+
+  return (
+    <div
+      ref={containerRef}
+      role="list"
+      aria-label={ariaLabel}
+      className="space-y-1.5 pl-5"
+    >
+      {songs.map((song) => (
+        <div
+          key={song.id}
+          role="listitem"
+          tabIndex={song.id === effectiveRovingId ? 0 : -1}
+          onFocus={(e) => {
+            if (e.target === e.currentTarget) setRovingId(song.id);
+          }}
+          onKeyDown={handleKeyDown}
+          className="outline-none"
+        >
+          {renderSong(song, folderIdOf(song))}
+        </div>
+      ))}
+    </div>
+  );
+}
