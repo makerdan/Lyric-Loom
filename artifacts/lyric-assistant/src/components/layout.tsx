@@ -128,9 +128,14 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
           <TooltipContent side="right">
             {displayName}
             {isAdmin && (
-              <span className="block text-[10px] uppercase tracking-wider text-primary mt-0.5">
-                Admin mode
-              </span>
+              <>
+                <span className="block text-[10px] uppercase tracking-wider text-primary mt-0.5">
+                  Admin mode
+                </span>
+                <span className="block text-[10px] text-muted-foreground max-w-[180px] mt-0.5 normal-case tracking-normal">
+                  Tier and quota gates are bypassed for your account.
+                </span>
+              </>
             )}
           </TooltipContent>
         </Tooltip>
