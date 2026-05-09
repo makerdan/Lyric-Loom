@@ -144,6 +144,17 @@ export function FolderTree({
   const handleSongKeyDown = (e: React.KeyboardEvent, _song: SavedSongSummary) => {
     const el = e.currentTarget as HTMLElement;
 
+    // Song treeitems are rendered inside their parent folder treeitem, so
+    // every navigation key here would otherwise bubble up to the folder's
+    // own onKeyDown and move focus a second time (e.g. ArrowDown would land
+    // on the song, then the folder handler would yank it back to the next
+    // sibling of the folder). Stop propagation for the keys we handle so
+    // the song handler "wins".
+    const NAV_KEYS = new Set(["ArrowDown", "ArrowUp", "ArrowLeft", "Enter", " ", "Home", "End"]);
+    if (NAV_KEYS.has(e.key)) {
+      e.stopPropagation();
+    }
+
     if (e.key === "ArrowDown") {
       e.preventDefault();
       const all = getAllVisibleTreeItems();
