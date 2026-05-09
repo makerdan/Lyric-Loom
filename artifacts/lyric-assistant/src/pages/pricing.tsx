@@ -98,11 +98,18 @@ export default function PricingPage() {
       return;
     }
     setCheckoutFor(tier);
+    // Only pre-apply the promo code when it actually applies to the selected
+    // tier+interval. Otherwise let Stripe open a normal checkout (the user
+    // can still enter a code there manually via allow_promotion_codes).
+    const applicablePromoId =
+      appliedPromo != null && isPromoApplicable(appliedPromo, tier, interval)
+        ? appliedPromo.promotionCodeId
+        : undefined;
     try {
       const { url } = await startSubscriptionCheckout({
         tier,
         interval,
-        promotionCodeId: appliedPromo?.promotionCodeId,
+        promotionCodeId: applicablePromoId,
       });
       window.location.href = url;
     } catch (err) {

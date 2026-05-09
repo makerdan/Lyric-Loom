@@ -254,8 +254,12 @@ router.post("/billing/validate-promo", validateBody(ValidatePromoBodySchema), as
         .map((r) => r.value)
         .filter(({ matches }) => matches)
         .map(({ tier, interval }) => ({ tier, interval }));
-      // Fallback to "all" if env vars are not configured — can't determine restrictions
-      applicableTiers = applicable.length > 0 ? applicable : "all";
+      // Return the exact match list. An empty array means the coupon's
+      // restricted products do not include any of our configured plans —
+      // the code is valid on Stripe but inapplicable to our products.
+      // Never fall back to "all" here: that would show incorrect discounted
+      // prices and then fail at checkout.
+      applicableTiers = applicable;
     }
 
     const percentOff = coupon.percent_off ?? null;
