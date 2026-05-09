@@ -43,6 +43,11 @@ import type {
   SavedSong,
   SavedSongList,
   SavedSongSummary,
+  SearchClickRequest,
+  SearchRequest,
+  SearchResponse,
+  SimilarPendingResponse,
+  SimilarRequest,
   SongBranch,
   SongLineage,
   SongSnapshot,
@@ -3520,6 +3525,263 @@ export const useGenerateVariants = <
   TContext
 > => {
   return useMutation(getGenerateVariantsMutationOptions(options));
+};
+
+/**
+ * Runs the multi-layer search pipeline (structured filters + FTS +
+vocabulary tags + optional vector similarity) over the caller's
+own saved songs and returns ranked summaries. Pass `seedSongId`
+(without `query`) to run "more like this" against an owned song.
+
+ * @summary Search the current user's saved songs
+ */
+export const getSearchSongsUrl = () => {
+  return `/api/search`;
+};
+
+export const searchSongs = async (
+  searchRequest: SearchRequest,
+  options?: RequestInit,
+): Promise<SearchResponse> => {
+  return customFetch<SearchResponse>(getSearchSongsUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(searchRequest),
+  });
+};
+
+export const getSearchSongsMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof searchSongs>>,
+    TError,
+    { data: BodyType<SearchRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof searchSongs>>,
+  TError,
+  { data: BodyType<SearchRequest> },
+  TContext
+> => {
+  const mutationKey = ["searchSongs"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof searchSongs>>,
+    { data: BodyType<SearchRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return searchSongs(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SearchSongsMutationResult = NonNullable<Awaited<ReturnType<typeof searchSongs>>>;
+export type SearchSongsMutationBody = BodyType<SearchRequest>;
+export type SearchSongsMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Search the current user's saved songs
+ */
+export const useSearchSongs = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof searchSongs>>,
+    TError,
+    { data: BodyType<SearchRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof searchSongs>>,
+  TError,
+  { data: BodyType<SearchRequest> },
+  TContext
+> => {
+  return useMutation(getSearchSongsMutationOptions(options));
+};
+
+/**
+ * Returns up to 20 songs semantically similar to the seed. Returns
+202 with `{ status: "indexing_pending" }` when embeddings have
+not yet been computed for the seed song or when pgvector is not
+available on the server.
+
+ * @summary More-like-this search for an owned seed song
+ */
+export const getFindSimilarSongsUrl = () => {
+  return `/api/search/similar`;
+};
+
+export const findSimilarSongs = async (
+  similarRequest: SimilarRequest,
+  options?: RequestInit,
+): Promise<SearchResponse | SimilarPendingResponse> => {
+  return customFetch<SearchResponse | SimilarPendingResponse>(getFindSimilarSongsUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(similarRequest),
+  });
+};
+
+export const getFindSimilarSongsMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof findSimilarSongs>>,
+    TError,
+    { data: BodyType<SimilarRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof findSimilarSongs>>,
+  TError,
+  { data: BodyType<SimilarRequest> },
+  TContext
+> => {
+  const mutationKey = ["findSimilarSongs"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof findSimilarSongs>>,
+    { data: BodyType<SimilarRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return findSimilarSongs(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type FindSimilarSongsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof findSimilarSongs>>
+>;
+export type FindSimilarSongsMutationBody = BodyType<SimilarRequest>;
+export type FindSimilarSongsMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary More-like-this search for an owned seed song
+ */
+export const useFindSimilarSongs = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof findSimilarSongs>>,
+    TError,
+    { data: BodyType<SimilarRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof findSimilarSongs>>,
+  TError,
+  { data: BodyType<SimilarRequest> },
+  TContext
+> => {
+  return useMutation(getFindSimilarSongsMutationOptions(options));
+};
+
+/**
+ * @summary Record a click/interaction on a search result
+ */
+export const getLogSearchClickEventUrl = () => {
+  return `/api/search/click`;
+};
+
+export const logSearchClickEvent = async (
+  searchClickRequest: SearchClickRequest,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getLogSearchClickEventUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(searchClickRequest),
+  });
+};
+
+export const getLogSearchClickEventMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof logSearchClickEvent>>,
+    TError,
+    { data: BodyType<SearchClickRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof logSearchClickEvent>>,
+  TError,
+  { data: BodyType<SearchClickRequest> },
+  TContext
+> => {
+  const mutationKey = ["logSearchClickEvent"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof logSearchClickEvent>>,
+    { data: BodyType<SearchClickRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return logSearchClickEvent(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LogSearchClickEventMutationResult = NonNullable<
+  Awaited<ReturnType<typeof logSearchClickEvent>>
+>;
+export type LogSearchClickEventMutationBody = BodyType<SearchClickRequest>;
+export type LogSearchClickEventMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Record a click/interaction on a search result
+ */
+export const useLogSearchClickEvent = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof logSearchClickEvent>>,
+    TError,
+    { data: BodyType<SearchClickRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof logSearchClickEvent>>,
+  TError,
+  { data: BodyType<SearchClickRequest> },
+  TContext
+> => {
+  return useMutation(getLogSearchClickEventMutationOptions(options));
 };
 
 /**

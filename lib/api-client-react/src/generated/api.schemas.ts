@@ -390,12 +390,15 @@ export interface SavedSongSummary {
 }
 
 /**
- * Search telemetry metadata returned alongside song list results.
+ * Search telemetry metadata. `searchEventId` is the stringified
+bigint id of the search_event row; use it when POSTing click
+events to /api/search/click.
+
  */
-export interface SavedSongListTelemetry {
+export type _SavedSongListTelemetry = {
   /** Stringified bigint id of the logged search_event row. */
   searchEventId: string;
-}
+};
 
 /**
  * Paginated wrapper around slim song summaries.
@@ -414,12 +417,11 @@ when this is the last page.
    * @minimum 0
    */
   total: number;
-  /**
-   * Search telemetry metadata. `searchEventId` is the stringified bigint id
-   * of the search_event row; use it when POSTing click events to
-   * /api/search/click.
-   */
-  _telemetry?: SavedSongListTelemetry;
+  /** Search telemetry metadata. `searchEventId` is the stringified
+bigint id of the search_event row; use it when POSTing click
+events to /api/search/click.
+ */
+  _telemetry?: _SavedSongListTelemetry;
 }
 
 export interface SaveSongRequest {
@@ -867,6 +869,79 @@ export interface StudioAutosaveResponse {
   payload: StudioAutosaveResponsePayload;
   /** @nullable */
   updatedAt: string | null;
+}
+
+export interface SearchRequest {
+  /**
+   * Free-form search query. Empty string returns recent songs.
+   * @maxLength 500
+   */
+  query?: string;
+  /**
+   * When supplied, runs more-like-this against this owned song
+instead of an FTS query.
+
+   * @minimum 1
+   */
+  seedSongId?: number;
+}
+
+export interface SearchTelemetry {
+  /** Stringified bigint id of the logged search_event row. */
+  searchEventId: string;
+  /** Names of pipeline layers that contributed to results. */
+  layersHit: string[];
+  /** Set when a fallback strategy was applied (e.g. "widened_vector_empty"). */
+  fallback?: string;
+}
+
+export interface SearchResponse {
+  items: SavedSongSummary[];
+  /** @minimum 0 */
+  total: number;
+  _telemetry: SearchTelemetry;
+}
+
+export interface SimilarRequest {
+  /** @minimum 1 */
+  seedSongId: number;
+}
+
+export type SimilarPendingResponseStatus =
+  (typeof SimilarPendingResponseStatus)[keyof typeof SimilarPendingResponseStatus];
+
+export const SimilarPendingResponseStatus = {
+  indexing_pending: "indexing_pending",
+} as const;
+
+export interface SimilarPendingResponse {
+  status: SimilarPendingResponseStatus;
+}
+
+export type SearchClickRequestAction =
+  (typeof SearchClickRequestAction)[keyof typeof SearchClickRequestAction];
+
+export const SearchClickRequestAction = {
+  open: "open",
+  star: "star",
+  branch: "branch",
+  export: "export",
+} as const;
+
+export interface SearchClickRequest {
+  /**
+   * Stringified bigint id returned in SearchResponse._telemetry.
+   * @pattern ^[0-9]+$
+   */
+  searchEventId: string;
+  /** @minimum 1 */
+  songId: number;
+  action: SearchClickRequestAction;
+  /**
+   * @minimum 0
+   * @nullable
+   */
+  position?: number | null;
 }
 
 /**

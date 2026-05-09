@@ -1,0 +1,2733 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: terms
+    description: Music keyword terms
+  - name: knowledge
+    description: Suno knowledge base documents
+  - name: chat
+    description: AI lyric generation chat
+  - name: settings
+    description: User settings
+  - name: songs
+    description: Saved songs workspace
+  - name: branches
+    description: Song version control (branches and snapshots)
+  - name: autosave
+    description: Per-user Studio draft autosave
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /terms/{id}/verified:
+    patch:
+      operationId: patchTermVerified
+      tags: [terms]
+      summary: Set verified status of a term (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchTermVerifiedRequest"
+      responses:
+        "200":
+          description: Updated term
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Term"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /terms:
+    get:
+      operationId: getTerms
+      tags: [terms]
+      summary: List and search music terms
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Full-text search query
+        - name: tier
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: Filter by tier (1–4)
+        - name: elementType
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter by element type
+        - name: subElement
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter by sub-element
+        - name: source
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter by source (e.g. "Suno Verified", "User Contribution")
+        - name: verified
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter by verified status ("Yes", "No", or "Mine" to show only personally-verified terms)
+        - name: genreBoost
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Genre keyword to prioritise in results when no search query is active (FTS rank DESC, then alphabetical)
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: List of terms
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TermsListResponse"
+
+  /user-terms/{termId}/verify:
+    post:
+      operationId: verifyTerm
+      tags: [terms]
+      summary: Mark a term as personally verified by the current user
+      parameters:
+        - name: termId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Term verified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserVerifyTermResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Term not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: unverifyTerm
+      tags: [terms]
+      summary: Remove a personal verification from a term
+      parameters:
+        - name: termId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Verification removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserVerifyTermResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Term not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /knowledge/import:
+    post:
+      operationId: importKnowledgeDoc
+      tags: [knowledge]
+      summary: Upload a Suno knowledge document
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                title:
+                  type: string
+              required:
+                - file
+      responses:
+        "201":
+          description: Document uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeDoc"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /knowledge:
+    get:
+      operationId: getKnowledgeDocs
+      tags: [knowledge]
+      summary: List Suno knowledge documents
+      responses:
+        "200":
+          description: List of knowledge documents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/KnowledgeDoc"
+
+  /knowledge/{id}:
+    delete:
+      operationId: deleteKnowledgeDoc
+      tags: [knowledge]
+      summary: Delete a knowledge document
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          description: Forbidden (system documents cannot be deleted)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /knowledge/{id}/toggle:
+    patch:
+      operationId: toggleKnowledgeDoc
+      tags: [knowledge]
+      summary: Toggle a knowledge document on or off
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated active state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeDocToggleResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /help:
+    post:
+      operationId: sendHelpMessage
+      tags: [chat]
+      summary: Send a question to the Help AI assistant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpRequest"
+      responses:
+        "200":
+          description: AI assistant reply
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: AI error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /chat:
+    post:
+      operationId: sendChatMessage
+      tags: [chat]
+      summary: Send a message and receive AI-generated song output
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatRequest"
+      responses:
+        "200":
+          description: AI-generated song output
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: AI error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      summary: Get current user settings
+      responses:
+        "200":
+          description: User settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSettings"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateSettings
+      tags: [settings]
+      summary: Update current user settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSettingsRequest"
+      responses:
+        "200":
+          description: Updated user settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSettings"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /songs:
+    get:
+      operationId: listSongs
+      tags: [songs]
+      summary: List saved songs (slim, paginated, searchable)
+      description: |
+        Returns a paginated, slim payload for the Library list. Excludes the
+        heavy `lyrics` and `explainer` payloads — fetch `GET /songs/{id}` for
+        full details when a song is opened. Supports full-text search across
+        title, lyrics, keywordStyles, and styleDescription via the `q` param.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Full-text search query.
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          required: false
+          description: |
+            Opaque keyset cursor returned as `nextCursor` from a previous page.
+            When supplied, the server returns rows that come after this cursor
+            in the active sort order.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of items to return (default 50, max 200).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+        - name: folderId
+          in: query
+          required: false
+          description: |
+            Restrict to songs in a specific folder (numeric id) or use the
+            literal string `unfiled` to return only songs with no folder.
+          schema:
+            type: string
+        - name: starred
+          in: query
+          required: false
+          description: When `true`, returns only starred songs.
+          schema:
+            type: boolean
+        - name: view
+          in: query
+          required: false
+          description: |
+            High-level filter. `active` (default) returns non-deleted songs;
+            `trash` returns soft-deleted songs.
+          schema:
+            type: string
+            enum: [active, trash]
+      responses:
+        "200":
+          description: Paginated list of slim song summaries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedSongList"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: saveSong
+      tags: [songs]
+      summary: Save a song to the workspace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveSongRequest"
+      responses:
+        "201":
+          description: Saved song
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedSong"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /songs/{id}:
+    get:
+      operationId: getSong
+      tags: [songs]
+      summary: Fetch the full payload for a single saved song
+      description: |
+        Returns the complete `SavedSong` (including `lyrics` and `explainer`)
+        for a single song. Pair this with the slim list endpoint when a song
+        is opened.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Full song detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedSong"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateSong
+      tags: [songs]
+      summary: Update a saved song
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveSongRequest"
+      responses:
+        "200":
+          description: Updated song
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedSong"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteSong
+      tags: [songs]
+      summary: Delete a saved song
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /songs/starred:
+    get:
+      operationId: listStarredSongs
+      tags: [songs]
+      summary: List starred songs (slim shape)
+      responses:
+        "200":
+          description: Starred songs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SavedSongSummary"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /songs/recents:
+    get:
+      operationId: listRecentSongs
+      tags: [songs]
+      summary: List recently opened songs (last 10, slim shape)
+      responses:
+        "200":
+          description: Recent songs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SavedSongSummary"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /songs/{id}/duplicate:
+    post:
+      operationId: duplicateSong
+      tags: [songs]
+      summary: Duplicate a saved song
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "201":
+          description: Duplicated song
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedSong"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /songs/{id}/move:
+    patch:
+      operationId: moveSong
+      tags: [songs]
+      summary: Move a song to a folder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoveSongRequest"
+      responses:
+        "200":
+          description: Moved song
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedSong"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /songs/{id}/star:
+    patch:
+      operationId: starSong
+      tags: [songs]
+      summary: Toggle starred status on a song
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated song
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedSong"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /songs/{id}/touch:
+    patch:
+      operationId: touchSong
+      tags: [songs]
+      summary: Update last-opened timestamp on a song
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated song
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedSong"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /songs/{id}/export:
+    get:
+      operationId: exportSong
+      tags: [songs]
+      summary: Download a song as txt or md file
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: format
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [txt, md]
+      responses:
+        "200":
+          description: File download
+          content:
+            text/plain:
+              schema:
+                type: string
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /folders:
+    get:
+      operationId: listFolders
+      tags: [songs]
+      summary: List all folders for the current user
+      responses:
+        "200":
+          description: List of folders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Folder"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: createFolder
+      tags: [songs]
+      summary: Create a new folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFolderRequest"
+      responses:
+        "201":
+          description: Created folder
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Folder"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /folders/{id}:
+    patch:
+      operationId: updateFolder
+      tags: [songs]
+      summary: Update a folder (rename, recolor, re-icon, re-sort, re-parent)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateFolderRequest"
+      responses:
+        "200":
+          description: Updated folder
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Folder"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteFolder
+      tags: [songs]
+      summary: Delete a folder (soft-deletes all contained songs)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /folders/{id}/songs:
+    get:
+      operationId: listFolderSongs
+      tags: [songs]
+      summary: List songs in a folder (evaluates smart filter if applicable)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Songs in folder
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SavedSong"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /folders/{id}/export:
+    get:
+      operationId: exportFolder
+      tags: [songs]
+      summary: Download all songs in a folder as a ZIP file
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: ZIP download
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /songs/{songId}/branches:
+    get:
+      operationId: listBranches
+      tags: [branches]
+      summary: List all branches for a song
+      parameters:
+        - name: songId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of branches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SongBranch"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: createBranch
+      tags: [branches]
+      summary: Create a new branch forked from the current state
+      parameters:
+        - name: songId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBranchRequest"
+      responses:
+        "201":
+          description: New branch with initial snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateBranchResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /songs/{songId}/branches/ensure-main:
+    post:
+      operationId: ensureMainBranch
+      tags: [branches]
+      summary: Ensure the Main branch exists for a song (idempotent)
+      parameters:
+        - name: songId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The Main branch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SongBranch"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /branches/{branchId}/snapshots:
+    get:
+      operationId: listSnapshots
+      tags: [branches]
+      summary: List most recent 8 snapshots for a branch
+      parameters:
+        - name: branchId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of snapshots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SongSnapshot"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: createSnapshot
+      tags: [branches]
+      summary: Create a snapshot on a branch
+      parameters:
+        - name: branchId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSnapshotRequest"
+      responses:
+        "201":
+          description: Created snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SongSnapshot"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /branches/switch:
+    post:
+      operationId: switchBranch
+      tags: [branches]
+      summary: Switch active branch (auto-saves current state first)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SwitchBranchRequest"
+      responses:
+        "200":
+          description: Target branch + its latest lyrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SwitchBranchResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /branches/{branchId}:
+    delete:
+      operationId: deleteBranch
+      tags: [branches]
+      summary: Delete a non-main branch
+      parameters:
+        - name: branchId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "400":
+          description: Cannot delete main branch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /generation-records/{id}:
+    get:
+      operationId: getGenerationRecord
+      tags: [generation-records]
+      summary: Get a single generation_record by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Generation record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerationRecord"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /snapshots/{snapshotId}/generation-record:
+    get:
+      operationId: getSnapshotGenerationRecord
+      tags: [generation-records]
+      summary: Get the generation_record linked to a snapshot, if any
+      parameters:
+        - name: snapshotId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Generation record (or null)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/GenerationRecord"
+                  - type: "null"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /songs/{songId}/lineage:
+    get:
+      operationId: getSongLineage
+      tags: [generation-records]
+      summary: Get the full generation lineage for a song
+      parameters:
+        - name: songId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Song lineage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SongLineage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /snapshots/{snapshotId}/restore:
+    post:
+      operationId: restoreSnapshot
+      tags: [branches]
+      summary: Restore lyrics from a snapshot
+      parameters:
+        - name: snapshotId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Restored lyrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestoreSnapshotResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /trash:
+    get:
+      operationId: getTrash
+      tags: [songs]
+      summary: Get soft-deleted songs
+      responses:
+        "200":
+          description: Trash contents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrashResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /trash/{type}/{id}/restore:
+    post:
+      operationId: restoreFromTrash
+      tags: [songs]
+      summary: Restore a song from trash
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [song, folder]
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Restored item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedSong"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /trash/empty:
+    delete:
+      operationId: emptyTrash
+      tags: [songs]
+      summary: Hard-delete items from trash older than 30 days
+      responses:
+        "204":
+          description: Purged
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /trash/purge-all:
+    delete:
+      operationId: purgeAllTrash
+      tags: [songs]
+      summary: Hard-delete all items from trash
+      responses:
+        "204":
+          description: Purged
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /variant-forge:
+    post:
+      operationId: generateVariants
+      tags: [chat]
+      summary: Generate six AI creative variants of a lyric section
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VariantForgeRequest"
+      responses:
+        "200":
+          description: Variant cards
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VariantForgeResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: AI error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /autosave/studio:
+    get:
+      operationId: getStudioAutosave
+      tags: [autosave]
+      summary: Get the current user's Studio autosave draft
+      responses:
+        "200":
+          description: Studio autosave (payload may be null when no draft is stored)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudioAutosaveResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      operationId: putStudioAutosave
+      tags: [autosave]
+      summary: Replace the current user's Studio autosave draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StudioAutosavePutRequest"
+      responses:
+        "200":
+          description: Updated Studio autosave
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudioAutosaveResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Payload too large
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteStudioAutosave
+      tags: [autosave]
+      summary: Clear the current user's Studio autosave draft
+      responses:
+        "204":
+          description: Cleared
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  responses:
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    Term:
+      type: object
+      properties:
+        id:
+          type: integer
+        keyword:
+          type: string
+        definition:
+          type: string
+        category:
+          type: ["string", "null"]
+        tier:
+          type: ["integer", "null"]
+        elementType:
+          type: ["string", "null"]
+        subElement:
+          type: ["string", "null"]
+        verified:
+          type: ["string", "null"]
+        source:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        globallyVerified:
+          type: boolean
+          description: Whether this term has been verified in the global dataset
+        userVerified:
+          type: boolean
+          description: Whether the current authenticated user has personally verified this term
+      required:
+        - id
+        - keyword
+        - definition
+        - category
+        - tier
+        - elementType
+        - subElement
+        - verified
+        - source
+        - createdAt
+        - globallyVerified
+        - userVerified
+
+    UserVerifyTermResponse:
+      type: object
+      properties:
+        termId:
+          type: integer
+        userVerified:
+          type: boolean
+      required:
+        - termId
+        - userVerified
+
+    PatchTermVerifiedRequest:
+      type: object
+      properties:
+        verified:
+          type: string
+          enum: ["Yes", "No"]
+      required:
+        - verified
+
+    TermsListResponse:
+      type: object
+      properties:
+        terms:
+          type: array
+          items:
+            $ref: "#/components/schemas/Term"
+        total:
+          type: integer
+        offset:
+          type: integer
+        limit:
+          type: integer
+      required:
+        - terms
+        - total
+        - offset
+        - limit
+
+    KnowledgeDoc:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        filename:
+          type: string
+        isActive:
+          type: boolean
+        isSystem:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - filename
+        - isActive
+        - isSystem
+        - createdAt
+
+    KnowledgeDocToggleResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        isActive:
+          type: boolean
+      required:
+        - id
+        - isActive
+
+    HelpMessage:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+      required:
+        - role
+        - content
+
+    HelpRequest:
+      type: object
+      properties:
+        question:
+          type: string
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/HelpMessage"
+      required:
+        - question
+        - history
+
+    HelpResponse:
+      type: object
+      properties:
+        answer:
+          type: string
+      required:
+        - answer
+
+    ChatMessage:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+      required:
+        - role
+        - content
+
+    ChatAttachment:
+      type: object
+      properties:
+        name:
+          type: string
+        mimeType:
+          type: string
+        dataBase64:
+          type: string
+      required:
+        - name
+        - mimeType
+        - dataBase64
+
+    ChatRequest:
+      type: object
+      properties:
+        message:
+          type: string
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatMessage"
+        model:
+          type: string
+          enum:
+            - gpt-4o
+            - gpt-4o-mini
+            - gpt-4-turbo
+            - o1
+            - o1-mini
+            - o3-mini
+            - o4-mini
+            - kimi-k2.5
+            - kimi-k2.6
+            - Claude-Opus-4.7
+            - Claude-Opus-4.6
+            - Claude-Haiku-4.5
+            - GPT-5.5-Pro
+            - GPT-5.4
+            - GPT-5.4-Mini
+            - Gemini-3.1-Pro
+            - Gemma-4-31B
+            - Kimi-K2.5
+            - MiMo-V2-Omni
+            - Qwen3.5-Flash
+          description: Optional OpenAI model ID to use for this request. Falls back to the server default when omitted.
+        tone:
+          type: string
+          description: Override the user's default tone for this request.
+        genre:
+          type: string
+          description: Override the user's default genre for this request.
+        language:
+          type: string
+          description: Override the user's default language for this request.
+        filterCliches:
+          type: boolean
+          description: Per-session override for the cliché filter. When present, supersedes the user's saved setting for this request only.
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatAttachment"
+          description: Optional file attachments (images or plain-text files) encoded as base64.
+        draftSessionId:
+          type: string
+          description: Client-generated UUID identifying an unsaved draft session. Generation records created with the same draftSessionId will be linked to a song when it is later saved.
+        songId:
+          type: ["integer", "null"]
+          description: ID of the saved song this generation belongs to (when generating against an already-saved song).
+        branchId:
+          type: ["integer", "null"]
+          description: ID of the branch this generation belongs to.
+        parentRecordId:
+          type: ["integer", "null"]
+          description: ID of the previous generation_record this one was built from, if any.
+      required:
+        - message
+        - history
+
+    DebugTerm:
+      type: object
+      properties:
+        id:
+          type: integer
+        keyword:
+          type: string
+        category:
+          type: ["string", "null"]
+        tier:
+          type: ["integer", "null"]
+        elementType:
+          type: ["string", "null"]
+      required:
+        - id
+        - keyword
+        - category
+        - tier
+        - elementType
+
+    ChatResponse:
+      type: object
+      properties:
+        songTitle:
+          type: string
+        lyrics:
+          type: string
+        keywordStyles:
+          type: string
+        styleDescription:
+          type: string
+        excludeStyles:
+          type: string
+        alternativeTitles:
+          type: array
+          items:
+            type: string
+        debugTerms:
+          type: array
+          items:
+            $ref: "#/components/schemas/DebugTerm"
+        generationRecordId:
+          type: ["integer", "null"]
+          description: ID of the persisted generation_record for this response (used to link snapshots and songs back to this generation).
+      required:
+        - songTitle
+        - lyrics
+        - keywordStyles
+        - styleDescription
+        - excludeStyles
+
+    UserSettings:
+      type: object
+      properties:
+        userId:
+          type: string
+        displayName:
+          type: ["string", "null"]
+        emailNotifications:
+          type: boolean
+        isAdmin:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+        profileImage:
+          type: ["string", "null"]
+        fontSize:
+          type: string
+          enum: [small, medium, large, x-large]
+        theme:
+          type: string
+          enum:
+            [
+              light,
+              dark,
+              system,
+              midnight,
+              sunset,
+              forest,
+              ocean,
+              arctic,
+              rose-gold,
+              neon,
+              solarized,
+              mocha,
+              ash,
+            ]
+        colorAccent:
+          type: string
+          enum:
+            [
+              blue,
+              purple,
+              green,
+              rose,
+              orange,
+              red,
+              yellow,
+              teal,
+              indigo,
+              pink,
+              amber,
+              cyan,
+              lime,
+              violet,
+              slate,
+              custom,
+            ]
+        customAccentHex:
+          type: ["string", "null"]
+        compactMode:
+          type: boolean
+        defaultTone:
+          type: array
+          items:
+            type: string
+        defaultGenre:
+          type: array
+          items:
+            type: string
+        defaultModel:
+          type: ["string", "null"]
+        responseLength:
+          type: string
+          enum: [short, medium, detailed]
+        language:
+          type: string
+        autoSave:
+          type: boolean
+        showWordCount:
+          type: boolean
+        lineNumbers:
+          type: boolean
+        spellcheck:
+          type: boolean
+        reduceMotion:
+          type: boolean
+        highContrast:
+          type: boolean
+        dyslexiaFont:
+          type: boolean
+        genreWeighting:
+          type: boolean
+        filterCliches:
+          type: boolean
+        showExcludeStyles:
+          type: boolean
+        emojiInLyrics:
+          type: string
+          enum: [off, title-only, headers-only, title-and-headers, anywhere]
+        sunoProfileUrl:
+          type: string
+          nullable: true
+        defaultInstrumental:
+          type: boolean
+        shortcutOverrides:
+          type: ["string", "null"]
+          description: JSON blob of per-action keyboard-shortcut overrides.
+      required:
+        - userId
+        - displayName
+        - emailNotifications
+        - isAdmin
+        - updatedAt
+        - profileImage
+        - fontSize
+        - theme
+        - colorAccent
+        - customAccentHex
+        - compactMode
+        - defaultTone
+        - defaultGenre
+        - responseLength
+        - language
+        - autoSave
+        - showWordCount
+        - lineNumbers
+        - spellcheck
+        - reduceMotion
+        - highContrast
+        - dyslexiaFont
+        - genreWeighting
+        - filterCliches
+        - showExcludeStyles
+        - emojiInLyrics
+        - defaultModel
+
+    SongExplainer:
+      type: object
+      description: Plain-English explanation of a song at three zoom levels.
+      properties:
+        songSummary:
+          type: string
+          description: A 2-3 sentence songwriter-voice summary of what the whole song is about.
+        songFingerprint:
+          type: string
+          description: Stable hash of the section-label sequence used to detect structural staleness.
+        sections:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              text:
+                type: string
+                description: ≤60 word paragraph describing what this section is about.
+              fingerprint:
+                type: string
+                description: Hash of the section's lines used to detect line-level staleness.
+            required:
+              - text
+              - fingerprint
+        lines:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              paraphrase:
+                type: string
+                description: ≤20 word plain-English paraphrase of the line.
+              quote:
+                type: string
+                description: The line text at the time the paraphrase was generated.
+            required:
+              - paraphrase
+              - quote
+        modelUsed:
+          type: string
+      required:
+        - songSummary
+        - songFingerprint
+        - sections
+        - lines
+
+    SavedSong:
+      type: object
+      properties:
+        id:
+          type: integer
+        songTitle:
+          type: string
+        lyrics:
+          type: string
+        keywordStyles:
+          type: string
+        styleDescription:
+          type: string
+        notes:
+          type: string
+        excludeStyles:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        folderId:
+          type: ["integer", "null"]
+        isStarred:
+          type: boolean
+        lastOpenedAt:
+          type: ["string", "null"]
+          format: date-time
+        isDeleted:
+          type: boolean
+        deletedAt:
+          type: ["string", "null"]
+          format: date-time
+        originalFolderId:
+          type: ["integer", "null"]
+        branchCount:
+          type: integer
+          minimum: 0
+        explainer:
+          oneOf:
+            - $ref: "#/components/schemas/SongExplainer"
+            - type: "null"
+        explainerGeneratedAt:
+          type: ["string", "null"]
+          format: date-time
+        sunoUrl:
+          type: ["string", "null"]
+          description: Optional Suno song URL associated with this saved song.
+      required:
+        - id
+        - songTitle
+        - lyrics
+        - keywordStyles
+        - styleDescription
+        - notes
+        - excludeStyles
+        - createdAt
+        - folderId
+        - isStarred
+        - lastOpenedAt
+        - isDeleted
+        - deletedAt
+        - originalFolderId
+        - branchCount
+        - explainer
+        - explainerGeneratedAt
+        - sunoUrl
+
+    SavedSongSummary:
+      type: object
+      description: |
+        Slim song shape returned by list endpoints. Excludes the heavy
+        `lyrics` and `explainer` payloads — fetch `GET /songs/{id}` for the
+        full record when a song is opened.
+      properties:
+        id:
+          type: integer
+        songTitle:
+          type: string
+        snippet:
+          type: string
+          description: First ~150 chars of lyrics, with whitespace normalized.
+        keywordStyles:
+          type: string
+        styleDescription:
+          type: string
+        notes:
+          type: string
+        excludeStyles:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        folderId:
+          type: ["integer", "null"]
+        isStarred:
+          type: boolean
+        lastOpenedAt:
+          type: ["string", "null"]
+          format: date-time
+        isDeleted:
+          type: boolean
+        deletedAt:
+          type: ["string", "null"]
+          format: date-time
+        originalFolderId:
+          type: ["integer", "null"]
+        branchCount:
+          type: integer
+          minimum: 0
+        explainerGeneratedAt:
+          type: ["string", "null"]
+          format: date-time
+        sunoUrl:
+          type: ["string", "null"]
+      required:
+        - id
+        - songTitle
+        - snippet
+        - keywordStyles
+        - styleDescription
+        - notes
+        - excludeStyles
+        - createdAt
+        - folderId
+        - isStarred
+        - lastOpenedAt
+        - isDeleted
+        - deletedAt
+        - originalFolderId
+        - branchCount
+        - explainerGeneratedAt
+        - sunoUrl
+
+    SavedSongList:
+      type: object
+      description: Paginated wrapper around slim song summaries.
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavedSongSummary"
+        nextCursor:
+          type: ["string", "null"]
+          description: |
+            Opaque cursor to pass back as `cursor` for the next page. `null`
+            when this is the last page.
+        total:
+          type: integer
+          minimum: 0
+          description: Total count of rows matching the active filters.
+        _telemetry:
+          type: object
+          description: |
+            Search telemetry metadata. `searchEventId` is the stringified
+            bigint id of the search_event row; use it when POSTing click
+            events to /api/search/click.
+          properties:
+            searchEventId:
+              type: string
+              description: Stringified bigint id of the logged search_event row.
+          required:
+            - searchEventId
+      required:
+        - items
+        - nextCursor
+        - total
+
+    SaveSongRequest:
+      type: object
+      properties:
+        songTitle:
+          type: string
+        lyrics:
+          type: string
+        keywordStyles:
+          type: string
+        styleDescription:
+          type: string
+        notes:
+          type: string
+        excludeStyles:
+          type: string
+        folderId:
+          type: ["integer", "null"]
+        draftSessionId:
+          type: string
+          description: Client-generated UUID for the draft session. Any generation_records carrying this draftSessionId and not yet linked to a song will be claimed by the newly-saved song.
+        generationRecordId:
+          type: ["integer", "null"]
+          description: Optional ID of the most recent generation_record that produced these lyrics. The created song's main branch initial snapshot will be linked to this record.
+        sunoUrl:
+          type: ["string", "null"]
+          description: Optional Suno song URL. Pass an empty string or null to clear.
+      required:
+        - songTitle
+        - lyrics
+        - keywordStyles
+        - styleDescription
+        - notes
+
+    Folder:
+      type: object
+      properties:
+        id:
+          type: integer
+        parentId:
+          type: ["integer", "null"]
+        name:
+          type: string
+        color:
+          type: string
+        icon:
+          type: string
+        sortOrder:
+          type: string
+          enum: [name_asc, name_desc, newest, oldest]
+        isSmart:
+          type: boolean
+        smartFilter:
+          type: ["object", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - parentId
+        - name
+        - color
+        - icon
+        - sortOrder
+        - isSmart
+        - smartFilter
+        - createdAt
+
+    CreateFolderRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        parentId:
+          type: ["integer", "null"]
+        color:
+          type: string
+        icon:
+          type: string
+        sortOrder:
+          type: string
+          enum: [name_asc, name_desc, newest, oldest]
+        isSmart:
+          type: boolean
+        smartFilter:
+          type: ["object", "null"]
+      required:
+        - name
+
+    UpdateFolderRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        parentId:
+          type: ["integer", "null"]
+        color:
+          type: string
+        icon:
+          type: string
+        sortOrder:
+          type: string
+          enum: [name_asc, name_desc, newest, oldest]
+        smartFilter:
+          type: ["object", "null"]
+
+    MoveSongRequest:
+      type: object
+      properties:
+        folderId:
+          type: ["integer", "null"]
+      required:
+        - folderId
+
+    TrashResponse:
+      type: object
+      properties:
+        songs:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavedSong"
+      required:
+        - songs
+
+    UpdateSettingsRequest:
+      type: object
+      properties:
+        emojiInLyrics:
+          type: string
+          enum: [off, title-only, headers-only, title-and-headers, anywhere]
+        displayName:
+          type: ["string", "null"]
+        emailNotifications:
+          type: boolean
+        profileImage:
+          type: ["string", "null"]
+        fontSize:
+          type: string
+          enum: [small, medium, large, x-large]
+        theme:
+          type: string
+          enum:
+            [
+              light,
+              dark,
+              system,
+              midnight,
+              sunset,
+              forest,
+              ocean,
+              arctic,
+              rose-gold,
+              neon,
+              solarized,
+              mocha,
+              ash,
+            ]
+        colorAccent:
+          type: string
+          enum:
+            [
+              blue,
+              purple,
+              green,
+              rose,
+              orange,
+              red,
+              yellow,
+              teal,
+              indigo,
+              pink,
+              amber,
+              cyan,
+              lime,
+              violet,
+              slate,
+              custom,
+            ]
+        customAccentHex:
+          type: ["string", "null"]
+        compactMode:
+          type: boolean
+        defaultTone:
+          type: array
+          items:
+            type: string
+        defaultGenre:
+          type: array
+          items:
+            type: string
+        defaultModel:
+          type: ["string", "null"]
+        responseLength:
+          type: string
+          enum: [short, medium, detailed]
+        language:
+          type: string
+        autoSave:
+          type: boolean
+        showWordCount:
+          type: boolean
+        lineNumbers:
+          type: boolean
+        spellcheck:
+          type: boolean
+        reduceMotion:
+          type: boolean
+        highContrast:
+          type: boolean
+        dyslexiaFont:
+          type: boolean
+        genreWeighting:
+          type: boolean
+        filterCliches:
+          type: boolean
+        showExcludeStyles:
+          type: boolean
+        sunoProfileUrl:
+          type: string
+          nullable: true
+        defaultInstrumental:
+          type: boolean
+        shortcutOverrides:
+          type: ["string", "null"]
+          description: JSON blob of per-action keyboard-shortcut overrides.
+
+    VariantMetrics:
+      type: object
+      properties:
+        syllableConsistency:
+          type: integer
+          description: 0-100 score for how consistently syllable counts match the original
+        rhymeStrength:
+          type: integer
+          description: 0-100 score for end-rhyme density in this variant
+        thematicAlignment:
+          type: integer
+          description: 0-100 AI self-assessment of thematic alignment with the original
+      required:
+        - syllableConsistency
+        - rhymeStrength
+        - thematicAlignment
+
+    VariantCard:
+      type: object
+      properties:
+        flavorId:
+          type: string
+        flavorName:
+          type: string
+        lines:
+          type: array
+          items:
+            type: string
+        metrics:
+          $ref: "#/components/schemas/VariantMetrics"
+      required:
+        - flavorId
+        - flavorName
+        - lines
+        - metrics
+
+    VariantForgeRequest:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            type: string
+          description: The lyric lines to transform
+        songTitle:
+          type: string
+          description: Optional song title for context
+        flavorIds:
+          type: array
+          items:
+            type: string
+          description: Optional subset of flavor IDs to generate (defaults to all six)
+      required:
+        - lines
+
+    VariantForgeResponse:
+      type: object
+      properties:
+        variants:
+          type: array
+          items:
+            $ref: "#/components/schemas/VariantCard"
+      required:
+        - variants
+
+    SongBranch:
+      type: object
+      properties:
+        id:
+          type: integer
+        songId:
+          type: integer
+        name:
+          type: string
+        isMain:
+          type: boolean
+        snapshotCounter:
+          type: integer
+        snapshotCount:
+          type: integer
+        parentSnapshotId:
+          type: ["integer", "null"]
+          description: ID of the snapshot this branch was forked from. NULL for the Main branch and for legacy branches whose fork point could not be determined.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - songId
+        - name
+        - isMain
+        - snapshotCounter
+        - snapshotCount
+        - parentSnapshotId
+        - createdAt
+        - updatedAt
+
+    SongSnapshot:
+      type: object
+      properties:
+        id:
+          type: integer
+        branchId:
+          type: integer
+        sequenceNumber:
+          type: integer
+        label:
+          type: string
+        lyrics:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        generationRecordId:
+          type: ["integer", "null"]
+          description: ID of the generation_record linked to this snapshot, if any.
+      required:
+        - id
+        - branchId
+        - sequenceNumber
+        - label
+        - lyrics
+        - createdAt
+
+    CreateBranchRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Short user-facing name (displayed as "Branch #N — name")
+        lyrics:
+          type: string
+          description: Current lyrics to snapshot as the first version of the branch
+        parentRecordId:
+          type: ["integer", "null"]
+          description: Optional ID of the generation_record to link the new branch's initial snapshot to (records the fork ancestry).
+        parentSnapshotId:
+          type: ["integer", "null"]
+          description: Optional ID of the snapshot this branch is being forked from. Persisted on the branch row for exact lineage. Must belong to a branch on the same song.
+        currentBranchId:
+          type: ["integer", "null"]
+          description: Optional ID of the branch the user is currently on. When parentSnapshotId is omitted, the server falls back to the latest snapshot of this branch.
+      required:
+        - name
+        - lyrics
+
+    CreateBranchResponse:
+      type: object
+      properties:
+        branch:
+          $ref: "#/components/schemas/SongBranch"
+        snapshot:
+          $ref: "#/components/schemas/SongSnapshot"
+      required:
+        - branch
+        - snapshot
+
+    CreateSnapshotRequest:
+      type: object
+      properties:
+        label:
+          type: string
+          description: Optional custom label (defaults to "Snapshot #N — Manual save point")
+        lyrics:
+          type: string
+        generationRecordId:
+          type: ["integer", "null"]
+          description: Optional ID of a generation_record to link this snapshot to.
+      required:
+        - lyrics
+
+    SwitchBranchRequest:
+      type: object
+      properties:
+        branchId:
+          type: integer
+          description: ID of the branch to switch to
+        currentLyrics:
+          type: string
+          description: Current lyrics to auto-save before switching
+        currentBranchId:
+          type: integer
+          description: ID of the currently active branch
+        currentGenerationRecordId:
+          type: ["integer", "null"]
+          description: Optional ID of the generation_record to link the auto-save snapshot to.
+      required:
+        - branchId
+        - currentLyrics
+        - currentBranchId
+
+    SwitchBranchResponse:
+      type: object
+      properties:
+        branch:
+          $ref: "#/components/schemas/SongBranch"
+        latestLyrics:
+          type: string
+          description: Latest lyrics from the target branch
+        latestSnapshotId:
+          type: integer
+          nullable: true
+          description: ID of the head snapshot on the target branch, or null if none
+      required:
+        - branch
+        - latestLyrics
+
+    RestoreSnapshotResponse:
+      type: object
+      properties:
+        lyrics:
+          type: string
+        snapshot:
+          $ref: "#/components/schemas/SongSnapshot"
+      required:
+        - lyrics
+        - snapshot
+
+    GenerationRetrievedTerm:
+      type: object
+      properties:
+        id:
+          type: integer
+        keyword:
+          type: string
+        category:
+          type: ["string", "null"]
+        tier:
+          type: ["integer", "null"]
+        elementType:
+          type: ["string", "null"]
+      required:
+        - id
+        - keyword
+
+    GenerationRecord:
+      type: object
+      description: A persisted snapshot of a single AI generation — the prompt, model, settings, retrieved terms, and full response.
+      properties:
+        id:
+          type: integer
+        draftSessionId:
+          type: ["string", "null"]
+        songId:
+          type: ["integer", "null"]
+        branchId:
+          type: ["integer", "null"]
+        snapshotId:
+          type: ["integer", "null"]
+        parentRecordId:
+          type: ["integer", "null"]
+        prompt:
+          type: string
+        model:
+          type: string
+        settings:
+          type: object
+          additionalProperties: true
+        retrievedTerms:
+          type: array
+          items:
+            $ref: "#/components/schemas/GenerationRetrievedTerm"
+        response:
+          type: object
+          properties:
+            songTitle:
+              type: string
+            lyrics:
+              type: string
+            keywordStyles:
+              type: string
+            styleDescription:
+              type: string
+            excludeStyles:
+              type: string
+            alternativeTitles:
+              type: array
+              items:
+                type: string
+          required:
+            - songTitle
+            - lyrics
+            - keywordStyles
+            - styleDescription
+            - excludeStyles
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - draftSessionId
+        - songId
+        - branchId
+        - snapshotId
+        - parentRecordId
+        - prompt
+        - model
+        - settings
+        - retrievedTerms
+        - response
+        - createdAt
+
+    SongLineageNode:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [record, snapshot, branch, song]
+        id:
+          type: integer
+        label:
+          type: string
+        parentRecordId:
+          type: ["integer", "null"]
+        branchId:
+          type: ["integer", "null"]
+        snapshotId:
+          type: ["integer", "null"]
+        recordId:
+          type: ["integer", "null"]
+        parentSnapshotId:
+          type: ["integer", "null"]
+          description: For branch nodes, the snapshot this branch was forked from. NULL for non-branch nodes and for branches with no recorded fork point.
+        isMain:
+          type: boolean
+          description: For branch nodes, whether this is the main branch. Omitted for other node kinds.
+        sequenceNumber:
+          type: integer
+          description: For snapshot nodes, the per-branch sequence number. Omitted for other node kinds.
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - kind
+        - id
+        - label
+        - createdAt
+
+    SongLineage:
+      type: object
+      properties:
+        songId:
+          type: integer
+        currentSnapshotId:
+          type: ["integer", "null"]
+          description: ID of the snapshot whose lyrics match the song's current lyrics, used to highlight the active version. NULL if no snapshot matches.
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/GenerationRecord"
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SongLineageNode"
+      required:
+        - songId
+        - records
+        - nodes
+
+    StudioAutosaveResponse:
+      type: object
+      properties:
+        payload:
+          description: Serialized Studio draft state (object). Null when no draft is stored.
+          oneOf:
+            - type: object
+              additionalProperties: true
+            - type: "null"
+        updatedAt:
+          type: ["string", "null"]
+          format: date-time
+      required:
+        - payload
+        - updatedAt
+
+    StudioAutosavePutRequest:
+      type: object
+      properties:
+        payload:
+          type: object
+          additionalProperties: true
+          description: Studio draft state to persist for the current user.
+      required:
+        - payload

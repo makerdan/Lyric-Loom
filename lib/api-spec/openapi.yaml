@@ -24,6 +24,8 @@ tags:
     description: Song version control (branches and snapshots)
   - name: autosave
     description: Per-user Studio draft autosave
+  - name: search
+    description: Cross-library song search (FTS + tag + vector pipeline)
 
 paths:
   /healthz:
@@ -1382,6 +1384,117 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /search:
+    post:
+      operationId: searchSongs
+      tags: [search]
+      summary: Search the current user's saved songs
+      description: |
+        Runs the multi-layer search pipeline (structured filters + FTS +
+        vocabulary tags + optional vector similarity) over the caller's
+        own saved songs and returns ranked summaries. Pass `seedSongId`
+        (without `query`) to run "more like this" against an owned song.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SearchRequest"
+      responses:
+        "200":
+          description: Ranked search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Seed song not found (more_like_this only)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /search/similar:
+    post:
+      operationId: findSimilarSongs
+      tags: [search]
+      summary: More-like-this search for an owned seed song
+      description: |
+        Returns up to 20 songs semantically similar to the seed. Returns
+        202 with `{ status: "indexing_pending" }` when embeddings have
+        not yet been computed for the seed song or when pgvector is not
+        available on the server.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SimilarRequest"
+      responses:
+        "200":
+          description: Ranked similar songs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResponse"
+        "202":
+          description: Embeddings not ready yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimilarPendingResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Seed song not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /search/click:
+    post:
+      operationId: logSearchClickEvent
+      tags: [search]
+      summary: Record a click/interaction on a search result
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SearchClickRequest"
+      responses:
+        "204":
+          description: Click recorded
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /autosave/studio:
     get:
       operationId: getStudioAutosave
@@ -2721,6 +2834,95 @@ components:
       required:
         - payload
         - updatedAt
+
+    SearchRequest:
+      type: object
+      properties:
+        query:
+          type: string
+          maxLength: 500
+          description: Free-form search query. Empty string returns recent songs.
+        seedSongId:
+          type: integer
+          minimum: 1
+          description: |
+            When supplied, runs more-like-this against this owned song
+            instead of an FTS query.
+      required: []
+
+    SearchTelemetry:
+      type: object
+      properties:
+        searchEventId:
+          type: string
+          description: Stringified bigint id of the logged search_event row.
+        layersHit:
+          type: array
+          items:
+            type: string
+          description: Names of pipeline layers that contributed to results.
+        fallback:
+          type: string
+          description: Set when a fallback strategy was applied (e.g. "widened_vector_empty").
+      required:
+        - searchEventId
+        - layersHit
+
+    SearchResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavedSongSummary"
+        total:
+          type: integer
+          minimum: 0
+        _telemetry:
+          $ref: "#/components/schemas/SearchTelemetry"
+      required:
+        - items
+        - total
+        - _telemetry
+
+    SimilarRequest:
+      type: object
+      properties:
+        seedSongId:
+          type: integer
+          minimum: 1
+      required:
+        - seedSongId
+
+    SimilarPendingResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [indexing_pending]
+      required:
+        - status
+
+    SearchClickRequest:
+      type: object
+      properties:
+        searchEventId:
+          type: string
+          pattern: "^[0-9]+$"
+          description: Stringified bigint id returned in SearchResponse._telemetry.
+        songId:
+          type: integer
+          minimum: 1
+        action:
+          type: string
+          enum: [open, star, branch, export]
+        position:
+          type: ["integer", "null"]
+          minimum: 0
+      required:
+        - searchEventId
+        - songId
+        - action
 
     StudioAutosavePutRequest:
       type: object

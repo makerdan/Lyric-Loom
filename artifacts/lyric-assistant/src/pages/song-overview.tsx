@@ -31,7 +31,10 @@ import {
   useGetSong,
   useUpdateSong,
   getGetSongQueryKey,
+  findSimilarSongs,
+  ApiError,
   type SavedSongSummary,
+  type SimilarPendingResponse,
 } from "@workspace/api-client-react";
 import { SongCardFull } from "@/components/workspace/SongCardFull";
 import { useToast } from "@/hooks/use-toast";
@@ -334,37 +337,25 @@ export default function SongOverviewPage() {
     setMltItems(null);
     setMltSearchEventId(null);
     try {
-      const token = await getToken();
-      const resp = await fetch("/api/search/similar", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ seedSongId: songId }),
-      });
-      if (resp.status === 202) {
+      const data = await findSimilarSongs({ seedSongId: songId });
+      if ((data as SimilarPendingResponse).status === "indexing_pending") {
         setMltPending(true);
         return;
       }
-      if (!resp.ok) {
-        const body = (await resp.json().catch(() => ({}))) as { error?: string };
-        setMltError(body.error ?? `Request failed (${resp.status})`);
-        return;
+      const ok = data as { items: SavedSongSummary[]; _telemetry?: { searchEventId?: string } };
+      setMltItems(ok.items);
+      setMltSearchEventId(ok._telemetry?.searchEventId ?? null);
+    } catch (e: unknown) {
+      if (e instanceof ApiError) {
+        const body = (e.data ?? {}) as { error?: string };
+        setMltError(body.error ?? `Request failed (${e.status})`);
+      } else {
+        setMltError(e instanceof Error ? e.message : "Request failed — check your connection.");
       }
-      const data = (await resp.json()) as {
-        items: SavedSongSummary[];
-        total: number;
-        _telemetry?: { searchEventId?: string };
-      };
-      setMltItems(data.items);
-      setMltSearchEventId(data._telemetry?.searchEventId ?? null);
-    } catch (e) {
-      setMltError(e instanceof Error ? e.message : "Request failed — check your connection.");
     } finally {
       setMltLoading(false);
     }
-  }, [songId, getToken]);
+  }, [songId]);
 
   const hasLyrics = !!parsed;
   const stats = overview?.globalStats;

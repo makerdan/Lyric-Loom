@@ -558,6 +558,16 @@ export const ListSongsResponse = zod
       .number()
       .min(listSongsResponseTotalMin)
       .describe("Total count of rows matching the active filters."),
+    _telemetry: zod
+      .object({
+        searchEventId: zod
+          .string()
+          .describe("Stringified bigint id of the logged search_event row."),
+      })
+      .optional()
+      .describe(
+        "Search telemetry metadata. `searchEventId` is the stringified\nbigint id of the search_event row; use it when POSTing click\nevents to \/api\/search\/click.\n",
+      ),
   })
   .describe("Paginated wrapper around slim song summaries.");
 
@@ -1691,6 +1701,147 @@ export const GenerateVariantsResponse = zod.object({
       }),
     }),
   ),
+});
+
+/**
+ * Runs the multi-layer search pipeline (structured filters + FTS +
+vocabulary tags + optional vector similarity) over the caller's
+own saved songs and returns ranked summaries. Pass `seedSongId`
+(without `query`) to run "more like this" against an owned song.
+
+ * @summary Search the current user's saved songs
+ */
+export const searchSongsBodyQueryMax = 500;
+
+export const SearchSongsBody = zod.object({
+  query: zod
+    .string()
+    .max(searchSongsBodyQueryMax)
+    .optional()
+    .describe("Free-form search query. Empty string returns recent songs."),
+  seedSongId: zod
+    .number()
+    .min(1)
+    .optional()
+    .describe(
+      "When supplied, runs more-like-this against this owned song\ninstead of an FTS query.\n",
+    ),
+});
+
+export const searchSongsResponseItemsItemBranchCountMin = 0;
+
+export const searchSongsResponseTotalMin = 0;
+
+export const SearchSongsResponse = zod.object({
+  items: zod.array(
+    zod
+      .object({
+        id: zod.number(),
+        songTitle: zod.string(),
+        snippet: zod.string().describe("First ~150 chars of lyrics, with whitespace normalized."),
+        keywordStyles: zod.string(),
+        styleDescription: zod.string(),
+        notes: zod.string(),
+        excludeStyles: zod.string(),
+        createdAt: zod.coerce.date(),
+        folderId: zod.number().nullable(),
+        isStarred: zod.boolean(),
+        lastOpenedAt: zod.coerce.date().nullable(),
+        isDeleted: zod.boolean(),
+        deletedAt: zod.coerce.date().nullable(),
+        originalFolderId: zod.number().nullable(),
+        branchCount: zod.number().min(searchSongsResponseItemsItemBranchCountMin),
+        explainerGeneratedAt: zod.coerce.date().nullable(),
+        sunoUrl: zod.string().nullable(),
+      })
+      .describe(
+        "Slim song shape returned by list endpoints. Excludes the heavy\n`lyrics` and `explainer` payloads — fetch `GET \/songs\/{id}` for the\nfull record when a song is opened.\n",
+      ),
+  ),
+  total: zod.number().min(searchSongsResponseTotalMin),
+  _telemetry: zod.object({
+    searchEventId: zod.string().describe("Stringified bigint id of the logged search_event row."),
+    layersHit: zod
+      .array(zod.string())
+      .describe("Names of pipeline layers that contributed to results."),
+    fallback: zod
+      .string()
+      .optional()
+      .describe('Set when a fallback strategy was applied (e.g. \"widened_vector_empty\").'),
+  }),
+});
+
+/**
+ * Returns up to 20 songs semantically similar to the seed. Returns
+202 with `{ status: "indexing_pending" }` when embeddings have
+not yet been computed for the seed song or when pgvector is not
+available on the server.
+
+ * @summary More-like-this search for an owned seed song
+ */
+
+export const FindSimilarSongsBody = zod.object({
+  seedSongId: zod.number().min(1),
+});
+
+export const findSimilarSongsResponseItemsItemBranchCountMin = 0;
+
+export const findSimilarSongsResponseTotalMin = 0;
+
+export const FindSimilarSongsResponse = zod.object({
+  items: zod.array(
+    zod
+      .object({
+        id: zod.number(),
+        songTitle: zod.string(),
+        snippet: zod.string().describe("First ~150 chars of lyrics, with whitespace normalized."),
+        keywordStyles: zod.string(),
+        styleDescription: zod.string(),
+        notes: zod.string(),
+        excludeStyles: zod.string(),
+        createdAt: zod.coerce.date(),
+        folderId: zod.number().nullable(),
+        isStarred: zod.boolean(),
+        lastOpenedAt: zod.coerce.date().nullable(),
+        isDeleted: zod.boolean(),
+        deletedAt: zod.coerce.date().nullable(),
+        originalFolderId: zod.number().nullable(),
+        branchCount: zod.number().min(findSimilarSongsResponseItemsItemBranchCountMin),
+        explainerGeneratedAt: zod.coerce.date().nullable(),
+        sunoUrl: zod.string().nullable(),
+      })
+      .describe(
+        "Slim song shape returned by list endpoints. Excludes the heavy\n`lyrics` and `explainer` payloads — fetch `GET \/songs\/{id}` for the\nfull record when a song is opened.\n",
+      ),
+  ),
+  total: zod.number().min(findSimilarSongsResponseTotalMin),
+  _telemetry: zod.object({
+    searchEventId: zod.string().describe("Stringified bigint id of the logged search_event row."),
+    layersHit: zod
+      .array(zod.string())
+      .describe("Names of pipeline layers that contributed to results."),
+    fallback: zod
+      .string()
+      .optional()
+      .describe('Set when a fallback strategy was applied (e.g. \"widened_vector_empty\").'),
+  }),
+});
+
+/**
+ * @summary Record a click/interaction on a search result
+ */
+export const logSearchClickEventBodySearchEventIdRegExp = new RegExp("^[0-9]+$");
+
+export const logSearchClickEventBodyPositionMin = 0;
+
+export const LogSearchClickEventBody = zod.object({
+  searchEventId: zod
+    .string()
+    .regex(logSearchClickEventBodySearchEventIdRegExp)
+    .describe("Stringified bigint id returned in SearchResponse._telemetry."),
+  songId: zod.number().min(1),
+  action: zod.enum(["open", "star", "branch", "export"]),
+  position: zod.number().min(logSearchClickEventBodyPositionMin).nullish(),
 });
 
 /**

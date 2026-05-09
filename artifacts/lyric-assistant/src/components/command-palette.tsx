@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useGuardedNavigate } from "@/contexts/NavigationGuardContext";
 import {
   HelpCircle,
@@ -9,6 +9,8 @@ import {
   GitBranch,
   Map,
   Sparkles,
+  Music2,
+  Loader2,
 } from "lucide-react";
 import {
   CommandDialog,
@@ -26,6 +28,14 @@ import {
   resolveBinding,
   formatBindingKeys,
 } from "@/lib/keyboard-shortcut-actions";
+import {
+  searchSongs,
+  getSong,
+  logSearchClickEvent,
+  type SavedSongSummary,
+} from "@workspace/api-client-react";
+import { setStudioLoadPayload } from "@/lib/studio-handoff";
+import { useToast } from "@/hooks/use-toast";
 
 interface CommandPaletteProps {
   open: boolean;
@@ -48,24 +58,83 @@ function useShortcutsHint(): string {
   return `${save}, ${generate}, ${undo}…`;
 }
 
+const SEARCH_DEBOUNCE_MS = 250;
+const SEARCH_MIN_CHARS = 2;
+const SEARCH_RESULT_LIMIT = 8;
+
 export function CommandPalette({ open, onClose, onOpenHelp }: CommandPaletteProps) {
   const guardedNavigate = useGuardedNavigate();
   const shortcutsHint = useShortcutsHint();
+  const { toast } = useToast();
 
-  const HELP_COMMANDS: HelpCommand[] = [
-    { label: "Help: Open Help Center", section: "welcome", icon: HelpCircle },
-    { label: "Help: Walkthroughs", section: "walkthroughs", icon: PlayCircle },
-    {
-      label: `Help: Keyboard Shortcuts (${shortcutsHint})`,
-      section: "shortcuts",
-      icon: Keyboard,
-    },
-    { label: "Help: Deconstructor", section: "deconstructor", icon: Microscope },
-    { label: "Help: RhymeSmith", section: "rhymesmith", icon: FlaskConical },
-    { label: "Help: Variant Forge", section: "variant-forge", icon: GitBranch },
-    { label: "Help: Connection Maps", section: "connection-maps", icon: Map },
-    { label: "Help: Pro Tips & Craft", section: "pro-tips", icon: Sparkles },
-  ];
+  const [query, setQuery] = useState("");
+  const [songResults, setSongResults] = useState<SavedSongSummary[]>([]);
+  const [searchEventId, setSearchEventId] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
+  const requestSeqRef = useRef(0);
+
+  // Reset search state when the dialog closes so reopening starts fresh.
+  useEffect(() => {
+    if (!open) {
+      setQuery("");
+      setSongResults([]);
+      setSearchEventId(null);
+      setSearching(false);
+    }
+  }, [open]);
+
+  // Debounced song search via the typed client.
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed.length < SEARCH_MIN_CHARS) {
+      setSongResults([]);
+      setSearchEventId(null);
+      setSearching(false);
+      return;
+    }
+
+    setSearching(true);
+    const seq = ++requestSeqRef.current;
+    const handle = window.setTimeout(() => {
+      searchSongs({ query: trimmed })
+        .then((res) => {
+          if (seq !== requestSeqRef.current) return;
+          setSongResults(res.items.slice(0, SEARCH_RESULT_LIMIT));
+          setSearchEventId(res._telemetry.searchEventId);
+        })
+        .catch(() => {
+          if (seq !== requestSeqRef.current) return;
+          setSongResults([]);
+          setSearchEventId(null);
+        })
+        .finally(() => {
+          if (seq !== requestSeqRef.current) return;
+          setSearching(false);
+        });
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      window.clearTimeout(handle);
+    };
+  }, [query]);
+
+  const HELP_COMMANDS: HelpCommand[] = useMemo(
+    () => [
+      { label: "Help: Open Help Center", section: "welcome", icon: HelpCircle },
+      { label: "Help: Walkthroughs", section: "walkthroughs", icon: PlayCircle },
+      {
+        label: `Help: Keyboard Shortcuts (${shortcutsHint})`,
+        section: "shortcuts",
+        icon: Keyboard,
+      },
+      { label: "Help: Deconstructor", section: "deconstructor", icon: Microscope },
+      { label: "Help: RhymeSmith", section: "rhymesmith", icon: FlaskConical },
+      { label: "Help: Variant Forge", section: "variant-forge", icon: GitBranch },
+      { label: "Help: Connection Maps", section: "connection-maps", icon: Map },
+      { label: "Help: Pro Tips & Craft", section: "pro-tips", icon: Sparkles },
+    ],
+    [shortcutsHint],
+  );
 
   const handleSelect = useCallback(
     (href: string) => {
@@ -83,11 +152,85 @@ export function CommandPalette({ open, onClose, onOpenHelp }: CommandPaletteProp
     [onOpenHelp, onClose],
   );
 
+  const handleSongSelect = useCallback(
+    async (song: SavedSongSummary, position: number) => {
+      try {
+        const full = await getSong(song.id);
+        if (searchEventId) {
+          void logSearchClickEvent({
+            searchEventId,
+            songId: song.id,
+            action: "open",
+            position,
+          }).catch(() => {});
+        }
+        setStudioLoadPayload({
+          id: full.id,
+          songTitle: full.songTitle,
+          keywordStyles: full.keywordStyles,
+          styleDescription: full.styleDescription,
+          lyrics: full.lyrics,
+          notes: full.notes,
+          excludeStyles: full.excludeStyles ?? "",
+        });
+        onClose();
+        guardedNavigate("/studio");
+      } catch (err) {
+        toast({
+          title: "Failed to open song",
+          description: err instanceof Error ? err.message : String(err),
+          variant: "destructive",
+        });
+      }
+    },
+    [searchEventId, guardedNavigate, onClose, toast],
+  );
+
+  const trimmedQuery = query.trim();
+  const showSongs = trimmedQuery.length >= SEARCH_MIN_CHARS;
+
   return (
     <CommandDialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <CommandInput placeholder="Go to page or search help…" />
+      <CommandInput
+        placeholder="Search your songs, jump to a page, or browse help…"
+        value={query}
+        onValueChange={setQuery}
+      />
       <CommandList>
-        <CommandEmpty>No results found.</CommandEmpty>
+        <CommandEmpty>{showSongs && searching ? "Searching…" : "No results found."}</CommandEmpty>
+        {showSongs && (
+          <CommandGroup
+            heading={
+              searching ? (
+                <span className="flex items-center gap-1.5">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  Songs
+                </span>
+              ) : (
+                "Songs"
+              )
+            }
+          >
+            {songResults.map((song, index) => (
+              <CommandItem
+                key={`song-${song.id}`}
+                // Use a unique value so cmdk's built-in filter doesn't hide
+                // results just because the title doesn't substring-match the
+                // query (e.g. matched only on lyrics or tags server-side).
+                value={`song:${song.id}:${song.songTitle}:${query}`}
+                onSelect={() => void handleSongSelect(song, index)}
+              >
+                <Music2 className="mr-2 h-4 w-4 shrink-0 text-primary" />
+                <span className="truncate">{song.songTitle || "Untitled"}</span>
+                {song.keywordStyles && (
+                  <span className="ml-2 truncate text-xs text-muted-foreground">
+                    {song.keywordStyles}
+                  </span>
+                )}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
         <CommandGroup heading="Navigate">
           {navItems.map(({ href, label, icon: Icon }) => (
             <CommandItem key={href} value={label} onSelect={() => handleSelect(href)}>

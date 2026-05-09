@@ -40,6 +40,7 @@ import {
   getListStarredSongsQueryKey,
   getListRecentSongsQueryKey,
   getExportSongUrl,
+  logSearchClickEvent,
   type SavedSong,
   type SavedSongSummary,
   type SavedSongList,
@@ -285,11 +286,11 @@ function postSearchClick(
   action: "open" | "star" | "branch" | "export",
   position: number | null,
 ): void {
-  fetch("/api/search/click", {
-    method: "POST",
-    credentials: "include",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ searchEventId, songId, action, position }),
+  void logSearchClickEvent({
+    searchEventId,
+    songId,
+    action,
+    position: position ?? undefined,
   }).catch(() => {});
 }
 
