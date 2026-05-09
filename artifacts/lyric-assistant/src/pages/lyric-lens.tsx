@@ -521,6 +521,22 @@ export function LyricLensPage() {
     [],
   );
 
+  const liveRegionRef = useRef<HTMLDivElement | null>(null);
+  const announceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const announce = useCallback((message: string) => {
+    if (announceTimerRef.current) clearTimeout(announceTimerRef.current);
+    announceTimerRef.current = setTimeout(() => {
+      if (liveRegionRef.current) {
+        liveRegionRef.current.textContent = message;
+      }
+    }, 500);
+  }, []);
+  useEffect(() => {
+    return () => {
+      if (announceTimerRef.current) clearTimeout(announceTimerRef.current);
+    };
+  }, []);
+
   const { toast } = useToast();
   const rateLimit = useRateLimit();
 
@@ -784,6 +800,7 @@ export function LyricLensPage() {
         setSavedFromCache(true);
         setLiveAnalyzedLineIds((prev) => new Set([...prev, line.id]));
         setAiEnrichment({ loading: false, ...cached.ai });
+        announce("Analysis ready");
         return;
       }
 
@@ -836,6 +853,7 @@ export function LyricLensPage() {
             cohesion: data.cohesion,
           };
           setAiEnrichment(enrichment);
+          announce("Analysis ready");
           setSavedFromCache(true);
           setLiveAnalyzedLineIds((prev) => new Set([...prev, line.id]));
           setCacheVersion((v) => v + 1);
@@ -871,7 +889,7 @@ export function LyricLensPage() {
         }
       }
     },
-    [parsed, activeLyrics, lyricsHash, songTitle, getToken, rateLimit],
+    [parsed, activeLyrics, lyricsHash, songTitle, getToken, rateLimit, announce],
   );
 
   /* Stop read-aloud when lyrics change */
@@ -1104,6 +1122,14 @@ export function LyricLensPage() {
     <div className="flex flex-col h-full bg-background overflow-hidden">
       {/* ---- ARIA live region ---- */}
       <div id="lyric-lens-live" aria-live="polite" aria-atomic="false" className="sr-only" />
+      {/* Deconstructor completion announcer */}
+      <div
+        ref={liveRegionRef}
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+        data-testid="deconstructor-live-region"
+      />
 
       {/* ---- Page header ---- */}
       <div className="shrink-0 px-4 pt-5 pb-3 border-b border-border">
