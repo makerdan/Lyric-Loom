@@ -12,18 +12,36 @@
  *     and zero requests in the steady state.
  *   - Designed for the sidebar footer; respects the collapsed-rail state
  *     by collapsing into a single spinner with a tooltip.
+ *   - Computes a rolling throughput ETA and surfaces it next to the
+ *     progress bar once the estimate is stable.
  */
 
+import { useRef, useEffect } from "react";
 import { useGetIndexerStatus, getGetIndexerStatusQueryKey } from "@workspace/api-client-react";
 import { Loader2 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { computeEta, pushSample, type IndexerSample } from "@/lib/indexer-eta";
 
 const ACTIVE_POLL_MS = 5000;
 const IDLE_POLL_MS = 30000;
 
 interface IndexerProgressIndicatorProps {
   collapsed?: boolean;
+}
+
+/**
+ * Maintain a rolling sample window and derive an ETA string from it.
+ * Returns null when the estimate is unavailable or too noisy to show.
+ */
+function useEta(stale: number, running: boolean): string | null {
+  const samplesRef = useRef<IndexerSample[]>([]);
+
+  useEffect(() => {
+    samplesRef.current = pushSample(samplesRef.current, stale, running);
+  }, [stale, running]);
+
+  return computeEta(samplesRef.current);
 }
 
 export function IndexerProgressIndicator({ collapsed = false }: IndexerProgressIndicatorProps) {
@@ -44,8 +62,12 @@ export function IndexerProgressIndicator({ collapsed = false }: IndexerProgressI
     },
   });
 
+  const stale = data?.stale ?? 0;
+  const running = data?.running ?? false;
+  const eta = useEta(stale, running);
+
   if (!data) return null;
-  const { stale, total, running } = data;
+  const { total } = data;
 
   // Hide entirely when the library is fully indexed and nothing is running —
   // there is nothing meaningful to communicate, so don't take up sidebar space.
@@ -53,7 +75,12 @@ export function IndexerProgressIndicator({ collapsed = false }: IndexerProgressI
 
   const indexed = Math.max(0, total - stale);
   const percent = total > 0 ? Math.round((indexed / total) * 100) : 0;
-  const label = `Indexing library: ${indexed.toLocaleString()} / ${total.toLocaleString()} songs (${percent}%)`;
+  const label = [
+    `Indexing library: ${indexed.toLocaleString()} / ${total.toLocaleString()} songs (${percent}%)`,
+    eta,
+  ]
+    .filter(Boolean)
+    .join(" — ");
 
   if (collapsed) {
     return (
@@ -88,6 +115,15 @@ export function IndexerProgressIndicator({ collapsed = false }: IndexerProgressI
             ({indexed.toLocaleString()}/{total.toLocaleString()})
           </span>
         </span>
+        {eta && (
+          <span
+            className="ml-auto shrink-0 tabular-nums"
+            data-testid="indexer-eta"
+            aria-hidden="true"
+          >
+            {eta}
+          </span>
+        )}
       </div>
       <div
         className={cn("mt-1.5 h-1 w-full rounded-full bg-border/60 overflow-hidden")}
