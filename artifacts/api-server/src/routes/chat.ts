@@ -251,11 +251,22 @@ router.post(
       }
     };
 
+    // Keepalive: emit an SSE comment every 15 s so proxies and browsers
+    // don't drop the connection during long model thinking phases.
+    const keepalive = setInterval(() => {
+      try {
+        res.write(": ping\n\n");
+      } catch {
+        clearInterval(keepalive);
+      }
+    }, 15_000);
+
     let upstreamAbort: AbortController | null = new AbortController();
     let clientClosed = false;
     let streamFinished = false;
     const onClose = () => {
       clientClosed = true;
+      clearInterval(keepalive);
       try {
         upstreamAbort?.abort();
       } catch {}
@@ -493,6 +504,7 @@ router.post(
       return;
     } finally {
       streamFinished = true;
+      clearInterval(keepalive);
       req.off("close", onClose);
       upstreamAbort = null;
     }
