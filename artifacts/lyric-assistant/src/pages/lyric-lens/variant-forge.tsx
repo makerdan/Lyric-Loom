@@ -1,5 +1,7 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { useCyclingPhrase } from "@/hooks/use-cycling-phrase";
+import { LOADING_PHRASES } from "@/lib/loading-phrases";
 import { useLocation } from "wouter";
 import {
   GitBranch,
@@ -488,6 +490,7 @@ export function VariantForgePage() {
   }, []);
 
   const retryable = !isGenerating && hasGenerated;
+  const generatingPhrase = useCyclingPhrase(LOADING_PHRASES, 2500, isGenerating);
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
@@ -642,8 +645,13 @@ export function VariantForgePage() {
           {/* Variant cards grid */}
           {(isGenerating || hasGenerated) && (
             <div className="space-y-3">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                {isGenerating ? "Generating variants…" : "Variant Cards"}
+              <span
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+              >
+                {isGenerating ? generatingPhrase : "Variant Cards"}
               </span>
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {isGenerating

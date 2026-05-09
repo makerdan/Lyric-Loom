@@ -15,6 +15,8 @@ import { isAiParseFailedError, throwForAiResponse } from "@/lib/ai-error";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 import { AiParseFailedBanner } from "@/components/ai-parse-failed-banner";
 import { useAnnouncer } from "@/hooks/use-announcer";
+import { useCyclingPhrase } from "@/hooks/use-cycling-phrase";
+import { LOADING_PHRASES } from "@/lib/loading-phrases";
 
 export interface EvolveSuggestion {
   type: "Structure" | "Motif" | "Rhyme" | "Emotion" | "Imagery";
@@ -94,6 +96,8 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
   const abortRef = useRef<AbortController | null>(null);
 
   const { announce, liveRegionProps } = useAnnouncer();
+  const loadingPhrase = useCyclingPhrase(LOADING_PHRASES, 2500, loading);
+  const deepLoadingPhrase = useCyclingPhrase(LOADING_PHRASES, 2500, deepLoading);
 
   useEffect(() => {
     if (!hasUserSelectedModel && prefs.defaultModel) {
@@ -279,9 +283,14 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 min-h-0">
         {loading && !suggestions && (
           <>
-            <p className="text-xs text-muted-foreground mb-3 flex items-center gap-1.5">
-              <Loader2 className="w-3 h-3 animate-spin" />
-              Analyzing your song…
+            <p
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              className="text-xs text-muted-foreground mb-3 flex items-center gap-1.5"
+            >
+              <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+              {loadingPhrase}
             </p>
             {Array.from({ length: 5 }).map((_, i) => (
               <SkeletonCard key={i} />
@@ -331,9 +340,14 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
           suggestions.map((s, i) => <SuggestionCard key={i} suggestion={s} fading={fading} />)}
 
         {deepLoading && !fading && (
-          <p className="text-xs text-muted-foreground flex items-center gap-1.5 py-2">
-            <Loader2 className="w-3 h-3 animate-spin" />
-            Expanding suggestions…
+          <p
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            className="text-xs text-muted-foreground flex items-center gap-1.5 py-2"
+          >
+            <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+            {deepLoadingPhrase}
           </p>
         )}
       </div>
