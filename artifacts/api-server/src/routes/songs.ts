@@ -451,6 +451,7 @@ router.patch(
       notes: string;
       excludeStyles?: string;
       sunoUrls?: string[];
+      isIdea?: boolean;
       lastIndexedAt: null;
     } = {
       songTitle: req.body.songTitle,
@@ -466,6 +467,9 @@ router.patch(
     }
     if (req.body.sunoUrls !== undefined) {
       updateSet.sunoUrls = req.body.sunoUrls;
+    }
+    if (req.body.isIdea !== undefined) {
+      updateSet.isIdea = req.body.isIdea;
     }
     const result = await db
       .update(savedSongs)
@@ -548,6 +552,7 @@ router.post("/songs/:id/duplicate", validateParams(IdParamsSchema), async (req, 
         explainer: orig.explainer ?? null,
         explainerGeneratedAt: orig.explainerGeneratedAt,
         sunoUrls: orig.sunoUrls ?? [],
+        isIdea: orig.isIdea,
       })
       .returning();
     if (!row) return null;
