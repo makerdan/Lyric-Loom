@@ -8262,13 +8262,13 @@ export async function applyCustomMigrations(): Promise<void> {
     ALTER TABLE saved_songs
       DROP COLUMN IF EXISTS suno_url
   `);
-}
 
-// ───────────── Stage 12: Song Ideas ─────────────────────────────────────────
-// Adds the is_idea boolean column to saved_songs. When true, the row is a
-// lightweight idea note (title + notes only) rather than a full song.
-// Idempotent: ADD COLUMN IF NOT EXISTS.
-await db.execute(sql`
+  // ───────────── Stage 12: Song Ideas ─────────────────────────────────────────
+  // Adds the is_idea boolean column to saved_songs. When true, the row is a
+  // lightweight idea note (title + notes only) rather than a full song.
+  // Idempotent: ADD COLUMN IF NOT EXISTS.
+  await db.execute(sql`
     ALTER TABLE saved_songs
       ADD COLUMN IF NOT EXISTS is_idea boolean NOT NULL DEFAULT false
   `);
+}
