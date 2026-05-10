@@ -684,6 +684,9 @@ function EditTab() {
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiModelId, setAiModelId] = useState<string>("");
 
+  // Hold-to-compare state
+  const [showOriginal, setShowOriginal] = useState(false);
+
   const { data: modelsData } = useQuery({
     queryKey: ["cover-art-models"],
     queryFn: listModels,
@@ -799,23 +802,35 @@ function EditTab() {
 
         <div
           className="relative rounded-xl overflow-hidden border border-border bg-muted mx-auto"
-          style={{ maxWidth: 480, aspectRatio: "1/1" }}
+          style={{
+            maxWidth: 480,
+            aspectRatio: "1/1",
+            cursor: hasBasicChanges ? "zoom-out" : undefined,
+          }}
+          onPointerDown={() => hasBasicChanges && setShowOriginal(true)}
+          onPointerUp={() => setShowOriginal(false)}
+          onPointerLeave={() => setShowOriginal(false)}
+          onPointerCancel={() => setShowOriginal(false)}
         >
           <img
             src={selectedAsset.url}
             alt="Editing"
             className="w-full h-full object-cover transition-all duration-200"
-            style={{
-              filter: filterCss || undefined,
-              transform: rotateStyle,
-              ...(cropEnabled
-                ? {
-                    clipPath: `inset(${cropRect.y}% ${100 - cropRect.x - cropRect.w}% ${100 - cropRect.y - cropRect.h}% ${cropRect.x}%)`,
+            style={
+              showOriginal
+                ? undefined
+                : {
+                    filter: filterCss || undefined,
+                    transform: rotateStyle,
+                    ...(cropEnabled
+                      ? {
+                          clipPath: `inset(${cropRect.y}% ${100 - cropRect.x - cropRect.w}% ${100 - cropRect.y - cropRect.h}% ${cropRect.x}%)`,
+                        }
+                      : {}),
                   }
-                : {}),
-            }}
+            }
           />
-          {cropEnabled && (
+          {cropEnabled && !showOriginal && (
             <CropOverlay
               cropRect={cropRect}
               setCropRect={(r) => setCropRect(r)}
@@ -838,7 +853,11 @@ function EditTab() {
         </div>
 
         <p className="text-[11px] text-center text-muted-foreground">
-          Live preview — changes apply when saved as a new asset
+          {showOriginal
+            ? "Showing original"
+            : hasBasicChanges
+              ? "Hold to compare original · changes apply when saved as a new asset"
+              : "Live preview — changes apply when saved as a new asset"}
         </p>
       </div>
 
