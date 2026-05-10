@@ -74,8 +74,11 @@ export function CommandPalette({ open, onClose, onOpenHelp }: CommandPaletteProp
   const requestSeqRef = useRef(0);
 
   // Reset search state when the dialog closes so reopening starts fresh.
+  // Bumping requestSeqRef invalidates any in-flight searchSongs promise so its
+  // response cannot repopulate state after the dialog has been dismissed.
   useEffect(() => {
     if (!open) {
+      requestSeqRef.current += 1;
       setQuery("");
       setSongResults([]);
       setSearchEventId(null);

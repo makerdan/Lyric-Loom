@@ -8,6 +8,10 @@
  *  4. Selecting a result calls getSong, writes the studio handoff payload,
  *     fires logSearchClickEvent with the right fields, and navigates to /studio.
  *  5. Empty / error responses render "No results found." without crashing.
+ *  6. Closing the dialog before the debounce fires cancels the pending timer so
+ *     searchSongs is never called.
+ *  7. An in-flight response that resolves after the dialog closes does not
+ *     re-populate results in the DOM.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -390,5 +394,78 @@ describe("CommandPalette — song search bar", () => {
     expect(mockToast).toHaveBeenCalledOnce();
     expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" }));
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  /* ---------------------------------------------------------------- */
+  /* 6. Pending debounce is cancelled when the dialog closes           */
+  /* ---------------------------------------------------------------- */
+
+  it("does NOT call searchSongs when the dialog closes before the debounce fires", async () => {
+    const onClose = vi.fn();
+    const { rerender } = render(<CommandPalette open={true} onClose={onClose} />);
+
+    // Type a long-enough query to pass the min-char guard.
+    typeQuery("hello");
+
+    // Close the dialog BEFORE the debounce window expires.
+    rerender(<CommandPalette open={false} onClose={onClose} />);
+
+    // Advance past the debounce threshold — the cancelled timer must not fire.
+    await advanceDebounce();
+
+    expect(mockSearchSongs).not.toHaveBeenCalled();
+  });
+
+  /* ---------------------------------------------------------------- */
+  /* 7. In-flight response after close does not repopulate results     */
+  /* ---------------------------------------------------------------- */
+
+  it("does not show stale results when an in-flight promise resolves after the dialog closes and the dialog is reopened", async () => {
+    let resolveSearch!: (v: unknown) => void;
+    const hangingPromise = new Promise((res) => {
+      resolveSearch = res;
+    });
+
+    // First search hangs indefinitely; second call (new debounce after reopen)
+    // also hangs so it can never deliver results — this isolates what is in
+    // songResults solely to what the now-stale first promise contributed.
+    const secondHang = new Promise(() => {});
+    mockSearchSongs.mockReturnValueOnce(hangingPromise).mockReturnValueOnce(secondHang);
+
+    const onClose = vi.fn();
+    const { rerender } = render(<CommandPalette open={true} onClose={onClose} />);
+
+    // Type a query and let the debounce fire so searchSongs is called.
+    typeQuery("hello");
+    await advanceDebounce();
+
+    expect(mockSearchSongs).toHaveBeenCalledTimes(1);
+
+    // Close the dialog while the search promise is still in-flight.
+    // The seq-bump on close must invalidate the hanging promise.
+    rerender(<CommandPalette open={false} onClose={onClose} />);
+
+    // Resolve the hanging (now-stale) promise with a real song.
+    await act(async () => {
+      resolveSearch({
+        items: [{ id: 99, songTitle: "Late Result", keywordStyles: "" }],
+        _telemetry: { searchEventId: "evt-late" },
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Reopen the dialog.
+    rerender(<CommandPalette open={true} onClose={onClose} />);
+
+    // Type a ≥2-char query so showSongs becomes true and songResults would be
+    // rendered if they contained anything. The new debounce has not fired yet.
+    // On the OLD implementation (no seq-bump on close) the stale promise would
+    // have populated songResults, making "Late Result" visible here.
+    typeQuery("he");
+
+    // The stale result must NOT appear before the new search resolves.
+    expect(screen.queryByText("Late Result")).not.toBeInTheDocument();
   });
 });
