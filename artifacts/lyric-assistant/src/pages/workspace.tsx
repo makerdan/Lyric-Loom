@@ -16,6 +16,7 @@ import {
   Search,
   ArrowUpDown,
   ChevronsUpDown,
+  Lightbulb,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +37,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { AlertTriangle } from "lucide-react";
 
 import {
@@ -230,6 +240,112 @@ function NewSongPanel({ onDone }: { onDone: () => void }) {
 }
 
 /* ------------------------------------------------------------------ */
+/* New Idea Dialog (lightweight capture — title + notes only)          */
+/* ------------------------------------------------------------------ */
+function NewIdeaDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const saveMutation = useSaveSong();
+  const [title, setTitle] = useState("");
+  const [notes, setNotes] = useState("");
+
+  const handleSave = () => {
+    saveMutation.mutate(
+      {
+        data: {
+          songTitle: title.trim() || "Untitled idea",
+          lyrics: "",
+          keywordStyles: "",
+          styleDescription: "",
+          notes,
+          excludeStyles: "",
+          isIdea: true,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast({ title: "Idea saved to Song Library" });
+          queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
+          setTitle("");
+          setNotes("");
+          onClose();
+        },
+        onError: (err) => {
+          toast({ title: "Failed to save idea", description: err.message, variant: "destructive" });
+        },
+      },
+    );
+  };
+
+  const handleOpenChange = (v: boolean) => {
+    if (!v) {
+      setTitle("");
+      setNotes("");
+      onClose();
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Lightbulb className="w-4 h-4 text-amber-500" />
+            Capture Idea
+          </DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="idea-title" className="text-xs font-mono uppercase tracking-wider">
+              Title
+            </Label>
+            <Input
+              id="idea-title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="My song idea…"
+              autoFocus
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSave();
+                }
+              }}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="idea-notes" className="text-xs font-mono uppercase tracking-wider">
+              Notes
+            </Label>
+            <Textarea
+              id="idea-notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Jot down melody ideas, lyrics, mood, references…"
+              rows={5}
+              className="resize-y"
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" size="sm" onClick={onClose} disabled={saveMutation.isPending}>
+            Cancel
+          </Button>
+          <Button size="sm" onClick={handleSave} disabled={saveMutation.isPending}>
+            {saveMutation.isPending ? (
+              <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+            ) : (
+              <Lightbulb className="h-3.5 w-3.5 mr-1.5" />
+            )}
+            Save Idea
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Collapsible Section Heading                                          */
 /* ------------------------------------------------------------------ */
 function SectionHeading({
@@ -280,10 +396,18 @@ export function WorkspacePage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
 
+  /* Ideas filter & dialog */
+  const [ideaFilter, setIdeaFilter] = useState(false);
+  const [showNewIdeaDialog, setShowNewIdeaDialog] = useState(false);
+
   /* Data queries */
   const activeListParams = useMemo(
-    () => ({ limit: 200, ...(searchQuery.trim() ? { q: searchQuery.trim() } : {}) }),
-    [searchQuery],
+    () => ({
+      limit: 200,
+      ...(searchQuery.trim() ? { q: searchQuery.trim() } : {}),
+      ...(ideaFilter ? { isIdea: true } : {}),
+    }),
+    [searchQuery, ideaFilter],
   );
   const { data: activeListData, isLoading: songsLoading } = useListSongs(activeListParams);
 
@@ -845,6 +969,16 @@ export function WorkspacePage() {
               size="sm"
               variant="outline"
               className="gap-2"
+              onClick={() => setShowNewIdeaDialog(true)}
+            >
+              <Lightbulb className="w-4 h-4" />
+              Capture Idea
+            </Button>
+
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-2"
               onClick={() => setShowNewForm((v) => !v)}
             >
               {showNewForm ? (
@@ -902,6 +1036,17 @@ export function WorkspacePage() {
                 className="pl-8 h-9 text-sm"
               />
             </div>
+            <Button
+              variant={ideaFilter ? "default" : "outline"}
+              size="sm"
+              className="h-9 gap-1.5 shrink-0"
+              onClick={() => setIdeaFilter((v) => !v)}
+              title={ideaFilter ? "Showing ideas only — click to clear" : "Filter to ideas only"}
+            >
+              <Lightbulb className="w-3.5 h-3.5" />
+              <span className="text-xs">Ideas</span>
+            </Button>
+
             <Button
               variant="outline"
               size="sm"
@@ -1193,6 +1338,9 @@ export function WorkspacePage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* New Idea Dialog */}
+      <NewIdeaDialog open={showNewIdeaDialog} onClose={() => setShowNewIdeaDialog(false)} />
 
       {/* Move Song */}
       <MoveSongDialog

@@ -54,6 +54,7 @@ function makeSong(id: number, folderId: number | null, title = `Song ${id}`): Sa
     branchCount: 0,
     explainerGeneratedAt: null,
     sunoUrls: [],
+    isIdea: false,
   };
 }
 

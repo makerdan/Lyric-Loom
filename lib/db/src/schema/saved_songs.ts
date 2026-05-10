@@ -77,6 +77,9 @@ export const savedSongs = pgTable(
     explainerGeneratedAt: timestamp("explainer_generated_at", { withTimezone: true }),
     sunoUrls: text("suno_urls").array(),
 
+    /** When true, this row is a lightweight idea note rather than a full song. */
+    isIdea: boolean("is_idea").notNull().default(false),
+
     // -------------------------------------------------------------------------
     // Search Stage 2 columns — populated exclusively by the songs_fts_trigger.
     // NEVER read or write fts_vector from application code; it is trigger-only.

@@ -44,7 +44,7 @@ const SONG_SUMMARY_COLS = `
   id, user_id, song_title, lyrics, keyword_styles, style_description,
   notes, exclude_styles, created_at, folder_id, is_starred,
   last_opened_at, is_deleted, deleted_at, original_folder_id, original_folder_name,
-  explainer_generated_at, suno_urls
+  explainer_generated_at, suno_urls, is_idea
 `;
 
 type SongSummaryRow = {
@@ -66,6 +66,7 @@ type SongSummaryRow = {
   original_folder_name: string | null;
   explainer_generated_at: Date | null;
   suno_urls: string[] | null;
+  is_idea: boolean;
 };
 
 /** Build a SavedSongSummary directly from a DB row — no schema cast needed. */
@@ -89,6 +90,7 @@ function rowToSummary(r: SongSummaryRow): SavedSongSummary {
     branchCount: 0,
     explainerGeneratedAt: r.explainer_generated_at?.toISOString() ?? null,
     sunoUrls: r.suno_urls ?? [],
+    isIdea: r.is_idea,
   };
 }
 

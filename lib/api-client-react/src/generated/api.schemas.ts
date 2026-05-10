@@ -365,6 +365,8 @@ export interface SavedSong {
   explainerGeneratedAt: string | null;
   /** Suno song URLs for this saved song. */
   sunoUrls: string[];
+  /** When true, this entry is a lightweight idea note rather than a full song. */
+  isIdea: boolean;
 }
 
 /**
@@ -401,6 +403,8 @@ export interface SavedSongSummary {
   explainerGeneratedAt: string | null;
   /** Suno song URLs for this saved song. */
   sunoUrls: string[];
+  /** When true, this entry is a lightweight idea note rather than a full song. */
+  isIdea: boolean;
 }
 
 /**
@@ -456,6 +460,8 @@ export interface SaveSongRequest {
   generationRecordId?: number | null;
   /** Suno song URLs. Pass an empty array to clear. */
   sunoUrls?: string[];
+  /** When true, saves this as a lightweight idea note rather than a full song. */
+  isIdea?: boolean;
 }
 
 export type FolderSortOrder = (typeof FolderSortOrder)[keyof typeof FolderSortOrder];

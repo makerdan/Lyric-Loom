@@ -22,6 +22,7 @@ import {
   GitMerge,
   Search,
   AlertTriangle,
+  Lightbulb,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -925,6 +926,15 @@ export function SongCardFull({
             >
               <GitBranch className="w-2.5 h-2.5" />
               {song.branchCount}
+            </span>
+          )}
+          {song.isIdea && (
+            <span
+              className="shrink-0 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[10px] font-medium leading-none"
+              title="Song idea"
+            >
+              <Lightbulb className="w-2.5 h-2.5" />
+              Idea
             </span>
           )}
         </button>

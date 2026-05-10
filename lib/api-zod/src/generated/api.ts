@@ -535,6 +535,12 @@ export const ListSongsQueryParams = zod.object({
       "Restrict to songs in a specific folder (numeric id) or use the\nliteral string `unfiled` to return only songs with no folder.\n",
     ),
   starred: zod.coerce.boolean().optional().describe("When `true`, returns only starred songs."),
+  isIdea: zod.coerce
+    .boolean()
+    .optional()
+    .describe(
+      "When `true`, returns only idea notes. When `false`, returns only non-idea songs. Omit to return all.",
+    ),
   view: zod
     .enum(["active", "trash"])
     .optional()
@@ -564,6 +570,7 @@ export const ListSongsResponse = zod
           isStarred: zod.boolean(),
           lastOpenedAt: zod.coerce.date().nullable(),
           isDeleted: zod.boolean(),
+          isIdea: zod.boolean(),
           deletedAt: zod.coerce.date().nullable(),
           originalFolderId: zod.number().nullable(),
           branchCount: zod.number().min(listSongsResponseItemsItemBranchCountMin),
@@ -624,6 +631,10 @@ export const SaveSongBody = zod.object({
     .array(zod.string())
     .optional()
     .describe("Suno song URLs. Pass an empty array to clear."),
+  isIdea: zod
+    .boolean()
+    .optional()
+    .describe("When true, saves this as a lightweight idea note rather than a full song."),
 });
 
 /**
@@ -652,6 +663,7 @@ export const GetSongResponse = zod.object({
   isStarred: zod.boolean(),
   lastOpenedAt: zod.coerce.date().nullable(),
   isDeleted: zod.boolean(),
+  isIdea: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(getSongResponseBranchCountMin),
@@ -726,6 +738,10 @@ export const UpdateSongBody = zod.object({
     .array(zod.string())
     .optional()
     .describe("Suno song URLs. Pass an empty array to clear."),
+  isIdea: zod
+    .boolean()
+    .optional()
+    .describe("When true, saves this as a lightweight idea note rather than a full song."),
 });
 
 export const updateSongResponseBranchCountMin = 0;
@@ -743,6 +759,7 @@ export const UpdateSongResponse = zod.object({
   isStarred: zod.boolean(),
   lastOpenedAt: zod.coerce.date().nullable(),
   isDeleted: zod.boolean(),
+  isIdea: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(updateSongResponseBranchCountMin),
@@ -812,6 +829,7 @@ export const ListStarredSongsResponseItem = zod
     isStarred: zod.boolean(),
     lastOpenedAt: zod.coerce.date().nullable(),
     isDeleted: zod.boolean(),
+    isIdea: zod.boolean(),
     deletedAt: zod.coerce.date().nullable(),
     originalFolderId: zod.number().nullable(),
     branchCount: zod.number().min(listStarredSongsResponseBranchCountMin),
@@ -842,6 +860,7 @@ export const ListRecentSongsResponseItem = zod
     isStarred: zod.boolean(),
     lastOpenedAt: zod.coerce.date().nullable(),
     isDeleted: zod.boolean(),
+    isIdea: zod.boolean(),
     deletedAt: zod.coerce.date().nullable(),
     originalFolderId: zod.number().nullable(),
     branchCount: zod.number().min(listRecentSongsResponseBranchCountMin),
@@ -886,6 +905,7 @@ export const MoveSongResponse = zod.object({
   isStarred: zod.boolean(),
   lastOpenedAt: zod.coerce.date().nullable(),
   isDeleted: zod.boolean(),
+  isIdea: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(moveSongResponseBranchCountMin),
@@ -951,6 +971,7 @@ export const StarSongResponse = zod.object({
   isStarred: zod.boolean(),
   lastOpenedAt: zod.coerce.date().nullable(),
   isDeleted: zod.boolean(),
+  isIdea: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(starSongResponseBranchCountMin),
@@ -1016,6 +1037,7 @@ export const TouchSongResponse = zod.object({
   isStarred: zod.boolean(),
   lastOpenedAt: zod.coerce.date().nullable(),
   isDeleted: zod.boolean(),
+  isIdea: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(touchSongResponseBranchCountMin),
@@ -1156,6 +1178,7 @@ export const ListFolderSongsResponseItem = zod.object({
   isStarred: zod.boolean(),
   lastOpenedAt: zod.coerce.date().nullable(),
   isDeleted: zod.boolean(),
+  isIdea: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(listFolderSongsResponseBranchCountMin),
@@ -1577,6 +1600,7 @@ export const GetTrashResponse = zod.object({
       isStarred: zod.boolean(),
       lastOpenedAt: zod.coerce.date().nullable(),
       isDeleted: zod.boolean(),
+      isIdea: zod.boolean(),
       deletedAt: zod.coerce.date().nullable(),
       originalFolderId: zod.number().nullable(),
       branchCount: zod.number().min(getTrashResponseSongsItemBranchCountMin),
@@ -1647,6 +1671,7 @@ export const RestoreFromTrashResponse = zod.object({
   isStarred: zod.boolean(),
   lastOpenedAt: zod.coerce.date().nullable(),
   isDeleted: zod.boolean(),
+  isIdea: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(restoreFromTrashResponseBranchCountMin),
@@ -1766,6 +1791,7 @@ export const SearchSongsResponse = zod.object({
         isStarred: zod.boolean(),
         lastOpenedAt: zod.coerce.date().nullable(),
         isDeleted: zod.boolean(),
+        isIdea: zod.boolean(),
         deletedAt: zod.coerce.date().nullable(),
         originalFolderId: zod.number().nullable(),
         branchCount: zod.number().min(searchSongsResponseItemsItemBranchCountMin),
@@ -1822,6 +1848,7 @@ export const FindSimilarSongsResponse = zod.object({
         isStarred: zod.boolean(),
         lastOpenedAt: zod.coerce.date().nullable(),
         isDeleted: zod.boolean(),
+        isIdea: zod.boolean(),
         deletedAt: zod.coerce.date().nullable(),
         originalFolderId: zod.number().nullable(),
         branchCount: zod.number().min(findSimilarSongsResponseItemsItemBranchCountMin),

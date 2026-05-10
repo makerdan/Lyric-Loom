@@ -38,6 +38,7 @@ function makeSong(id: number, overrides: Partial<SavedSongSummary> = {}): SavedS
     branchCount: 0,
     explainerGeneratedAt: null,
     sunoUrls: [],
+    isIdea: false,
     ...overrides,
   };
 }

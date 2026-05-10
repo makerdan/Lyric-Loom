@@ -42,6 +42,7 @@ const SaveSongBodySchema = z.object({
     )
     .max(20)
     .optional(),
+  isIdea: z.boolean().optional(),
 });
 
 const IdParamsSchema = z.object({
@@ -72,6 +73,7 @@ export type SavedSongSummary = {
   branchCount: number;
   explainerGeneratedAt: string | null;
   sunoUrls: string[];
+  isIdea: boolean;
 };
 
 const SNIPPET_MAX_CHARS = 150;
@@ -105,6 +107,7 @@ export function formatSongSummary(
     branchCount: branchCount ?? 0,
     explainerGeneratedAt: song.explainerGeneratedAt?.toISOString() ?? null,
     sunoUrls: song.sunoUrls ?? [],
+    isIdea: song.isIdea,
   };
 }
 
@@ -158,6 +161,7 @@ export function formatSong(song: typeof savedSongs.$inferSelect, branchCount?: n
     explainer: song.explainer ?? null,
     explainerGeneratedAt: song.explainerGeneratedAt?.toISOString() ?? null,
     sunoUrls: song.sunoUrls ?? [],
+    isIdea: song.isIdea,
   };
 }
 
@@ -231,6 +235,7 @@ const ListSongsQuerySchema = z.object({
   folderId: z.string().max(32).optional(),
   starred: z.coerce.boolean().optional(),
   view: z.enum(["active", "trash"]).optional(),
+  isIdea: z.coerce.boolean().optional(),
 });
 
 const DEFAULT_LIST_LIMIT = 50;
@@ -249,6 +254,10 @@ router.get("/songs", validateQuery(ListSongsQuerySchema), async (req, res) => {
 
   if (query.starred === true) {
     conditions.push(eq(savedSongs.isStarred, true));
+  }
+
+  if (query.isIdea !== undefined) {
+    conditions.push(eq(savedSongs.isIdea, query.isIdea));
   }
 
   if (query.folderId !== undefined) {
@@ -362,6 +371,7 @@ router.post("/songs", validateBody(SaveSongBodySchema), async (req, res) => {
         excludeStyles: req.body.excludeStyles ?? "",
         folderId: req.body.folderId ?? null,
         sunoUrls: req.body.sunoUrls ?? [],
+        isIdea: req.body.isIdea ?? false,
       })
       .returning();
     if (!song) return null;
