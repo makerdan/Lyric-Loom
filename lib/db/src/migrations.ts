@@ -8272,11 +8272,9 @@ export async function applyCustomMigrations(): Promise<void> {
       ADD COLUMN IF NOT EXISTS is_idea boolean NOT NULL DEFAULT false
   `);
 
-  // Rebuild search_vector to include `notes` so that idea notes (which store
-  // their content primarily in the notes column) are discoverable via the
-  // Library full-text search. GENERATED ALWAYS AS expressions cannot be
-  // altered in-place — we drop the old column (and its GIN index) and
-  // recreate both. All statements are idempotent.
+  // Rebuild search_vector (used by GET /songs?q=) to include `notes` so that
+  // idea notes are discoverable via Library search. GENERATED ALWAYS AS
+  // expressions cannot be altered in-place — we drop and recreate. Idempotent.
   await db.execute(sql`
     DROP INDEX IF EXISTS saved_songs_search_vector_idx
   `);
@@ -8298,5 +8296,43 @@ export async function applyCustomMigrations(): Promise<void> {
   await db.execute(sql`
     CREATE INDEX IF NOT EXISTS saved_songs_search_vector_idx
       ON saved_songs USING gin(search_vector)
+  `);
+
+  // Update fts_vector trigger (used by POST /search) to also index `notes`,
+  // so idea notes with content only in notes are found by the search route.
+  // CREATE OR REPLACE replaces the function body idempotently.
+  await db.execute(sql`
+    CREATE OR REPLACE FUNCTION songs_fts_update() RETURNS trigger AS $$
+    BEGIN
+      NEW.fts_vector :=
+        setweight(to_tsvector('simple',   coalesce(NEW.song_title,        '')), 'A') ||
+        setweight(to_tsvector('simple',   coalesce(NEW.keyword_styles,    '')), 'B') ||
+        setweight(to_tsvector('english',  coalesce(NEW.style_description, '')), 'C') ||
+        setweight(to_tsvector('english',  coalesce(NEW.notes,             '')), 'C') ||
+        setweight(to_tsvector('english',  coalesce(NEW.lyrics,            '')), 'D');
+      RETURN NEW;
+    END;
+    $$ LANGUAGE plpgsql
+  `);
+  // Drop and recreate the trigger so that notes changes also fire the update.
+  await db.execute(sql`
+    DROP TRIGGER IF EXISTS songs_fts_trigger ON saved_songs
+  `);
+  await db.execute(sql`
+    CREATE TRIGGER songs_fts_trigger
+      BEFORE INSERT OR UPDATE OF song_title, keyword_styles, style_description, notes, lyrics
+      ON saved_songs
+      FOR EACH ROW EXECUTE FUNCTION songs_fts_update()
+  `);
+  // Backfill fts_vector for all rows so notes content is immediately indexed.
+  await db.execute(sql`
+    UPDATE saved_songs
+       SET fts_vector =
+         setweight(to_tsvector('simple',   coalesce(song_title,        '')), 'A') ||
+         setweight(to_tsvector('simple',   coalesce(keyword_styles,    '')), 'B') ||
+         setweight(to_tsvector('english',  coalesce(style_description, '')), 'C') ||
+         setweight(to_tsvector('english',  coalesce(notes,             '')), 'C') ||
+         setweight(to_tsvector('english',  coalesce(lyrics,            '')), 'D')
+     WHERE true
   `);
 }
