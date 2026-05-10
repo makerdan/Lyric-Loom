@@ -397,6 +397,32 @@ describeDb("indexSong — LLM fallback path", () => {
     expect(row.last_indexed_at).not.toBeNull();
     expect(row.search_tags).toEqual(expect.arrayContaining(["folk"]));
   });
+
+  it("IS re-surfaced by findStaleSongs on the next pass after an LLM failure", async () => {
+    // Regression test for task #545: when the LLM was needed but threw,
+    // tag_prompt_version stays at 0 so the song must be returned by the next
+    // findStaleSongs poll — allowing the worker to retry the LLM path.
+    // This complements the deterministic-only test (group 3) that confirms
+    // fully-resolved songs do NOT re-appear.
+    const longDescription = "A really detailed style description that exceeds twenty characters.";
+    const { rows } = await pool.query<{ id: number }>(
+      `INSERT INTO saved_songs
+         (user_id, song_title, lyrics, keyword_styles, style_description, notes, exclude_styles)
+       VALUES ($1, 'LLM Retry Song', 'verse', 'rock', $2, '', '')
+       RETURNING id`,
+      ["indexer-test-llm-fallback-user", longDescription],
+    );
+    const songId = rows[0]!.id;
+    allTestSongIds.push(songId);
+
+    mockChatCreate.mockRejectedValueOnce(new Error("upstream model 503"));
+
+    await indexSong(songId);
+
+    // tag_prompt_version is 0 — the song must still appear in the next pass.
+    const stale = await findStaleSongs(10_000);
+    expect(stale).toContain(songId);
+  });
 });
 
 // ── 5. Embedding rate-limit retry ────────────────────────────────────────
