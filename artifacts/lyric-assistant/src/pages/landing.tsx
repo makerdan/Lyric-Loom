@@ -1,8 +1,142 @@
+import { useState } from "react";
 import { Link } from "wouter";
-import { Music, Library, BookOpen, ArrowRight, FileText, Wand2, Copy } from "lucide-react";
+import {
+  Music,
+  Library,
+  BookOpen,
+  ArrowRight,
+  FileText,
+  Wand2,
+  Copy,
+  FolderOpen,
+  Lightbulb,
+  GitBranch,
+  Bot,
+  ScanSearch,
+  Download,
+  ChevronDown,
+  Key,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+const FAQ_ITEMS = [
+  {
+    q: "Do I need a Suno account to use Lyric Loom?",
+    a: "No. Lyric Loom is a full songwriting workspace. You can write, store, and version-control your lyrics without ever using Suno. Suno export is an optional final step when you want to turn your lyrics into music.",
+  },
+  {
+    q: "Is this just ChatGPT with a pretty interface?",
+    a: "No. The AI is trained specifically on songwriting and Suno's prompt format. It understands Suno style tags, section markers, syllable flow, and Suno's quirks. A general-purpose AI assistant doesn't know any of that.",
+  },
+  {
+    q: "What is the Help AI and how is it different from the Studio?",
+    a: "The Studio generates songs — you describe an idea and it returns lyrics, keyword styles, and a style description. The Help AI is a separate trained assistant that answers questions about using the app, Suno prompting techniques, and songwriting craft.",
+  },
+  {
+    q: "What's included in the free plan?",
+    a: "The free plan lets you write and save songs, use the Studio, browse the Music Terms database, and access the Help AI. See the pricing page for what's unlocked on paid tiers.",
+  },
+  {
+    q: 'What does "Bring Your Own Key" (BYOK) mean?',
+    a: "You can connect your own OpenAI, Anthropic, or other AI provider key. When you do, you use your own AI credits and qualify for a discounted subscription price — up to $8/mo off on the Pro plan.",
+  },
+  {
+    q: "How does version control work?",
+    a: 'Every song can have multiple branches — for example "Main," "Alt Chorus," or "Darker Version." Each branch stores a full snapshot history so you can restore any earlier draft at any time. Nothing is ever overwritten.',
+  },
+  {
+    q: "What are keyword styles and style descriptions?",
+    a: 'These are Suno-specific output fields. Keyword styles go into Suno\'s Style box (e.g., "dark folk, fingerpicked guitar, breathy vocals"). The style description is a longer natural-language prompt. Lyric Loom generates both automatically alongside the lyrics.',
+  },
+  {
+    q: "Can I upload my own reference material?",
+    a: "Yes. The Knowledge Base lets you upload your own Suno prompting guides, genre reference sheets, or personal writing notes. The AI draws on these documents to tailor its output to your style and preferences.",
+  },
+  {
+    q: "Does Lyric Loom save my work automatically?",
+    a: "Yes. Studio sessions autosave as you work. You can also create named snapshots at any point for a clean restore point, and use branches to keep alternate versions of any song.",
+  },
+  {
+    q: "Is Lyric Loom only for Suno creators?",
+    a: "No. It's built for any songwriter who wants AI help writing lyrics, organizing their catalog, and refining their craft. Suno export is there when you want it — but the workspace stands on its own as a lyric writing and storage tool.",
+  },
+];
+
+const WORKSPACE_FEATURES = [
+  {
+    icon: FolderOpen,
+    title: "Lyrics storage & organization",
+    description:
+      "Every song you write is saved and searchable. Organize your catalog into folders so your lyrics are always findable, not buried in chat history.",
+  },
+  {
+    icon: Lightbulb,
+    title: "Idea capture with autosave",
+    description:
+      "Studio sessions save as you go. Start a rough idea, close the tab, come back later — your work is right where you left it.",
+  },
+  {
+    icon: GitBranch,
+    title: "Branching lyric version control",
+    description:
+      "Keep every variation of a song. Create branches for alternate choruses or darker moods, and restore any snapshot with one click.",
+  },
+  {
+    icon: Bot,
+    title: "Trained Help AI",
+    description:
+      "A songwriting assistant that knows Lyric Loom and Suno inside out. Ask it about prompting techniques, app features, or songwriting craft.",
+  },
+  {
+    icon: ScanSearch,
+    title: "Lyric Lens analysis tools",
+    description:
+      "Deconstruct any song's structure, generate rhyme alternatives with RhymeSmith, or spin up variants of any line with Variant Forge.",
+  },
+  {
+    icon: Download,
+    title: "Suno-ready export",
+    description:
+      "Every generated song comes with lyrics, Suno keyword styles, and a style description — structured and ready to paste directly into Suno.",
+  },
+];
+
+function FaqItem({
+  q,
+  a,
+  open,
+  onToggle,
+}: {
+  q: string;
+  a: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="border-b border-border last:border-0">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="w-full flex items-center justify-between gap-4 py-5 text-left text-sm font-medium hover:text-primary transition-colors"
+        aria-expanded={open}
+      >
+        <span>{q}</span>
+        <ChevronDown
+          className={cn(
+            "w-4 h-4 shrink-0 text-muted-foreground transition-transform duration-200",
+            open && "rotate-180",
+          )}
+        />
+      </button>
+      {open && <p className="pb-5 text-sm text-muted-foreground leading-relaxed">{a}</p>}
+    </div>
+  );
+}
 
 export function LandingPage() {
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
+
   return (
     <div className="min-h-[100dvh] bg-background text-foreground flex flex-col">
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-primary/5 rounded-full blur-[150px] pointer-events-none" />
@@ -32,6 +166,7 @@ export function LandingPage() {
         id="main-content"
         className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 py-20 text-center"
       >
+        {/* Hero */}
         <div className="max-w-3xl mx-auto space-y-8">
           <div className="flex justify-center mb-[-5rem] -mt-24">
             <img
@@ -54,8 +189,9 @@ export function LandingPage() {
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent font-semibold">
               Lyric Loom
             </span>{" "}
-            generates complete, ready-to-use song packages — lyrics, style tags, and descriptions —
-            tuned specifically for the Suno AI music platform.
+            is an AI lyric writer and songwriting workspace — write and store lyrics, keep every
+            version, then export complete Suno-ready packages with style tags and prompts in
+            seconds.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -69,29 +205,44 @@ export function LandingPage() {
               <Link href="/sign-in">Sign In</Link>
             </Button>
           </div>
+
+          {/* BYOK hook */}
+          <p className="text-xs text-muted-foreground flex items-center justify-center gap-1.5">
+            <Key className="w-3.5 h-3.5 shrink-0" />
+            Have your own OpenAI or Anthropic key?{" "}
+            <Link href="/pricing" className="text-primary hover:underline">
+              Save up to $8/mo on paid plans.
+            </Link>
+          </p>
         </div>
 
+        {/* Feature cards */}
         <div className="mt-24 max-w-4xl mx-auto w-full">
-          <h2 className="text-2xl font-bold tracking-tight text-center mb-10">Features</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-center mb-3">
+            Your AI lyric writer, trained for Suno
+          </h2>
+          <p className="text-muted-foreground text-center mb-10 max-w-xl mx-auto">
+            Every output is structured for the Suno AI music platform — not generic AI copy.
+          </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {[
               {
                 icon: Music,
                 title: "Studio Session",
                 description:
-                  "Chat with the AI to generate song titles, full lyrics, keyword styles, and style descriptions in one go.",
+                  "Describe your song idea and get a complete, Suno-ready package — title, full lyrics, keyword styles, and a style description — all in one conversation. Refine any part with follow-ups.",
               },
               {
                 icon: Library,
                 title: "Knowledge Base",
                 description:
-                  "Upload your own Suno prompting guides and reference materials to customize the AI's output.",
+                  "Teach the AI your personal style by uploading your own Suno guides, genre references, or writing notes. Every generated song reflects your materials, not just generic defaults.",
               },
               {
                 icon: BookOpen,
                 title: "Music Terms",
                 description:
-                  "Browse thousands of genre keywords, styles, and production terms the AI uses to craft precise prompts.",
+                  "5,000+ genre keywords, moods, and production terms ready to search. Precise Suno style tags start here — browse to find the exact vocabulary that shapes your sound.",
               },
             ].map((feature) => (
               <div
@@ -110,12 +261,42 @@ export function LandingPage() {
           </div>
         </div>
 
+        {/* Full songwriter's workspace */}
+        <div className="mt-24 max-w-4xl mx-auto w-full">
+          <div className="text-center mb-10 space-y-3">
+            <h2 className="text-3xl font-bold tracking-tight">Everything a songwriter needs</h2>
+            <p className="text-muted-foreground max-w-2xl mx-auto">
+              Whether you write for Suno or just want to store and refine lyrics, Lyric Loom is a
+              full songwriting tool — not just a prompt generator.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 text-left">
+            {WORKSPACE_FEATURES.map((item) => (
+              <div
+                key={item.title}
+                className="flex gap-4 p-5 rounded-2xl bg-card/40 border border-border hover:border-primary/20 transition-colors"
+              >
+                <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                  <item.icon className="w-4 h-4 text-primary" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-sm mb-1">{item.title}</h3>
+                  <p className="text-muted-foreground text-sm leading-relaxed">
+                    {item.description}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
         {/* How it works */}
         <div className="mt-24 max-w-3xl mx-auto w-full text-center space-y-12">
           <div className="space-y-3">
             <h2 className="text-3xl font-bold tracking-tight">How it works</h2>
             <p className="text-muted-foreground">
-              From idea to Suno-ready song package in three steps.
+              From idea to Suno lyrics and style prompt in three steps — no prompt engineering
+              required.
             </p>
           </div>
 
@@ -133,14 +314,14 @@ export function LandingPage() {
                 step: "2",
                 title: "Generate",
                 description:
-                  "Lyric Loom produces a full song package: title, lyrics, keyword styles, and a Suno style description.",
+                  "Get a complete AI lyric package: song title, full lyrics, Suno keyword styles, and a style description.",
               },
               {
                 icon: Copy,
                 step: "3",
                 title: "Copy to Suno",
                 description:
-                  "Paste your style prompt and lyrics directly into Suno and create music immediately.",
+                  "Paste your Suno prompts and lyrics directly into Suno and create music immediately.",
               },
             ].map((s) => (
               <div key={s.step} className="flex flex-col items-center gap-4 text-center">
@@ -158,12 +339,42 @@ export function LandingPage() {
             ))}
           </div>
 
-          <Button size="lg" className="px-8 text-base h-12 shadow-lg shadow-primary/25" asChild>
-            <Link href="/sign-up">
-              Start Creating Free
-              <ArrowRight className="w-4 h-4 ml-2" />
-            </Link>
-          </Button>
+          <div className="space-y-3">
+            <Button size="lg" className="px-8 text-base h-12 shadow-lg shadow-primary/25" asChild>
+              <Link href="/sign-up">
+                Start Creating Free
+                <ArrowRight className="w-4 h-4 ml-2" />
+              </Link>
+            </Button>
+            <p className="text-xs text-muted-foreground flex items-center justify-center gap-1.5">
+              <Key className="w-3.5 h-3.5 shrink-0" />
+              Have your own OpenAI or Anthropic key?{" "}
+              <Link href="/pricing" className="text-primary hover:underline">
+                Save up to $8/mo on paid plans.
+              </Link>
+            </p>
+          </div>
+        </div>
+
+        {/* FAQ */}
+        <div className="mt-24 max-w-3xl mx-auto w-full text-left">
+          <div className="text-center mb-10 space-y-2">
+            <h2 className="text-3xl font-bold tracking-tight">Frequently asked questions</h2>
+            <p className="text-muted-foreground">
+              Everything you need to know about the AI songwriting tool.
+            </p>
+          </div>
+          <div className="rounded-2xl bg-card/40 border border-border px-6">
+            {FAQ_ITEMS.map((item, i) => (
+              <FaqItem
+                key={i}
+                q={item.q}
+                a={item.a}
+                open={openFaq === i}
+                onToggle={() => setOpenFaq(openFaq === i ? null : i)}
+              />
+            ))}
+          </div>
         </div>
       </main>
 
