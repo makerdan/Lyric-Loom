@@ -422,8 +422,10 @@ export function WorkspacePage() {
 
   const { data: trashListData } = useListSongs({ view: "trash", limit: 200 });
   const { data: folders = [], isLoading: foldersLoading } = useListFolders();
-  const { data: starredSongs = [] } = useListStarredSongs();
-  const { data: recentSongs = [] } = useListRecentSongs();
+  const { data: starredSongsRaw = [] } = useListStarredSongs();
+  const { data: recentSongsRaw = [] } = useListRecentSongs();
+  const starredSongs = ideaFilter ? starredSongsRaw.filter((s) => s.isIdea) : starredSongsRaw;
+  const recentSongs = ideaFilter ? recentSongsRaw.filter((s) => s.isIdea) : recentSongsRaw;
 
   /* Derived lists */
   const activeSongs = useMemo<SavedSongSummary[]>(
