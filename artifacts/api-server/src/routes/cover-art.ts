@@ -21,6 +21,7 @@ import { and, eq, desc, isNull, lt } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { coverArtAssets, branchCovers, songBranches, savedSongs } from "@workspace/db";
 import { requireAuth } from "../middleware/requireAuth";
+import { isAdminUser } from "../middleware/requireAdmin";
 import { planGate, refundQuotaIfConsumed } from "../middleware/planGate";
 import { validateBody, validateParams, validateQuery } from "../middleware/validate";
 import { resolvePlan } from "../lib/billing-service";
@@ -97,6 +98,21 @@ async function assertOwnsBranch(userId: string, branchId: number) {
 /* ----- GET /cover-art/models ----- */
 
 router.get("/cover-art/models", async (req: Request, res: Response) => {
+  if (isAdminUser(req.userId!)) {
+    const models = COVER_ART_MODELS.map((m) => ({
+      id: m.id,
+      displayName: m.displayName,
+      provider: m.provider,
+      capabilities: m.capabilities,
+      nativeAspectRatios: m.nativeAspectRatios,
+      costCredits: m.costCredits,
+      minPlanTier: m.minPlanTier,
+      allowed: true,
+      description: m.description,
+    }));
+    res.json({ models, tier: "admin" });
+    return;
+  }
   const plan = await resolvePlan(req.userId!);
   const models = COVER_ART_MODELS.map((m) => ({
     id: m.id,
@@ -243,20 +259,22 @@ router.post(
       res.status(400).json({ error: `Unknown model: ${body.modelId}` });
       return;
     }
-    const plan = await resolvePlan(req.userId!);
-    if (!modelAllowedForTier(model, plan.tier)) {
-      await refundQuotaIfConsumed(req, {
-        route: "/cover-art/generate",
-        reason: "model_not_allowed",
-      });
-      res.status(402).json({
-        code: "model_not_allowed",
-        message: `Model ${model.displayName} requires the ${model.minPlanTier} plan.`,
-        feature: "cover_art",
-        planRequired: model.minPlanTier,
-        upgradeUrl: "/billing",
-      });
-      return;
+    if (!isAdminUser(req.userId!)) {
+      const plan = await resolvePlan(req.userId!);
+      if (!modelAllowedForTier(model, plan.tier)) {
+        await refundQuotaIfConsumed(req, {
+          route: "/cover-art/generate",
+          reason: "model_not_allowed",
+        });
+        res.status(402).json({
+          code: "model_not_allowed",
+          message: `Model ${model.displayName} requires the ${model.minPlanTier} plan.`,
+          feature: "cover_art",
+          planRequired: model.minPlanTier,
+          upgradeUrl: "/billing",
+        });
+        return;
+      }
     }
     if (!model.capabilities.includes("generate")) {
       await refundQuotaIfConsumed(req, {
@@ -412,17 +430,22 @@ router.post(
       return;
     }
 
-    const plan = await resolvePlan(req.userId!);
-    if (!modelAllowedForTier(model, plan.tier)) {
-      await refundQuotaIfConsumed(req, { route: "/cover-art/edit", reason: "model_not_allowed" });
-      res.status(402).json({
-        code: "model_not_allowed",
-        message: `Model ${model.displayName} requires the ${model.minPlanTier} plan.`,
-        feature: "cover_art",
-        planRequired: model.minPlanTier,
-        upgradeUrl: "/billing",
-      });
-      return;
+    if (!isAdminUser(req.userId!)) {
+      const plan = await resolvePlan(req.userId!);
+      if (!modelAllowedForTier(model, plan.tier)) {
+        await refundQuotaIfConsumed(req, {
+          route: "/cover-art/edit",
+          reason: "model_not_allowed",
+        });
+        res.status(402).json({
+          code: "model_not_allowed",
+          message: `Model ${model.displayName} requires the ${model.minPlanTier} plan.`,
+          feature: "cover_art",
+          planRequired: model.minPlanTier,
+          upgradeUrl: "/billing",
+        });
+        return;
+      }
     }
 
     // Fetch source image bytes from object storage and encode as base64.

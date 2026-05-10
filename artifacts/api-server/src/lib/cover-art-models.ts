@@ -211,6 +211,7 @@ export function getCoverArtModel(id: string): CoverArtModel | undefined {
 }
 
 export function modelAllowedForTier(model: CoverArtModel, tier: Tier): boolean {
+  if (tier === "admin") return true;
   if (model.minPlanTier === "free") return true;
   if (model.minPlanTier === "creator") return tier === "creator" || tier === "pro";
   return tier === "pro";
