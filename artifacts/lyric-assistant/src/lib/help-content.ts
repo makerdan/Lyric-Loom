@@ -198,6 +198,154 @@ export const WALKTHROUGHS: Walkthrough[] = [
       },
     ],
   },
+  {
+    id: "song-library-folders",
+    title: "Song Library & Folders",
+    description: "Organise your saved songs with folders, smart folders, and the trash workflow.",
+    steps: [
+      {
+        title: "Open Song Library",
+        description:
+          "Navigate to Song Library in the sidebar to see all your saved songs. Each card shows the title, genre, and when it was last edited.",
+        targetRoute: "/my-songs",
+      },
+      {
+        title: "Create a folder",
+        description:
+          'Click the folder icon or use the sidebar context menu to create a new folder. Give it a descriptive name — for example "Draft Ideas" or "Released".',
+        targetRoute: "/my-songs",
+      },
+      {
+        title: "Move songs into a folder",
+        description:
+          "Drag a song card onto a folder in the sidebar, or open the song and assign a folder from the edit panel. You can also move songs between folders at any time.",
+        targetRoute: "/my-songs",
+      },
+      {
+        title: "Explore smart folders",
+        description:
+          "Smart folders appear automatically and group songs by genre, tone, or rating. They update in real time — no manual maintenance needed.",
+        targetRoute: "/my-songs",
+      },
+      {
+        title: "Restore a deleted song",
+        description:
+          'Navigate to the Trash page from the sidebar. Find the song you deleted and click "Restore". It will return to its original folder (or the root library if the folder was deleted).',
+        targetRoute: "/my-songs",
+      },
+    ],
+  },
+  {
+    id: "versioning-branches",
+    title: "Versioning & Branches",
+    description: "Save named versions of a song and switch between them without losing any work.",
+    steps: [
+      {
+        title: "Open a song in Studio",
+        description:
+          "Load any saved song into Studio Session by clicking its card in Song Library and choosing Open in Studio.",
+        targetRoute: "/studio",
+      },
+      {
+        title: "Create a branch",
+        description:
+          'Click the branch icon in the Studio toolbar and choose "New Branch". Give it a name like "Alt Chorus" or "Darker Version". The new branch is a full copy of the current song state.',
+        targetRoute: "/studio",
+      },
+      {
+        title: "Save a snapshot",
+        description:
+          'After editing lyrics or style fields, click "Save Snapshot" to checkpoint the current state on the active branch. Snapshots are timestamped and stored in the branch history.',
+        targetRoute: "/studio",
+      },
+      {
+        title: "View branch lineage",
+        description:
+          "Open the Lineage View from the branch menu to see all branches and their snapshots in a visual timeline. Each snapshot shows what changed and when it was saved.",
+        targetRoute: "/studio",
+      },
+      {
+        title: "Restore a snapshot",
+        description:
+          "In the Lineage View, click any snapshot and choose Restore to load that exact state back into the Studio editor. Your other branches and snapshots are not affected.",
+        targetRoute: "/studio",
+      },
+    ],
+  },
+  {
+    id: "byok-setup",
+    title: "BYOK Setup",
+    description: "Add your own API key to unlock more models and earn a subscription discount.",
+    steps: [
+      {
+        title: "Open Settings",
+        description: "Navigate to Settings using the sidebar or the keyboard shortcut Ctrl+,.",
+        targetRoute: "/settings",
+      },
+      {
+        title: "Go to the AI tab",
+        description:
+          'Click the "AI & Writing" tab in Settings. The BYOK (Bring Your Own Key) section is near the bottom of the page.',
+        targetRoute: "/settings",
+      },
+      {
+        title: "Add a provider key",
+        description:
+          "Click Add Key next to the provider you want (e.g. OpenAI, Anthropic, or Google Gemini). Paste your API key and click Validate. Lyric Loom checks the key in real time.",
+        targetRoute: "/settings",
+      },
+      {
+        title: "Confirm model discovery",
+        description:
+          "After validation, the models available on that key appear in the model selector in Studio Session. You can now use them for all AI features.",
+        targetRoute: "/settings",
+      },
+      {
+        title: "Set email alert preferences",
+        description:
+          "In the BYOK section, enable the email alert toggle so Lyric Loom notifies you if a key stops working. This prevents silent generation failures.",
+        targetRoute: "/settings",
+      },
+    ],
+  },
+  {
+    id: "search-find-similar",
+    title: "Search & Find Similar",
+    description:
+      "Find songs by keyword, tag, or semantic similarity using the hybrid search engine.",
+    steps: [
+      {
+        title: "Open Song Library",
+        description:
+          "Navigate to Song Library. The search bar at the top searches across all your saved songs in real time.",
+        targetRoute: "/my-songs",
+      },
+      {
+        title: "Use the keyword search",
+        description:
+          "Type any word or phrase into the search bar. Full-text search scans titles, lyrics, style keywords, and notes instantly as you type.",
+        targetRoute: "/my-songs",
+      },
+      {
+        title: "Apply tag filters",
+        description:
+          "Use the filter chips below the search bar to narrow results by genre, mood, folder, or rating. Filters combine with your keyword search.",
+        targetRoute: "/my-songs",
+      },
+      {
+        title: "Find similar songs",
+        description:
+          'Open any song, then click "Find Similar" on the song card or in the edit panel. Semantic search finds songs that are thematically or stylistically similar, even if they share no exact keywords.',
+        targetRoute: "/my-songs",
+      },
+      {
+        title: "Check the indexer progress",
+        description:
+          "The Indexer Progress Indicator in the Song Library header shows how many songs have been indexed for semantic search. Songs added recently may show as stale until the background indexer processes them.",
+        targetRoute: "/my-songs",
+      },
+    ],
+  },
 ];
 
 export interface KeyboardShortcut {
@@ -327,12 +475,32 @@ export const WELCOME_FEATURES: { name: string; desc: string }[] = [
     desc: "Folder-based storage for every song you save. Organise with smart folders, move, duplicate, restore from trash, and re-open any song in Studio.",
   },
   {
+    name: "Versioning & Branches",
+    desc: "Save named branches and timestamped snapshots of any song directly in Studio Session. Switch between versions at any time using the Lineage View.",
+  },
+  {
+    name: "Hybrid Search & Find Similar",
+    desc: "Keyword and semantic search across your Song Library. Find Similar uses AI vector search to surface songs that share themes or style, not just matching words.",
+  },
+  {
     name: "Lyric Lens — Song Overview",
     desc: "High-level metrics, structural gaps, and craft insights for the active song, with one-click jumps into deeper tools.",
   },
   {
     name: "Lyric Lens — Deconstructor",
     desc: "Paste any lyrics for a deep 5D line-by-line analysis covering meaning, metaphor, devices, emotion, and cohesion.",
+  },
+  {
+    name: "Lyric Lens — Flow Analyzer",
+    desc: "Detects rhythmic patterns and counts syllables per line and per section to show where the flow breaks down or excels.",
+  },
+  {
+    name: "Lyric Lens — Singability Engine",
+    desc: "Identifies hard-to-sing consonant clusters and scores each line for vocal ease, so you can fix lines before they hit the studio.",
+  },
+  {
+    name: "Lyric Lens — Cohesion Meter",
+    desc: "Evaluates thematic and structural consistency across the whole song, separate from the Deconstructor's per-line Cohesion Score.",
   },
   {
     name: "Lyric Lens — RhymeSmith",
@@ -365,6 +533,18 @@ export const WELCOME_FEATURES: { name: string; desc: string }[] = [
   {
     name: "Music Terms Database",
     desc: "A searchable library of 5,386 musical keywords the AI draws from to build precise Suno style prompts.",
+  },
+  {
+    name: "BYOK — Bring Your Own Key",
+    desc: "Add API keys from OpenAI, Anthropic, Google Gemini, DeepSeek, Mistral, or Groq. BYOK unlocks those provider's models and earns a discount on your subscription.",
+  },
+  {
+    name: "Subscription Plans",
+    desc: "Free, Creator, and Pro tiers with different AI credit allowances, feature access, and model selections. Upgrade any time in Settings.",
+  },
+  {
+    name: "Command Palette",
+    desc: "Press Ctrl+K (Cmd+K on Mac) from anywhere to open a quick-action search for navigating pages and performing workspace actions without the mouse.",
   },
 ];
 
@@ -674,6 +854,8 @@ export const SETTINGS_AI_OPTIONS: string[] = [
   "Language / dialect for generated lyrics — 20+ presets including AAVE",
   "Emoji usage: Off, Title only, Section headers, Title + headers, or Anywhere",
   "Cliché filter toggle (AI post-processing) to remove tired phrasing",
+  "BYOK (Bring Your Own Key) — add API keys for OpenAI, Anthropic, Google Gemini, DeepSeek, Mistral, or Groq to unlock those models and earn a subscription discount",
+  "BYOK email alerts — enable notifications so Lyric Loom emails you if a BYOK key stops working",
 ];
 
 export const SETTINGS_STUDIO_OPTIONS: string[] = [
@@ -685,4 +867,175 @@ export const SETTINGS_STUDIO_OPTIONS: string[] = [
   "Default Suno profile URL and default instrumental toggle for Send to Suno",
   "13 themes (Dark, Midnight, Sunset, Forest, Ocean, Arctic, Rose Gold, Neon, Solarized, Mocha, Ash, plus light and system) and 16 accent colors",
   "Compact mode, dyslexia-friendly font, reduce motion, and font-size controls",
+];
+
+// ─── New feature data exports ─────────────────────────────────────────────────
+
+export interface ByokProvider {
+  name: string;
+  desc: string;
+}
+
+export const BYOK_PROVIDERS: ByokProvider[] = [
+  {
+    name: "OpenAI",
+    desc: "Unlocks GPT-4o, o3, and o4-mini. Ideal for high-quality creative writing and multi-step reasoning.",
+  },
+  {
+    name: "Anthropic",
+    desc: "Unlocks Claude 3.5 Sonnet and Claude 3 Haiku. Strong on nuanced tone and long-context lyrics.",
+  },
+  {
+    name: "Google Gemini",
+    desc: "Unlocks Gemini 1.5 Pro and Gemini Flash. Great for multilingual lyrics and cost-effective bulk generation.",
+  },
+  {
+    name: "DeepSeek",
+    desc: "Unlocks DeepSeek-Chat and DeepSeek-Coder. Cost-effective option with solid creative output.",
+  },
+  {
+    name: "Mistral",
+    desc: "Unlocks Mistral Large and Mixtral models. Fast inference with good creative writing results.",
+  },
+  {
+    name: "Groq",
+    desc: "Unlocks ultra-fast inference on Llama and Mixtral models hosted on Groq's LPU hardware. Best for rapid iteration.",
+  },
+];
+
+export interface PlanTier {
+  name: string;
+  desc: string;
+  highlights: string[];
+}
+
+export const PLAN_TIERS: PlanTier[] = [
+  {
+    name: "Free",
+    desc: "Get started without a credit card.",
+    highlights: [
+      "Limited AI generation credits per month",
+      "Access to Studio Session, Song Library, and Lyric Lens tools",
+      "Music Terms Database and Knowledge Base (read-only built-ins)",
+      "No BYOK discount eligible",
+    ],
+  },
+  {
+    name: "Creator",
+    desc: "For regular users who need more headroom.",
+    highlights: [
+      "Increased monthly AI credits",
+      "Full Knowledge Base upload access",
+      "BYOK key support with subscription discount",
+      "AI credit add-on packs available",
+    ],
+  },
+  {
+    name: "Pro",
+    desc: "For power users and professional songwriters.",
+    highlights: [
+      "Highest monthly AI credits",
+      "Priority AI routing for faster generation",
+      "All Creator features plus early access to new Lyric Lens tools",
+      "Larger BYOK discount",
+    ],
+  },
+];
+
+export interface BranchConcept {
+  term: string;
+  desc: string;
+}
+
+export const BRANCH_CONCEPTS: BranchConcept[] = [
+  {
+    term: "Branch",
+    desc: 'A named parallel version of a song (e.g. "Main", "Alt Chorus", "Darker Version"). Branches share the same song identity but evolve independently from the point they were created.',
+  },
+  {
+    term: "Snapshot",
+    desc: "A timestamped checkpoint within a branch. Every time you click Save Snapshot, the current state of all four output fields is preserved. You can return to any snapshot without losing other work.",
+  },
+  {
+    term: "Lineage View",
+    desc: "A visual timeline of all branches and their snapshots for a song. Shows when each snapshot was saved, what changed, and lets you restore any historical state with one click.",
+  },
+];
+
+export interface SearchFeature {
+  name: string;
+  desc: string;
+}
+
+export const SEARCH_FEATURES: SearchFeature[] = [
+  {
+    name: "Full-Text Search",
+    desc: "Searches titles, lyrics, style keywords, and notes across your entire Song Library as you type. Results are ranked by relevance.",
+  },
+  {
+    name: "Semantic / Find Similar",
+    desc: "Uses AI vector embeddings to find songs that are thematically or stylistically close, even when they share no matching keywords. Click Find Similar on any song card to trigger it.",
+  },
+  {
+    name: "Tag Filtering",
+    desc: "Filter chips below the search bar narrow results by genre, mood, folder, or star rating. Combine filters with a keyword search for precise results.",
+  },
+  {
+    name: "Indexer Progress Indicator",
+    desc: "Shows how many songs have been indexed for semantic search. Newly added or edited songs may appear as stale until the background indexer processes them — this typically completes within a few minutes.",
+  },
+];
+
+export interface LyricLensTool {
+  name: string;
+  access: string;
+  desc: string;
+}
+
+export const LYRIC_LENS_TOOLS: LyricLensTool[] = [
+  {
+    name: "Song Overview",
+    access: "Lyric Lens sidebar",
+    desc: "Narrative arc map, rhyme scheme visualisation, motif detection, and high-level craft metrics for the active song. One-click links jump you straight into the relevant deep-dive tool.",
+  },
+  {
+    name: "Deconstructor",
+    access: "Lyric Lens sidebar",
+    desc: "Click any lyric line for a 5D analysis covering literal meaning, metaphor, literary devices, emotional contribution, and cohesion summary.",
+  },
+  {
+    name: "Flow Analyzer",
+    access: "Lyric Lens sidebar",
+    desc: "Detects rhythmic patterns and counts syllables per line and per section. Highlights sections where flow breaks or becomes monotonous so you know exactly which lines to revise.",
+  },
+  {
+    name: "Singability Engine",
+    access: "Lyric Lens sidebar",
+    desc: "Identifies consonant clusters and other phonetic patterns that are difficult to sing at tempo. Each line receives a singability score and actionable suggestions.",
+  },
+  {
+    name: "Cohesion Meter",
+    access: "Lyric Lens sidebar",
+    desc: "Evaluates the whole song's thematic and structural consistency — distinct from the Deconstructor's per-line Cohesion Score. Shows which sections drift from the central motif or emotional arc.",
+  },
+  {
+    name: "RhymeSmith Toolkit",
+    access: "Lyric Lens sidebar",
+    desc: "Generates perfect, slant, multisyllabic, and internal rhyme suggestions for any word, with AI-scored thematic fit and a line-level Singability Analyzer.",
+  },
+  {
+    name: "Variant Forge",
+    access: "Lyric Lens sidebar",
+    desc: "Generates six flavored transformations of a set of lyrics simultaneously. Cherry-pick individual lines from any variant to build a best-of merged version.",
+  },
+  {
+    name: "Connection Maps",
+    access: "Connection Map tab inside Lyric Lens",
+    desc: "Visual graph showing every structural link between lyric lines — rhyme, echo, motif, theme, and structural parallels — with edge weights reflecting connection strength.",
+  },
+  {
+    name: "Style Discovery",
+    access: "Lyric Lens sidebar",
+    desc: "Reverse-engineers the genre, mood, and production palette from pasted lyrics. Use it to match an artist's style intentionally or to discover what makes a song sound the way it does.",
+  },
 ];

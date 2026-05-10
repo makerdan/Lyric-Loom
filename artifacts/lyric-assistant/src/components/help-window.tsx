@@ -45,6 +45,11 @@ import {
   GENRE_GUIDES,
   SETTINGS_AI_OPTIONS,
   SETTINGS_STUDIO_OPTIONS,
+  BYOK_PROVIDERS,
+  PLAN_TIERS,
+  BRANCH_CONCEPTS,
+  SEARCH_FEATURES,
+  LYRIC_LENS_TOOLS,
 } from "@/lib/help-content";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import {
@@ -373,6 +378,25 @@ function GuideContent({
             <kbd className="px-1 py-0.5 bg-muted rounded text-xs font-mono">Ctrl+K</kbd> to open the
             Command Palette and jump to any section or page.
           </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-3">Lyric Lens tools</h4>
+          <div className="space-y-3">
+            {LYRIC_LENS_TOOLS.map((tool) => (
+              <div key={tool.name} className="flex gap-3">
+                <div className="w-1.5 h-1.5 rounded-full bg-primary mt-2 shrink-0" />
+                <div>
+                  <p className="text-sm font-medium text-foreground">
+                    {tool.name}
+                    <span className="ml-1.5 text-xs text-muted-foreground font-normal">
+                      ({tool.access})
+                    </span>
+                  </p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{tool.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
         <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
           <p className="text-xs text-primary font-medium mb-1">New here?</p>
@@ -709,6 +733,19 @@ function GuideContent({
           </p>
         </div>
         <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Versioning &amp; Branches</h4>
+          <p className="text-sm text-muted-foreground mb-2">
+            Studio Session supports non-destructive versioning through branches and snapshots:
+          </p>
+          <ul className="space-y-2 text-sm text-muted-foreground">
+            {BRANCH_CONCEPTS.map((c) => (
+              <li key={c.term}>
+                <span className="text-foreground font-medium">{c.term}</span> — {c.desc}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
           <h4 className="text-sm font-semibold text-foreground mb-2">Cliché filter</h4>
           <p className="text-sm text-muted-foreground">
             After lyrics are generated, the cliché filter automatically scans for overused phrases
@@ -762,10 +799,17 @@ function GuideContent({
           </p>
         </div>
         <div>
-          <h4 className="text-sm font-semibold text-foreground mb-2">Search and filter</h4>
-          <p className="text-sm text-muted-foreground">
-            Use the search bar to find a song by title or keyword. Results update as you type.
+          <h4 className="text-sm font-semibold text-foreground mb-2">Search and find similar</h4>
+          <p className="text-sm text-muted-foreground mb-2">
+            The Song Library has a full hybrid search engine:
           </p>
+          <ul className="space-y-2 text-sm text-muted-foreground">
+            {SEARCH_FEATURES.map((f) => (
+              <li key={f.name}>
+                <span className="text-foreground font-medium">{f.name}</span> — {f.desc}
+              </li>
+            ))}
+          </ul>
         </div>
         <div>
           <h4 className="text-sm font-semibold text-foreground mb-2">Opening a song in Studio</h4>
@@ -1134,6 +1178,44 @@ function GuideContent({
             Reduce motion, increase contrast, or switch to a dyslexia-friendly font from the
             Accessibility tab.
           </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">BYOK — Bring Your Own Key</h4>
+          <p className="text-sm text-muted-foreground mb-2">
+            Add your own API keys in{" "}
+            <span className="text-foreground font-medium">Settings → AI &amp; Writing → BYOK</span>{" "}
+            to unlock additional AI models and earn a subscription discount. Supported providers:
+          </p>
+          <ul className="space-y-2 text-sm text-muted-foreground">
+            {BYOK_PROVIDERS.map((p) => (
+              <li key={p.name}>
+                <span className="text-foreground font-medium">{p.name}</span> — {p.desc}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Subscription Plans</h4>
+          <p className="text-sm text-muted-foreground mb-2">
+            Lyric Loom offers three tiers. Upgrade any time in{" "}
+            <span className="text-foreground font-medium">Settings → Subscription</span>.
+          </p>
+          <div className="space-y-3">
+            {PLAN_TIERS.map((tier) => (
+              <div key={tier.name} className="border border-border rounded-lg p-3">
+                <h5 className="text-sm font-semibold text-foreground mb-0.5">{tier.name}</h5>
+                <p className="text-xs text-muted-foreground mb-2">{tier.desc}</p>
+                <ul className="space-y-0.5">
+                  {tier.highlights.map((h) => (
+                    <li key={h} className="text-xs text-muted-foreground flex gap-2">
+                      <span className="text-primary shrink-0">·</span>
+                      <span>{h}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         </div>
         <div>
           <h4 className="text-sm font-semibold text-foreground mb-2">Signing out</h4>

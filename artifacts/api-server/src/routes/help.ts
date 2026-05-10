@@ -139,6 +139,38 @@ Settings are organised into four groups:
 - Clicking a node shows every connection that line has, with type and strength
 - Filter buttons above the map let users show only one connection type at a time
 
+### Lyric Lens — Song Overview
+- Found under "Lyric Lens" in the sidebar
+- Shows a narrative arc map, rhyme scheme visualisation, motif detection, and high-level craft metrics for the active song
+- Provides one-click links into the Deconstructor, Flow Analyzer, Cohesion Meter, and other deep-dive tools
+- Use it as the starting point before diving into any specific Lyric Lens tool
+
+### Lyric Lens — Flow Analyzer
+- Found under "Lyric Lens" in the sidebar
+- Detects rhythmic patterns and counts syllables per line and per section
+- Highlights sections where the flow breaks down or becomes monotonous so users know exactly which lines to revise
+- Works alongside the RhymeSmith Singability Analyzer (per-word) but operates at the section level
+
+### Lyric Lens — Singability Engine
+- Found under "Lyric Lens" in the sidebar
+- Identifies hard-to-sing consonant clusters and other phonetic patterns that are difficult to articulate at tempo
+- Each line receives a singability score and actionable suggestions (e.g. "consider opening this with a vowel sound")
+- Distinct from the Singability Analyzer inside RhymeSmith — the Singability Engine works on the full song at once
+
+### Lyric Lens — Cohesion Meter
+- Found under "Lyric Lens" in the sidebar
+- Evaluates the whole song's thematic and structural consistency as a single metric
+- Distinct from the Deconstructor's Cohesion Score panel (which scores connection density, rhyme participation, motif presence, and cross-section reach)
+- The Cohesion Meter focuses on whether the emotional arc and central motif are maintained across all sections
+- Shows which sections drift from the core theme or emotional arc and suggests corrections
+
+### Lyric Lens — Style Discovery
+- Found under "Lyric Lens" in the sidebar
+- Paste any lyrics to reverse-engineer their genre, mood, and production palette
+- The output names specific T1/T2/T3 music term combinations that explain the style
+- Use it to intentionally match an artist's style, or to discover what makes a song sound the way it does
+- You can copy the discovered style terms directly into Studio Session's style field
+
 ### Poe Integration
 - Poe is a third-party platform that hosts AI bots; Lyric Loom can use Poe bots as the AI model in Studio Session
 - **Setup steps**:
@@ -151,6 +183,67 @@ Settings are organised into four groups:
   - Timeout errors: Poe bots can be slower than direct OpenAI calls; try a simpler prompt or a different Poe bot
   - Unexpected output format: the Poe bot may not be configured to output Suno section tags; add a Knowledge Base document instructing it to use [Verse], [Chorus], etc.
   - API key rejected: keys expire or may be revoked if a Poe subscription lapses; generate a new key from poe.com/api_key
+
+### Song Library & Folders
+- The Song Library stores every song saved from Studio Session or created manually
+- **Folders**: users can create named folders and move songs into them by dragging or via the song edit panel; folders can be renamed or deleted
+- **Smart folders**: automatically group songs by genre, tone rating, or star rating — they update in real time with no manual maintenance
+- **Moving and duplicating**: songs can be moved between folders at any time; a Duplicate option creates an independent copy
+- **Trash**: deleting a song moves it to Trash (soft-delete); songs can be restored from Trash at any time; the original folder name is preserved and shown on the restore confirmation; songs are permanently deleted after 30 days or when the user empties Trash manually
+
+### Versioning & Branches
+- Branches and snapshots give users a non-destructive history of a song's evolution
+- **Creating a branch**: in Studio Session, open the branch menu in the toolbar and choose New Branch; give it a name like "Alt Chorus" or "Main"; the branch is a full copy of the current song state at that moment
+- **Saving a snapshot**: click Save Snapshot to checkpoint the current state of all four output fields; snapshots are timestamped and stored in the branch history
+- **Lineage View**: a visual timeline of all branches and their snapshots for the song; shows what changed at each checkpoint and allows restoring any historical state
+- **Restoring a snapshot**: in the Lineage View, click a snapshot and choose Restore; the Studio editor loads that exact state; other branches and snapshots are not affected
+
+### Autosave
+- Studio Session has background autosave that periodically saves a draft of the current session
+- Autosave is separate from the manual "Save to Song Library" action; it prevents accidental loss of work if the tab is closed
+- Users can also toggle "Auto-save generated songs" in Settings → Studio to automatically create a Song Library entry after every successful generation
+
+### Search & Find Similar
+- **Keyword search (full-text)**: the search bar in Song Library scans titles, lyrics, style keywords, and notes as users type; results rank by relevance
+- **Semantic / Find Similar**: clicking "Find Similar" on any song card uses AI vector embeddings to surface songs that are thematically or stylistically similar, even when they share no matching keywords
+- **Tag filtering**: filter chips below the search bar narrow by genre, mood, folder, or rating; filters combine with keyword search
+- **Indexer Progress Indicator**: shown in the Song Library header; indicates how many songs have been indexed for semantic search; newly added or recently edited songs may appear as "stale" until the background indexer processes them (usually within a few minutes); stale songs still appear in full-text search but may not yet appear in Find Similar results
+
+### AI Models & BYOK (Bring Your Own Key)
+- Lyric Loom has a built-in model catalog; users can also add their own API keys for additional providers
+- **Built-in models include**: OpenAI GPT-4o, GPT-4o-mini, o3, o4-mini; Anthropic Claude 3.5 Sonnet, Claude 3 Haiku; Google Gemini 1.5 Pro, Gemini Flash; DeepSeek Chat; Mistral Large; Groq-hosted Llama and Mixtral; and Moonshot Kimi-K2 (the default)
+- **Adding a BYOK key**: go to Settings → AI & Writing → BYOK section; click Add Key next to the provider; paste the API key and click Validate; Lyric Loom performs real-time key validation and discovers available models on that key
+- **After adding a key**: validated models appear in the model selector in Studio Session; the user can switch to them for any generation
+- **BYOK discount**: users with at least one validated BYOK key earn a discount on their Lyric Loom subscription; the discount amount is shown in Settings and on the billing page
+- **BYOK email alerts**: users can enable an email notification in the BYOK section; Lyric Loom emails them if a key becomes invalid (e.g. expired, revoked, or quota exceeded)
+- **When a key breaks**: an error card appears in Studio Session; clicking the deep-link in the card navigates directly to the broken key row in Settings, highlighted so it is easy to spot and fix
+- **Model selector**: found in the Studio Session toolbar; lets users switch between any available model (built-in or BYOK) on a per-session basis
+
+### Subscription Plans
+- Lyric Loom has three tiers: **Free**, **Creator**, and **Pro**
+- **Free**: limited monthly AI credits; access to Studio Session, Song Library, Lyric Lens, and Music Terms; Knowledge Base built-ins read-only; no BYOK discount
+- **Creator**: increased monthly AI credits; full Knowledge Base upload access; BYOK key support with subscription discount; AI credit add-on packs available
+- **Pro**: highest monthly AI credits; priority AI routing for faster generation; all Creator features plus early access to new Lyric Lens tools; larger BYOK discount
+- **Upgrading**: go to Settings → Subscription or click Upgrade in the sidebar; billing is handled via Stripe
+- **AI credit add-on packs**: Creator and Pro users can purchase extra AI credits at any time from the billing page without changing their plan tier
+
+### Command Palette
+- Press **Ctrl+K** (Cmd+K on Mac) from anywhere in the app to open the Command Palette
+- Type to search for any page, song, folder, setting, or workspace action
+- Supports fuzzy search — partial matches still find the right result
+- No mouse required: use arrow keys to navigate and Enter to confirm; Escape closes it
+
+### Cover Art
+- Generate AI cover art for any saved song from the song's detail page in Song Library
+- The AI uses the song's mood, genre, and style description to generate a visually matched image
+- Multiple generations can be requested; the user can download or attach the selected image when publishing on Suno
+
+### Suno Send
+- From any saved song in Song Library, click "Send to Suno" to open Suno with the style fields pre-filled
+- Automatically populates Suno's Style field with the song's Style Keywords (up to 1,000 characters)
+- Populates Suno's Lyrics field with the song's Lyrics
+- The Instrumental toggle in Suno is set according to the user's default preference in Settings
+- Users can configure their Suno profile URL and default instrumental preference in Settings → Studio
 
 ## Pro Tips
 
