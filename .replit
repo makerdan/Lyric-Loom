@@ -124,7 +124,7 @@ channel = "stable-25_05"
 [userenv.shared]
 VITE_CLERK_PUBLISHABLE_KEY = "pk_test_c2V0dGxlZC1saW9uLTU0LmNsZXJrLmFjY291bnRzLmRldiQ"
 BYOK_ENCRYPTION_KEY = "a0Z1azYynepC2sU96RFMRC148R3ICfM9TaD82UsfGAkHldRpg3AOxnTT0wJ2b8ZO"
-ADMIN_USER_IDS = "user_3CXNXKFCFdZJTtcdKojJO0Ia4xB"
+ADMIN_USER_IDS = "user_3CrpkShpWomvvBlgpGc60xwGrMT"
 
 [userenv.development]
 
