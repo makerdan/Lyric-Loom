@@ -16,7 +16,9 @@ import {
   GitBranch,
   Loader2,
   Maximize2,
+  Minus,
   Music2,
+  Plus,
   RotateCcw,
   Sparkles,
   Star,
@@ -83,6 +85,8 @@ function snapshotKindBadge(label: string): { text: string; tone: string } | null
 interface CanvasHandle {
   fit: () => void;
   reset: () => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
 }
 
 export default function SongLineagePage() {
@@ -300,6 +304,26 @@ export default function SongLineagePage() {
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Reset
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 w-8 p-0"
+                onClick={() => canvasRef.current?.zoomOut()}
+                title="Zoom out"
+                aria-label="Zoom out"
+              >
+                <Minus className="w-3.5 h-3.5" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 w-8 p-0"
+                onClick={() => canvasRef.current?.zoomIn()}
+                title="Zoom in"
+                aria-label="Zoom in"
+              >
+                <Plus className="w-3.5 h-3.5" />
               </Button>
             </>
           )}
@@ -533,6 +557,8 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
   const lastPinchDist = useRef<number | null>(null);
 
   /* ---- Imperative handle for Fit / Reset ---- */
+  const ZOOM_STEP = 1.06;
+
   useImperativeHandle(
     ref,
     () => ({
@@ -551,8 +577,28 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
       reset() {
         applyXform({ scale: 1, tx: 0, ty: 0 });
       },
+      zoomIn() {
+        const el = containerRef.current;
+        if (!el) return;
+        const cx = el.clientWidth / 2;
+        const cy = el.clientHeight / 2;
+        const { scale, tx, ty } = xformRef.current;
+        const newScale = Math.min(scale * ZOOM_STEP, SCALE_MAX);
+        const ratio = newScale / scale;
+        applyXform({ scale: newScale, tx: cx - (cx - tx) * ratio, ty: cy - (cy - ty) * ratio });
+      },
+      zoomOut() {
+        const el = containerRef.current;
+        if (!el) return;
+        const cx = el.clientWidth / 2;
+        const cy = el.clientHeight / 2;
+        const { scale, tx, ty } = xformRef.current;
+        const newScale = Math.max(scale / ZOOM_STEP, SCALE_MIN);
+        const ratio = newScale / scale;
+        applyXform({ scale: newScale, tx: cx - (cx - tx) * ratio, ty: cy - (cy - ty) * ratio });
+      },
     }),
-    [applyXform, svgWidth, svgHeight],
+    [applyXform, svgWidth, svgHeight, xformRef],
   );
 
   /* ---- Non-passive wheel + touch listeners ---- */
@@ -574,7 +620,7 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
 
     function onWheel(e: WheelEvent) {
       e.preventDefault();
-      const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+      const factor = e.deltaY < 0 ? 1.06 : 1 / 1.06;
       const rect = containerRef.current!.getBoundingClientRect();
       zoomAround(e.clientX - rect.left, e.clientY - rect.top, factor);
     }
@@ -586,7 +632,9 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
         const t1 = e.touches[1];
         const dist = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
         if (lastPinchDist.current != null && dist > 0) {
-          const factor = dist / lastPinchDist.current;
+          const rawFactor = dist / lastPinchDist.current;
+          // Dampen pinch by interpolating halfway toward 1 (halves sensitivity)
+          const factor = 1 + (rawFactor - 1) * 0.5;
           const rect = containerRef.current!.getBoundingClientRect();
           const cx = (t0.clientX + t1.clientX) / 2 - rect.left;
           const cy = (t0.clientY + t1.clientY) / 2 - rect.top;
