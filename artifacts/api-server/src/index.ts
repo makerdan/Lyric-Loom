@@ -5,6 +5,7 @@ import { startModelProbeScheduler } from "./lib/model-prober";
 import { startByokRevalidationScheduler } from "./lib/byok-revalidator";
 import { startAutosaveCleanupScheduler } from "./lib/autosave-cleanup-scheduler";
 import { startTagIndexerWorker } from "./indexer/worker";
+import { startSpendSpikeAlerter } from "./lib/spend-spike-alerter";
 
 const rawPort = process.env["PORT"];
 
@@ -31,6 +32,7 @@ applyCustomMigrations()
       startByokRevalidationScheduler();
       startAutosaveCleanupScheduler();
       startTagIndexerWorker();
+      startSpendSpikeAlerter();
     });
   })
   .catch((err: unknown) => {
