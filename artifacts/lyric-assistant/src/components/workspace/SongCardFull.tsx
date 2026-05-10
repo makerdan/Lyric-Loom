@@ -38,6 +38,7 @@ import {
   useStarSong,
   useTouchSong,
   useGetSong,
+  useListSongs,
   getSong,
   getGetSongQueryKey,
   getListSongsQueryKey,
@@ -328,7 +329,6 @@ export function SongCardFull({
   announceRef,
   searchEventId,
   searchPosition,
-  allSongs,
 }: {
   song: SavedSongSummary;
   onMoveRequest: (song: SavedSongSummary) => void;
@@ -338,7 +338,6 @@ export function SongCardFull({
   announceRef: React.RefObject<((msg: string) => void) | null>;
   searchEventId?: string | null;
   searchPosition?: number;
-  allSongs?: SavedSongSummary[];
 }) {
   const [expanded, setExpanded] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -364,6 +363,12 @@ export function SongCardFull({
   const touchMutation = useTouchSong();
   const [, navigate] = useLocation();
   const prefs = useUserPreferences();
+
+  // Full unfiltered active song list — used for duplicate-name detection and
+  // the merge picker. React Query deduplicates this across all card instances
+  // so only one network request fires regardless of how many cards are rendered.
+  const { data: fullLibraryData } = useListSongs({ limit: 200 });
+  const fullLibrary = fullLibraryData?.items ?? [];
 
   // Lazy-fetch the full song (with lyrics, explainer, etc.) only when
   // the user expands the card or starts editing — the list view itself
@@ -1105,7 +1110,7 @@ export function SongCardFull({
               onSave={handleUpdate}
               onCancel={() => setIsEditing(false)}
               isSaving={updateMutation.isPending}
-              existingSongs={allSongs}
+              existingSongs={fullLibrary}
               currentSongId={song.id}
             />
           ) : (
@@ -1184,7 +1189,7 @@ export function SongCardFull({
                   />
                 </div>
                 <div className="max-h-52 overflow-y-auto space-y-0.5 rounded-md border border-border">
-                  {(allSongs ?? [])
+                  {fullLibrary
                     .filter((s) => s.id !== song.id && !s.isDeleted)
                     .filter((s) =>
                       mergeSearch.trim()
@@ -1206,8 +1211,7 @@ export function SongCardFull({
                         </button>
                       );
                     })}
-                  {(allSongs ?? []).filter((s) => s.id !== song.id && !s.isDeleted).length ===
-                    0 && (
+                  {fullLibrary.filter((s) => s.id !== song.id && !s.isDeleted).length === 0 && (
                     <p className="px-3 py-4 text-sm text-muted-foreground text-center">
                       No other songs in your library
                     </p>
