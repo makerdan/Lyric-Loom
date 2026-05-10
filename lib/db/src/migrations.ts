@@ -8205,4 +8205,32 @@ export async function applyCustomMigrations(): Promise<void> {
     ALTER TABLE search_event
       ADD COLUMN IF NOT EXISTS ab_bucket text
   `);
+
+  // ───────────── Stage 10: Cover Art Folders ──────────────────────────────
+  // Adds the cover_art_folders and cover_art_asset_folder tables that back
+  // the folder-organisation feature in Cover Art Studio.
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS cover_art_folders (
+      id         serial      PRIMARY KEY,
+      user_id    text        NOT NULL,
+      name       text        NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS cover_art_folders_user_id_idx
+    ON cover_art_folders (user_id)
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS cover_art_asset_folder (
+      asset_id   integer PRIMARY KEY
+        REFERENCES cover_art_assets(id) ON DELETE CASCADE,
+      folder_id  integer NOT NULL
+        REFERENCES cover_art_folders(id) ON DELETE CASCADE
+    )
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS cover_art_asset_folder_folder_id_idx
+    ON cover_art_asset_folder (folder_id)
+  `);
 }

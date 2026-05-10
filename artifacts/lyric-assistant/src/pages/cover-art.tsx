@@ -14,6 +14,13 @@ import {
   CheckCheck,
   ArrowLeft,
   FlipHorizontal,
+  ChevronDown,
+  Maximize2,
+  Minimize2,
+  MoreHorizontal,
+  FolderPlus,
+  FolderOpen,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +34,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import { useToast } from "@/hooks/use-toast";
 import {
   listModels,
@@ -37,7 +64,13 @@ import {
   lyricToPrompt,
   editCover,
   saveClientEdit,
+  overwriteClientEdit,
+  listFolders,
+  createFolder,
+  deleteFolder,
+  assignFolder,
   type CoverArtAsset,
+  type CoverArtFolder,
   type AiEditOperation,
 } from "@/lib/cover-art-api";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -54,6 +87,14 @@ const ASPECT_RATIOS = [
 const ACCEPT = "image/png,image/jpeg,image/webp";
 
 export function CoverArtPage() {
+  const [activeTab, setActiveTab] = useState("generate");
+  const [editInitialAsset, setEditInitialAsset] = useState<CoverArtAsset | null>(null);
+
+  function openInEditor(asset: CoverArtAsset) {
+    setEditInitialAsset(asset);
+    setActiveTab("edit");
+  }
+
   return (
     <div className="flex flex-col h-full overflow-y-auto bg-background">
       <div className="max-w-6xl mx-auto w-full p-6 sm:p-8 space-y-6">
@@ -70,7 +111,7 @@ export function CoverArtPage() {
           </div>
         </header>
 
-        <Tabs defaultValue="generate" className="w-full">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="grid w-full max-w-md grid-cols-3">
             <TabsTrigger value="generate">Generate</TabsTrigger>
             <TabsTrigger value="edit">Edit</TabsTrigger>
@@ -81,10 +122,13 @@ export function CoverArtPage() {
             <GenerateTab />
           </TabsContent>
           <TabsContent value="edit" className="mt-6">
-            <EditTab />
+            <EditTab
+              initialAsset={editInitialAsset}
+              onInitialAssetConsumed={() => setEditInitialAsset(null)}
+            />
           </TabsContent>
           <TabsContent value="library" className="mt-6">
-            <LibraryTab />
+            <LibraryTab onEditAsset={openInEditor} />
           </TabsContent>
         </Tabs>
       </div>
@@ -99,7 +143,6 @@ export function CoverArtPage() {
 function GenerateTab() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [prompt, setPrompt] = useState("");
   const [modelId, setModelId] = useState<string>("flux-schnell");
   const [aspect, setAspect] = useState<string>("1:1");
@@ -118,27 +161,31 @@ function GenerateTab() {
     [modelsData],
   );
 
+  const selectedModel = allowedModels.find((m) => m.id === modelId);
+
+  const displayRatios = useMemo(() => {
+    if (!selectedModel) return ASPECT_RATIOS;
+    return ASPECT_RATIOS.filter((r) => selectedModel.nativeAspectRatios.includes(r.id));
+  }, [selectedModel]);
+
+  useEffect(() => {
+    if (selectedModel && displayRatios.length > 0) {
+      const ids: string[] = displayRatios.map((r) => r.id);
+      if (!ids.includes(aspect)) {
+        setAspect(ids[0]!);
+      }
+    }
+  }, [modelId, selectedModel, displayRatios, aspect]);
+
   const generateMutation = useMutation({
     mutationFn: () => generateCover({ modelId, prompt: prompt.trim(), aspectRatio: aspect }),
     onSuccess: (asset) => {
       toast({ title: "Cover art generated", description: `Saved to your library.` });
       queryClient.invalidateQueries({ queryKey: ["cover-art-assets"] });
-      // Soft-refresh nothing else; library tab will pick it up.
       void asset;
     },
     onError: (err: Error) => {
       toast({ title: "Generation failed", description: err.message, variant: "destructive" });
-    },
-  });
-
-  const uploadMutation = useMutation({
-    mutationFn: (file: File) => uploadCover(file),
-    onSuccess: () => {
-      toast({ title: "Upload complete" });
-      queryClient.invalidateQueries({ queryKey: ["cover-art-assets"] });
-    },
-    onError: (err: Error) => {
-      toast({ title: "Upload failed", description: err.message, variant: "destructive" });
     },
   });
 
@@ -155,7 +202,6 @@ function GenerateTab() {
     },
   });
 
-  const selectedModel = allowedModels.find((m) => m.id === modelId);
   const modelLocked = selectedModel && !selectedModel.allowed;
 
   return (
@@ -173,7 +219,7 @@ function GenerateTab() {
           />
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">Model</label>
+              <label className="text-xs font-medium text-foreground">Model:</label>
               <Select value={modelId} onValueChange={setModelId}>
                 <SelectTrigger>
                   <SelectValue />
@@ -198,24 +244,17 @@ function GenerateTab() {
               </Select>
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">Aspect ratio</label>
+              <label className="text-xs font-medium text-foreground">Aspect ratio:</label>
               <Select value={aspect} onValueChange={setAspect}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {ASPECT_RATIOS.map((r) => {
-                    const supported =
-                      !selectedModel || selectedModel.nativeAspectRatios.includes(r.id);
-                    return (
-                      <SelectItem key={r.id} value={r.id}>
-                        {r.label}
-                        {!supported && (
-                          <span className="ml-2 text-xs text-muted-foreground">(approx)</span>
-                        )}
-                      </SelectItem>
-                    );
-                  })}
+                  {displayRatios.map((r) => (
+                    <SelectItem key={r.id} value={r.id}>
+                      {r.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -234,29 +273,6 @@ function GenerateTab() {
               )}
               Generate cover art
             </Button>
-            <Button
-              variant="outline"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploadMutation.isPending}
-            >
-              {uploadMutation.isPending ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              ) : (
-                <Upload className="h-4 w-4 mr-2" />
-              )}
-              Upload an image
-            </Button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept={ACCEPT}
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) uploadMutation.mutate(file);
-                e.target.value = "";
-              }}
-            />
           </div>
           {modelLocked && (
             <p className="text-xs text-amber-500">
@@ -315,7 +331,19 @@ function GenerateTab() {
 /* ------------------------------------------------------------------ */
 
 type Rotation = 0 | 90 | 180 | 270;
-type FilterPreset = "none" | "grayscale" | "sepia" | "warm" | "cool" | "vivid" | "dramatic";
+type FilterPreset =
+  | "none"
+  | "grayscale"
+  | "sepia"
+  | "warm"
+  | "cool"
+  | "vivid"
+  | "dramatic"
+  | "fade"
+  | "matte"
+  | "chrome"
+  | "noir"
+  | "haze";
 
 const FILTER_PRESETS: { id: FilterPreset; label: string; css: string }[] = [
   { id: "none", label: "Normal", css: "" },
@@ -325,6 +353,23 @@ const FILTER_PRESETS: { id: FilterPreset; label: string; css: string }[] = [
   { id: "cool", label: "Cool", css: "hue-rotate(200deg) saturate(80%) brightness(105%)" },
   { id: "vivid", label: "Vivid", css: "saturate(200%) contrast(108%)" },
   { id: "dramatic", label: "Dramatic", css: "contrast(145%) brightness(88%) saturate(75%)" },
+  { id: "fade", label: "Fade", css: "brightness(115%) saturate(70%) contrast(90%)" },
+  {
+    id: "matte",
+    label: "Matte",
+    css: "contrast(85%) brightness(108%) saturate(80%) sepia(10%)",
+  },
+  {
+    id: "chrome",
+    label: "Chrome",
+    css: "contrast(120%) brightness(95%) saturate(130%) hue-rotate(-5deg)",
+  },
+  { id: "noir", label: "Noir", css: "grayscale(100%) contrast(130%) brightness(85%)" },
+  {
+    id: "haze",
+    label: "Haze",
+    css: "brightness(110%) saturate(60%) contrast(88%) sepia(15%)",
+  },
 ];
 
 const AI_OPERATIONS: {
@@ -358,11 +403,23 @@ function buildFilterCss(
   contrast: number,
   saturation: number,
   preset: FilterPreset,
+  hue: number,
+  blur: number,
+  opacity: number,
+  sharpness: number,
 ): string {
   const parts: string[] = [];
   if (brightness !== 100) parts.push(`brightness(${brightness}%)`);
   if (contrast !== 100) parts.push(`contrast(${contrast}%)`);
   if (saturation !== 100) parts.push(`saturate(${saturation}%)`);
+  if (hue !== 0) parts.push(`hue-rotate(${hue}deg)`);
+  if (blur > 0) parts.push(`blur(${blur}px)`);
+  if (opacity !== 100) parts.push(`opacity(${opacity / 100})`);
+  if (sharpness > 0) {
+    const cBoost = sharpness * 0.3;
+    const sBoost = sharpness * 0.1;
+    parts.push(`contrast(${100 + cBoost}%) saturate(${100 + sBoost}%)`);
+  }
   const presetCss = FILTER_PRESETS.find((f) => f.id === preset)?.css ?? "";
   if (presetCss) parts.push(presetCss);
   return parts.join(" ");
@@ -376,18 +433,21 @@ async function exportCanvasBlob(
   saturation: number,
   preset: FilterPreset,
   cropRect: { x: number; y: number; w: number; h: number },
+  hue: number,
+  blur: number,
+  opacity: number,
+  sharpness: number,
+  vignetteOpacity: number,
 ): Promise<{ blob: Blob; width: number; height: number }> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => {
-      // Source crop region (percentages → pixels)
       const srcX = (img.naturalWidth * cropRect.x) / 100;
       const srcY = (img.naturalHeight * cropRect.y) / 100;
       const srcW = (img.naturalWidth * cropRect.w) / 100;
       const srcH = (img.naturalHeight * cropRect.h) / 100;
 
-      // After rotation, canvas dims may swap
       const swapped = rotate === 90 || rotate === 270;
       const canvasW = swapped ? srcH : srcW;
       const canvasH = swapped ? srcW : srcH;
@@ -397,16 +457,39 @@ async function exportCanvasBlob(
       canvas.height = canvasH;
       const ctx = canvas.getContext("2d")!;
 
-      // Apply CSS filter via canvas filter API
-      const filterCss = buildFilterCss(brightness, contrast, saturation, preset);
+      const filterCss = buildFilterCss(
+        brightness,
+        contrast,
+        saturation,
+        preset,
+        hue,
+        blur,
+        opacity,
+        sharpness,
+      );
       if (filterCss) ctx.filter = filterCss;
 
       ctx.save();
       ctx.translate(canvasW / 2, canvasH / 2);
       ctx.rotate((rotate * Math.PI) / 180);
-      // After rotation the source region may be mirrored in terms of draw offset
       ctx.drawImage(img, srcX, srcY, srcW, srcH, -srcW / 2, -srcH / 2, srcW, srcH);
       ctx.restore();
+
+      if (vignetteOpacity > 0) {
+        ctx.filter = "none";
+        const gradient = ctx.createRadialGradient(
+          canvasW / 2,
+          canvasH / 2,
+          Math.min(canvasW, canvasH) * 0.2,
+          canvasW / 2,
+          canvasH / 2,
+          Math.max(canvasW, canvasH) * 0.7,
+        );
+        gradient.addColorStop(0, "rgba(0,0,0,0)");
+        gradient.addColorStop(1, `rgba(0,0,0,${vignetteOpacity / 100})`);
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, canvasW, canvasH);
+      }
 
       canvas.toBlob(
         (blob) => {
@@ -617,45 +700,25 @@ export function CropOverlay({
         />
         <div
           className={handleClass}
-          style={{
-            left: "50%",
-            top: -6,
-            transform: "translateX(-50%)",
-            cursor: "ns-resize",
-          }}
+          style={{ left: "50%", top: -6, transform: "translateX(-50%)", cursor: "ns-resize" }}
           onPointerDown={makeStartResize("n")}
           data-testid="crop-handle-n"
         />
         <div
           className={handleClass}
-          style={{
-            left: "50%",
-            bottom: -6,
-            transform: "translateX(-50%)",
-            cursor: "ns-resize",
-          }}
+          style={{ left: "50%", bottom: -6, transform: "translateX(-50%)", cursor: "ns-resize" }}
           onPointerDown={makeStartResize("s")}
           data-testid="crop-handle-s"
         />
         <div
           className={handleClass}
-          style={{
-            left: -6,
-            top: "50%",
-            transform: "translateY(-50%)",
-            cursor: "ew-resize",
-          }}
+          style={{ left: -6, top: "50%", transform: "translateY(-50%)", cursor: "ew-resize" }}
           onPointerDown={makeStartResize("w")}
           data-testid="crop-handle-w"
         />
         <div
           className={handleClass}
-          style={{
-            right: -6,
-            top: "50%",
-            transform: "translateY(-50%)",
-            cursor: "ew-resize",
-          }}
+          style={{ right: -6, top: "50%", transform: "translateY(-50%)", cursor: "ew-resize" }}
           onPointerDown={makeStartResize("e")}
           data-testid="crop-handle-e"
         />
@@ -664,7 +727,13 @@ export function CropOverlay({
   );
 }
 
-function EditTab() {
+function EditTab({
+  initialAsset,
+  onInitialAssetConsumed,
+}: {
+  initialAsset?: CoverArtAsset | null;
+  onInitialAssetConsumed?: () => void;
+}) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [selectedAsset, setSelectedAsset] = useState<CoverArtAsset | null>(null);
@@ -679,13 +748,57 @@ function EditTab() {
   const [cropRect, setCropRect] = useState({ x: 0, y: 0, w: 100, h: 100 });
   const [cropEnabled, setCropEnabled] = useState(false);
 
+  // Extended sliders
+  const [hue, setHue] = useState(0);
+  const [blur, setBlur] = useState(0);
+  const [opacity, setOpacity] = useState(100);
+  const [sharpness, setSharpness] = useState(0);
+  const [vignetteOpacity, setVignetteOpacity] = useState(0);
+
+  // Preview state
+  const [showOriginal, setShowOriginal] = useState(false);
+  const [floatingPreview, setFloatingPreview] = useState(false);
+  const [floatPos, setFloatPos] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const dragStartRef = useRef({ mx: 0, my: 0, px: 0, py: 0 });
+
   // AI edit state
   const [aiOp, setAiOp] = useState<AiEditOperation>("bg-swap");
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiModelId, setAiModelId] = useState<string>("");
 
-  // Hold-to-compare state
-  const [showOriginal, setShowOriginal] = useState(false);
+  useEffect(() => {
+    if (initialAsset) {
+      setSelectedAsset(initialAsset);
+      onInitialAssetConsumed?.();
+    }
+  }, [initialAsset, onInitialAssetConsumed]);
+
+  useEffect(() => {
+    if (floatingPreview) {
+      setFloatPos({
+        x: Math.max(0, window.innerWidth - 360),
+        y: Math.max(0, window.innerHeight - 400),
+      });
+    }
+  }, [floatingPreview]);
+
+  useEffect(() => {
+    if (!isDragging) return;
+    const onMove = (e: MouseEvent) => {
+      setFloatPos({
+        x: Math.max(0, dragStartRef.current.px + (e.clientX - dragStartRef.current.mx)),
+        y: Math.max(0, dragStartRef.current.py + (e.clientY - dragStartRef.current.my)),
+      });
+    };
+    const onUp = () => setIsDragging(false);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [isDragging]);
 
   const { data: modelsData } = useQuery({
     queryKey: ["cover-art-models"],
@@ -708,6 +821,53 @@ function EditTab() {
 
   const currentAiOp = AI_OPERATIONS.find((o) => o.id === aiOp)!;
 
+  const hasBasicChanges =
+    rotate !== 0 ||
+    brightness !== 100 ||
+    contrast !== 100 ||
+    saturation !== 100 ||
+    preset !== "none" ||
+    cropEnabled ||
+    hue !== 0 ||
+    blur !== 0 ||
+    opacity !== 100 ||
+    sharpness !== 0 ||
+    vignetteOpacity !== 0;
+
+  const filterCss = buildFilterCss(
+    brightness,
+    contrast,
+    saturation,
+    preset,
+    hue,
+    blur,
+    opacity,
+    sharpness,
+  );
+  const rotateStyle = rotate !== 0 ? `rotate(${rotate}deg)` : undefined;
+
+  function resetBasic() {
+    setRotate(0);
+    setBrightness(100);
+    setContrast(100);
+    setSaturation(100);
+    setPreset("none");
+    setCropEnabled(false);
+    setCropRect({ x: 0, y: 0, w: 100, h: 100 });
+    setHue(0);
+    setBlur(0);
+    setOpacity(100);
+    setSharpness(0);
+    setVignetteOpacity(0);
+  }
+
+  function rotateCW() {
+    setRotate((r) => ((r + 90) % 360) as Rotation);
+  }
+  function rotateCCW() {
+    setRotate((r) => ((r + 270) % 360) as Rotation);
+  }
+
   const saveBasicMutation = useMutation({
     mutationFn: async () => {
       const result = await exportCanvasBlob(
@@ -718,6 +878,11 @@ function EditTab() {
         saturation,
         preset,
         cropEnabled ? cropRect : { x: 0, y: 0, w: 100, h: 100 },
+        hue,
+        blur,
+        opacity,
+        sharpness,
+        vignetteOpacity,
       );
       return saveClientEdit({
         blob: result.blob,
@@ -733,6 +898,39 @@ function EditTab() {
     },
     onError: (err: Error) => {
       toast({ title: "Save failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const overwriteMutation = useMutation({
+    mutationFn: async () => {
+      const result = await exportCanvasBlob(
+        selectedAsset!.url,
+        rotate,
+        brightness,
+        contrast,
+        saturation,
+        preset,
+        cropEnabled ? cropRect : { x: 0, y: 0, w: 100, h: 100 },
+        hue,
+        blur,
+        opacity,
+        sharpness,
+        vignetteOpacity,
+      );
+      return overwriteClientEdit({
+        blob: result.blob,
+        assetId: selectedAsset!.id,
+        width: result.width,
+        height: result.height,
+      });
+    },
+    onSuccess: (asset) => {
+      toast({ title: "Image overwritten", description: "Original replaced in-place." });
+      queryClient.invalidateQueries({ queryKey: ["cover-art-assets"] });
+      setSelectedAsset(asset);
+    },
+    onError: (err: Error) => {
+      toast({ title: "Overwrite failed", description: err.message, variant: "destructive" });
     },
   });
 
@@ -753,41 +951,78 @@ function EditTab() {
     },
   });
 
-  const hasBasicChanges =
-    rotate !== 0 ||
-    brightness !== 100 ||
-    contrast !== 100 ||
-    saturation !== 100 ||
-    preset !== "none" ||
-    cropEnabled;
-
-  const filterCss = buildFilterCss(brightness, contrast, saturation, preset);
-  const rotateStyle = rotate !== 0 ? `rotate(${rotate}deg)` : undefined;
-
-  function resetBasic() {
-    setRotate(0);
-    setBrightness(100);
-    setContrast(100);
-    setSaturation(100);
-    setPreset("none");
-    setCropEnabled(false);
-    setCropRect({ x: 0, y: 0, w: 100, h: 100 });
-  }
-
-  function rotateCW() {
-    setRotate((r) => ((r + 90) % 360) as Rotation);
-  }
-  function rotateCCW() {
-    setRotate((r) => ((r + 270) % 360) as Rotation);
-  }
-
   if (!selectedAsset) {
     return <EditAssetPicker onSelect={setSelectedAsset} />;
   }
 
+  const isBusy =
+    aiEditMutation.isPending || saveBasicMutation.isPending || overwriteMutation.isPending;
+
+  const previewContent = (
+    <div
+      className="relative rounded-xl overflow-hidden border border-border bg-muted"
+      style={{
+        aspectRatio: floatingPreview ? undefined : "1/1",
+        width: "100%",
+        cursor: hasBasicChanges ? "zoom-out" : undefined,
+      }}
+      onPointerDown={() => hasBasicChanges && setShowOriginal(true)}
+      onPointerUp={() => setShowOriginal(false)}
+      onPointerLeave={() => setShowOriginal(false)}
+      onPointerCancel={() => setShowOriginal(false)}
+    >
+      <img
+        src={selectedAsset.url}
+        alt="Editing"
+        className="w-full h-full object-cover transition-all duration-200"
+        style={
+          showOriginal
+            ? undefined
+            : {
+                filter: filterCss || undefined,
+                transform: rotateStyle,
+                ...(cropEnabled
+                  ? {
+                      clipPath: `inset(${cropRect.y}% ${100 - cropRect.x - cropRect.w}% ${100 - cropRect.y - cropRect.h}% ${cropRect.x}%)`,
+                    }
+                  : {}),
+              }
+        }
+      />
+      {vignetteOpacity > 0 && !showOriginal && (
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background: `radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,${vignetteOpacity / 100}) 100%)`,
+          }}
+        />
+      )}
+      {cropEnabled && !showOriginal && (
+        <CropOverlay
+          cropRect={cropRect}
+          setCropRect={(r) => setCropRect(r)}
+          onCancel={() => {
+            setCropEnabled(false);
+            setCropRect({ x: 0, y: 0, w: 100, h: 100 });
+          }}
+          onConfirm={() => {
+            if (hasBasicChanges && !saveBasicMutation.isPending) {
+              saveBasicMutation.mutate();
+            }
+          }}
+        />
+      )}
+      {isBusy && (
+        <div className="absolute inset-0 bg-background/70 flex items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-      {/* Preview */}
+      {/* Preview column */}
       <div className="space-y-3">
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="sm" onClick={() => setSelectedAsset(null)}>
@@ -798,66 +1033,36 @@ function EditTab() {
             {selectedAsset.prompt ??
               (selectedAsset.sourceType === "upload" ? "Uploaded image" : "Cover art")}
           </span>
+          <div className="ml-auto">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setFloatingPreview((p) => !p)}
+              title={floatingPreview ? "Dock preview" : "Pop out preview"}
+            >
+              {floatingPreview ? (
+                <Minimize2 className="h-4 w-4" />
+              ) : (
+                <Maximize2 className="h-4 w-4" />
+              )}
+            </Button>
+          </div>
         </div>
 
-        <div
-          className="relative rounded-xl overflow-hidden border border-border bg-muted mx-auto"
-          style={{
-            maxWidth: 480,
-            aspectRatio: "1/1",
-            cursor: hasBasicChanges ? "zoom-out" : undefined,
-          }}
-          onPointerDown={() => hasBasicChanges && setShowOriginal(true)}
-          onPointerUp={() => setShowOriginal(false)}
-          onPointerLeave={() => setShowOriginal(false)}
-          onPointerCancel={() => setShowOriginal(false)}
-        >
-          <img
-            src={selectedAsset.url}
-            alt="Editing"
-            className="w-full h-full object-cover transition-all duration-200"
-            style={
-              showOriginal
-                ? undefined
-                : {
-                    filter: filterCss || undefined,
-                    transform: rotateStyle,
-                    ...(cropEnabled
-                      ? {
-                          clipPath: `inset(${cropRect.y}% ${100 - cropRect.x - cropRect.w}% ${100 - cropRect.y - cropRect.h}% ${cropRect.x}%)`,
-                        }
-                      : {}),
-                  }
-            }
-          />
-          {cropEnabled && !showOriginal && (
-            <CropOverlay
-              cropRect={cropRect}
-              setCropRect={(r) => setCropRect(r)}
-              onCancel={() => {
-                setCropEnabled(false);
-                setCropRect({ x: 0, y: 0, w: 100, h: 100 });
-              }}
-              onConfirm={() => {
-                if (hasBasicChanges && !saveBasicMutation.isPending) {
-                  saveBasicMutation.mutate();
-                }
-              }}
-            />
-          )}
-          {(aiEditMutation.isPending || saveBasicMutation.isPending) && (
-            <div className="absolute inset-0 bg-background/70 flex items-center justify-center">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-          )}
-        </div>
+        {floatingPreview ? (
+          <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+            Preview is floating — drag the panel to reposition it.
+          </div>
+        ) : (
+          <div style={{ maxWidth: 480, margin: "0 auto" }}>{previewContent}</div>
+        )}
 
         <p className="text-[11px] text-center text-muted-foreground">
           {showOriginal
             ? "Showing original"
             : hasBasicChanges
-              ? "Hold to compare original · changes apply when saved as a new asset"
-              : "Live preview — changes apply when saved as a new asset"}
+              ? "Hold to compare original · changes apply when saved"
+              : "Live preview — changes apply when saved"}
         </p>
       </div>
 
@@ -886,11 +1091,11 @@ function EditTab() {
               </h3>
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="sm" onClick={rotateCCW} className="flex-1 gap-1">
-                  <RotateCcw className="h-3.5 w-3.5" /> CCW
+                  <RotateCcw className="h-3.5 w-3.5" /> Counter-Clockwise
                 </Button>
                 <span className="text-xs text-muted-foreground w-8 text-center">{rotate}°</span>
                 <Button variant="outline" size="sm" onClick={rotateCW} className="flex-1 gap-1">
-                  <RotateCw className="h-3.5 w-3.5" /> CW
+                  <RotateCw className="h-3.5 w-3.5" /> Clockwise
                 </Button>
               </div>
             </section>
@@ -902,22 +1107,79 @@ function EditTab() {
               </h3>
               {(
                 [
-                  { label: "Brightness", value: brightness, set: setBrightness },
-                  { label: "Contrast", value: contrast, set: setContrast },
-                  { label: "Saturation", value: saturation, set: setSaturation },
-                ] as const
-              ).map(({ label, value, set }) => (
+                  {
+                    label: "Brightness",
+                    value: brightness,
+                    onChange: setBrightness,
+                    min: 0,
+                    max: 200,
+                    unit: "%",
+                  },
+                  {
+                    label: "Contrast",
+                    value: contrast,
+                    onChange: setContrast,
+                    min: 0,
+                    max: 200,
+                    unit: "%",
+                  },
+                  {
+                    label: "Saturation",
+                    value: saturation,
+                    onChange: setSaturation,
+                    min: 0,
+                    max: 200,
+                    unit: "%",
+                  },
+                  { label: "Hue", value: hue, onChange: setHue, min: 0, max: 360, unit: "°" },
+                  {
+                    label: "Sharpness",
+                    value: sharpness,
+                    onChange: setSharpness,
+                    min: 0,
+                    max: 100,
+                    unit: "",
+                  },
+                  { label: "Blur", value: blur, onChange: setBlur, min: 0, max: 20, unit: "px" },
+                  {
+                    label: "Opacity",
+                    value: opacity,
+                    onChange: setOpacity,
+                    min: 0,
+                    max: 100,
+                    unit: "%",
+                  },
+                  {
+                    label: "Vignette",
+                    value: vignetteOpacity,
+                    onChange: setVignetteOpacity,
+                    min: 0,
+                    max: 100,
+                    unit: "%",
+                  },
+                ] satisfies {
+                  label: string;
+                  value: number;
+                  onChange: (v: number) => void;
+                  min: number;
+                  max: number;
+                  unit: string;
+                }[]
+              ).map(({ label, value, onChange, min, max, unit }) => (
                 <div key={label} className="space-y-1">
                   <div className="flex justify-between">
                     <label className="text-[11px] text-muted-foreground">{label}</label>
-                    <span className="text-[11px] text-muted-foreground">{value}%</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {value}
+                      {unit}
+                    </span>
                   </div>
                   <Slider
-                    min={0}
-                    max={200}
+                    min={min}
+                    max={max}
                     step={1}
                     value={[value]}
-                    onValueChange={([v]) => set(v!)}
+                    onValueChange={([v]) => onChange(v!)}
                     className="cursor-pointer"
                   />
                 </div>
@@ -956,17 +1218,17 @@ function EditTab() {
 
             {/* Crop */}
             <section className="rounded-lg border border-border bg-card/50 p-3 space-y-2">
-              <div className="flex items-center justify-between">
+              <button
+                className="flex items-center justify-between w-full"
+                onClick={() => setCropEnabled((e) => !e)}
+              >
                 <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                  Crop
+                  Crop{cropEnabled ? " (active)" : ""}
                 </h3>
-                <button
-                  onClick={() => setCropEnabled((e) => !e)}
-                  className={`text-[11px] font-medium ${cropEnabled ? "text-primary" : "text-muted-foreground"}`}
-                >
-                  {cropEnabled ? "On" : "Off"}
-                </button>
-              </div>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${cropEnabled ? "rotate-180" : ""}`}
+                />
+              </button>
               {cropEnabled && (
                 <div className="space-y-2">
                   <p className="text-[11px] text-muted-foreground">
@@ -996,22 +1258,41 @@ function EditTab() {
               )}
             </section>
 
-            {/* Save / Reset */}
-            <div className="flex gap-2">
+            {/* Save / Overwrite / Reset */}
+            <div className="space-y-2">
+              <div className="flex gap-2">
+                <Button
+                  className="flex-1"
+                  disabled={
+                    !hasBasicChanges || saveBasicMutation.isPending || overwriteMutation.isPending
+                  }
+                  onClick={() => saveBasicMutation.mutate()}
+                >
+                  {saveBasicMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <CheckCheck className="h-4 w-4 mr-2" />
+                  )}
+                  Save as New Image
+                </Button>
+                <Button variant="outline" size="icon" onClick={resetBasic} title="Reset all">
+                  <FlipHorizontal className="h-4 w-4" />
+                </Button>
+              </div>
               <Button
-                className="flex-1"
-                disabled={!hasBasicChanges || saveBasicMutation.isPending}
-                onClick={() => saveBasicMutation.mutate()}
+                variant="outline"
+                className="w-full"
+                disabled={
+                  !hasBasicChanges || overwriteMutation.isPending || saveBasicMutation.isPending
+                }
+                onClick={() => overwriteMutation.mutate()}
               >
-                {saveBasicMutation.isPending ? (
+                {overwriteMutation.isPending ? (
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                 ) : (
-                  <CheckCheck className="h-4 w-4 mr-2" />
+                  <FlipHorizontal className="h-4 w-4 mr-2" />
                 )}
-                Save as new asset
-              </Button>
-              <Button variant="outline" size="icon" onClick={resetBasic} title="Reset all">
-                <FlipHorizontal className="h-4 w-4" />
+                Overwrite Existing Image
               </Button>
             </div>
           </TabsContent>
@@ -1106,6 +1387,36 @@ function EditTab() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Floating preview overlay */}
+      {floatingPreview && selectedAsset && (
+        <div
+          className="fixed z-50 rounded-xl border border-border bg-background shadow-2xl overflow-hidden"
+          style={{ left: floatPos.x, top: floatPos.y, width: 320 }}
+        >
+          <div
+            className="flex items-center justify-between px-3 py-2 bg-card border-b border-border cursor-move select-none"
+            onMouseDown={(e) => {
+              dragStartRef.current = {
+                mx: e.clientX,
+                my: e.clientY,
+                px: floatPos.x,
+                py: floatPos.y,
+              };
+              setIsDragging(true);
+            }}
+          >
+            <span className="text-xs text-muted-foreground font-medium">Live Preview</span>
+            <button
+              className="text-muted-foreground hover:text-foreground"
+              onClick={() => setFloatingPreview(false)}
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          {previewContent}
+        </div>
+      )}
     </div>
   );
 }
@@ -1132,7 +1443,7 @@ function EditAssetPicker({ onSelect }: { onSelect: (a: CoverArtAsset) => void })
     return (
       <div className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
         <p className="font-medium">No images to edit yet.</p>
-        <p className="mt-1">Generate or upload covers from the Generate tab first.</p>
+        <p className="mt-1">Generate or upload covers from the Library tab first.</p>
       </div>
     );
   }
@@ -1174,12 +1485,30 @@ function EditAssetPicker({ onSelect }: { onSelect: (a: CoverArtAsset) => void })
 /* Library                                                              */
 /* ------------------------------------------------------------------ */
 
-function LibraryTab() {
+function LibraryTab({ onEditAsset }: { onEditAsset: (a: CoverArtAsset) => void }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [activeFolderId, setActiveFolderId] = useState<number | null>(null);
+  const [showUnfoldered, setShowUnfoldered] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [newFolderName, setNewFolderName] = useState("");
+  const [showNewFolderInput, setShowNewFolderInput] = useState(false);
+
+  const { data: foldersData } = useQuery({
+    queryKey: ["cover-art-folders"],
+    queryFn: listFolders,
+    staleTime: 60_000,
+  });
+
   const { data, isLoading } = useQuery({
-    queryKey: ["cover-art-assets"],
-    queryFn: () => listAssets(),
+    queryKey: ["cover-art-assets", activeFolderId, showUnfoldered],
+    queryFn: () =>
+      listAssets({
+        folderId: activeFolderId ?? undefined,
+        unfoldered: showUnfoldered || undefined,
+      }),
     staleTime: 30_000,
   });
 
@@ -1188,101 +1517,444 @@ function LibraryTab() {
     onSuccess: () => {
       toast({ title: "Cover art deleted" });
       queryClient.invalidateQueries({ queryKey: ["cover-art-assets"] });
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(deleteMutation.variables as number);
+        return next;
+      });
     },
     onError: (err: Error) => {
       toast({ title: "Delete failed", description: err.message, variant: "destructive" });
     },
   });
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-12 text-muted-foreground">
-        <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading…
-      </div>
-    );
+  const uploadMutation = useMutation({
+    mutationFn: (file: File) => uploadCover(file),
+    onSuccess: () => {
+      toast({ title: "Upload complete" });
+      queryClient.invalidateQueries({ queryKey: ["cover-art-assets"] });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Upload failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const createFolderMutation = useMutation({
+    mutationFn: (name: string) => createFolder(name),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["cover-art-folders"] });
+      setNewFolderName("");
+      setShowNewFolderInput(false);
+    },
+    onError: (err: Error) => {
+      toast({ title: "Folder creation failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const deleteFolderMutation = useMutation({
+    mutationFn: (id: number) => deleteFolder(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["cover-art-folders"] });
+      queryClient.invalidateQueries({ queryKey: ["cover-art-assets"] });
+      if (activeFolderId === deleteFolderMutation.variables) {
+        setActiveFolderId(null);
+        setShowUnfoldered(false);
+      }
+    },
+    onError: (err: Error) => {
+      toast({ title: "Delete failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const assignFolderMutation = useMutation({
+    mutationFn: ({ assetId, folderId }: { assetId: number; folderId: number | null }) =>
+      assignFolder(assetId, folderId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["cover-art-assets"] });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Move failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const folders = foldersData?.folders ?? [];
+
+  function toggleSelect(id: number) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  async function exportSelected() {
+    const items = data?.items ?? [];
+    const toExport = selectedIds.size > 0 ? items.filter((a) => selectedIds.has(a.id)) : items;
+    if (toExport.length === 0) {
+      toast({ title: "Nothing to export" });
+      return;
+    }
+    for (const asset of toExport) {
+      const a = document.createElement("a");
+      a.href = asset.url;
+      a.download = `cover-art-${asset.id}.png`;
+      a.click();
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    toast({ title: `Downloading ${toExport.length} image${toExport.length !== 1 ? "s" : ""}` });
   }
 
   const items = data?.items ?? [];
-  if (items.length === 0) {
-    return (
-      <div className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
-        Your cover art library is empty. Generate or upload your first cover from the Generate tab.
-      </div>
-    );
-  }
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-      {items.map((a) => (
-        <AssetCard
-          key={a.id}
-          asset={a}
-          onDelete={() => deleteMutation.mutate(a.id)}
-          deleting={deleteMutation.isPending && deleteMutation.variables === a.id}
+    <div className="space-y-4">
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={uploadMutation.isPending}
+        >
+          {uploadMutation.isPending ? (
+            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          ) : (
+            <Upload className="h-4 w-4 mr-2" />
+          )}
+          Upload image
+        </Button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept={ACCEPT}
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) uploadMutation.mutate(file);
+            e.target.value = "";
+          }}
         />
-      ))}
+
+        <Button variant="outline" size="sm" onClick={exportSelected}>
+          <Download className="h-4 w-4 mr-2" />
+          {selectedIds.size > 0 ? `Export ${selectedIds.size} selected` : "Export all"}
+        </Button>
+
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setShowNewFolderInput((v) => !v);
+            setNewFolderName("");
+          }}
+        >
+          <FolderPlus className="h-4 w-4 mr-2" />
+          New folder
+        </Button>
+
+        {selectedIds.size > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setSelectedIds(new Set())}
+            className="text-muted-foreground"
+          >
+            <X className="h-3.5 w-3.5 mr-1" /> Clear selection
+          </Button>
+        )}
+      </div>
+
+      {/* New folder input */}
+      {showNewFolderInput && (
+        <div className="flex items-center gap-2 max-w-xs">
+          <Input
+            placeholder="Folder name"
+            value={newFolderName}
+            onChange={(e) => setNewFolderName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && newFolderName.trim()) {
+                createFolderMutation.mutate(newFolderName.trim());
+              } else if (e.key === "Escape") {
+                setShowNewFolderInput(false);
+              }
+            }}
+            autoFocus
+            className="h-8 text-sm"
+          />
+          <Button
+            size="sm"
+            disabled={!newFolderName.trim() || createFolderMutation.isPending}
+            onClick={() => createFolderMutation.mutate(newFolderName.trim())}
+          >
+            {createFolderMutation.isPending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              "Create"
+            )}
+          </Button>
+        </div>
+      )}
+
+      {/* Folder filter row */}
+      {folders.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            onClick={() => {
+              setActiveFolderId(null);
+              setShowUnfoldered(false);
+            }}
+            className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+              activeFolderId === null && !showUnfoldered
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border text-muted-foreground hover:border-muted-foreground/50"
+            }`}
+          >
+            All
+          </button>
+          {folders.map((f) => (
+            <div key={f.id} className="flex items-center gap-0.5">
+              <button
+                onClick={() => {
+                  setActiveFolderId(f.id);
+                  setShowUnfoldered(false);
+                }}
+                className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors flex items-center gap-1 ${
+                  activeFolderId === f.id
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border text-muted-foreground hover:border-muted-foreground/50"
+                }`}
+              >
+                <FolderOpen className="h-3 w-3" />
+                {f.name}
+              </button>
+              <button
+                onClick={() => {
+                  if (confirm(`Delete folder "${f.name}"? Images will not be deleted.`)) {
+                    deleteFolderMutation.mutate(f.id);
+                  }
+                }}
+                className="text-muted-foreground hover:text-destructive p-0.5 rounded"
+                title="Delete folder"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+          ))}
+          <button
+            onClick={() => {
+              setActiveFolderId(null);
+              setShowUnfoldered(true);
+            }}
+            className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+              showUnfoldered
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border text-muted-foreground hover:border-muted-foreground/50"
+            }`}
+          >
+            Unfiled
+          </button>
+        </div>
+      )}
+
+      {/* Grid */}
+      {isLoading ? (
+        <div className="flex items-center justify-center py-12 text-muted-foreground">
+          <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading…
+        </div>
+      ) : items.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+          {activeFolderId !== null
+            ? "No images in this folder yet. Use the action menu on an image to move it here."
+            : showUnfoldered
+              ? "All images are in folders."
+              : "Your cover art library is empty. Upload or generate your first cover above."}
+        </div>
+      ) : (
+        <div className="grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-7 gap-2 [grid-auto-rows:minmax(0,1fr)] grid-flow-dense">
+          {items.map((a) => (
+            <AssetCard
+              key={a.id}
+              asset={a}
+              selected={selectedIds.has(a.id)}
+              onToggleSelect={() => toggleSelect(a.id)}
+              onDelete={() => deleteMutation.mutate(a.id)}
+              onEdit={() => onEditAsset(a)}
+              onMoveToFolder={(folderId) =>
+                assignFolderMutation.mutate({ assetId: a.id, folderId })
+              }
+              folders={folders}
+              deleting={deleteMutation.isPending && deleteMutation.variables === a.id}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
 function AssetCard({
   asset,
+  selected,
+  onToggleSelect,
   onDelete,
+  onEdit,
+  onMoveToFolder,
+  folders,
   deleting,
 }: {
   asset: CoverArtAsset;
+  selected: boolean;
+  onToggleSelect: () => void;
   onDelete: () => void;
+  onEdit: () => void;
+  onMoveToFolder: (folderId: number | null) => void;
+  folders: CoverArtFolder[];
   deleting: boolean;
 }) {
   const [imgError, setImgError] = useState(false);
+
   return (
-    <div className="group rounded-lg border border-border bg-card/50 overflow-hidden">
-      <div className="aspect-square w-full bg-muted relative">
-        {imgError ? (
-          <div className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground">
-            Image unavailable
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div
+          className={`group rounded-lg border bg-card/50 overflow-hidden cursor-pointer transition-all ${
+            selected
+              ? "border-primary ring-2 ring-primary/30 col-span-2 row-span-2"
+              : "border-border hover:border-muted-foreground/40"
+          }`}
+          onClick={onToggleSelect}
+        >
+          <div className="aspect-square w-full bg-muted relative">
+            {imgError ? (
+              <div className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground">
+                Unavailable
+              </div>
+            ) : (
+              <img
+                src={asset.thumbUrl}
+                alt={asset.prompt ?? "Cover art"}
+                loading="lazy"
+                onError={() => setImgError(true)}
+                className="absolute inset-0 w-full h-full object-cover"
+              />
+            )}
           </div>
-        ) : (
-          <img
-            src={asset.thumbUrl}
-            alt={asset.prompt ?? "Cover art"}
-            loading="lazy"
-            onError={() => setImgError(true)}
-            className="absolute inset-0 w-full h-full object-cover"
-          />
-        )}
-      </div>
-      <div className="p-2 space-y-1.5">
-        <p className="text-[11px] text-muted-foreground line-clamp-2 min-h-[28px]">
-          {asset.prompt ?? (asset.sourceType === "upload" ? "Uploaded image" : "Cover art")}
-        </p>
-        <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-          <span>{asset.modelId ?? asset.sourceType}</span>
-          <div className="flex items-center gap-1">
-            <a
-              href={asset.url}
-              download
-              className="inline-flex items-center justify-center h-6 w-6 rounded hover:bg-muted text-muted-foreground hover:text-foreground"
-              title="Download"
-            >
-              <Download className="h-3 w-3" />
-            </a>
-            <button
-              onClick={onDelete}
-              disabled={deleting}
-              className="inline-flex items-center justify-center h-6 w-6 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
-              title="Delete"
-            >
-              {deleting ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
-              ) : (
-                <Trash2 className="h-3 w-3" />
-              )}
-            </button>
+          <div className="p-1.5 space-y-1">
+            <p className="text-[10px] text-muted-foreground line-clamp-1">
+              {asset.prompt ?? (asset.sourceType === "upload" ? "Uploaded" : "Generated")}
+            </p>
+            <div className="flex items-center justify-between">
+              <a
+                href={asset.url}
+                download
+                className="inline-flex items-center justify-center h-5 w-5 rounded hover:bg-muted text-muted-foreground hover:text-foreground"
+                title="Download"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Download className="h-5 w-5" />
+              </a>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className="inline-flex items-center justify-center h-5 w-5 rounded hover:bg-muted text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+                    onClick={(e) => e.stopPropagation()}
+                    title="More options"
+                  >
+                    <MoreHorizontal className="h-4 w-4" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                  <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <a href={asset.url} download={`cover-art-${asset.id}.png`}>
+                      Download
+                    </a>
+                  </DropdownMenuItem>
+                  {folders.length > 0 && (
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger>Move to folder</DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent>
+                        {folders.map((f) => (
+                          <DropdownMenuItem key={f.id} onClick={() => onMoveToFolder(f.id)}>
+                            <FolderOpen className="h-3.5 w-3.5 mr-2" />
+                            {f.name}
+                          </DropdownMenuItem>
+                        ))}
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={() => onMoveToFolder(null)}>
+                          Remove from folder
+                        </DropdownMenuItem>
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                  )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    onClick={onDelete}
+                    disabled={deleting}
+                  >
+                    {deleting ? <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> : null}
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete();
+                }}
+                disabled={deleting}
+                className="inline-flex items-center justify-center h-5 w-5 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
+                title="Delete"
+              >
+                {deleting ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <Trash2 className="h-5 w-5" />
+                )}
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-    </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent onClick={(e) => e.stopPropagation()}>
+        <ContextMenuItem onClick={onEdit}>Edit</ContextMenuItem>
+        <ContextMenuItem asChild>
+          <a href={asset.url} download={`cover-art-${asset.id}.png`}>
+            Download
+          </a>
+        </ContextMenuItem>
+        {folders.length > 0 && (
+          <ContextMenuSub>
+            <ContextMenuSubTrigger>Move to folder</ContextMenuSubTrigger>
+            <ContextMenuSubContent>
+              {folders.map((f) => (
+                <ContextMenuItem key={f.id} onClick={() => onMoveToFolder(f.id)}>
+                  <FolderOpen className="h-3.5 w-3.5 mr-2" />
+                  {f.name}
+                </ContextMenuItem>
+              ))}
+              <ContextMenuSeparator />
+              <ContextMenuItem onClick={() => onMoveToFolder(null)}>
+                Remove from folder
+              </ContextMenuItem>
+            </ContextMenuSubContent>
+          </ContextMenuSub>
+        )}
+        <ContextMenuSeparator />
+        <ContextMenuItem
+          className="text-destructive focus:text-destructive"
+          onClick={onDelete}
+          disabled={deleting}
+        >
+          Delete
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 

@@ -39,6 +39,12 @@ export interface AssetListResponse {
   nextCursor: number | null;
 }
 
+export interface CoverArtFolder {
+  id: number;
+  name: string;
+  createdAt: string;
+}
+
 const API = "/api";
 
 async function jsonFetch<T>(path: string, init?: RequestInit): Promise<T> {
@@ -72,8 +78,16 @@ export async function listModels(): Promise<{ models: CoverArtModel[]; tier: Cov
   return jsonFetch("/cover-art/models");
 }
 
-export async function listAssets(cursor?: number): Promise<AssetListResponse> {
-  const qs = cursor ? `?cursor=${cursor}` : "";
+export async function listAssets(opts?: {
+  cursor?: number;
+  folderId?: number;
+  unfoldered?: boolean;
+}): Promise<AssetListResponse> {
+  const params = new URLSearchParams();
+  if (opts?.cursor) params.set("cursor", String(opts.cursor));
+  if (opts?.folderId) params.set("folderId", String(opts.folderId));
+  if (opts?.unfoldered) params.set("unfoldered", "1");
+  const qs = params.size > 0 ? `?${params.toString()}` : "";
   return jsonFetch(`/cover-art/assets${qs}`);
 }
 
@@ -204,6 +218,44 @@ export async function saveClientEdit(opts: {
   });
 }
 
+/**
+ * Upload the result of a client-side edit as an overwrite of the existing asset
+ * (replaces the stored file in-place rather than creating a new asset record).
+ */
+export async function overwriteClientEdit(opts: {
+  blob: Blob;
+  assetId: number;
+  width?: number;
+  height?: number;
+}): Promise<CoverArtAsset> {
+  const meta = await jsonFetch<{ uploadURL: string; objectPath: string }>(
+    "/storage/uploads/request-url",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        name: "edited-cover.png",
+        size: opts.blob.size,
+        contentType: opts.blob.type || "image/png",
+      }),
+    },
+  );
+  const putResp = await fetch(meta.uploadURL, {
+    method: "PUT",
+    headers: { "Content-Type": opts.blob.type || "image/png" },
+    body: opts.blob,
+  });
+  if (!putResp.ok) throw new Error(`Upload failed (${putResp.status})`);
+  return jsonFetch<CoverArtAsset>(`/cover-art/assets/${opts.assetId}/overwrite`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      uploadURL: meta.uploadURL,
+      mimeType: opts.blob.type || "image/png",
+      width: opts.width,
+      height: opts.height,
+    }),
+  });
+}
+
 export async function getBranchCover(branchId: number): Promise<CoverArtAsset | null> {
   const r = await jsonFetch<{ asset: CoverArtAsset | null }>(
     `/cover-art/branches/${branchId}/cover`,
@@ -220,4 +272,28 @@ export async function attachBranchCover(branchId: number, assetId: number): Prom
 
 export async function detachBranchCover(branchId: number): Promise<void> {
   await jsonFetch(`/cover-art/branches/${branchId}/cover`, { method: "DELETE" });
+}
+
+/* Folder management */
+
+export async function listFolders(): Promise<{ folders: CoverArtFolder[] }> {
+  return jsonFetch("/cover-art/folders");
+}
+
+export async function createFolder(name: string): Promise<CoverArtFolder> {
+  return jsonFetch("/cover-art/folders", {
+    method: "POST",
+    body: JSON.stringify({ name }),
+  });
+}
+
+export async function deleteFolder(id: number): Promise<void> {
+  await jsonFetch(`/cover-art/folders/${id}`, { method: "DELETE" });
+}
+
+export async function assignFolder(assetId: number, folderId: number | null): Promise<void> {
+  await jsonFetch(`/cover-art/assets/${assetId}/folder`, {
+    method: "PUT",
+    body: JSON.stringify({ folderId }),
+  });
 }

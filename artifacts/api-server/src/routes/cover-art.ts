@@ -3,11 +3,16 @@
  *
  * Endpoints (all under /cover-art unless noted):
  *   GET    /cover-art/models                        — list models the caller can use
- *   GET    /cover-art/assets                        — paginated cover library
+ *   GET    /cover-art/assets                        — paginated cover library (folder/unfoldered filter)
  *   POST   /cover-art/assets                        — register an uploaded cover (after presigned PUT)
  *   DELETE /cover-art/assets/:id                    — soft delete
+ *   PATCH  /cover-art/assets/:id/overwrite          — replace stored file in-place
+ *   PUT    /cover-art/assets/:id/folder             — assign (or remove) folder membership
  *   POST   /cover-art/generate                      — AI generate (gated, refunded on failure)
  *   POST   /cover-art/lyric-prompt                  — lyrics → prompt (cheap, ungated)
+ *   GET    /cover-art/folders                       — list user folders
+ *   POST   /cover-art/folders                       — create folder
+ *   DELETE /cover-art/folders/:id                   — delete folder (images unaffected)
  *   GET    /cover-art/branches/:branchId/cover      — read branch attachment
  *   PUT    /cover-art/branches/:branchId/cover      — attach asset to branch
  *   DELETE /cover-art/branches/:branchId/cover      — detach
@@ -19,7 +24,14 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
 import { and, eq, desc, isNull, lt } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { coverArtAssets, branchCovers, songBranches, savedSongs } from "@workspace/db";
+import {
+  coverArtAssets,
+  branchCovers,
+  songBranches,
+  savedSongs,
+  coverArtFolders,
+  coverArtAssetFolders,
+} from "@workspace/db";
 import { requireAuth } from "../middleware/requireAuth";
 import { isAdminUser } from "../middleware/requireAdmin";
 import { planGate, refundQuotaIfConsumed } from "../middleware/planGate";
@@ -133,15 +145,56 @@ router.get("/cover-art/models", async (req: Request, res: Response) => {
 const ListAssetsQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(40),
   cursor: z.coerce.number().int().positive().optional(),
+  folderId: z.coerce.number().int().positive().optional(),
+  unfoldered: z.coerce.number().int().optional(),
 });
 
 router.get(
   "/cover-art/assets",
   validateQuery(ListAssetsQuery),
   async (req: Request, res: Response) => {
-    const { limit, cursor } = req.query as unknown as z.infer<typeof ListAssetsQuery>;
+    const { limit, cursor, folderId, unfoldered } = req.query as unknown as z.infer<
+      typeof ListAssetsQuery
+    >;
     const conditions = [eq(coverArtAssets.userId, req.userId!), isNull(coverArtAssets.deletedAt)];
     if (cursor) conditions.push(lt(coverArtAssets.id, cursor));
+
+    if (folderId) {
+      // Only assets assigned to the given folder.
+      const rows = await db
+        .select({ asset: coverArtAssets })
+        .from(coverArtAssets)
+        .innerJoin(
+          coverArtAssetFolders,
+          and(
+            eq(coverArtAssetFolders.assetId, coverArtAssets.id),
+            eq(coverArtAssetFolders.folderId, folderId),
+          ),
+        )
+        .where(and(...conditions))
+        .orderBy(desc(coverArtAssets.id))
+        .limit(limit + 1);
+      const hasMore = rows.length > limit;
+      const items = rows.slice(0, limit).map((r) => buildAssetView(r.asset));
+      res.json({ items, nextCursor: hasMore ? items[items.length - 1]!.id : null });
+      return;
+    }
+
+    if (unfoldered) {
+      // Only assets not assigned to any folder.
+      const rows = await db
+        .select({ asset: coverArtAssets })
+        .from(coverArtAssets)
+        .leftJoin(coverArtAssetFolders, eq(coverArtAssetFolders.assetId, coverArtAssets.id))
+        .where(and(...conditions, isNull(coverArtAssetFolders.assetId)))
+        .orderBy(desc(coverArtAssets.id))
+        .limit(limit + 1);
+      const hasMore = rows.length > limit;
+      const items = rows.slice(0, limit).map((r) => buildAssetView(r.asset));
+      res.json({ items, nextCursor: hasMore ? items[items.length - 1]!.id : null });
+      return;
+    }
+
     const rows = await db
       .select()
       .from(coverArtAssets)
@@ -626,6 +679,149 @@ const STOPWORDS = new Set([
   "pre-chorus",
   "prechorus",
 ]);
+
+/* ----- PATCH /cover-art/assets/:id/overwrite ----- */
+
+const OverwriteAssetBody = z.object({
+  uploadURL: z.string().url(),
+  mimeType: z.enum(["image/png", "image/jpeg", "image/webp"]),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
+});
+
+router.patch(
+  "/cover-art/assets/:id/overwrite",
+  validateParams(AssetIdParams),
+  validateBody(OverwriteAssetBody),
+  async (req: Request, res: Response) => {
+    const { id } = req.params as unknown as z.infer<typeof AssetIdParams>;
+    const body = req.body as z.infer<typeof OverwriteAssetBody>;
+    const owned = await assertOwnsAsset(req.userId!, id);
+    if (!owned) {
+      res.status(404).json({ error: "Cover art not found." });
+      return;
+    }
+    const objectPath = objectStorage.normalizeObjectEntityPath(body.uploadURL);
+    if (!objectPath.startsWith("/objects/")) {
+      res.status(400).json({ error: "Invalid uploadURL — does not point at our private bucket." });
+      return;
+    }
+    let thumbStorageKey: string = objectPath;
+    try {
+      const file = await objectStorage.getObjectEntityFile(objectPath);
+      const [contents] = await file.download();
+      const thumb = await generateAndStoreThumbnail(contents, objectStorage, req.log);
+      if (thumb) thumbStorageKey = thumb;
+    } catch (err) {
+      req.log.error({ err }, "cover-art overwrite: thumbnail generation failed, using original");
+    }
+    const [row] = await db
+      .update(coverArtAssets)
+      .set({
+        storageKey: objectPath,
+        thumbStorageKey,
+        mimeType: body.mimeType,
+        width: body.width ?? owned.width,
+        height: body.height ?? owned.height,
+      })
+      .where(eq(coverArtAssets.id, id))
+      .returning();
+    res.json(buildAssetView(row!));
+  },
+);
+
+/* ----- PUT /cover-art/assets/:id/folder ----- */
+
+const AssignFolderBody = z.object({
+  folderId: z.number().int().positive().nullable(),
+});
+
+router.put(
+  "/cover-art/assets/:id/folder",
+  validateParams(AssetIdParams),
+  validateBody(AssignFolderBody),
+  async (req: Request, res: Response) => {
+    const { id } = req.params as unknown as z.infer<typeof AssetIdParams>;
+    const { folderId } = req.body as z.infer<typeof AssignFolderBody>;
+    if (!(await assertOwnsAsset(req.userId!, id))) {
+      res.status(404).json({ error: "Cover art not found." });
+      return;
+    }
+    if (folderId === null) {
+      await db.delete(coverArtAssetFolders).where(eq(coverArtAssetFolders.assetId, id));
+    } else {
+      const [folder] = await db
+        .select()
+        .from(coverArtFolders)
+        .where(and(eq(coverArtFolders.id, folderId), eq(coverArtFolders.userId, req.userId!)))
+        .limit(1);
+      if (!folder) {
+        res.status(404).json({ error: "Folder not found." });
+        return;
+      }
+      await db.insert(coverArtAssetFolders).values({ assetId: id, folderId }).onConflictDoUpdate({
+        target: coverArtAssetFolders.assetId,
+        set: { folderId },
+      });
+    }
+    res.status(204).end();
+  },
+);
+
+/* ----- GET /cover-art/folders ----- */
+
+router.get("/cover-art/folders", async (req: Request, res: Response) => {
+  const folders = await db
+    .select()
+    .from(coverArtFolders)
+    .where(eq(coverArtFolders.userId, req.userId!))
+    .orderBy(desc(coverArtFolders.id));
+  res.json({
+    folders: folders.map((f) => ({
+      id: f.id,
+      name: f.name,
+      createdAt: f.createdAt.toISOString(),
+    })),
+  });
+});
+
+/* ----- POST /cover-art/folders ----- */
+
+const CreateFolderBody = z.object({
+  name: z.string().min(1).max(100),
+});
+
+router.post(
+  "/cover-art/folders",
+  validateBody(CreateFolderBody),
+  async (req: Request, res: Response) => {
+    const { name } = req.body as z.infer<typeof CreateFolderBody>;
+    const [folder] = await db
+      .insert(coverArtFolders)
+      .values({ userId: req.userId!, name })
+      .returning();
+    res
+      .status(201)
+      .json({ id: folder!.id, name: folder!.name, createdAt: folder!.createdAt.toISOString() });
+  },
+);
+
+/* ----- DELETE /cover-art/folders/:id ----- */
+
+const FolderIdParams = z.object({ id: z.coerce.number().int().positive() });
+
+router.delete(
+  "/cover-art/folders/:id",
+  validateParams(FolderIdParams),
+  async (req: Request, res: Response) => {
+    const { id } = req.params as unknown as z.infer<typeof FolderIdParams>;
+    const result = await db
+      .delete(coverArtFolders)
+      .where(and(eq(coverArtFolders.id, id), eq(coverArtFolders.userId, req.userId!)));
+    void result;
+    res.status(204).end();
+  },
+);
 
 /* ----- GET /cover-art/branches/:branchId/cover ----- */
 

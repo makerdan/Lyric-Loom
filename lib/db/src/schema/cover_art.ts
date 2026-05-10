@@ -42,6 +42,31 @@ export const branchCovers = pgTable(
   (t) => [index("branch_covers_asset_id_idx").on(t.assetId)],
 );
 
+export const coverArtFolders = pgTable(
+  "cover_art_folders",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("cover_art_folders_user_id_idx").on(t.userId)],
+);
+
+export const coverArtAssetFolders = pgTable(
+  "cover_art_asset_folder",
+  {
+    assetId: integer("asset_id")
+      .primaryKey()
+      .notNull()
+      .references(() => coverArtAssets.id, { onDelete: "cascade" }),
+    folderId: integer("folder_id")
+      .notNull()
+      .references(() => coverArtFolders.id, { onDelete: "cascade" }),
+  },
+  (t) => [index("cover_art_asset_folder_folder_id_idx").on(t.folderId)],
+);
+
 export const insertCoverArtAssetSchema = createInsertSchema(coverArtAssets).omit({
   id: true,
   createdAt: true,
@@ -51,3 +76,5 @@ export const insertCoverArtAssetSchema = createInsertSchema(coverArtAssets).omit
 export type CoverArtAsset = typeof coverArtAssets.$inferSelect;
 export type InsertCoverArtAsset = z.infer<typeof insertCoverArtAssetSchema>;
 export type BranchCover = typeof branchCovers.$inferSelect;
+export type CoverArtFolder = typeof coverArtFolders.$inferSelect;
+export type CoverArtAssetFolder = typeof coverArtAssetFolders.$inferSelect;
