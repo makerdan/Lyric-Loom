@@ -812,9 +812,12 @@ router.post(
       .insert(coverArtFolders)
       .values({ userId: req.userId!, name })
       .returning();
-    res
-      .status(201)
-      .json({ id: folder!.id, name: folder!.name, createdAt: folder!.createdAt.toISOString() });
+    res.status(201).json({
+      id: folder!.id,
+      name: folder!.name,
+      createdAt: folder!.createdAt.toISOString(),
+      count: 0,
+    });
   },
 );
 

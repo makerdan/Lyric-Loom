@@ -1597,6 +1597,8 @@ function LibraryTab({
       assignFolder(assetId, folderId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["cover-art-assets"] });
+      // Invalidate folder list so counts stay accurate after assign/unassign
+      queryClient.invalidateQueries({ queryKey: ["cover-art-folders"] });
     },
     onError: (err: Error) => {
       toast({ title: "Move failed", description: err.message, variant: "destructive" });
