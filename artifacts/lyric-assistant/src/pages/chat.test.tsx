@@ -87,6 +87,7 @@ beforeEach(() => {
 });
 
 import { ChatPage, AUTO_SAVE_KEY } from "./chat";
+import { streamChatMessage } from "@/lib/stream-chat";
 
 describe("ChatPage — empty-state guards", () => {
   it("shows an info toast and does NOT write to the clipboard when Copy Song is clicked with all fields empty", () => {
@@ -540,5 +541,90 @@ describe("DebugTermsPanel — Refactor Style Description button", () => {
 
     expect(mockToast).toHaveBeenCalledOnce();
     expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" }));
+  });
+});
+
+describe("ChatPage — fallback-model notice", () => {
+  const DONE_BASE = {
+    songTitle: "Test Song",
+    lyrics: "Some lyrics",
+    keywordStyles: "pop",
+    styleDescription: "upbeat",
+    excludeStyles: "",
+  };
+
+  beforeEach(() => {
+    // jsdom does not implement scrollIntoView; stub it so the post-stream
+    // scroll call in chat.tsx does not throw an unhandled TypeError.
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  afterEach(() => {
+    vi.mocked(streamChatMessage).mockReset();
+    vi.mocked(streamChatMessage).mockImplementation(async () => {});
+  });
+
+  const sendPrompt = async (text = "Write me a song") => {
+    fireEvent.change(screen.getByTestId("input-prompt"), {
+      target: { value: text },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("button-send"));
+    });
+  };
+
+  // DEFAULT_MODEL from chat.tsx — the model shown as the "requested" model
+  // in the notice text ("because <requested> wasn't responding").
+  const DEFAULT_MODEL_ID = "kimi-k2.5";
+
+  it("renders the notice with both the fallback and requested model names when onDone includes fallbackModel", async () => {
+    vi.mocked(streamChatMessage).mockImplementation(async (_body, callbacks) => {
+      callbacks.onDone?.({ ...DONE_BASE, fallbackModel: "gpt-4o-mini" });
+    });
+
+    render(<ChatPage />);
+    await sendPrompt();
+
+    const notice = screen.getByRole("status");
+    expect(notice).toBeInTheDocument();
+    // Fallback model name (the one actually used)
+    expect(notice).toHaveTextContent("gpt-4o-mini");
+    // Requested model name (the one that failed — DEFAULT_MODEL)
+    expect(notice).toHaveTextContent(DEFAULT_MODEL_ID);
+    expect(notice).toHaveTextContent("wasn't responding");
+  });
+
+  it("does NOT render the notice on the happy path (no fallbackModel in done payload)", async () => {
+    vi.mocked(streamChatMessage).mockImplementation(async (_body, callbacks) => {
+      callbacks.onDone?.({ ...DONE_BASE });
+    });
+
+    render(<ChatPage />);
+    await sendPrompt();
+
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("hides only the dismissed interaction's notice, leaving other interactions' notices intact", async () => {
+    vi.mocked(streamChatMessage).mockImplementation(async (_body, callbacks) => {
+      callbacks.onDone?.({ ...DONE_BASE, fallbackModel: "gpt-4o-mini" });
+    });
+
+    render(<ChatPage />);
+
+    // Two separate sends → two interactions, each with a fallback notice
+    await sendPrompt("Write me a song");
+    await sendPrompt("Write me another song");
+
+    expect(screen.getAllByRole("status")).toHaveLength(2);
+
+    // Dismiss the first notice only
+    const dismissButtons = screen.getAllByRole("button", {
+      name: /dismiss fallback model notice/i,
+    });
+    fireEvent.click(dismissButtons[0]);
+
+    // Only one notice should remain — the second interaction's notice is unaffected
+    expect(screen.getAllByRole("status")).toHaveLength(1);
   });
 });
