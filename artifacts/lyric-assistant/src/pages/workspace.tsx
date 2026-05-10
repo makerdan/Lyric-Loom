@@ -131,6 +131,17 @@ function NewSongPanel({ onDone }: { onDone: () => void }) {
         s.songTitle.split("\n")[0]?.trim().toLowerCase() === debouncedTitleLine,
     );
 
+  const hasUrlErrors = fields.sunoUrls.some((u) => {
+    const t = u.trim();
+    if (t.length === 0) return false;
+    try {
+      const parsed = new URL(t);
+      return parsed.protocol !== "http:" && parsed.protocol !== "https:";
+    } catch {
+      return true;
+    }
+  });
+
   const handleSave = () => {
     saveMutation.mutate(
       { data: { ...fields, sunoUrls: fields.sunoUrls.filter((u) => u.trim().length > 0) } },
@@ -205,7 +216,7 @@ function NewSongPanel({ onDone }: { onDone: () => void }) {
           <X className="h-3.5 w-3.5 mr-1.5" />
           Cancel
         </Button>
-        <Button size="sm" onClick={handleSave} disabled={saveMutation.isPending}>
+        <Button size="sm" onClick={handleSave} disabled={saveMutation.isPending || hasUrlErrors}>
           {saveMutation.isPending ? (
             <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
           ) : (

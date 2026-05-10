@@ -2207,9 +2207,11 @@ components:
         explainerGeneratedAt:
           type: ["string", "null"]
           format: date-time
-        sunoUrl:
-          type: ["string", "null"]
-          description: Optional Suno song URL associated with this saved song.
+        sunoUrls:
+          type: array
+          items:
+            type: string
+          description: Suno song URLs for this saved song.
       required:
         - id
         - songTitle
@@ -2228,7 +2230,7 @@ components:
         - branchCount
         - explainer
         - explainerGeneratedAt
-        - sunoUrl
+        - sunoUrls
 
     SavedSongSummary:
       type: object
@@ -2275,8 +2277,11 @@ components:
         explainerGeneratedAt:
           type: ["string", "null"]
           format: date-time
-        sunoUrl:
-          type: ["string", "null"]
+        sunoUrls:
+          type: array
+          items:
+            type: string
+          description: Suno song URLs for this saved song.
       required:
         - id
         - songTitle
@@ -2294,7 +2299,7 @@ components:
         - originalFolderId
         - branchCount
         - explainerGeneratedAt
-        - sunoUrl
+        - sunoUrls
 
     SavedSongList:
       type: object
@@ -2353,9 +2358,11 @@ components:
         generationRecordId:
           type: ["integer", "null"]
           description: Optional ID of the most recent generation_record that produced these lyrics. The created song's main branch initial snapshot will be linked to this record.
-        sunoUrl:
-          type: ["string", "null"]
-          description: Optional Suno song URL. Pass an empty string or null to clear.
+        sunoUrls:
+          type: array
+          items:
+            type: string
+          description: Suno song URLs. Pass an empty array to clear.
       required:
         - songTitle
         - lyrics
