@@ -524,6 +524,124 @@ router.post(
   },
 );
 
+const MergeIntoParams = z.object({
+  id: z.string().regex(/^\d+$/).transform(Number),
+  targetId: z.string().regex(/^\d+$/).transform(Number),
+});
+
+/* ---- POST /songs/:id/merge-into/:targetId ---- */
+router.post(
+  "/songs/:id/merge-into/:targetId",
+  validateParams(MergeIntoParams),
+  async (req, res) => {
+    const { id: sourceId, targetId } = req.params as unknown as {
+      id: number;
+      targetId: number;
+    };
+
+    if (sourceId === targetId) {
+      res.status(400).json({ error: "Source and target must be different songs" });
+      return;
+    }
+
+    const [sourceSong] = await db
+      .select()
+      .from(savedSongs)
+      .where(and(eq(savedSongs.id, sourceId), eq(savedSongs.userId, req.userId)))
+      .limit(1);
+    if (!sourceSong) {
+      res.status(404).json({ error: "Source song not found" });
+      return;
+    }
+
+    const ownsTarget = await assertSongOwnership(targetId, req.userId);
+    if (!ownsTarget) {
+      res.status(404).json({ error: "Target song not found" });
+      return;
+    }
+
+    const [sourceMainBranch] = await db
+      .select()
+      .from(songBranches)
+      .where(and(eq(songBranches.songId, sourceId), eq(songBranches.isMain, true)))
+      .limit(1);
+
+    const sourceSnapshots = sourceMainBranch
+      ? await db
+          .select()
+          .from(songSnapshots)
+          .where(eq(songSnapshots.branchId, sourceMainBranch.id))
+          .orderBy(asc(songSnapshots.sequenceNumber))
+      : [];
+
+    const [targetMainBranch] = await db
+      .select()
+      .from(songBranches)
+      .where(and(eq(songBranches.songId, targetId), eq(songBranches.isMain, true)))
+      .limit(1);
+
+    const [targetTip] = targetMainBranch
+      ? await db
+          .select({ id: songSnapshots.id })
+          .from(songSnapshots)
+          .where(eq(songSnapshots.branchId, targetMainBranch.id))
+          .orderBy(desc(songSnapshots.sequenceNumber))
+          .limit(1)
+      : [null];
+
+    const sourceTitleLine = sourceSong.songTitle.split("\n")[0]?.trim() || "Untitled";
+
+    await db.transaction(async (tx) => {
+      const [{ cnt }] = await tx
+        .select({ cnt: count() })
+        .from(songBranches)
+        .where(eq(songBranches.songId, targetId));
+      const branchNumber = Number(cnt) + 1;
+      const branchName = `Branch #${branchNumber} — Merged from "${sourceTitleLine}"`;
+
+      const [newBranch] = await tx
+        .insert(songBranches)
+        .values({
+          songId: targetId,
+          name: branchName,
+          isMain: false,
+          snapshotCounter: 0,
+          parentSnapshotId: targetTip?.id ?? null,
+        })
+        .returning();
+
+      const snapshotsToInsert =
+        sourceSnapshots.length > 0
+          ? sourceSnapshots
+          : [
+              {
+                label: `Snapshot #1 — Merged from "${sourceTitleLine}"`,
+                lyrics: sourceSong.lyrics,
+              },
+            ];
+
+      for (let i = 0; i < snapshotsToInsert.length; i++) {
+        const s = snapshotsToInsert[i]!;
+        const seq = i + 1;
+        await tx
+          .update(songBranches)
+          .set({ snapshotCounter: seq })
+          .where(eq(songBranches.id, newBranch!.id));
+        await tx.insert(songSnapshots).values({
+          branchId: newBranch!.id,
+          sequenceNumber: seq,
+          label: s.label,
+          lyrics: s.lyrics,
+        });
+      }
+
+      await tx.delete(savedSongs).where(eq(savedSongs.id, sourceId));
+    });
+
+    res.json({ targetSongId: targetId });
+  },
+);
+
 /* ---- DELETE /branches/:branchId ---- */
 router.delete("/branches/:branchId", validateParams(DeleteBranchParams), async (req, res) => {
   const { branchId } = req.params as unknown as { branchId: number };

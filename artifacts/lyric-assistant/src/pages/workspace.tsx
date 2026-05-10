@@ -785,6 +785,7 @@ export function WorkspacePage() {
       announceRef={announceRef}
       searchEventId={searchEventId}
       searchPosition={activeSongs.indexOf(song)}
+      allSongs={activeSongs}
     />
   );
 

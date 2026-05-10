@@ -36,6 +36,7 @@ import type {
   KnowledgeDoc,
   KnowledgeDocToggleResponse,
   ListSongsParams,
+  MergeSongResponse,
   MoveSongRequest,
   NotFoundResponse,
   PatchTermVerifiedRequest,
@@ -1639,6 +1640,83 @@ export function useListRecentSongs<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Merge a song into another song
+ */
+export const getMergeSongUrl = (id: number, targetId: number) => {
+  return `/api/songs/${id}/merge-into/${targetId}`;
+};
+
+export const mergeSong = async (
+  id: number,
+  targetId: number,
+  options?: RequestInit,
+): Promise<MergeSongResponse> => {
+  return customFetch<MergeSongResponse>(getMergeSongUrl(id, targetId), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getMergeSongMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof mergeSong>>,
+    TError,
+    { id: number; targetId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof mergeSong>>,
+  TError,
+  { id: number; targetId: number },
+  TContext
+> => {
+  const mutationKey = ["mergeSong"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof mergeSong>>,
+    { id: number; targetId: number }
+  > = (props) => {
+    const { id, targetId } = props ?? {};
+    return mergeSong(id, targetId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MergeSongMutationResult = NonNullable<Awaited<ReturnType<typeof mergeSong>>>;
+
+export type MergeSongMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Merge a song into another song
+ */
+export const useMergeSong = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof mergeSong>>,
+    TError,
+    { id: number; targetId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof mergeSong>>,
+  TError,
+  { id: number; targetId: number },
+  TContext
+> => {
+  return useMutation(getMergeSongMutationOptions(options));
+};
 
 /**
  * @summary Duplicate a saved song

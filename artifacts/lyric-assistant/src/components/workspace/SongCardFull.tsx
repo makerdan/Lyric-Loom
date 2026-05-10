@@ -19,6 +19,9 @@ import {
   FlaskConical,
   BarChart3,
   GitBranch,
+  GitMerge,
+  Search,
+  AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +34,7 @@ import {
   useDeleteSong,
   useUpdateSong,
   useDuplicateSong,
+  useMergeSong,
   useStarSong,
   useTouchSong,
   useGetSong,
@@ -144,15 +148,28 @@ function SongEditorForm({
   onSave,
   onCancel,
   isSaving,
+  existingSongs,
+  currentSongId,
 }: {
   initial: SongFormFields;
   onSave: (fields: SongFormFields) => void;
   onCancel: () => void;
   isSaving: boolean;
+  existingSongs?: SavedSongSummary[];
+  currentSongId?: number;
 }) {
   const [fields, setFields] = useState<SongFormFields>(initial);
   const set = (key: keyof SongFormFields) => (val: string) =>
     setFields((prev) => ({ ...prev, [key]: val }));
+
+  const firstTitleLine = fields.songTitle.split("\n")[0]?.trim().toLowerCase() ?? "";
+  const hasDuplicateName =
+    firstTitleLine.length > 0 &&
+    (existingSongs ?? []).some(
+      (s) =>
+        s.id !== currentSongId &&
+        s.songTitle.split("\n")[0]?.trim().toLowerCase() === firstTitleLine,
+    );
   const sunoUrlValue = fields.sunoUrl ?? "";
   const sunoUrlTrimmed = sunoUrlValue.trim();
   const sunoUrlError = sunoUrlTrimmed.length > 0 && !isValidHttpUrl(sunoUrlTrimmed);
@@ -197,13 +214,21 @@ function SongEditorForm({
 
   return (
     <div className="space-y-4">
-      <FormField
-        label="Song Title Options"
-        value={fields.songTitle}
-        onChange={set("songTitle")}
-        minHeight="min-h-[120px]"
-        placeholder={"Title option 1\nTitle option 2\nTitle option 3…"}
-      />
+      <div className="space-y-1">
+        <FormField
+          label="Song Title Options"
+          value={fields.songTitle}
+          onChange={set("songTitle")}
+          minHeight="min-h-[120px]"
+          placeholder={"Title option 1\nTitle option 2\nTitle option 3…"}
+        />
+        {hasDuplicateName && (
+          <p className="flex items-center gap-1.5 text-xs text-amber-500">
+            <AlertTriangle className="w-3 h-3 shrink-0" />
+            Another song already has this name
+          </p>
+        )}
+      </div>
       <FormField
         label="Style (Keywords)"
         value={fields.keywordStyles}
@@ -303,6 +328,7 @@ export function SongCardFull({
   announceRef,
   searchEventId,
   searchPosition,
+  allSongs,
 }: {
   song: SavedSongSummary;
   onMoveRequest: (song: SavedSongSummary) => void;
@@ -312,12 +338,17 @@ export function SongCardFull({
   announceRef: React.RefObject<((msg: string) => void) | null>;
   searchEventId?: string | null;
   searchPosition?: number;
+  allSongs?: SavedSongSummary[];
 }) {
   const [expanded, setExpanded] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [showOverwriteDialog, setShowOverwriteDialog] = useState(false);
   const [branchesModalOpen, setBranchesModalOpen] = useState(false);
   const [lineageOpen, setLineageOpen] = useState(false);
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [mergeSearch, setMergeSearch] = useState("");
+  const [mergeTarget, setMergeTarget] = useState<SavedSongSummary | null>(null);
+  const [mergeStep, setMergeStep] = useState<"pick" | "confirm">("pick");
   const [_navLoading, setNavLoading] = useState<
     null | "studio" | "lens" | "rhymesmith" | "overview"
   >(null);
@@ -329,6 +360,7 @@ export function SongCardFull({
   const queryClient = useQueryClient();
   const updateMutation = useUpdateSong();
   const duplicateMutation = useDuplicateSong();
+  const mergeMutation = useMergeSong();
   const touchMutation = useTouchSong();
   const [, navigate] = useLocation();
   const prefs = useUserPreferences();
@@ -651,6 +683,32 @@ export function SongCardFull({
     );
   };
 
+  const openMergeDialog = () => {
+    setMergeTarget(null);
+    setMergeSearch("");
+    setMergeStep("pick");
+    setMergeOpen(true);
+  };
+
+  const handleMergeConfirm = () => {
+    if (!mergeTarget) return;
+    mergeMutation.mutate(
+      { id: song.id, targetId: mergeTarget.id },
+      {
+        onSuccess: ({ targetSongId }) => {
+          toast({ title: `Merged into "${mergeTarget.songTitle.split("\n")[0]}"` });
+          setMergeOpen(false);
+          invalidateAll();
+          navigate(`/song-lineage/${targetSongId}`);
+        },
+        onError: (err) => {
+          toast({ title: "Merge failed", description: err.message, variant: "destructive" });
+          setMergeOpen(false);
+        },
+      },
+    );
+  };
+
   const handleStar = () => {
     if (searchEventId) {
       postSearchClick(searchEventId, song.id, "star", searchPosition ?? null);
@@ -786,6 +844,7 @@ export function SongCardFull({
     },
     { label: song.isStarred ? "Remove from Favorites" : "Add to Favorites", onClick: handleStar },
     { label: "Duplicate", onClick: handleDuplicate },
+    { label: "Merge into another song…", onClick: openMergeDialog },
     { label: "Move to Folder…", onClick: () => onMoveRequest(song) },
     { label: "View song lineage", onClick: () => setLineageOpen(true) },
     { label: "View full Song Lineage tree", onClick: () => navigate(`/song-lineage/${song.id}`) },
@@ -950,6 +1009,10 @@ export function SongCardFull({
                   <Copy className="h-3.5 w-3.5 mr-2" />
                   Duplicate
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={openMergeDialog}>
+                  <GitMerge className="h-3.5 w-3.5 mr-2" />
+                  Merge into another song…
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => onMoveRequest(song)}>
                   <FolderInput className="h-3.5 w-3.5 mr-2" />
                   Move to Folder
@@ -1042,6 +1105,8 @@ export function SongCardFull({
               onSave={handleUpdate}
               onCancel={() => setIsEditing(false)}
               isSaving={updateMutation.isPending}
+              existingSongs={allSongs}
+              currentSongId={song.id}
             />
           ) : (
             <div className="space-y-4 text-sm">
@@ -1089,6 +1154,105 @@ export function SongCardFull({
         onClose={() => setBranchesModalOpen(false)}
         onSwitchToBranch={handleSwitchToBranch}
       />
+
+      {/* Merge into another song dialog */}
+      <AlertDialog
+        open={mergeOpen}
+        onOpenChange={(open) => {
+          if (!open && !mergeMutation.isPending) setMergeOpen(false);
+        }}
+      >
+        <AlertDialogContent className="max-w-md">
+          {mergeStep === "pick" ? (
+            <>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Merge into another song</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Choose the song to merge &ldquo;{previewTitle}&rdquo; into. Its history will be
+                  imported as a new branch and this song will be deleted.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <div className="space-y-2">
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+                  <Input
+                    autoFocus
+                    className="pl-8 h-8 text-sm"
+                    placeholder="Search songs…"
+                    value={mergeSearch}
+                    onChange={(e) => setMergeSearch(e.target.value)}
+                  />
+                </div>
+                <div className="max-h-52 overflow-y-auto space-y-0.5 rounded-md border border-border">
+                  {(allSongs ?? [])
+                    .filter((s) => s.id !== song.id && !s.isDeleted)
+                    .filter((s) =>
+                      mergeSearch.trim()
+                        ? s.songTitle.toLowerCase().includes(mergeSearch.trim().toLowerCase())
+                        : true,
+                    )
+                    .map((s) => {
+                      const title = s.songTitle.split("\n")[0] || "Untitled";
+                      const isChosen = mergeTarget?.id === s.id;
+                      return (
+                        <button
+                          key={s.id}
+                          onClick={() => setMergeTarget(s)}
+                          className={`w-full text-left px-3 py-2 text-sm rounded transition-colors ${
+                            isChosen ? "bg-primary/15 text-primary" : "hover:bg-muted/60"
+                          }`}
+                        >
+                          {title}
+                        </button>
+                      );
+                    })}
+                  {(allSongs ?? []).filter((s) => s.id !== song.id && !s.isDeleted).length ===
+                    0 && (
+                    <p className="px-3 py-4 text-sm text-muted-foreground text-center">
+                      No other songs in your library
+                    </p>
+                  )}
+                </div>
+              </div>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <Button size="sm" disabled={!mergeTarget} onClick={() => setMergeStep("confirm")}>
+                  Next
+                </Button>
+              </AlertDialogFooter>
+            </>
+          ) : (
+            <>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Confirm merge</AlertDialogTitle>
+                <AlertDialogDescription>
+                  &ldquo;{previewTitle}&rdquo; will be merged into &ldquo;
+                  {mergeTarget?.songTitle.split("\n")[0]}&rdquo; as a new branch, then permanently
+                  deleted. This cannot be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel
+                  onClick={() => setMergeStep("pick")}
+                  disabled={mergeMutation.isPending}
+                >
+                  Back
+                </AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={handleMergeConfirm}
+                  disabled={mergeMutation.isPending}
+                  className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+                >
+                  {mergeMutation.isPending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                  ) : null}
+                  Merge and delete
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </>
+          )}
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

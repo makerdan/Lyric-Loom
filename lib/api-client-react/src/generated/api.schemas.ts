@@ -1072,3 +1072,7 @@ export const ExportSongFormat = {
   txt: "txt",
   md: "md",
 } as const;
+
+export type MergeSongResponse = {
+  targetSongId: number;
+};
