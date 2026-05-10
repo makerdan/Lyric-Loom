@@ -53,7 +53,9 @@ async function getCredentials(): Promise<StripeCredentials | null> {
           return {
             secretKey: settings.secret,
             publishableKey: settings.publishable ?? "",
-            webhookSecret: settings.webhook_secret ?? "",
+            // Connector may not have a webhook secret configured — fall back to
+            // the env var so it can be set independently of the connector.
+            webhookSecret: settings.webhook_secret || process.env.STRIPE_WEBHOOK_SECRET || "",
           };
         }
       }

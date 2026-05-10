@@ -122,6 +122,43 @@ describe("connector success path", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Connector has API key but no webhook_secret → env-var fallback for webhook
+// ---------------------------------------------------------------------------
+describe("connector has secret key but no webhook_secret", () => {
+  beforeEach(() => {
+    process.env.REPLIT_CONNECTORS_HOSTNAME = "connectors.example.internal";
+    process.env.REPL_IDENTITY = "test-identity-token";
+    process.env.STRIPE_WEBHOOK_SECRET = "wh_env_only";
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        items: [
+          {
+            settings: {
+              secret: "sk_test_connector",
+              publishable: "pk_test_connector",
+              // webhook_secret intentionally absent (mirrors real Replit connector)
+            },
+          },
+        ],
+      }),
+    });
+  });
+
+  it("getWebhookSecret falls back to STRIPE_WEBHOOK_SECRET env var", async () => {
+    expect(await getWebhookSecret()).toBe("wh_env_only");
+  });
+
+  it("getUncachableStripeClient still returns a valid client", async () => {
+    expect(await getUncachableStripeClient()).not.toBeNull();
+  });
+
+  it("getStripePublishableKey still returns the connector value", async () => {
+    expect(await getStripePublishableKey()).toBe("pk_test_connector");
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Connector failure → env-var fallback
 // ---------------------------------------------------------------------------
 describe("connector failure falls back to env vars", () => {
