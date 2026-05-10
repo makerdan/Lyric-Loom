@@ -2,8 +2,29 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
-    <title>Lyric Loom</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lyric Loom — AI Lyrics &amp; Song Packages for Suno</title>
+    <meta
+      name="description"
+      content="Generate complete, Suno-ready song packages — lyrics, style tags, and descriptions — tuned specifically for the Suno AI music platform. Start free."
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://lyricloom.replit.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://lyricloom.replit.app/" />
+    <meta property="og:title" content="Lyric Loom — AI Lyrics &amp; Song Packages for Suno" />
+    <meta
+      property="og:description"
+      content="Generate complete, Suno-ready song packages — lyrics, style tags, and descriptions — tuned specifically for the Suno AI music platform. Start free."
+    />
+    <meta property="og:image" content="https://lyricloom.replit.app/opengraph.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Lyric Loom — AI Lyrics &amp; Song Packages for Suno" />
+    <meta
+      name="twitter:description"
+      content="Generate complete, Suno-ready song packages — lyrics, style tags, and descriptions — tuned specifically for the Suno AI music platform. Start free."
+    />
+    <meta name="twitter:image" content="https://lyricloom.replit.app/opengraph.jpg" />
     <link rel="icon" type="image/png" href="/lyre-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,8 +32,29 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <style>
+      .skip-link {
+        position: absolute;
+        top: -48px;
+        left: 0;
+        background: hsl(250 100% 65%);
+        color: #fff;
+        padding: 8px 16px;
+        z-index: 10000;
+        font-family: Inter, sans-serif;
+        font-size: 14px;
+        font-weight: 500;
+        border-radius: 0 0 4px 0;
+        text-decoration: none;
+        transition: top 0.15s;
+      }
+      .skip-link:focus {
+        top: 0;
+      }
+    </style>
   </head>
   <body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

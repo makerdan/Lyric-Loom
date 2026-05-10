@@ -28,7 +28,10 @@ export function LandingPage() {
         </div>
       </header>
 
-      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 py-20 text-center">
+      <main
+        id="main-content"
+        className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 py-20 text-center"
+      >
         <div className="max-w-3xl mx-auto space-y-8">
           <div className="flex justify-center mb-[-5rem] -mt-24">
             <img
@@ -164,8 +167,27 @@ export function LandingPage() {
         </div>
       </main>
 
-      <footer className="relative z-10 border-t border-border py-6 px-8 text-center text-sm text-muted-foreground">
-        © {new Date().getFullYear()} Lyric Loom. Powered by AI.
+      <footer className="relative z-10 border-t border-border py-6 px-8 text-sm text-muted-foreground">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+          <span>© {new Date().getFullYear()} Lyric Loom. Powered by AI.</span>
+          <nav className="flex items-center gap-4 flex-wrap justify-center">
+            <Link href="/about" className="hover:text-foreground transition-colors">
+              About
+            </Link>
+            <Link href="/pricing" className="hover:text-foreground transition-colors">
+              Pricing
+            </Link>
+            <Link href="/contact" className="hover:text-foreground transition-colors">
+              Contact
+            </Link>
+            <Link href="/privacy" className="hover:text-foreground transition-colors">
+              Privacy
+            </Link>
+            <Link href="/terms" className="hover:text-foreground transition-colors">
+              Terms
+            </Link>
+          </nav>
+        </div>
       </footer>
     </div>
   );

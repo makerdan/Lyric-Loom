@@ -176,7 +176,7 @@ export default function PricingPage() {
         </div>
       </header>
 
-      <main className="relative z-10 max-w-6xl mx-auto px-6 py-16">
+      <main id="main-content" className="relative z-10 max-w-6xl mx-auto px-6 py-16">
         <div className="text-center max-w-2xl mx-auto space-y-4">
           <h1 className="text-4xl md:text-5xl font-bold tracking-tight">
             Pricing built for{" "}
@@ -323,6 +323,29 @@ export default function PricingPage() {
           </p>
         </div>
       </main>
+
+      <footer className="relative z-10 border-t border-border py-6 px-8 text-sm text-muted-foreground">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+          <span>© {new Date().getFullYear()} Lyric Loom. Powered by AI.</span>
+          <nav className="flex items-center gap-4 flex-wrap justify-center">
+            <Link href="/about" className="hover:text-foreground transition-colors">
+              About
+            </Link>
+            <Link href="/pricing" className="hover:text-foreground transition-colors">
+              Pricing
+            </Link>
+            <Link href="/contact" className="hover:text-foreground transition-colors">
+              Contact
+            </Link>
+            <Link href="/privacy" className="hover:text-foreground transition-colors">
+              Privacy
+            </Link>
+            <Link href="/terms" className="hover:text-foreground transition-colors">
+              Terms
+            </Link>
+          </nav>
+        </div>
+      </footer>
     </div>
   );
 }

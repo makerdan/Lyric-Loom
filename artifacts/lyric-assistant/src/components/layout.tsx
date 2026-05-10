@@ -604,7 +604,12 @@ export function Layout({
         </aside>
       </TooltipProvider>
 
-      <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-background">{children}</main>
+      <main
+        id="main-content"
+        className="flex-1 flex flex-col min-w-0 overflow-hidden bg-background"
+      >
+        {children}
+      </main>
 
       <CommandPalette
         open={paletteOpen}

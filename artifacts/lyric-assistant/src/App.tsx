@@ -32,6 +32,9 @@ import { SplashScreen, AuthErrorScreen } from "@/components/auth-screens";
 const LandingPage = lazy(() => import("@/pages/landing"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 const PricingPage = lazy(() => import("@/pages/pricing"));
+const AboutPage = lazy(() => import("@/pages/about"));
+const ContactPage = lazy(() => import("@/pages/contact"));
+const PrivacyPage = lazy(() => import("@/pages/privacy"));
 
 /* ------------------------------------------------------------------ */
 /* Route progress bar                                                   */
@@ -366,6 +369,9 @@ function Router() {
         <Switch>
           <Route path="/" component={HomeRedirect} />
           <Route path="/pricing" component={PricingPage} />
+          <Route path="/about" component={AboutPage} />
+          <Route path="/contact" component={ContactPage} />
+          <Route path="/privacy" component={PrivacyPage} />
           <Route path="/sign-in/*?" component={SignInPage} />
           <Route path="/sign-up/*?" component={SignUpPage} />
           {PROTECTED_ROUTE_CONFIG.map(({ path, component, adminOnly }) => (
