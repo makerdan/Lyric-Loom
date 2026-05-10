@@ -257,7 +257,10 @@ async function run() {
     });
 
     const exitResult = await new Promise((resolve) => {
-      child.on("exit", (code, signal) => resolve({ code, signal }));
+      // Listen for "close" rather than "exit" so that piped stdout/stderr streams
+      // are fully drained before we snapshot outputBuffer. Node emits "exit" before
+      // stdio streams finish; "close" fires only after all streams have closed.
+      child.on("close", (code, signal) => resolve({ code, signal }));
       child.on("error", (err) => {
         log(`ERROR spawning process: ${err.message}`);
         resolve({ code: 1, signal: null });
