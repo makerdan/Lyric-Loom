@@ -57,7 +57,7 @@ function makeSong(id: number, folderId: number | null): SavedSongSummary {
     originalFolderName: null,
     branchCount: 0,
     explainerGeneratedAt: null,
-    sunoUrl: null,
+    sunoUrls: [],
   };
 }
 

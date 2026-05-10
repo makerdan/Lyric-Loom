@@ -363,11 +363,8 @@ export interface SavedSong {
   explainer: SongExplainer | null;
   /** @nullable */
   explainerGeneratedAt: string | null;
-  /**
-   * Optional Suno song URL associated with this saved song.
-   * @nullable
-   */
-  sunoUrl: string | null;
+  /** Suno song URLs for this saved song. */
+  sunoUrls: string[];
 }
 
 /**
@@ -402,8 +399,8 @@ export interface SavedSongSummary {
   branchCount: number;
   /** @nullable */
   explainerGeneratedAt: string | null;
-  /** @nullable */
-  sunoUrl: string | null;
+  /** Suno song URLs for this saved song. */
+  sunoUrls: string[];
 }
 
 /**
@@ -457,11 +454,8 @@ export interface SaveSongRequest {
    * @nullable
    */
   generationRecordId?: number | null;
-  /**
-   * Optional Suno song URL. Pass an empty string or null to clear.
-   * @nullable
-   */
-  sunoUrl?: string | null;
+  /** Suno song URLs. Pass an empty array to clear. */
+  sunoUrls?: string[];
 }
 
 export type FolderSortOrder = (typeof FolderSortOrder)[keyof typeof FolderSortOrder];

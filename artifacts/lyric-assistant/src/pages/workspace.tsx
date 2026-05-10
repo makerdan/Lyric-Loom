@@ -79,6 +79,7 @@ import {
   type SmartFolderValues,
 } from "@/components/workspace/SmartFolderDialog";
 import { MoveSongDialog } from "@/components/workspace/MoveSongDialog";
+import { SunoLinksEditor } from "@/components/workspace/SunoLinksEditor";
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                              */
@@ -91,7 +92,7 @@ type SongFormFields = {
   lyrics: string;
   notes: string;
   excludeStyles: string;
-  sunoUrl?: string | null;
+  sunoUrls: string[];
 };
 
 const EMPTY_FORM: SongFormFields = {
@@ -101,7 +102,7 @@ const EMPTY_FORM: SongFormFields = {
   lyrics: "",
   notes: "",
   excludeStyles: "",
-  sunoUrl: null,
+  sunoUrls: [],
 };
 
 /* ------------------------------------------------------------------ */
@@ -132,7 +133,7 @@ function NewSongPanel({ onDone }: { onDone: () => void }) {
 
   const handleSave = () => {
     saveMutation.mutate(
-      { data: fields },
+      { data: { ...fields, sunoUrls: fields.sunoUrls.filter((u) => u.trim().length > 0) } },
       {
         onSuccess: () => {
           toast({ title: "Song saved to Song Library" });
@@ -195,6 +196,10 @@ function NewSongPanel({ onDone }: { onDone: () => void }) {
           </div>
         ))}
       </div>
+      <SunoLinksEditor
+        urls={fields.sunoUrls}
+        onChange={(urls) => setFields((prev) => ({ ...prev, sunoUrls: urls }))}
+      />
       <div className="flex justify-end gap-2">
         <Button variant="outline" size="sm" onClick={onDone} disabled={saveMutation.isPending}>
           <X className="h-3.5 w-3.5 mr-1.5" />

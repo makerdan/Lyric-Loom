@@ -568,7 +568,7 @@ export const ListSongsResponse = zod
           originalFolderId: zod.number().nullable(),
           branchCount: zod.number().min(listSongsResponseItemsItemBranchCountMin),
           explainerGeneratedAt: zod.coerce.date().nullable(),
-          sunoUrl: zod.string().nullable(),
+          sunoUrls: zod.array(zod.string()),
         })
         .describe(
           "Slim song shape returned by list endpoints. Excludes the heavy\n`lyrics` and `explainer` payloads — fetch `GET \/songs\/{id}` for the\nfull record when a song is opened.\n",
@@ -620,10 +620,10 @@ export const SaveSongBody = zod.object({
     .describe(
       "Optional ID of the most recent generation_record that produced these lyrics. The created song's main branch initial snapshot will be linked to this record.",
     ),
-  sunoUrl: zod
-    .string()
-    .nullish()
-    .describe("Optional Suno song URL. Pass an empty string or null to clear."),
+  sunoUrls: zod
+    .array(zod.string())
+    .optional()
+    .describe("Suno song URLs. Pass an empty array to clear."),
 });
 
 /**
@@ -690,10 +690,9 @@ export const GetSongResponse = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
-  sunoUrl: zod
-    .string()
-    .nullable()
-    .describe("Optional Suno song URL associated with this saved song."),
+  sunoUrls: zod
+    .array(zod.string())
+    .describe("Suno song URLs for this saved song."),
 });
 
 /**
@@ -723,10 +722,10 @@ export const UpdateSongBody = zod.object({
     .describe(
       "Optional ID of the most recent generation_record that produced these lyrics. The created song's main branch initial snapshot will be linked to this record.",
     ),
-  sunoUrl: zod
-    .string()
-    .nullish()
-    .describe("Optional Suno song URL. Pass an empty string or null to clear."),
+  sunoUrls: zod
+    .array(zod.string())
+    .optional()
+    .describe("Suno song URLs. Pass an empty array to clear."),
 });
 
 export const updateSongResponseBranchCountMin = 0;
@@ -782,10 +781,9 @@ export const UpdateSongResponse = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
-  sunoUrl: zod
-    .string()
-    .nullable()
-    .describe("Optional Suno song URL associated with this saved song."),
+  sunoUrls: zod
+    .array(zod.string())
+    .describe("Suno song URLs for this saved song."),
 });
 
 /**
@@ -818,7 +816,7 @@ export const ListStarredSongsResponseItem = zod
     originalFolderId: zod.number().nullable(),
     branchCount: zod.number().min(listStarredSongsResponseBranchCountMin),
     explainerGeneratedAt: zod.coerce.date().nullable(),
-    sunoUrl: zod.string().nullable(),
+    sunoUrls: zod.array(zod.string()),
   })
   .describe(
     "Slim song shape returned by list endpoints. Excludes the heavy\n`lyrics` and `explainer` payloads — fetch `GET \/songs\/{id}` for the\nfull record when a song is opened.\n",
@@ -848,7 +846,7 @@ export const ListRecentSongsResponseItem = zod
     originalFolderId: zod.number().nullable(),
     branchCount: zod.number().min(listRecentSongsResponseBranchCountMin),
     explainerGeneratedAt: zod.coerce.date().nullable(),
-    sunoUrl: zod.string().nullable(),
+    sunoUrls: zod.array(zod.string()),
   })
   .describe(
     "Slim song shape returned by list endpoints. Excludes the heavy\n`lyrics` and `explainer` payloads — fetch `GET \/songs\/{id}` for the\nfull record when a song is opened.\n",
@@ -926,10 +924,9 @@ export const MoveSongResponse = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
-  sunoUrl: zod
-    .string()
-    .nullable()
-    .describe("Optional Suno song URL associated with this saved song."),
+  sunoUrls: zod
+    .array(zod.string())
+    .describe("Suno song URLs for this saved song."),
 });
 
 /**
@@ -992,10 +989,9 @@ export const StarSongResponse = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
-  sunoUrl: zod
-    .string()
-    .nullable()
-    .describe("Optional Suno song URL associated with this saved song."),
+  sunoUrls: zod
+    .array(zod.string())
+    .describe("Suno song URLs for this saved song."),
 });
 
 /**
@@ -1058,10 +1054,9 @@ export const TouchSongResponse = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
-  sunoUrl: zod
-    .string()
-    .nullable()
-    .describe("Optional Suno song URL associated with this saved song."),
+  sunoUrls: zod
+    .array(zod.string())
+    .describe("Suno song URLs for this saved song."),
 });
 
 /**
@@ -1199,10 +1194,9 @@ export const ListFolderSongsResponseItem = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
-  sunoUrl: zod
-    .string()
-    .nullable()
-    .describe("Optional Suno song URL associated with this saved song."),
+  sunoUrls: zod
+    .array(zod.string())
+    .describe("Suno song URLs for this saved song."),
 });
 export const ListFolderSongsResponse = zod.array(ListFolderSongsResponseItem);
 
@@ -1623,10 +1617,9 @@ export const GetTrashResponse = zod.object({
         zod.null(),
       ]),
       explainerGeneratedAt: zod.coerce.date().nullable(),
-      sunoUrl: zod
-        .string()
-        .nullable()
-        .describe("Optional Suno song URL associated with this saved song."),
+      sunoUrls: zod
+        .array(zod.string())
+        .describe("Suno song URLs for this saved song."),
     }),
   ),
 });
@@ -1692,10 +1685,9 @@ export const RestoreFromTrashResponse = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
-  sunoUrl: zod
-    .string()
-    .nullable()
-    .describe("Optional Suno song URL associated with this saved song."),
+  sunoUrls: zod
+    .array(zod.string())
+    .describe("Suno song URLs for this saved song."),
 });
 
 /**
@@ -1778,7 +1770,7 @@ export const SearchSongsResponse = zod.object({
         originalFolderId: zod.number().nullable(),
         branchCount: zod.number().min(searchSongsResponseItemsItemBranchCountMin),
         explainerGeneratedAt: zod.coerce.date().nullable(),
-        sunoUrl: zod.string().nullable(),
+        sunoUrls: zod.array(zod.string()),
       })
       .describe(
         "Slim song shape returned by list endpoints. Excludes the heavy\n`lyrics` and `explainer` payloads — fetch `GET \/songs\/{id}` for the\nfull record when a song is opened.\n",
@@ -1834,7 +1826,7 @@ export const FindSimilarSongsResponse = zod.object({
         originalFolderId: zod.number().nullable(),
         branchCount: zod.number().min(findSimilarSongsResponseItemsItemBranchCountMin),
         explainerGeneratedAt: zod.coerce.date().nullable(),
-        sunoUrl: zod.string().nullable(),
+        sunoUrls: zod.array(zod.string()),
       })
       .describe(
         "Slim song shape returned by list endpoints. Excludes the heavy\n`lyrics` and `explainer` payloads — fetch `GET \/songs\/{id}` for the\nfull record when a song is opened.\n",

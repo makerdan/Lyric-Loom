@@ -37,7 +37,7 @@ function makeSong(id: number, overrides: Partial<SavedSongSummary> = {}): SavedS
     originalFolderName: null,
     branchCount: 0,
     explainerGeneratedAt: null,
-    sunoUrl: null,
+    sunoUrls: [],
     ...overrides,
   };
 }

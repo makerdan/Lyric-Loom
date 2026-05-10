@@ -237,7 +237,7 @@ export default function SongLineagePage() {
           notes: fresh.notes,
           excludeStyles: fresh.excludeStyles,
           folderId: fresh.folderId,
-          sunoUrl: fresh.sunoUrl,
+          sunoUrls: fresh.sunoUrls ?? [],
           lyrics: restored.lyrics,
         },
       });

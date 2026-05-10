@@ -21,10 +21,8 @@ const SaveSongBodySchema = z.object({
   folderId: z.number().int().positive().nullable().optional(),
   draftSessionId: z.string().optional(),
   generationRecordId: z.number().int().positive().nullable().optional(),
-  sunoUrl: z
-    .union([
-      z.literal("").transform(() => null),
-      z.null(),
+  sunoUrls: z
+    .array(
       z
         .string()
         .trim()
@@ -39,9 +37,10 @@ const SaveSongBodySchema = z.object({
               return false;
             }
           },
-          { message: "sunoUrl must use http or https" },
+          { message: "sunoUrls entries must use http or https" },
         ),
-    ])
+    )
+    .max(20)
     .optional(),
 });
 
@@ -72,7 +71,7 @@ export type SavedSongSummary = {
   originalFolderName: string | null;
   branchCount: number;
   explainerGeneratedAt: string | null;
-  sunoUrl: string | null;
+  sunoUrls: string[];
 };
 
 const SNIPPET_MAX_CHARS = 150;
@@ -105,7 +104,7 @@ export function formatSongSummary(
     originalFolderName: song.originalFolderName ?? null,
     branchCount: branchCount ?? 0,
     explainerGeneratedAt: song.explainerGeneratedAt?.toISOString() ?? null,
-    sunoUrl: song.sunoUrl ?? null,
+    sunoUrls: song.sunoUrls ?? [],
   };
 }
 
@@ -158,7 +157,7 @@ export function formatSong(song: typeof savedSongs.$inferSelect, branchCount?: n
     branchCount: branchCount ?? 0,
     explainer: song.explainer ?? null,
     explainerGeneratedAt: song.explainerGeneratedAt?.toISOString() ?? null,
-    sunoUrl: song.sunoUrl ?? null,
+    sunoUrls: song.sunoUrls ?? [],
   };
 }
 
@@ -362,7 +361,7 @@ router.post("/songs", validateBody(SaveSongBodySchema), async (req, res) => {
         notes: req.body.notes,
         excludeStyles: req.body.excludeStyles ?? "",
         folderId: req.body.folderId ?? null,
-        sunoUrl: req.body.sunoUrl ?? null,
+        sunoUrls: req.body.sunoUrls ?? [],
       })
       .returning();
     if (!song) return null;
@@ -441,7 +440,7 @@ router.patch(
       styleDescription: string;
       notes: string;
       excludeStyles?: string;
-      sunoUrl?: string | null;
+      sunoUrls?: string[];
       lastIndexedAt: null;
     } = {
       songTitle: req.body.songTitle,
@@ -455,8 +454,8 @@ router.patch(
     if (req.body.excludeStyles !== undefined) {
       updateSet.excludeStyles = req.body.excludeStyles;
     }
-    if (req.body.sunoUrl !== undefined) {
-      updateSet.sunoUrl = req.body.sunoUrl;
+    if (req.body.sunoUrls !== undefined) {
+      updateSet.sunoUrls = req.body.sunoUrls;
     }
     const result = await db
       .update(savedSongs)
@@ -538,7 +537,7 @@ router.post("/songs/:id/duplicate", validateParams(IdParamsSchema), async (req, 
         folderId: orig.folderId,
         explainer: orig.explainer ?? null,
         explainerGeneratedAt: orig.explainerGeneratedAt,
-        sunoUrl: orig.sunoUrl ?? null,
+        sunoUrls: orig.sunoUrls ?? [],
       })
       .returning();
     if (!row) return null;

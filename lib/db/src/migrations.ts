@@ -8233,4 +8233,33 @@ export async function applyCustomMigrations(): Promise<void> {
     CREATE INDEX IF NOT EXISTS cover_art_asset_folder_folder_id_idx
     ON cover_art_asset_folder (folder_id)
   `);
+
+  // ───────────── Stage 11: suno_urls — replace single suno_url with array ────
+  // Adds the suno_urls text[] column, migrates any existing suno_url value into
+  // the first element of the new array, and drops the old suno_url column.
+  // All statements are fully idempotent: ADD COLUMN IF NOT EXISTS / DROP COLUMN
+  // IF EXISTS / a PL/pgSQL guard that checks for the source column before reading.
+  await db.execute(sql`
+    ALTER TABLE saved_songs
+      ADD COLUMN IF NOT EXISTS suno_urls text[] NOT NULL DEFAULT '{}'
+  `);
+  await db.execute(sql`
+    DO $$
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'saved_songs' AND column_name = 'suno_url'
+      ) THEN
+        UPDATE saved_songs
+           SET suno_urls = ARRAY[suno_url]
+         WHERE suno_url IS NOT NULL
+           AND suno_url != ''
+           AND (suno_urls IS NULL OR array_length(suno_urls, 1) IS NULL);
+      END IF;
+    END $$
+  `);
+  await db.execute(sql`
+    ALTER TABLE saved_songs
+      DROP COLUMN IF EXISTS suno_url
+  `);
 }

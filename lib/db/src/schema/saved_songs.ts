@@ -75,7 +75,7 @@ export const savedSongs = pgTable(
     originalFolderName: text("original_folder_name"),
     explainer: jsonb("explainer").$type<SongExplainer>(),
     explainerGeneratedAt: timestamp("explainer_generated_at", { withTimezone: true }),
-    sunoUrl: text("suno_url"),
+    sunoUrls: text("suno_urls").array(),
 
     // -------------------------------------------------------------------------
     // Search Stage 2 columns — populated exclusively by the songs_fts_trigger.

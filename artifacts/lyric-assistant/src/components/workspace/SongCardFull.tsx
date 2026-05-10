@@ -74,6 +74,7 @@ import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { ContextMenu, type ContextMenuEntry, type ContextMenuPosition } from "./ContextMenu";
 import { BranchesModal } from "./BranchesModal";
 import { LineageModal, LINEAGE_USE_PROMPT_KEY } from "@/components/lineage-modal";
+import { SunoLinksEditor } from "./SunoLinksEditor";
 
 import { setStudioLoadPayload } from "@/lib/studio-handoff";
 
@@ -104,7 +105,7 @@ type SongFormFields = {
   lyrics: string;
   notes: string;
   excludeStyles: string;
-  sunoUrl?: string | null;
+  sunoUrls: string[];
 };
 
 function isValidHttpUrl(value: string): boolean {
@@ -183,11 +184,12 @@ function SongEditorForm({
         s.songTitle.split("\n")[0]?.trim().toLowerCase() === debouncedTitleLine,
     );
   }, [dupSearchData, debouncedTitleLine, currentSongId]);
-  const sunoUrlValue = fields.sunoUrl ?? "";
-  const sunoUrlTrimmed = sunoUrlValue.trim();
-  const sunoUrlError = sunoUrlTrimmed.length > 0 && !isValidHttpUrl(sunoUrlTrimmed);
+  const hasUrlErrors = fields.sunoUrls.some((u) => {
+    const t = u.trim();
+    return t.length > 0 && !isValidHttpUrl(t);
+  });
   const handleSave = () => {
-    onSave({ ...fields, sunoUrl: sunoUrlTrimmed.length === 0 ? null : sunoUrlTrimmed });
+    onSave({ ...fields, sunoUrls: fields.sunoUrls.filter((u) => u.trim().length > 0) });
   };
 
   const lyricsTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -204,7 +206,7 @@ function SongEditorForm({
     {
       actionId: "library.save",
       handler: () => {
-        if (isSaving || sunoUrlError) return false;
+        if (isSaving || hasUrlErrors) return false;
         handleSave();
         return true;
       },
@@ -271,30 +273,16 @@ function SongEditorForm({
         minHeight="min-h-[80px]"
         placeholder="Tempo ideas, references, remix notes…"
       />
-      <div className="space-y-1.5">
-        <label className="text-xs font-mono uppercase tracking-wider text-foreground">
-          Suno Link
-        </label>
-        <Input
-          type="url"
-          value={sunoUrlValue}
-          onChange={(e) => set("sunoUrl")(e.target.value)}
-          placeholder="https://suno.com/song/…"
-          aria-invalid={sunoUrlError || undefined}
-          className="font-mono text-sm bg-transparent border border-white/30 rounded-md px-2 py-1 focus-visible:ring-1 focus-visible:ring-white/50"
-        />
-        {sunoUrlError && (
-          <p className="text-xs text-destructive">
-            Enter a valid http(s) URL or leave blank to clear.
-          </p>
-        )}
-      </div>
+      <SunoLinksEditor
+        urls={fields.sunoUrls}
+        onChange={(urls) => setFields((prev) => ({ ...prev, sunoUrls: urls }))}
+      />
       <div className="flex justify-end gap-2 pt-1">
         <Button variant="outline" size="sm" onClick={onCancel} disabled={isSaving}>
           <X className="h-3.5 w-3.5 mr-1.5" />
           Cancel
         </Button>
-        <Button size="sm" onClick={handleSave} disabled={isSaving || sunoUrlError}>
+        <Button size="sm" onClick={handleSave} disabled={isSaving || hasUrlErrors}>
           {isSaving ? (
             <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
           ) : (
@@ -941,20 +929,28 @@ export function SongCardFull({
           )}
         </button>
 
-        {song.sunoUrl && !isEditing && (
-          <a
-            href={song.sunoUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            className="shrink-0 inline-flex items-center gap-1 text-xs text-primary hover:underline"
-            title={`Open Suno link: ${song.sunoUrl}`}
-            aria-label="Open Suno link in new tab"
-          >
-            <ExternalLink className="h-3 w-3" />
-            <span className="hidden md:inline">Suno</span>
-          </a>
-        )}
+        {!isEditing &&
+          (song.sunoUrls ?? []).map((url, i, arr) => (
+            <a
+              key={url}
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="shrink-0 inline-flex items-center gap-1 text-xs text-primary hover:underline"
+              title={`Open Suno link: ${url}`}
+              aria-label={
+                arr.length === 1
+                  ? "Open Suno link in new tab"
+                  : `Open Suno link ${i + 1} in new tab`
+              }
+            >
+              <ExternalLink className="h-3 w-3" />
+              <span className="hidden md:inline">
+                {arr.length === 1 ? "Suno" : `Suno ${i + 1}`}
+              </span>
+            </a>
+          ))}
 
         <span className="text-xs text-foreground shrink-0 hidden sm:block">{formattedDate}</span>
 
@@ -1125,7 +1121,7 @@ export function SongCardFull({
                 lyrics: fullSong.lyrics,
                 notes: fullSong.notes,
                 excludeStyles: fullSong.excludeStyles ?? "",
-                sunoUrl: fullSong.sunoUrl ?? null,
+                sunoUrls: fullSong.sunoUrls ?? [],
               }}
               onSave={handleUpdate}
               onCancel={() => setIsEditing(false)}
