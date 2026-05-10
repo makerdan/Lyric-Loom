@@ -210,6 +210,29 @@ const PRICE_ENV_MATRIX = [
   { env: "STRIPE_PRICE_PRO_YEARLY", tier: "pro", interval: "year" },
 ] as const;
 
+/**
+ * Log a warning for every required Stripe price env var that is missing.
+ * Called once at server startup so misconfiguration surfaces immediately
+ * instead of surfacing as a 503 on the first checkout attempt.
+ *
+ * Returns the list of missing variable names (empty when fully configured).
+ */
+export function checkStripePriceConfig(): string[] {
+  const missing: string[] = [];
+  for (const { env } of PRICE_ENV_MATRIX) {
+    if (!process.env[env]) {
+      missing.push(env);
+      logger.warn(
+        `Stripe price env var ${env} is not set — checkout for this plan will return 503`,
+      );
+    }
+  }
+  if (missing.length === 0) {
+    logger.info("Stripe price config: all four STRIPE_PRICE_* vars are set");
+  }
+  return missing;
+}
+
 router.post("/billing/validate-promo", validateBody(ValidatePromoBodySchema), async (req, res) => {
   const stripe = await getUncachableStripeClient();
   if (!stripe) {

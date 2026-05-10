@@ -5,7 +5,7 @@ import { clerkMiddleware } from "@clerk/express";
 import { CLERK_PROXY_PATH, clerkProxyMiddleware } from "./middlewares/clerkProxyMiddleware";
 import { sanitizeBody } from "./middleware/sanitizeBody";
 import router from "./routes";
-import { processStripeWebhook } from "./routes/billing";
+import { processStripeWebhook, checkStripePriceConfig } from "./routes/billing";
 import { logger } from "./lib/logger";
 
 const app: Express = express();
@@ -74,5 +74,10 @@ app.use(clerkMiddleware());
 app.use(sanitizeBody);
 
 app.use("/api", router);
+
+// Warn at startup for any unconfigured Stripe price env vars so
+// misconfiguration surfaces in logs immediately rather than as a 503
+// on the first checkout attempt.
+checkStripePriceConfig();
 
 export default app;
