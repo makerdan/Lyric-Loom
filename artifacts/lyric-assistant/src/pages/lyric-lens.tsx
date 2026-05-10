@@ -20,6 +20,7 @@ import {
   GitBranch,
   TrendingUp,
   Eraser,
+  Palette,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useSpeechPlayback } from "@/hooks/use-speech-playback";
@@ -1154,6 +1155,24 @@ export function LyricLensPage() {
               >
                 <TrendingUp className="w-3.5 h-3.5" />
                 Evolve
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5 h-8 text-xs"
+                onClick={() => navigate("/lyric-lens/overview")}
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                Song Overview
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5 h-8 text-xs"
+                onClick={() => navigate("/lyric-lens/style-discovery")}
+              >
+                <Palette className="w-3.5 h-3.5" />
+                Style Discovery
               </Button>
               {/* Quota indicator — appears once usage crosses ~70% of the window cap */}
               {!rateLimit.isLimited &&

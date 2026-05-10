@@ -8301,7 +8301,7 @@ export async function applyCustomMigrations(): Promise<void> {
 
       -- 3. Update fts_vector trigger (POST /search) to also index notes, so
       --    idea notes are found by the semantic/FTS search route.
-      CREATE OR REPLACE FUNCTION songs_fts_update() RETURNS trigger AS $$fn$
+      CREATE OR REPLACE FUNCTION songs_fts_update() RETURNS trigger AS $fn$
       BEGIN
         NEW.fts_vector :=
           setweight(to_tsvector('simple',   coalesce(NEW.song_title,        '')), 'A') ||
@@ -8311,7 +8311,7 @@ export async function applyCustomMigrations(): Promise<void> {
           setweight(to_tsvector('english',  coalesce(NEW.lyrics,            '')), 'D');
         RETURN NEW;
       END;
-      $$fn$ LANGUAGE plpgsql;
+      $fn$ LANGUAGE plpgsql;
 
       DROP TRIGGER IF EXISTS songs_fts_trigger ON saved_songs;
       CREATE TRIGGER songs_fts_trigger
