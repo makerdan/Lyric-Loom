@@ -1,3 +1,4 @@
+import JSZip from "jszip";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ImageIcon,
@@ -1591,21 +1592,55 @@ function LibraryTab({ onEditAsset }: { onEditAsset: (a: CoverArtAsset) => void }
     });
   }
 
-  async function exportSelected() {
-    const items = data?.items ?? [];
-    const toExport = selectedIds.size > 0 ? items.filter((a) => selectedIds.has(a.id)) : items;
-    if (toExport.length === 0) {
+  const [exporting, setExporting] = useState(false);
+
+  async function exportAssets(assets: (typeof items)[number][]) {
+    if (assets.length === 0) {
       toast({ title: "Nothing to export" });
       return;
     }
-    for (const asset of toExport) {
+    if (assets.length === 1) {
       const a = document.createElement("a");
-      a.href = asset.url;
-      a.download = `cover-art-${asset.id}.png`;
+      a.href = assets[0]!.url;
+      a.download = `cover-art-${assets[0]!.id}.png`;
       a.click();
-      await new Promise((r) => setTimeout(r, 300));
+      return;
     }
-    toast({ title: `Downloading ${toExport.length} image${toExport.length !== 1 ? "s" : ""}` });
+    setExporting(true);
+    try {
+      const zip = new JSZip();
+      await Promise.all(
+        assets.map(async (asset) => {
+          const resp = await fetch(asset.url, { credentials: "include" });
+          if (!resp.ok) throw new Error(`Failed to fetch ${asset.url}`);
+          const buf = await resp.arrayBuffer();
+          const ext = asset.mimeType === "image/jpeg" ? "jpg" : "png";
+          zip.file(`cover-art-${asset.id}.${ext}`, buf);
+        }),
+      );
+      const blob = await zip.generateAsync({ type: "blob" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `cover-art-export-${Date.now()}.zip`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      toast({ title: `Exported ${assets.length} images as ZIP` });
+    } catch (err) {
+      toast({
+        title: "Export failed",
+        description: (err as Error).message,
+        variant: "destructive",
+      });
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function exportSelected() {
+    const toExport =
+      selectedIds.size > 0 ? (data?.items ?? []).filter((a) => selectedIds.has(a.id)) : items;
+    await exportAssets(toExport);
   }
 
   const items = data?.items ?? [];
@@ -1639,8 +1674,12 @@ function LibraryTab({ onEditAsset }: { onEditAsset: (a: CoverArtAsset) => void }
           }}
         />
 
-        <Button variant="outline" size="sm" onClick={exportSelected}>
-          <Download className="h-4 w-4 mr-2" />
+        <Button variant="outline" size="sm" onClick={exportSelected} disabled={exporting}>
+          {exporting ? (
+            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          ) : (
+            <Download className="h-4 w-4 mr-2" />
+          )}
           {selectedIds.size > 0 ? `Export ${selectedIds.size} selected` : "Export all"}
         </Button>
 
@@ -1699,7 +1738,7 @@ function LibraryTab({ onEditAsset }: { onEditAsset: (a: CoverArtAsset) => void }
         </div>
       )}
 
-      {/* Folder filter row */}
+      {/* Folder filter row — also serves as drag-drop targets */}
       {folders.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
           <button
@@ -1721,6 +1760,19 @@ function LibraryTab({ onEditAsset }: { onEditAsset: (a: CoverArtAsset) => void }
                 onClick={() => {
                   setActiveFolderId(f.id);
                   setShowUnfoldered(false);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.currentTarget.classList.add("ring-2", "ring-primary");
+                }}
+                onDragLeave={(e) => {
+                  e.currentTarget.classList.remove("ring-2", "ring-primary");
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.currentTarget.classList.remove("ring-2", "ring-primary");
+                  const assetId = Number(e.dataTransfer.getData("text/plain"));
+                  if (assetId) assignFolderMutation.mutate({ assetId, folderId: f.id });
                 }}
                 className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors flex items-center gap-1 ${
                   activeFolderId === f.id
@@ -1783,6 +1835,7 @@ function LibraryTab({ onEditAsset }: { onEditAsset: (a: CoverArtAsset) => void }
               onToggleSelect={() => toggleSelect(a.id)}
               onDelete={() => deleteMutation.mutate(a.id)}
               onEdit={() => onEditAsset(a)}
+              onExport={() => exportAssets([a])}
               onMoveToFolder={(folderId) =>
                 assignFolderMutation.mutate({ assetId: a.id, folderId })
               }
@@ -1802,6 +1855,7 @@ function AssetCard({
   onToggleSelect,
   onDelete,
   onEdit,
+  onExport,
   onMoveToFolder,
   folders,
   deleting,
@@ -1811,6 +1865,7 @@ function AssetCard({
   onToggleSelect: () => void;
   onDelete: () => void;
   onEdit: () => void;
+  onExport: () => void;
   onMoveToFolder: (folderId: number | null) => void;
   folders: CoverArtFolder[];
   deleting: boolean;
@@ -1821,6 +1876,11 @@ function AssetCard({
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <div
+          draggable
+          onDragStart={(e) => {
+            e.dataTransfer.setData("text/plain", String(asset.id));
+            e.dataTransfer.effectAllowed = "move";
+          }}
           className={`group rounded-lg border bg-card/50 overflow-hidden cursor-pointer transition-all ${
             selected
               ? "border-primary ring-2 ring-primary/30 col-span-2 row-span-2"
@@ -1874,6 +1934,7 @@ function AssetCard({
                       Download
                     </a>
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={onExport}>Export</DropdownMenuItem>
                   {folders.length > 0 && (
                     <DropdownMenuSub>
                       <DropdownMenuSubTrigger>Move to folder</DropdownMenuSubTrigger>
@@ -1928,6 +1989,7 @@ function AssetCard({
             Download
           </a>
         </ContextMenuItem>
+        <ContextMenuItem onClick={onExport}>Export</ContextMenuItem>
         {folders.length > 0 && (
           <ContextMenuSub>
             <ContextMenuSubTrigger>Move to folder</ContextMenuSubTrigger>
