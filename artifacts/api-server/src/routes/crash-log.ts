@@ -15,6 +15,7 @@ interface CrashEntry {
   uptimeSeconds: number;
   backoffSeconds: number;
   crashCount: number;
+  outputLines?: string[];
 }
 
 function parseCrashLog(): CrashEntry[] {

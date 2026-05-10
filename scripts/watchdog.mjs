@@ -109,7 +109,7 @@ function handleSignal(sig) {
 process.on("SIGTERM", () => handleSignal("SIGTERM"));
 process.on("SIGINT", () => handleSignal("SIGINT"));
 
-function appendCrashLog({ command, reason, uptimeMs, backoffMs, crashCount }) {
+function appendCrashLog({ command, reason, uptimeMs, backoffMs, crashCount, outputLines }) {
   const entry = JSON.stringify({
     timestamp: new Date().toISOString(),
     command,
@@ -117,6 +117,7 @@ function appendCrashLog({ command, reason, uptimeMs, backoffMs, crashCount }) {
     uptimeSeconds: Math.round(uptimeMs / 1000),
     backoffSeconds: backoffMs / 1000,
     crashCount,
+    outputLines: outputLines ?? [],
   });
   try {
     let lines = [];
@@ -197,16 +198,63 @@ async function run() {
   // surfaces a hard failure to the operator instead of looping silently.
   let cooldownUsed = false;
 
+  const OUTPUT_BUFFER_CAP = 200;
+
   while (true) {
     const startedAt = Date.now();
     log(`Spawning: ${args.join(" ")}`);
 
+    let outputBuffer = [];
+
+    function pushToOutputBuffer(line) {
+      outputBuffer.push(line);
+      if (outputBuffer.length > OUTPUT_BUFFER_CAP) {
+        outputBuffer = outputBuffer.slice(-OUTPUT_BUFFER_CAP);
+      }
+    }
+
     const child = spawn(args[0], args.slice(1), {
-      stdio: "inherit",
+      stdio: ["inherit", "pipe", "pipe"],
       shell: false,
       env: process.env,
     });
     currentChild = child;
+
+    let stdoutPartial = "";
+    child.stdout.on("data", (chunk) => {
+      const text = stdoutPartial + chunk.toString();
+      const parts = text.split("\n");
+      stdoutPartial = parts.pop();
+      for (const line of parts) {
+        process.stdout.write(line + "\n");
+        pushToOutputBuffer(line);
+      }
+    });
+    child.stdout.on("end", () => {
+      if (stdoutPartial) {
+        process.stdout.write(stdoutPartial + "\n");
+        pushToOutputBuffer(stdoutPartial);
+        stdoutPartial = "";
+      }
+    });
+
+    let stderrPartial = "";
+    child.stderr.on("data", (chunk) => {
+      const text = stderrPartial + chunk.toString();
+      const parts = text.split("\n");
+      stderrPartial = parts.pop();
+      for (const line of parts) {
+        process.stderr.write(line + "\n");
+        pushToOutputBuffer(line);
+      }
+    });
+    child.stderr.on("end", () => {
+      if (stderrPartial) {
+        process.stderr.write(stderrPartial + "\n");
+        pushToOutputBuffer(stderrPartial);
+        stderrPartial = "";
+      }
+    });
 
     const exitResult = await new Promise((resolve) => {
       child.on("exit", (code, signal) => resolve({ code, signal }));
@@ -273,6 +321,7 @@ async function run() {
         uptimeMs,
         backoffMs,
         crashCount,
+        outputLines: [...outputBuffer],
       });
       await sleep(CB_COOLDOWN_MS);
       if (shuttingDown) {
@@ -293,6 +342,7 @@ async function run() {
       uptimeMs,
       backoffMs,
       crashCount,
+      outputLines: [...outputBuffer],
     });
 
     await waitForLockToClear();
