@@ -50,6 +50,7 @@ const BASE_SETTINGS = {
   lineNumbers: false,
   spellcheck: true,
   showExcludeStyles: false,
+  lineageViewMode: "snapshot",
   reduceMotion: false,
   highContrast: false,
   dyslexiaFont: false,

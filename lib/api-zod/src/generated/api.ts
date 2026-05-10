@@ -355,6 +355,7 @@ export const GetSettingsResponse = zod.object({
   genreWeighting: zod.boolean(),
   filterCliches: zod.boolean(),
   showExcludeStyles: zod.boolean(),
+  lineageViewMode: zod.enum(["snapshot", "hierarchy"]),
   emojiInLyrics: zod.enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"]),
   sunoProfileUrl: zod.string().nullish(),
   defaultInstrumental: zod.boolean().optional(),
@@ -429,6 +430,7 @@ export const UpdateSettingsBody = zod.object({
   genreWeighting: zod.boolean().optional(),
   filterCliches: zod.boolean().optional(),
   showExcludeStyles: zod.boolean().optional(),
+  lineageViewMode: zod.enum(["snapshot", "hierarchy"]).optional(),
   sunoProfileUrl: zod.string().nullish(),
   defaultInstrumental: zod.boolean().optional(),
   shortcutOverrides: zod
@@ -495,6 +497,7 @@ export const UpdateSettingsResponse = zod.object({
   genreWeighting: zod.boolean(),
   filterCliches: zod.boolean(),
   showExcludeStyles: zod.boolean(),
+  lineageViewMode: zod.enum(["snapshot", "hierarchy"]),
   emojiInLyrics: zod.enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"]),
   sunoProfileUrl: zod.string().nullish(),
   defaultInstrumental: zod.boolean().optional(),

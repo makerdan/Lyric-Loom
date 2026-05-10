@@ -14,10 +14,12 @@ import {
   Camera,
   ChevronRight,
   GitBranch,
+  LayoutList,
   Loader2,
   Maximize2,
   Minus,
   Music2,
+  Network,
   Plus,
   RotateCcw,
   Sparkles,
@@ -30,6 +32,7 @@ import {
   getSong,
   getSongLineage,
   restoreSnapshot,
+  useGetSettings,
   useGetSong,
   useUpdateSong,
   getGetSongQueryKey,
@@ -40,6 +43,7 @@ import {
   type SongLineage,
   type SongLineageNode,
 } from "@workspace/api-client-react";
+import { LineageTextTree } from "@/components/LineageTextTree";
 import { useQueryClient } from "@tanstack/react-query";
 import { setStudioLoadPayload } from "@/lib/studio-handoff";
 
@@ -109,6 +113,18 @@ export default function SongLineagePage() {
   const [restoring, setRestoring] = useState(false);
 
   const canvasRef = useRef<CanvasHandle | null>(null);
+
+  const { data: settingsData } = useGetSettings();
+  const savedViewMode = (settingsData?.lineageViewMode ?? "snapshot") as "snapshot" | "hierarchy";
+  const [viewMode, setViewMode] = useState<"snapshot" | "hierarchy">("snapshot");
+  const [viewModeInitialised, setViewModeInitialised] = useState(false);
+
+  useEffect(() => {
+    if (!viewModeInitialised && settingsData) {
+      setViewMode(savedViewMode);
+      setViewModeInitialised(true);
+    }
+  }, [settingsData, savedViewMode, viewModeInitialised]);
 
   const { data: song } = useGetSong(songId, {
     query: { queryKey: getGetSongQueryKey(songId), enabled: validId },
@@ -286,45 +302,67 @@ export default function SongLineagePage() {
         <div className="ml-auto flex items-center gap-2">
           {hasAnySnapshots && (
             <>
+              {viewMode === "snapshot" && (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs gap-1.5"
+                    onClick={() => canvasRef.current?.fit()}
+                    title="Fit tree to screen"
+                  >
+                    <Maximize2 className="w-3.5 h-3.5" />
+                    Fit
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs gap-1.5"
+                    onClick={() => canvasRef.current?.reset()}
+                    title="Reset zoom to 100%"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Reset
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 w-8 p-0"
+                    onClick={() => canvasRef.current?.zoomOut()}
+                    title="Zoom out"
+                    aria-label="Zoom out"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 w-8 p-0"
+                    onClick={() => canvasRef.current?.zoomIn()}
+                    title="Zoom in"
+                    aria-label="Zoom in"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </Button>
+                </>
+              )}
               <Button
-                variant="outline"
-                size="sm"
-                className="h-8 text-xs gap-1.5"
-                onClick={() => canvasRef.current?.fit()}
-                title="Fit tree to screen"
-              >
-                <Maximize2 className="w-3.5 h-3.5" />
-                Fit
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 text-xs gap-1.5"
-                onClick={() => canvasRef.current?.reset()}
-                title="Reset zoom to 100%"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Reset
-              </Button>
-              <Button
-                variant="outline"
+                variant={viewMode === "snapshot" ? "outline" : "secondary"}
                 size="sm"
                 className="h-8 w-8 p-0"
-                onClick={() => canvasRef.current?.zoomOut()}
-                title="Zoom out"
-                aria-label="Zoom out"
+                onClick={() => setViewMode(viewMode === "snapshot" ? "hierarchy" : "snapshot")}
+                title={
+                  viewMode === "snapshot" ? "Switch to text hierarchy" : "Switch to snapshot tree"
+                }
+                aria-label={
+                  viewMode === "snapshot" ? "Switch to text hierarchy" : "Switch to snapshot tree"
+                }
               >
-                <Minus className="w-3.5 h-3.5" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 w-8 p-0"
-                onClick={() => canvasRef.current?.zoomIn()}
-                title="Zoom in"
-                aria-label="Zoom in"
-              >
-                <Plus className="w-3.5 h-3.5" />
+                {viewMode === "snapshot" ? (
+                  <LayoutList className="w-3.5 h-3.5" />
+                ) : (
+                  <Network className="w-3.5 h-3.5" />
+                )}
               </Button>
             </>
           )}
@@ -371,6 +409,13 @@ export default function SongLineagePage() {
             <EmptyState reason="no-branches" />
           ) : !hasAnySnapshots ? (
             <EmptyState reason="no-snapshots" />
+          ) : viewMode === "hierarchy" ? (
+            <LineageTextTree
+              lanes={lanes}
+              currentSnapshotId={currentSnapshotId}
+              selectedId={selectedSnapshot?.id ?? null}
+              onSelect={handleSelect}
+            />
           ) : (
             <LineageCanvas
               ref={canvasRef}

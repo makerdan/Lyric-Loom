@@ -76,6 +76,7 @@ const UpdateSettingsBodySchema = z.object({
   lineNumbers: z.boolean().optional(),
   spellcheck: z.boolean().optional(),
   showExcludeStyles: z.boolean().optional(),
+  lineageViewMode: z.enum(["snapshot", "hierarchy"]).optional(),
   // Accessibility
   reduceMotion: z.boolean().optional(),
   highContrast: z.boolean().optional(),
@@ -127,6 +128,7 @@ function formatSettings(settings: NonNullable<typeof userSettings.$inferSelect>)
     lineNumbers: settings.lineNumbers,
     spellcheck: settings.spellcheck,
     showExcludeStyles: settings.showExcludeStyles,
+    lineageViewMode: settings.lineageViewMode,
     // Accessibility
     reduceMotion: settings.reduceMotion,
     highContrast: settings.highContrast,
@@ -182,6 +184,7 @@ router.patch("/settings", validateBody(UpdateSettingsBodySchema), async (req, re
     "lineNumbers",
     "spellcheck",
     "showExcludeStyles",
+    "lineageViewMode",
     "reduceMotion",
     "highContrast",
     "dyslexiaFont",

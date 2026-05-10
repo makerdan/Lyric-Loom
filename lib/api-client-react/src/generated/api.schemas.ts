@@ -267,6 +267,14 @@ export const UserSettingsEmojiInLyrics = {
   anywhere: "anywhere",
 } as const;
 
+export type UserSettingsLineageViewMode =
+  (typeof UserSettingsLineageViewMode)[keyof typeof UserSettingsLineageViewMode];
+
+export const UserSettingsLineageViewMode = {
+  snapshot: "snapshot",
+  hierarchy: "hierarchy",
+} as const;
+
 export interface UserSettings {
   userId: string;
   /** @nullable */
@@ -298,6 +306,7 @@ export interface UserSettings {
   genreWeighting: boolean;
   filterCliches: boolean;
   showExcludeStyles: boolean;
+  lineageViewMode: UserSettingsLineageViewMode;
   emojiInLyrics: UserSettingsEmojiInLyrics;
   sunoProfileUrl?: string | null;
   defaultInstrumental?: boolean;
@@ -565,6 +574,14 @@ export const UpdateSettingsRequestEmojiInLyrics = {
   anywhere: "anywhere",
 } as const;
 
+export type UpdateSettingsRequestLineageViewMode =
+  (typeof UpdateSettingsRequestLineageViewMode)[keyof typeof UpdateSettingsRequestLineageViewMode];
+
+export const UpdateSettingsRequestLineageViewMode = {
+  snapshot: "snapshot",
+  hierarchy: "hierarchy",
+} as const;
+
 export type UpdateSettingsRequestFontSize =
   (typeof UpdateSettingsRequestFontSize)[keyof typeof UpdateSettingsRequestFontSize];
 
@@ -654,6 +671,8 @@ export interface UpdateSettingsRequest {
   genreWeighting?: boolean;
   filterCliches?: boolean;
   showExcludeStyles?: boolean;
+  /** Default view mode for the Song Lineage page. */
+  lineageViewMode?: UpdateSettingsRequestLineageViewMode;
   sunoProfileUrl?: string | null;
   defaultInstrumental?: boolean;
   /**

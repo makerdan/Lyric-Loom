@@ -2083,6 +2083,10 @@ components:
           type: boolean
         showExcludeStyles:
           type: boolean
+        lineageViewMode:
+          type: string
+          enum: [snapshot, hierarchy]
+          description: Default view mode for the Song Lineage page.
         emojiInLyrics:
           type: string
           enum: [off, title-only, headers-only, title-and-headers, anywhere]
@@ -2120,6 +2124,7 @@ components:
         - genreWeighting
         - filterCliches
         - showExcludeStyles
+        - lineageViewMode
         - emojiInLyrics
         - defaultModel
 
@@ -2570,6 +2575,10 @@ components:
           type: boolean
         showExcludeStyles:
           type: boolean
+        lineageViewMode:
+          type: string
+          enum: [snapshot, hierarchy]
+          description: Default view mode for the Song Lineage page.
         sunoProfileUrl:
           type: string
           nullable: true

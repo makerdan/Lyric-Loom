@@ -8331,4 +8331,18 @@ export async function applyCustomMigrations(): Promise<void> {
     END;
     $stage12$
   `);
+
+  await db.execute(sql`
+    DO $stage13$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'user_settings' AND column_name = 'lineage_view_mode'
+      ) THEN
+        ALTER TABLE user_settings
+          ADD COLUMN lineage_view_mode text NOT NULL DEFAULT 'snapshot';
+      END IF;
+    END;
+    $stage13$
+  `);
 }

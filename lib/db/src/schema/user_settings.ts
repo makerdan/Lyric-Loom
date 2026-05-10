@@ -44,6 +44,7 @@ export const userSettings = pgTable(
     lineNumbers: boolean("line_numbers").notNull().default(false),
     spellcheck: boolean("spellcheck").notNull().default(true),
     showExcludeStyles: boolean("show_exclude_styles").notNull().default(false),
+    lineageViewMode: text("lineage_view_mode").notNull().default("snapshot"),
 
     // Accessibility
     reduceMotion: boolean("reduce_motion").notNull().default(false),

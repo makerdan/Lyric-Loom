@@ -493,6 +493,7 @@ export function SettingsPage() {
   const [lineNumbers, setLineNumbers] = useState(false);
   const [spellcheck, setSpellcheck] = useState(true);
   const [showExcludeStyles, setShowExcludeStyles] = useState(false);
+  const [lineageViewMode, setLineageViewMode] = useState<"snapshot" | "hierarchy">("snapshot");
 
   /* Accessibility */
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -586,6 +587,7 @@ export function SettingsPage() {
     setLineNumbers(settings.lineNumbers);
     setSpellcheck(settings.spellcheck);
     setShowExcludeStyles(settings.showExcludeStyles ?? false);
+    setLineageViewMode((settings.lineageViewMode ?? "snapshot") as "snapshot" | "hierarchy");
     setReduceMotion(settings.reduceMotion);
     setHighContrast(settings.highContrast);
     setDyslexiaFont(settings.dyslexiaFont);
@@ -651,6 +653,7 @@ export function SettingsPage() {
     lineNumbers,
     spellcheck,
     showExcludeStyles,
+    lineageViewMode,
     reduceMotion,
     highContrast,
     dyslexiaFont,
@@ -1341,6 +1344,22 @@ export function SettingsPage() {
                       setStudioDirty(true);
                     }}
                   />
+                </SettingRow>
+                <SettingRow
+                  label="Default Song Lineage View"
+                  description="Choose how the Song Lineage page displays version history by default."
+                >
+                  <select
+                    className="text-sm rounded-md border border-input bg-background px-3 py-1.5 text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                    value={lineageViewMode}
+                    onChange={(e) => {
+                      setLineageViewMode(e.target.value as "snapshot" | "hierarchy");
+                      setStudioDirty(true);
+                    }}
+                  >
+                    <option value="snapshot">Snapshot Tree</option>
+                    <option value="hierarchy">Text Hierarchy</option>
+                  </select>
                 </SettingRow>
                 <SaveBar
                   dirty={studioDirty}
