@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { Link } from "wouter";
 import {
   Loader2,
@@ -66,6 +66,9 @@ export function BillingTab() {
     const hash = window.location.hash;
     return hash.startsWith("#byok-") ? hash.slice(6) : null;
   });
+  // Guard so the hash-scroll effect only processes the hash once — prevents
+  // reload() calls (e.g. after re-test/delete) from re-highlighting a dismissed row.
+  const hashHandledRef = useRef(false);
 
   const reload = useCallback(async () => {
     try {
@@ -91,10 +94,14 @@ export function BillingTab() {
   // have rendered then scroll the matching row into view and apply the
   // persistent highlight cue. Auto-focuses the key input (no key saved) or
   // the Re-test button (saved key with validationError).
+  // hashHandledRef ensures this runs only once — subsequent reload() calls
+  // after re-test/delete won't rehydrate a dismissed highlight.
   useEffect(() => {
     if (loading || !data) return;
+    if (hashHandledRef.current) return;
     const hash = window.location.hash;
     if (!hash.startsWith("#byok-")) return;
+    hashHandledRef.current = true;
     const providerId = hash.slice(6);
     const id = hash.slice(1);
     setHighlightedProvider(providerId);
@@ -116,6 +123,15 @@ export function BillingTab() {
     }, 150);
     return () => window.clearTimeout(t);
   }, [loading, data]);
+
+  // Strip the URL hash so a page refresh (or future navigation back) doesn't
+  // re-trigger the deep-link highlight for a row the user has already addressed.
+  function dismissHighlight() {
+    setHighlightedProvider(null);
+    if (window.location.hash.startsWith("#byok-")) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+  }
 
   async function handlePortal() {
     setBusy("portal");
@@ -181,7 +197,7 @@ export function BillingTab() {
       setByokInputs((s) => ({ ...s, [provider]: "" }));
       setValidateState((s) => ({ ...s, [provider]: undefined }));
       // Key saved — dismiss the deep-link highlight for this provider.
-      if (highlightedProvider === provider) setHighlightedProvider(null);
+      if (highlightedProvider === provider) dismissHighlight();
       await reload();
       toast({ title: "API key saved", description: "BYOK discount applied where eligible." });
     } catch (err) {
@@ -556,7 +572,7 @@ export function BillingTab() {
                         <Badge className="bg-primary/15 text-primary border-primary/40 gap-1 pr-1">
                           <Key className="w-3 h-3" /> Needs your key
                           <button
-                            onClick={() => setHighlightedProvider(null)}
+                            onClick={dismissHighlight}
                             aria-label="Dismiss highlight"
                             className="ml-0.5 rounded-sm opacity-70 hover:opacity-100 focus:outline-none focus:ring-1 focus:ring-primary"
                           >
@@ -568,7 +584,7 @@ export function BillingTab() {
                         <Badge className="bg-amber-500/15 text-amber-400 border-amber-500/40 gap-1 pr-1">
                           <AlertCircle className="w-3 h-3" /> Key needs attention
                           <button
-                            onClick={() => setHighlightedProvider(null)}
+                            onClick={dismissHighlight}
                             aria-label="Dismiss highlight"
                             className="ml-0.5 rounded-sm opacity-70 hover:opacity-100 focus:outline-none focus:ring-1 focus:ring-amber-400"
                           >
