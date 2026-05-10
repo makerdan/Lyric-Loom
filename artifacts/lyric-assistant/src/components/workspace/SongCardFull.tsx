@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useMemo } from "react";
 import { useLocation } from "wouter";
 import {
   ChevronDown,
@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useDebounce } from "@/hooks/use-debounce";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useEditHistory } from "@/hooks/use-edit-history";
 import {
@@ -149,14 +150,12 @@ function SongEditorForm({
   onSave,
   onCancel,
   isSaving,
-  existingSongs,
   currentSongId,
 }: {
   initial: SongFormFields;
   onSave: (fields: SongFormFields) => void;
   onCancel: () => void;
   isSaving: boolean;
-  existingSongs?: SavedSongSummary[];
   currentSongId?: number;
 }) {
   const [fields, setFields] = useState<SongFormFields>(initial);
@@ -164,13 +163,26 @@ function SongEditorForm({
     setFields((prev) => ({ ...prev, [key]: val }));
 
   const firstTitleLine = fields.songTitle.split("\n")[0]?.trim().toLowerCase() ?? "";
-  const hasDuplicateName =
-    firstTitleLine.length > 0 &&
-    (existingSongs ?? []).some(
+  const debouncedTitleLine = useDebounce(firstTitleLine, 350);
+
+  // Server-side duplicate detection: search for the debounced title across the
+  // full library. The API's full-text search covers all songs regardless of total
+  // count; we do a final exact-match check on the result to avoid false positives.
+  const dupParams = debouncedTitleLine ? { q: debouncedTitleLine, limit: 10 } : undefined;
+  const { data: dupSearchData } = useListSongs(dupParams, {
+    query: {
+      queryKey: getListSongsQueryKey(dupParams),
+      enabled: debouncedTitleLine.length > 0,
+    },
+  });
+  const hasDuplicateName = useMemo(() => {
+    if (!debouncedTitleLine) return false;
+    return (dupSearchData?.items ?? []).some(
       (s) =>
         s.id !== currentSongId &&
-        s.songTitle.split("\n")[0]?.trim().toLowerCase() === firstTitleLine,
+        s.songTitle.split("\n")[0]?.trim().toLowerCase() === debouncedTitleLine,
     );
+  }, [dupSearchData, debouncedTitleLine, currentSongId]);
   const sunoUrlValue = fields.sunoUrl ?? "";
   const sunoUrlTrimmed = sunoUrlValue.trim();
   const sunoUrlError = sunoUrlTrimmed.length > 0 && !isValidHttpUrl(sunoUrlTrimmed);
@@ -364,11 +376,19 @@ export function SongCardFull({
   const [, navigate] = useLocation();
   const prefs = useUserPreferences();
 
-  // Full unfiltered active song list — used for duplicate-name detection and
-  // the merge picker. React Query deduplicates this across all card instances
-  // so only one network request fires regardless of how many cards are rendered.
-  const { data: fullLibraryData } = useListSongs({ limit: 200 });
-  const fullLibrary = fullLibraryData?.items ?? [];
+  // Debounced search query for the merge picker — fires a server-side search
+  // so the picker works across the full library regardless of its total size.
+  const debouncedMergeSearch = useDebounce(mergeSearch, 300);
+  const mergePickerParams = debouncedMergeSearch.trim()
+    ? { q: debouncedMergeSearch.trim(), limit: 200 }
+    : { limit: 200 };
+  const { data: mergePickerData } = useListSongs(mergePickerParams, {
+    query: { queryKey: getListSongsQueryKey(mergePickerParams), enabled: mergeOpen },
+  });
+  const mergeCandidates = useMemo(
+    () => (mergePickerData?.items ?? []).filter((s) => s.id !== song.id && !s.isDeleted),
+    [mergePickerData, song.id],
+  );
 
   // Lazy-fetch the full song (with lyrics, explainer, etc.) only when
   // the user expands the card or starts editing — the list view itself
@@ -1110,7 +1130,6 @@ export function SongCardFull({
               onSave={handleUpdate}
               onCancel={() => setIsEditing(false)}
               isSaving={updateMutation.isPending}
-              existingSongs={fullLibrary}
               currentSongId={song.id}
             />
           ) : (
@@ -1189,31 +1208,24 @@ export function SongCardFull({
                   />
                 </div>
                 <div className="max-h-52 overflow-y-auto space-y-0.5 rounded-md border border-border">
-                  {fullLibrary
-                    .filter((s) => s.id !== song.id && !s.isDeleted)
-                    .filter((s) =>
-                      mergeSearch.trim()
-                        ? s.songTitle.toLowerCase().includes(mergeSearch.trim().toLowerCase())
-                        : true,
-                    )
-                    .map((s) => {
-                      const title = s.songTitle.split("\n")[0] || "Untitled";
-                      const isChosen = mergeTarget?.id === s.id;
-                      return (
-                        <button
-                          key={s.id}
-                          onClick={() => setMergeTarget(s)}
-                          className={`w-full text-left px-3 py-2 text-sm rounded transition-colors ${
-                            isChosen ? "bg-primary/15 text-primary" : "hover:bg-muted/60"
-                          }`}
-                        >
-                          {title}
-                        </button>
-                      );
-                    })}
-                  {fullLibrary.filter((s) => s.id !== song.id && !s.isDeleted).length === 0 && (
+                  {mergeCandidates.map((s) => {
+                    const title = s.songTitle.split("\n")[0] || "Untitled";
+                    const isChosen = mergeTarget?.id === s.id;
+                    return (
+                      <button
+                        key={s.id}
+                        onClick={() => setMergeTarget(s)}
+                        className={`w-full text-left px-3 py-2 text-sm rounded transition-colors ${
+                          isChosen ? "bg-primary/15 text-primary" : "hover:bg-muted/60"
+                        }`}
+                      >
+                        {title}
+                      </button>
+                    );
+                  })}
+                  {mergeCandidates.length === 0 && (
                     <p className="px-3 py-4 text-sm text-muted-foreground text-center">
-                      No other songs in your library
+                      {mergeSearch.trim() ? "No matching songs" : "No other songs in your library"}
                     </p>
                   )}
                 </div>

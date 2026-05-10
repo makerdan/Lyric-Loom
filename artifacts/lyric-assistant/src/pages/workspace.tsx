@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef, useCallback } from "react";
+import { useDebounce } from "@/hooks/use-debounce";
 import {
   FolderOpen,
   Loader2,
@@ -114,14 +115,19 @@ function NewSongPanel({ onDone }: { onDone: () => void }) {
   const set = (key: keyof SongFormFields) => (val: string) =>
     setFields((prev) => ({ ...prev, [key]: val }));
 
-  const { data: allSongsData } = useListSongs({ view: "active", limit: 200 });
-  const allSongs = allSongsData?.items ?? [];
-
   const firstTitleLine = fields.songTitle.split("\n")[0]?.trim().toLowerCase() ?? "";
+  const debouncedTitleLine = useDebounce(firstTitleLine, 350);
+
+  // Server-side duplicate detection — works across the full library regardless of size.
+  const dupParams = debouncedTitleLine ? { q: debouncedTitleLine, limit: 10 } : undefined;
+  const { data: dupSearchData } = useListSongs(dupParams, {
+    query: { queryKey: getListSongsQueryKey(dupParams), enabled: debouncedTitleLine.length > 0 },
+  });
   const hasDuplicateName =
-    firstTitleLine.length > 0 &&
-    allSongs.some(
-      (s: SavedSongSummary) => s.songTitle.split("\n")[0]?.trim().toLowerCase() === firstTitleLine,
+    debouncedTitleLine.length > 0 &&
+    (dupSearchData?.items ?? []).some(
+      (s: SavedSongSummary) =>
+        s.songTitle.split("\n")[0]?.trim().toLowerCase() === debouncedTitleLine,
     );
 
   const handleSave = () => {

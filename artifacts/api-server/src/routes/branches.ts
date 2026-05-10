@@ -560,43 +560,43 @@ router.post(
       return;
     }
 
-    // Load ALL source branches (main + all non-main) and their snapshots
-    const sourceBranches = await db
-      .select()
-      .from(songBranches)
-      .where(eq(songBranches.songId, sourceId))
-      .orderBy(asc(songBranches.createdAt));
-
-    const sourceBranchSnapshots = await Promise.all(
-      sourceBranches.map((b) =>
-        db
-          .select()
-          .from(songSnapshots)
-          .where(eq(songSnapshots.branchId, b.id))
-          .orderBy(asc(songSnapshots.sequenceNumber)),
-      ),
-    );
-
-    // Find the tip of the target main branch to use as parentSnapshotId for
-    // the newly imported branches (so lineage is anchored to the target).
-    const [targetMainBranch] = await db
-      .select()
-      .from(songBranches)
-      .where(and(eq(songBranches.songId, targetId), eq(songBranches.isMain, true)))
-      .limit(1);
-
-    const [targetTip] = targetMainBranch
-      ? await db
-          .select({ id: songSnapshots.id })
-          .from(songSnapshots)
-          .where(eq(songSnapshots.branchId, targetMainBranch.id))
-          .orderBy(desc(songSnapshots.sequenceNumber))
-          .limit(1)
-      : [null];
-
     const sourceTitleLine = sourceSong.songTitle.split("\n")[0]?.trim() || "Untitled";
 
     await db.transaction(async (tx) => {
+      // Read ALL source branches and their snapshots inside the transaction so
+      // the read-then-delete is atomic: no concurrent writes can sneak in.
+      const sourceBranches = await tx
+        .select()
+        .from(songBranches)
+        .where(eq(songBranches.songId, sourceId))
+        .orderBy(asc(songBranches.createdAt));
+
+      const sourceBranchSnapshots = await Promise.all(
+        sourceBranches.map((b) =>
+          tx
+            .select()
+            .from(songSnapshots)
+            .where(eq(songSnapshots.branchId, b.id))
+            .orderBy(asc(songSnapshots.sequenceNumber)),
+        ),
+      );
+
+      // Find the tip of the target main branch to anchor lineage of imported branches.
+      const [targetMainBranch] = await tx
+        .select()
+        .from(songBranches)
+        .where(and(eq(songBranches.songId, targetId), eq(songBranches.isMain, true)))
+        .limit(1);
+
+      const [targetTip] = targetMainBranch
+        ? await tx
+            .select({ id: songSnapshots.id })
+            .from(songSnapshots)
+            .where(eq(songSnapshots.branchId, targetMainBranch.id))
+            .orderBy(desc(songSnapshots.sequenceNumber))
+            .limit(1)
+        : [null];
+
       // Get starting branch counter for the target so new branch numbers don't collide.
       const [{ cnt: targetBranchCount }] = await tx
         .select({ cnt: count() })
