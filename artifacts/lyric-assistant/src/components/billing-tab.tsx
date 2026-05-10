@@ -12,6 +12,7 @@ import {
   AlertCircle,
   ShieldCheck,
   Crown,
+  X,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -59,6 +60,13 @@ export function BillingTab() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
 
+  // Provider id extracted from the URL hash on mount (e.g. "#byok-openai" → "openai").
+  // Cleared when the user saves a key or dismisses the cue.
+  const [highlightedProvider, setHighlightedProvider] = useState<string | null>(() => {
+    const hash = window.location.hash;
+    return hash.startsWith("#byok-") ? hash.slice(6) : null;
+  });
+
   const reload = useCallback(async () => {
     try {
       const me = await fetchBillingMe();
@@ -80,18 +88,32 @@ export function BillingTab() {
 
   // Hash-deep-link support: when the page loads with `#byok-<provider>`
   // (e.g. from the chat page's BYOK error card), wait until the BYOK rows
-  // have rendered then scroll the matching row into view. The CSS
-  // `target:` ring on the row provides a brief visual confirmation.
+  // have rendered then scroll the matching row into view and apply the
+  // persistent highlight cue. Auto-focuses the key input (no key saved) or
+  // the Re-test button (saved key with validationError).
   useEffect(() => {
     if (loading || !data) return;
     const hash = window.location.hash;
     if (!hash.startsWith("#byok-")) return;
+    const providerId = hash.slice(6);
     const id = hash.slice(1);
+    setHighlightedProvider(providerId);
     // Defer past the layout flush so the row is mounted.
     const t = window.setTimeout(() => {
       const el = document.getElementById(id);
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 50);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      const providerData = data.byok.find((k) => k.provider === providerId);
+      if (providerData?.validationError) {
+        // Focus the Re-test button so keyboard users can act immediately.
+        const retestBtn = el.querySelector<HTMLButtonElement>('[aria-label^="Re-test"]');
+        retestBtn?.focus();
+      } else if (!providerData) {
+        // Focus the key input so the user can start typing right away.
+        const input = el.querySelector<HTMLInputElement>('input[type="password"]');
+        input?.focus();
+      }
+    }, 150);
     return () => window.clearTimeout(t);
   }, [loading, data]);
 
@@ -158,6 +180,8 @@ export function BillingTab() {
       await saveByokKey({ provider, apiKey: trimmed });
       setByokInputs((s) => ({ ...s, [provider]: "" }));
       setValidateState((s) => ({ ...s, [provider]: undefined }));
+      // Key saved — dismiss the deep-link highlight for this provider.
+      if (highlightedProvider === provider) setHighlightedProvider(null);
       await reload();
       toast({ title: "API key saved", description: "BYOK discount applied where eligible." });
     } catch (err) {
@@ -499,11 +523,21 @@ export function BillingTab() {
               const validatingBusy = busy === `byok-validate-${p.id}`;
               const removingBusy = busy === `byok-${p.id}`;
               const retestBusy = busy === `byok-retest-${p.id}`;
+              const isHighlighted = highlightedProvider === p.id;
+              const hasBrokenKey = isHighlighted && saved?.validationError;
+              const needsKey = isHighlighted && !saved;
               return (
                 <li
                   key={p.id}
                   id={`byok-${p.id}`}
-                  className="rounded-md border border-border px-3 py-2 space-y-2 scroll-mt-24 target:ring-2 target:ring-primary target:ring-offset-2 target:ring-offset-background"
+                  className={cn(
+                    "rounded-md border px-3 py-2 space-y-2 scroll-mt-24 target:ring-2 target:ring-primary target:ring-offset-2 target:ring-offset-background transition-colors",
+                    hasBrokenKey
+                      ? "border-amber-500 bg-amber-500/5 ring-2 ring-amber-500/30"
+                      : needsKey
+                        ? "border-primary/50 bg-primary/5 ring-2 ring-primary/20"
+                        : "border-border",
+                  )}
                 >
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 text-sm">
@@ -517,25 +551,51 @@ export function BillingTab() {
                         Get key <ExternalLink className="w-3 h-3" />
                       </a>
                     </div>
-                    {saved ? (
-                      saved.validationError ? (
-                        <Badge className="bg-red-500/15 text-red-400 border-red-500/40 gap-1">
-                          <AlertCircle className="w-3 h-3" /> Invalid
+                    <div className="flex items-center gap-1.5">
+                      {needsKey && (
+                        <Badge className="bg-primary/15 text-primary border-primary/40 gap-1 pr-1">
+                          <Key className="w-3 h-3" /> Needs your key
+                          <button
+                            onClick={() => setHighlightedProvider(null)}
+                            aria-label="Dismiss highlight"
+                            className="ml-0.5 rounded-sm opacity-70 hover:opacity-100 focus:outline-none focus:ring-1 focus:ring-primary"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
                         </Badge>
-                      ) : saved.validated ? (
-                        <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-500/40 gap-1">
-                          <CheckCircle2 className="w-3 h-3" /> Valid
+                      )}
+                      {hasBrokenKey && (
+                        <Badge className="bg-amber-500/15 text-amber-400 border-amber-500/40 gap-1 pr-1">
+                          <AlertCircle className="w-3 h-3" /> Key needs attention
+                          <button
+                            onClick={() => setHighlightedProvider(null)}
+                            aria-label="Dismiss highlight"
+                            className="ml-0.5 rounded-sm opacity-70 hover:opacity-100 focus:outline-none focus:ring-1 focus:ring-amber-400"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
                         </Badge>
+                      )}
+                      {saved ? (
+                        saved.validationError ? (
+                          <Badge className="bg-red-500/15 text-red-400 border-red-500/40 gap-1">
+                            <AlertCircle className="w-3 h-3" /> Invalid
+                          </Badge>
+                        ) : saved.validated ? (
+                          <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-500/40 gap-1">
+                            <CheckCircle2 className="w-3 h-3" /> Valid
+                          </Badge>
+                        ) : (
+                          <Badge className="bg-amber-500/15 text-amber-300 border-amber-500/40 gap-1">
+                            <AlertCircle className="w-3 h-3" /> Unvalidated
+                          </Badge>
+                        )
                       ) : (
-                        <Badge className="bg-amber-500/15 text-amber-300 border-amber-500/40 gap-1">
-                          <AlertCircle className="w-3 h-3" /> Unvalidated
+                        <Badge variant="outline" className="text-muted-foreground">
+                          Unset
                         </Badge>
-                      )
-                    ) : (
-                      <Badge variant="outline" className="text-muted-foreground">
-                        Unset
-                      </Badge>
-                    )}
+                      )}
+                    </div>
                   </div>
 
                   {saved ? (
