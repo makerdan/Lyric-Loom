@@ -35,6 +35,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { AlertTriangle } from "lucide-react";
 
 import {
   useListSongs,
@@ -113,6 +114,16 @@ function NewSongPanel({ onDone }: { onDone: () => void }) {
   const set = (key: keyof SongFormFields) => (val: string) =>
     setFields((prev) => ({ ...prev, [key]: val }));
 
+  const { data: allSongsData } = useListSongs({ view: "active", limit: 200 });
+  const allSongs = allSongsData?.items ?? [];
+
+  const firstTitleLine = fields.songTitle.split("\n")[0]?.trim().toLowerCase() ?? "";
+  const hasDuplicateName =
+    firstTitleLine.length > 0 &&
+    allSongs.some(
+      (s: SavedSongSummary) => s.songTitle.split("\n")[0]?.trim().toLowerCase() === firstTitleLine,
+    );
+
   const handleSave = () => {
     saveMutation.mutate(
       { data: fields },
@@ -169,6 +180,12 @@ function NewSongPanel({ onDone }: { onDone: () => void }) {
               rows={rows}
               className="w-full font-mono text-sm resize-y bg-transparent border border-border rounded-md px-3 py-2 focus:outline-none focus:ring-1 focus:ring-primary"
             />
+            {key === "songTitle" && hasDuplicateName && (
+              <p className="flex items-center gap-1.5 text-xs text-amber-500">
+                <AlertTriangle className="w-3 h-3 shrink-0" />
+                Another song already has this name
+              </p>
+            )}
           </div>
         ))}
       </div>

@@ -560,20 +560,25 @@ router.post(
       return;
     }
 
-    const [sourceMainBranch] = await db
+    // Load ALL source branches (main + all non-main) and their snapshots
+    const sourceBranches = await db
       .select()
       .from(songBranches)
-      .where(and(eq(songBranches.songId, sourceId), eq(songBranches.isMain, true)))
-      .limit(1);
+      .where(eq(songBranches.songId, sourceId))
+      .orderBy(asc(songBranches.createdAt));
 
-    const sourceSnapshots = sourceMainBranch
-      ? await db
+    const sourceBranchSnapshots = await Promise.all(
+      sourceBranches.map((b) =>
+        db
           .select()
           .from(songSnapshots)
-          .where(eq(songSnapshots.branchId, sourceMainBranch.id))
-          .orderBy(asc(songSnapshots.sequenceNumber))
-      : [];
+          .where(eq(songSnapshots.branchId, b.id))
+          .orderBy(asc(songSnapshots.sequenceNumber)),
+      ),
+    );
 
+    // Find the tip of the target main branch to use as parentSnapshotId for
+    // the newly imported branches (so lineage is anchored to the target).
     const [targetMainBranch] = await db
       .select()
       .from(songBranches)
@@ -592,49 +597,85 @@ router.post(
     const sourceTitleLine = sourceSong.songTitle.split("\n")[0]?.trim() || "Untitled";
 
     await db.transaction(async (tx) => {
-      const [{ cnt }] = await tx
+      // Get starting branch counter for the target so new branch numbers don't collide.
+      const [{ cnt: targetBranchCount }] = await tx
         .select({ cnt: count() })
         .from(songBranches)
         .where(eq(songBranches.songId, targetId));
-      const branchNumber = Number(cnt) + 1;
-      const branchName = `Branch #${branchNumber} — Merged from "${sourceTitleLine}"`;
+      let nextBranchNumber = Number(targetBranchCount) + 1;
 
-      const [newBranch] = await tx
-        .insert(songBranches)
-        .values({
-          songId: targetId,
-          name: branchName,
-          isMain: false,
-          snapshotCounter: 0,
-          parentSnapshotId: targetTip?.id ?? null,
-        })
-        .returning();
+      for (let bi = 0; bi < sourceBranches.length; bi++) {
+        const srcBranch = sourceBranches[bi]!;
+        const srcSnaps = sourceBranchSnapshots[bi] ?? [];
 
-      const snapshotsToInsert =
-        sourceSnapshots.length > 0
-          ? sourceSnapshots
-          : [
-              {
-                label: `Snapshot #1 — Merged from "${sourceTitleLine}"`,
-                lyrics: sourceSong.lyrics,
-              },
-            ];
+        const importedBranchName = srcBranch.isMain
+          ? `Branch #${nextBranchNumber} — Merged from "${sourceTitleLine}" (main)`
+          : `Branch #${nextBranchNumber} — Merged from "${sourceTitleLine}" / ${srcBranch.name}`;
 
-      for (let i = 0; i < snapshotsToInsert.length; i++) {
-        const s = snapshotsToInsert[i]!;
-        const seq = i + 1;
+        const [newBranch] = await tx
+          .insert(songBranches)
+          .values({
+            songId: targetId,
+            name: importedBranchName,
+            isMain: false,
+            snapshotCounter: 0,
+            parentSnapshotId: targetTip?.id ?? null,
+          })
+          .returning();
+
+        const snapshotsToInsert =
+          srcSnaps.length > 0
+            ? srcSnaps
+            : [
+                {
+                  label: `Snapshot #1 — Merged from "${sourceTitleLine}"`,
+                  lyrics: sourceSong.lyrics,
+                },
+              ];
+
+        for (let si = 0; si < snapshotsToInsert.length; si++) {
+          const s = snapshotsToInsert[si]!;
+          const seq = si + 1;
+          await tx
+            .update(songBranches)
+            .set({ snapshotCounter: seq })
+            .where(eq(songBranches.id, newBranch!.id));
+          await tx.insert(songSnapshots).values({
+            branchId: newBranch!.id,
+            sequenceNumber: seq,
+            label: s.label,
+            lyrics: s.lyrics,
+          });
+        }
+
+        nextBranchNumber++;
+      }
+
+      // If source had no branches at all, create a single branch from the song's lyrics
+      if (sourceBranches.length === 0) {
+        const [newBranch] = await tx
+          .insert(songBranches)
+          .values({
+            songId: targetId,
+            name: `Branch #${nextBranchNumber} — Merged from "${sourceTitleLine}"`,
+            isMain: false,
+            snapshotCounter: 0,
+            parentSnapshotId: targetTip?.id ?? null,
+          })
+          .returning();
         await tx
           .update(songBranches)
-          .set({ snapshotCounter: seq })
+          .set({ snapshotCounter: 1 })
           .where(eq(songBranches.id, newBranch!.id));
         await tx.insert(songSnapshots).values({
           branchId: newBranch!.id,
-          sequenceNumber: seq,
-          label: s.label,
-          lyrics: s.lyrics,
+          sequenceNumber: 1,
+          label: `Snapshot #1 — Merged from "${sourceTitleLine}"`,
+          lyrics: sourceSong.lyrics,
         });
       }
 
+      // Delete source song — cascades to its branches and snapshots
       await tx.delete(savedSongs).where(eq(savedSongs.id, sourceId));
     });
 
