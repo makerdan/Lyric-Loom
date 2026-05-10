@@ -777,12 +777,12 @@ router.get("/cover-art/folders", async (req: Request, res: Response) => {
     .where(eq(coverArtFolders.userId, req.userId!))
     .orderBy(desc(coverArtFolders.id));
 
-  // Get asset counts per folder in one query.
+  // Get asset counts per folder in one query (exclude soft-deleted assets).
   const counts = await db
     .select({ folderId: coverArtAssetFolders.folderId, count: count() })
     .from(coverArtAssetFolders)
     .innerJoin(coverArtAssets, eq(coverArtAssetFolders.assetId, coverArtAssets.id))
-    .where(eq(coverArtAssets.userId, req.userId!))
+    .where(and(eq(coverArtAssets.userId, req.userId!), isNull(coverArtAssets.deletedAt)))
     .groupBy(coverArtAssetFolders.folderId);
 
   const countMap = new Map(counts.map((c) => [c.folderId, Number(c.count)]));
