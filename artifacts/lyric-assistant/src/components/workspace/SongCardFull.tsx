@@ -932,7 +932,7 @@ export function SongCardFull({
         {!isEditing &&
           (song.sunoUrls ?? []).map((url, i, arr) => (
             <a
-              key={url}
+              key={`${url}-${i}`}
               href={url}
               target="_blank"
               rel="noopener noreferrer"
