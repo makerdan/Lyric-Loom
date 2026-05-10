@@ -85,6 +85,13 @@ export default [
       "no-console": "off",
     },
   },
+  // scripts/src — operational CLI tools run outside the server; console output is intentional
+  {
+    files: ["scripts/src/**/*.ts"],
+    rules: {
+      "no-console": "off",
+    },
+  },
   // migrations file is a low-level infrastructure utility; warn-level logging
   // to stderr is appropriate and there is no injected logger available here.
   {
