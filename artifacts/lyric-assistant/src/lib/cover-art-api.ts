@@ -43,6 +43,7 @@ export interface CoverArtFolder {
   id: number;
   name: string;
   createdAt: string;
+  count: number;
 }
 
 const API = "/api";

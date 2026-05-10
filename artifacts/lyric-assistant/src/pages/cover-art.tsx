@@ -90,6 +90,8 @@ const ACCEPT = "image/png,image/jpeg,image/webp";
 export function CoverArtPage() {
   const [activeTab, setActiveTab] = useState("generate");
   const [editInitialAsset, setEditInitialAsset] = useState<CoverArtAsset | null>(null);
+  // Lifted so Library card selection drives the floating preview in Edit
+  const [libraryPreviewAsset, setLibraryPreviewAsset] = useState<CoverArtAsset | null>(null);
 
   function openInEditor(asset: CoverArtAsset) {
     setEditInitialAsset(asset);
@@ -126,10 +128,11 @@ export function CoverArtPage() {
             <EditTab
               initialAsset={editInitialAsset}
               onInitialAssetConsumed={() => setEditInitialAsset(null)}
+              libraryPreviewAsset={libraryPreviewAsset}
             />
           </TabsContent>
           <TabsContent value="library" className="mt-6">
-            <LibraryTab onEditAsset={openInEditor} />
+            <LibraryTab onEditAsset={openInEditor} onSelectForPreview={setLibraryPreviewAsset} />
           </TabsContent>
         </Tabs>
       </div>
@@ -731,9 +734,11 @@ export function CropOverlay({
 function EditTab({
   initialAsset,
   onInitialAssetConsumed,
+  libraryPreviewAsset,
 }: {
   initialAsset?: CoverArtAsset | null;
   onInitialAssetConsumed?: () => void;
+  libraryPreviewAsset?: CoverArtAsset | null;
 }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -1276,25 +1281,25 @@ function EditTab({
                   )}
                   Save as New Image
                 </Button>
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  disabled={
+                    !hasBasicChanges || overwriteMutation.isPending || saveBasicMutation.isPending
+                  }
+                  onClick={() => overwriteMutation.mutate()}
+                >
+                  {overwriteMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <FlipHorizontal className="h-4 w-4 mr-2" />
+                  )}
+                  Overwrite Existing Image
+                </Button>
                 <Button variant="outline" size="icon" onClick={resetBasic} title="Reset all">
                   <FlipHorizontal className="h-4 w-4" />
                 </Button>
               </div>
-              <Button
-                variant="outline"
-                className="w-full"
-                disabled={
-                  !hasBasicChanges || overwriteMutation.isPending || saveBasicMutation.isPending
-                }
-                onClick={() => overwriteMutation.mutate()}
-              >
-                {overwriteMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                ) : (
-                  <FlipHorizontal className="h-4 w-4 mr-2" />
-                )}
-                Overwrite Existing Image
-              </Button>
             </div>
           </TabsContent>
 
@@ -1389,8 +1394,8 @@ function EditTab({
         </Tabs>
       </div>
 
-      {/* Floating preview overlay */}
-      {floatingPreview && selectedAsset && (
+      {/* Floating preview overlay — shows libraryPreviewAsset when selected from Library, else the edit asset */}
+      {floatingPreview && (selectedAsset || libraryPreviewAsset) && (
         <div
           className="fixed z-50 rounded-xl border border-border bg-background shadow-2xl overflow-hidden"
           style={{ left: floatPos.x, top: floatPos.y, width: 320 }}
@@ -1407,7 +1412,11 @@ function EditTab({
               setIsDragging(true);
             }}
           >
-            <span className="text-xs text-muted-foreground font-medium">Live Preview</span>
+            <span className="text-xs text-muted-foreground font-medium">
+              {libraryPreviewAsset && libraryPreviewAsset !== selectedAsset
+                ? "Library Preview"
+                : "Live Preview"}
+            </span>
             <button
               className="text-muted-foreground hover:text-foreground"
               onClick={() => setFloatingPreview(false)}
@@ -1415,7 +1424,17 @@ function EditTab({
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          {previewContent}
+          {libraryPreviewAsset && libraryPreviewAsset !== selectedAsset ? (
+            <div className="relative aspect-square w-full bg-muted overflow-hidden">
+              <img
+                src={libraryPreviewAsset.url}
+                alt={libraryPreviewAsset.prompt ?? "Library preview"}
+                className="absolute inset-0 w-full h-full object-cover"
+              />
+            </div>
+          ) : (
+            previewContent
+          )}
         </div>
       )}
     </div>
@@ -1486,7 +1505,13 @@ function EditAssetPicker({ onSelect }: { onSelect: (a: CoverArtAsset) => void })
 /* Library                                                              */
 /* ------------------------------------------------------------------ */
 
-function LibraryTab({ onEditAsset }: { onEditAsset: (a: CoverArtAsset) => void }) {
+function LibraryTab({
+  onEditAsset,
+  onSelectForPreview,
+}: {
+  onEditAsset: (a: CoverArtAsset) => void;
+  onSelectForPreview: (a: CoverArtAsset | null) => void;
+}) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -1585,8 +1610,13 @@ function LibraryTab({ onEditAsset }: { onEditAsset: (a: CoverArtAsset) => void }
       const next = new Set(prev);
       if (next.has(id)) {
         next.delete(id);
+        // If this was the only selected item, clear preview
+        if (next.size === 0) onSelectForPreview(null);
       } else {
         next.add(id);
+        // Update the floating preview to reflect the newly selected image
+        const asset = (data?.items ?? []).find((a) => a.id === id);
+        if (asset) onSelectForPreview(asset);
       }
       return next;
     });
@@ -1660,7 +1690,7 @@ function LibraryTab({ onEditAsset }: { onEditAsset: (a: CoverArtAsset) => void }
           ) : (
             <Upload className="h-4 w-4 mr-2" />
           )}
-          Upload image
+          Import Image
         </Button>
         <input
           ref={fileInputRef}
@@ -1782,6 +1812,7 @@ function LibraryTab({ onEditAsset }: { onEditAsset: (a: CoverArtAsset) => void }
               >
                 <FolderOpen className="h-3 w-3" />
                 {f.name}
+                <span className="ml-0.5 opacity-60">({f.count})</span>
               </button>
               <button
                 onClick={() => {

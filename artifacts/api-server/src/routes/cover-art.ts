@@ -22,7 +22,7 @@
  */
 import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
-import { and, eq, desc, isNull, lt } from "drizzle-orm";
+import { and, eq, desc, isNull, lt, count } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   coverArtAssets,
@@ -776,11 +776,23 @@ router.get("/cover-art/folders", async (req: Request, res: Response) => {
     .from(coverArtFolders)
     .where(eq(coverArtFolders.userId, req.userId!))
     .orderBy(desc(coverArtFolders.id));
+
+  // Get asset counts per folder in one query.
+  const counts = await db
+    .select({ folderId: coverArtAssetFolders.folderId, count: count() })
+    .from(coverArtAssetFolders)
+    .innerJoin(coverArtAssets, eq(coverArtAssetFolders.assetId, coverArtAssets.id))
+    .where(eq(coverArtAssets.userId, req.userId!))
+    .groupBy(coverArtAssetFolders.folderId);
+
+  const countMap = new Map(counts.map((c) => [c.folderId, Number(c.count)]));
+
   res.json({
     folders: folders.map((f) => ({
       id: f.id,
       name: f.name,
       createdAt: f.createdAt.toISOString(),
+      count: countMap.get(f.id) ?? 0,
     })),
   });
 });
