@@ -1048,6 +1048,10 @@ literal string `unfiled` to return only songs with no folder.
    */
   starred?: boolean;
   /**
+   * When `true`, returns only idea notes; when `false`, excludes idea notes.
+   */
+  isIdea?: boolean;
+  /**
  * High-level filter. `active` (default) returns non-deleted songs;
 `trash` returns soft-deleted songs.
 

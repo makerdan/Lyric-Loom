@@ -8271,4 +8271,32 @@ export async function applyCustomMigrations(): Promise<void> {
     ALTER TABLE saved_songs
       ADD COLUMN IF NOT EXISTS is_idea boolean NOT NULL DEFAULT false
   `);
+
+  // Rebuild search_vector to include `notes` so that idea notes (which store
+  // their content primarily in the notes column) are discoverable via the
+  // Library full-text search. GENERATED ALWAYS AS expressions cannot be
+  // altered in-place — we drop the old column (and its GIN index) and
+  // recreate both. All statements are idempotent.
+  await db.execute(sql`
+    DROP INDEX IF EXISTS saved_songs_search_vector_idx
+  `);
+  await db.execute(sql`
+    ALTER TABLE saved_songs
+      DROP COLUMN IF EXISTS search_vector
+  `);
+  await db.execute(sql`
+    ALTER TABLE saved_songs
+      ADD COLUMN IF NOT EXISTS search_vector tsvector
+        GENERATED ALWAYS AS (
+          setweight(to_tsvector('english', coalesce(song_title, '')), 'A') ||
+          setweight(to_tsvector('english', coalesce(keyword_styles, '')), 'B') ||
+          setweight(to_tsvector('english', coalesce(style_description, '')), 'B') ||
+          setweight(to_tsvector('english', coalesce(notes, '')), 'C') ||
+          setweight(to_tsvector('english', coalesce(lyrics, '')), 'C')
+        ) STORED
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS saved_songs_search_vector_idx
+      ON saved_songs USING gin(search_vector)
+  `);
 }
