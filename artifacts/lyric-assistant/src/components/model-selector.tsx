@@ -2,6 +2,7 @@ import { useMemo, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Lock, KeyRound } from "lucide-react";
+import { MODEL_INDEX } from "@workspace/shared-config";
 import {
   Select,
   SelectContent,
@@ -85,6 +86,15 @@ const STATIC_GROUPS: ModelGroup[] = [
 const STATIC_DISPLAY_NAMES = new Map<string, string>(
   STATIC_GROUPS.flatMap((g) => g.models.map((m) => [m.id, m.displayName])),
 );
+
+/**
+ * Maps a raw model id to its human-readable display name.
+ * Prefers the canonical MODEL_INDEX (shared-config, covers all known models),
+ * then falls back to STATIC_DISPLAY_NAMES, then returns the raw id.
+ */
+export function getModelDisplayName(id: string): string {
+  return MODEL_INDEX.get(id)?.displayName ?? STATIC_DISPLAY_NAMES.get(id) ?? id;
+}
 
 /* ------------------------------------------------------------------ */
 /* Server-data group builder                                            */

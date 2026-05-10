@@ -5,7 +5,7 @@ import { LOADING_PHRASES } from "@/lib/loading-phrases";
 import { useLocation } from "wouter";
 import { useAuth } from "@clerk/react";
 import { streamChatMessage, ChatStreamError, type StreamedChatResponse } from "@/lib/stream-chat";
-import { ModelSelector } from "@/components/model-selector";
+import { ModelSelector, getModelDisplayName } from "@/components/model-selector";
 import { triggerPaywall } from "@/contexts/PaywallContext";
 import type { QuotaErrorBody } from "@/lib/billing-client";
 import { BYOK_PROVIDER_INFO } from "@/lib/billing-client";
@@ -3021,7 +3021,7 @@ export function ChatPage() {
                       {interaction.status === "complete" && (
                         <div className="flex justify-end">
                           <span className="text-[10px] font-mono text-muted-foreground/60 bg-muted/30 border border-border rounded-full px-2 py-0.5">
-                            {interaction.model}
+                            {getModelDisplayName(interaction.model)}
                           </span>
                         </div>
                       )}
@@ -3043,11 +3043,11 @@ export function ChatPage() {
                               <span className="flex-1">
                                 We had to use{" "}
                                 <span className="font-mono text-foreground">
-                                  {interaction.fallbackModel}
+                                  {getModelDisplayName(interaction.fallbackModel!)}
                                 </span>{" "}
                                 because{" "}
                                 <span className="font-mono text-foreground">
-                                  {interaction.model}
+                                  {getModelDisplayName(interaction.model)}
                                 </span>{" "}
                                 wasn't responding.
                               </span>

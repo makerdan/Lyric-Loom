@@ -476,6 +476,9 @@ importers:
       '@workspace/api-client-react':
         specifier: workspace:*
         version: link:../../lib/api-client-react
+      '@workspace/shared-config':
+        specifier: workspace:*
+        version: link:../../lib/shared-config
       '@workspace/syllables':
         specifier: workspace:*
         version: link:../../lib/syllables

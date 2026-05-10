@@ -573,11 +573,7 @@ describe("ChatPage — fallback-model notice", () => {
     });
   };
 
-  // DEFAULT_MODEL from chat.tsx — the model shown as the "requested" model
-  // in the notice text ("because <requested> wasn't responding").
-  const DEFAULT_MODEL_ID = "kimi-k2.5";
-
-  it("renders the notice with both the fallback and requested model names when onDone includes fallbackModel", async () => {
+  it("renders the notice with friendly display names when onDone includes fallbackModel", async () => {
     vi.mocked(streamChatMessage).mockImplementation(async (_body, callbacks) => {
       callbacks.onDone?.({ ...DONE_BASE, fallbackModel: "gpt-4o-mini" });
     });
@@ -587,10 +583,26 @@ describe("ChatPage — fallback-model notice", () => {
 
     const notice = screen.getByRole("status");
     expect(notice).toBeInTheDocument();
-    // Fallback model name (the one actually used)
-    expect(notice).toHaveTextContent("gpt-4o-mini");
-    // Requested model name (the one that failed — DEFAULT_MODEL)
-    expect(notice).toHaveTextContent(DEFAULT_MODEL_ID);
+    // Friendly name for the fallback model (the one actually used)
+    expect(notice).toHaveTextContent("GPT-4o Mini");
+    // Friendly name for the requested model (the one that failed — DEFAULT_MODEL kimi-k2.5)
+    expect(notice).toHaveTextContent("Kimi K2.5");
+    expect(notice).toHaveTextContent("wasn't responding");
+  });
+
+  it("renders the friendly name for a BYOK-only model (not in static list) in the fallback notice", async () => {
+    // claude-sonnet-4-5 is only in MODEL_INDEX, not STATIC_GROUPS — this ensures
+    // getModelDisplayName uses the canonical catalog, not just the static fallback list.
+    vi.mocked(streamChatMessage).mockImplementation(async (_body, callbacks) => {
+      callbacks.onDone?.({ ...DONE_BASE, fallbackModel: "claude-sonnet-4-5" });
+    });
+
+    render(<ChatPage />);
+    await sendPrompt();
+
+    const notice = screen.getByRole("status");
+    expect(notice).toBeInTheDocument();
+    expect(notice).toHaveTextContent("Claude Sonnet 4.5 (BYOK)");
     expect(notice).toHaveTextContent("wasn't responding");
   });
 
