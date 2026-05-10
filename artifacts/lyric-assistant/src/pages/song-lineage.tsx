@@ -41,6 +41,7 @@ import {
   type SongLineageNode,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { setStudioLoadPayload } from "@/lib/studio-handoff";
 
 interface BranchLane {
   id: number;
@@ -331,7 +332,23 @@ export default function SongLineagePage() {
             variant="outline"
             size="sm"
             className="h-8 text-xs gap-1.5"
-            onClick={() => navigate("/studio")}
+            onClick={() => {
+              if (song) {
+                setStudioLoadPayload({
+                  id: song.id,
+                  songTitle: song.songTitle ?? "",
+                  keywordStyles: song.keywordStyles ?? "",
+                  styleDescription: song.styleDescription ?? "",
+                  lyrics:
+                    selectedSnapshot != null && selectedLyrics != null
+                      ? selectedLyrics
+                      : (song.lyrics ?? ""),
+                  notes: song.notes ?? "",
+                  excludeStyles: song.excludeStyles ?? "",
+                });
+              }
+              navigate("/studio");
+            }}
           >
             <Music2 className="w-3.5 h-3.5" />
             Open in Studio
