@@ -315,7 +315,14 @@ export default function PricingPage() {
             Bring your own OpenAI or Poe API key on Creator/Pro and we&apos;ll automatically apply a
             discount —{" "}
             <span className="font-medium text-foreground">−$3/mo on Creator, −$8/mo on Pro</span>.{" "}
-            Add your key(s) in your profile Settings to receive the discount automatically.
+            Add your key(s) in your{" "}
+            <Link
+              href="/settings#byok-keys"
+              className="font-medium text-foreground hover:text-primary underline underline-offset-2 transition-colors"
+            >
+              profile Settings
+            </Link>{" "}
+            to receive the discount automatically.
           </p>
           <p>
             All plans are billed in USD via Stripe. Cancel any time and keep access through the end

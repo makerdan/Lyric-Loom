@@ -479,7 +479,7 @@ export function BillingTab() {
         </CardContent>
       </Card>
 
-      <Card className="bg-card border-t-2 border-t-primary/60">
+      <Card id="byok-keys" className="bg-card border-t-2 border-t-primary/60 scroll-mt-4">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Key className="w-5 h-5 text-primary" /> Bring your own API key
