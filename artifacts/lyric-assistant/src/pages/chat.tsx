@@ -963,7 +963,7 @@ function TitleOptionsBox({
   undoAvailable,
   onUndo,
 }: {
-  titleOptions: string[];
+  titleOptions: TitleEntry[];
   selectedIndex: number | null;
   autoUpdate: boolean;
   onToggleAutoUpdate: (val: boolean) => void;
@@ -978,35 +978,13 @@ function TitleOptionsBox({
   const lastFocusedIndex = useRef<number | null>(null);
   const [copiedTitleIndex, setCopiedTitleIndex] = useState<number | null>(null);
 
-  // Stable-ID internal state — keeps React keys stable across array replacements
-  // so inputs never steal each other's values or cursor positions.
-  const [entries, setEntries] = useState<TitleEntry[]>(() => toTitleEntries(titleOptions));
-  const isInternalChange = useRef(false);
-
-  useEffect(() => {
-    if (isInternalChange.current) {
-      isInternalChange.current = false;
-      return;
-    }
-    setEntries(toTitleEntries(titleOptions));
-  }, [titleOptions]);
-
-  // Called whenever the user edits a title input: update internal state
-  // optimistically and notify the parent (which will pass the new string[]
-  // back via props — the isInternalChange flag prevents ID churn).
-  const handleEdit = (i: number, id: string, value: string) => {
-    isInternalChange.current = true;
-    setEntries((prev) => prev.map((e) => (e.id === id ? { ...e, value } : e)));
-    onEdit(i, value);
-  };
-
   const titleLiveRegionRef = useRef<HTMLDivElement | null>(null);
-  const prevTitleOptionsKeyRef = useRef(titleOptions.join("\x00"));
+  const prevTitleOptionsKeyRef = useRef(titleOptions.map((e) => e.value).join("\x00"));
   const prevSelectedIndexRef = useRef(selectedIndex);
 
   useEffect(() => {
     const prevKey = prevTitleOptionsKeyRef.current;
-    const nextKey = titleOptions.join("\x00");
+    const nextKey = titleOptions.map((e) => e.value).join("\x00");
     const prevSel = prevSelectedIndexRef.current;
     prevTitleOptionsKeyRef.current = nextKey;
     prevSelectedIndexRef.current = selectedIndex;
@@ -1014,7 +992,7 @@ function TitleOptionsBox({
     if (titleOptions.length > 0 && nextKey !== prevKey) {
       titleLiveRegionRef.current.textContent = `Song title options updated, ${titleOptions.length} options available`;
     } else if (selectedIndex !== null && selectedIndex !== prevSel) {
-      titleLiveRegionRef.current.textContent = `Selected title: ${titleOptions[selectedIndex] ?? ""}`;
+      titleLiveRegionRef.current.textContent = `Selected title: ${titleOptions[selectedIndex]?.value ?? ""}`;
     }
   }, [titleOptions, selectedIndex]);
 
@@ -1022,12 +1000,9 @@ function TitleOptionsBox({
     const idx = lastFocusedIndex.current;
     const el = idx !== null ? (inputRefsMap.current.get(idx) ?? null) : null;
     if (el !== null && idx !== null) {
-      const entryId = entries[idx]?.id;
-      if (entryId) {
-        insertAtCursor({ current: el } as React.RefObject<HTMLInputElement>, char, (val) =>
-          handleEdit(idx, entryId, val),
-        );
-      }
+      insertAtCursor({ current: el } as React.RefObject<HTMLInputElement>, char, (val) =>
+        onEdit(idx, val),
+      );
     }
   };
 
@@ -1052,7 +1027,7 @@ function TitleOptionsBox({
             aria-label="Auto-update Song Title Options"
             data-testid="toggle-title"
           />
-          {entries.length > 0 && (
+          {titleOptions.length > 0 && (
             <EmojiSymbolPicker onInsert={handlePickerInsert} disabled={disabled} />
           )}
           {undoAvailable && onUndo && (
@@ -1092,13 +1067,13 @@ function TitleOptionsBox({
         </div>
       </div>
 
-      {entries.length === 0 ? (
+      {titleOptions.length === 0 ? (
         <p className="text-[12px] font-mono text-foreground/50 italic py-2 px-1">
           Titles will appear here after the first generation.
         </p>
       ) : (
         <div className="flex flex-col gap-0.5">
-          {entries.map((entry, i) => (
+          {titleOptions.map((entry, i) => (
             <div
               key={entry.id}
               onClick={() => onSelect(i, entry.value)}
@@ -1123,7 +1098,7 @@ function TitleOptionsBox({
                 value={entry.value}
                 onChange={(e) => {
                   e.stopPropagation();
-                  handleEdit(i, entry.id, e.target.value);
+                  onEdit(i, e.target.value);
                 }}
                 onClick={(e) => e.stopPropagation()}
                 onFocus={() => {
@@ -1669,16 +1644,16 @@ export function ChatPage() {
     markStudioSavedRef.current = markStudioSaved;
   }, [markStudioSaved]);
 
-  const [titleOptions, setTitleOptions] = useState<string[]>(() => {
+  const [titleOptions, setTitleOptions] = useState<TitleEntry[]>(() => {
     const loaded = peekStudioLoad();
-    if (loaded) return loaded.songTitle.split("\n").filter(Boolean);
+    if (loaded) return toTitleEntries(loaded.songTitle.split("\n").filter(Boolean));
     if (prefs.autoSave) {
       try {
         const saved = localStorage.getItem(AUTO_SAVE_KEY);
         if (saved) {
           const parsed = JSON.parse(saved) as { outputs?: OutputFields };
           const raw = parsed.outputs ?? (parsed as OutputFields);
-          return (raw.songTitle ?? "").split("\n").filter(Boolean);
+          return toTitleEntries((raw.songTitle ?? "").split("\n").filter(Boolean));
         }
       } catch {
         autoSaveErrorRef.current = true;
@@ -2227,7 +2202,7 @@ export function ChatPage() {
               songTitle: firstTitle,
               excludeStyles: p.outputs.excludeStyles ?? "",
             });
-            setTitleOptions(rawTitle.split("\n").filter(Boolean));
+            setTitleOptions(toTitleEntries(rawTitle.split("\n").filter(Boolean)));
           }
           if (typeof p.notes === "string") setNotes(p.notes);
           if (Array.isArray(p.interactions)) {
@@ -2267,7 +2242,7 @@ export function ChatPage() {
               songTitle: firstTitle,
               excludeStyles: p.outputs.excludeStyles ?? "",
             });
-            setTitleOptions(rawTitle.split("\n").filter(Boolean));
+            setTitleOptions(toTitleEntries(rawTitle.split("\n").filter(Boolean)));
           }
           if (typeof p.notes === "string") setNotes(p.notes);
           if (Array.isArray(p.interactions)) {
@@ -2603,7 +2578,7 @@ export function ChatPage() {
                 ),
               );
               if (liveToggles.songTitle) {
-                setTitleOptions(allTitlesArr);
+                setTitleOptions(toTitleEntries(allTitlesArr));
                 setSelectedTitleIndex(0);
               }
               setOutputs((prev) => ({
@@ -3970,7 +3945,7 @@ export function ChatPage() {
                     onEdit={(i, value) => {
                       setTitleOptions((prev) => {
                         const next = [...prev];
-                        next[i] = value;
+                        if (next[i]) next[i] = { ...next[i], value };
                         return next;
                       });
                       if (selectedTitleIndex === i) {
@@ -3988,7 +3963,7 @@ export function ChatPage() {
                       const prev = preChangeSnapshot.songTitle;
                       if (prev !== null) {
                         setOutput("songTitle", prev);
-                        setTitleOptions(prev ? [prev] : []);
+                        setTitleOptions(toTitleEntries(prev ? [prev] : []));
                         setSelectedTitleIndex(prev ? 0 : null);
                         setPreChangeSnapshot((s) => ({ ...s, songTitle: null }));
                       }
