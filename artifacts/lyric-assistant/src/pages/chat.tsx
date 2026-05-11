@@ -3244,7 +3244,7 @@ export function ChatPage() {
                             <p className="whitespace-pre-wrap leading-relaxed text-foreground">
                               {interaction.answerText}
                             </p>
-                            {interaction.status === "complete" && (
+                            {interaction.status === "complete" && interaction.answerText && (
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -3252,7 +3252,7 @@ export function ChatPage() {
                                 disabled={isGenerating || rateLimit.isLimited}
                                 onClick={() => {
                                   void submitPrompt({
-                                    promptText: interaction.prompt,
+                                    promptText: interaction.answerText!,
                                     model: selectedModel,
                                     quickAnswer: false,
                                   });

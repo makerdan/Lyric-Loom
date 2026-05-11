@@ -265,7 +265,117 @@ router.post(
   validateBody(SendChatMessageBody),
   planGate({ feature: "chat", modelField: "model" }),
   async (req, res) => {
-    const prep = await prepareChatRequest(req.userId, req.body as ChatRequestBody);
+    const body = req.body as ChatRequestBody;
+
+    // ── Classify intent BEFORE the heavy pipeline ────────────────────────────
+    // quickAnswer === true  → always fast answer mode (bypass prepareChatRequest)
+    // quickAnswer === false → always full edit pipeline
+    // quickAnswer undefined → auto-classify via heuristic
+    const isQuestionMode =
+      body.quickAnswer === true ||
+      (body.quickAnswer !== false && classifyIntent(body.message) === "question");
+
+    if (isQuestionMode) {
+      // Fast answer path — never calls prepareChatRequest, so BYOK errors from
+      // the user's selected model cannot block a conversational question.
+      res.status(200);
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache, no-transform");
+      res.setHeader("Connection", "keep-alive");
+      res.setHeader("X-Accel-Buffering", "no");
+      res.flushHeaders?.();
+
+      const sendQEvent = (event: string, data: unknown) => {
+        try {
+          res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+        } catch {}
+      };
+
+      const qKeepalive = setInterval(() => {
+        try {
+          res.write(": ping\n\n");
+        } catch {
+          clearInterval(qKeepalive);
+        }
+      }, 15_000);
+
+      let qAbort: AbortController | null = new AbortController();
+      let qClientClosed = false;
+      const onQClose = () => {
+        qClientClosed = true;
+        clearInterval(qKeepalive);
+        try {
+          qAbort?.abort();
+        } catch {}
+      };
+      req.on("close", onQClose);
+
+      let questionAnswered = false;
+      try {
+        const { client: qClient } = await resolveAiClient({
+          userId: req.userId,
+          model: QUESTION_FAST_MODEL,
+        });
+        let answerText = "";
+        const qStream = await qClient.chat.completions.create(
+          {
+            model: QUESTION_FAST_MODEL,
+            max_completion_tokens: 600,
+            messages: [
+              { role: "system", content: QUESTION_SYSTEM_PROMPT },
+              { role: "user", content: body.message },
+            ],
+            stream: true,
+          },
+          { signal: qAbort!.signal },
+        );
+
+        for await (const chunk of qStream as AsyncIterable<{
+          choices?: Array<{ delta?: { content?: string | null } }>;
+        }>) {
+          if (qClientClosed) break;
+          const piece = chunk.choices?.[0]?.delta?.content;
+          if (!piece) continue;
+          answerText += piece;
+          sendQEvent("delta", { answerText });
+        }
+
+        if (qClientClosed) {
+          await refundQuotaIfConsumed(req, {
+            route: "chat/stream",
+            reason: "client_cancelled",
+          });
+        } else {
+          sendQEvent("done", { responseType: "answer", answerText });
+          questionAnswered = true;
+        }
+      } catch (qErr) {
+        if (qClientClosed) {
+          await refundQuotaIfConsumed(req, {
+            route: "chat/stream",
+            reason: "client_cancelled",
+          });
+        } else if (!questionAnswered) {
+          await refundQuotaIfConsumed(req, {
+            route: "chat/stream",
+            reason: "ai_stream_failed",
+          });
+          const msg = qErr instanceof Error ? qErr.message : "Failed to answer question";
+          sendQEvent("error", { error: msg });
+        }
+      } finally {
+        clearInterval(qKeepalive);
+        req.off("close", onQClose);
+        qAbort = null;
+        try {
+          res.end();
+        } catch {}
+      }
+      return;
+    }
+    // ── End question path — edit/full-pipeline path follows ──────────────────
+
+    const prep = await prepareChatRequest(req.userId, body);
     if (!("ok" in prep)) {
       await refundQuotaIfConsumed(req, {
         route: "chat/stream",
@@ -312,80 +422,6 @@ router.post(
       } catch {}
     };
     req.on("close", onClose);
-
-    // ── Question / fast-answer path ─────────────────────────────────────────
-    // quickAnswer === true  → always use fast answer mode
-    // quickAnswer === false → always use full pipeline (e.g., "Apply to lyrics" button)
-    // quickAnswer undefined → auto-classify via heuristic
-    const isQuestionMode =
-      p.body.quickAnswer === true ||
-      (p.body.quickAnswer !== false && classifyIntent(p.message) === "question");
-
-    if (isQuestionMode) {
-      let questionAnswered = false;
-      try {
-        const { client: qClient } = await resolveAiClient({
-          userId: req.userId,
-          model: QUESTION_FAST_MODEL,
-        });
-        let answerText = "";
-        const qStream = await qClient.chat.completions.create(
-          {
-            model: QUESTION_FAST_MODEL,
-            max_completion_tokens: 600,
-            messages: [
-              { role: "system", content: QUESTION_SYSTEM_PROMPT },
-              { role: "user", content: p.message },
-            ],
-            stream: true,
-          },
-          { signal: upstreamAbort!.signal },
-        );
-
-        for await (const chunk of qStream as AsyncIterable<{
-          choices?: Array<{ delta?: { content?: string | null } }>;
-        }>) {
-          if (clientClosed) break;
-          const piece = chunk.choices?.[0]?.delta?.content;
-          if (!piece) continue;
-          answerText += piece;
-          sendEvent("delta", { answerText });
-        }
-
-        if (clientClosed) {
-          await refundQuotaIfConsumed(req, {
-            route: "chat/stream",
-            reason: "client_cancelled",
-          });
-        } else {
-          sendEvent("done", { responseType: "answer", answerText });
-          questionAnswered = true;
-        }
-      } catch (qErr) {
-        if (clientClosed) {
-          await refundQuotaIfConsumed(req, {
-            route: "chat/stream",
-            reason: "client_cancelled",
-          });
-        } else if (!questionAnswered) {
-          await refundQuotaIfConsumed(req, {
-            route: "chat/stream",
-            reason: "ai_stream_failed",
-          });
-          const msg = qErr instanceof Error ? qErr.message : "Failed to answer question";
-          sendEvent("error", { error: msg });
-        }
-      } finally {
-        clearInterval(keepalive);
-        req.off("close", onClose);
-        upstreamAbort = null;
-        try {
-          res.end();
-        } catch {}
-      }
-      return;
-    }
-    // ── End question path ────────────────────────────────────────────────────
 
     let raw = "";
     let lastEmitted: Record<string, string | string[]> = {};
