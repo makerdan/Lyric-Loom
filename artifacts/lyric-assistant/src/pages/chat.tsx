@@ -953,7 +953,7 @@ function toTitleEntries(strs: string[]): TitleEntry[] {
 
 function TitleOptionsBox({
   titleOptions,
-  selectedIndex,
+  selectedId,
   autoUpdate,
   onToggleAutoUpdate,
   onSelect,
@@ -964,53 +964,54 @@ function TitleOptionsBox({
   onUndo,
 }: {
   titleOptions: TitleEntry[];
-  selectedIndex: number | null;
+  selectedId: string | null;
   autoUpdate: boolean;
   onToggleAutoUpdate: (val: boolean) => void;
-  onSelect: (index: number, title: string) => void;
-  onEdit: (index: number, value: string) => void;
+  onSelect: (id: string, title: string) => void;
+  onEdit: (id: string, value: string) => void;
   onClear: () => void;
   disabled?: boolean;
   undoAvailable?: boolean;
   onUndo?: () => void;
 }) {
-  const inputRefsMap = useRef<Map<number, HTMLInputElement | null>>(new Map());
-  const lastFocusedIndex = useRef<number | null>(null);
-  const [copiedTitleIndex, setCopiedTitleIndex] = useState<number | null>(null);
+  const inputRefsMap = useRef<Map<string, HTMLInputElement | null>>(new Map());
+  const lastFocusedId = useRef<string | null>(null);
+  const [copiedTitleId, setCopiedTitleId] = useState<string | null>(null);
 
   const titleLiveRegionRef = useRef<HTMLDivElement | null>(null);
   const prevTitleOptionsKeyRef = useRef(titleOptions.map((e) => e.value).join("\x00"));
-  const prevSelectedIndexRef = useRef(selectedIndex);
+  const prevSelectedIdRef = useRef(selectedId);
 
   useEffect(() => {
     const prevKey = prevTitleOptionsKeyRef.current;
     const nextKey = titleOptions.map((e) => e.value).join("\x00");
-    const prevSel = prevSelectedIndexRef.current;
+    const prevSel = prevSelectedIdRef.current;
     prevTitleOptionsKeyRef.current = nextKey;
-    prevSelectedIndexRef.current = selectedIndex;
+    prevSelectedIdRef.current = selectedId;
     if (!titleLiveRegionRef.current) return;
     if (titleOptions.length > 0 && nextKey !== prevKey) {
       titleLiveRegionRef.current.textContent = `Song title options updated, ${titleOptions.length} options available`;
-    } else if (selectedIndex !== null && selectedIndex !== prevSel) {
-      titleLiveRegionRef.current.textContent = `Selected title: ${titleOptions[selectedIndex]?.value ?? ""}`;
+    } else if (selectedId !== null && selectedId !== prevSel) {
+      const selected = titleOptions.find((e) => e.id === selectedId);
+      titleLiveRegionRef.current.textContent = `Selected title: ${selected?.value ?? ""}`;
     }
-  }, [titleOptions, selectedIndex]);
+  }, [titleOptions, selectedId]);
 
   const handlePickerInsert = (char: string) => {
-    const idx = lastFocusedIndex.current;
-    const el = idx !== null ? (inputRefsMap.current.get(idx) ?? null) : null;
-    if (el !== null && idx !== null) {
+    const id = lastFocusedId.current;
+    const el = id !== null ? (inputRefsMap.current.get(id) ?? null) : null;
+    if (el !== null && id !== null) {
       insertAtCursor({ current: el } as React.RefObject<HTMLInputElement>, char, (val) =>
-        onEdit(idx, val),
+        onEdit(id, val),
       );
     }
   };
 
-  const handleCopyTitle = (e: React.MouseEvent, index: number, title: string) => {
+  const handleCopyTitle = (e: React.MouseEvent, id: string, title: string) => {
     e.stopPropagation();
     navigator.clipboard.writeText(title);
-    setCopiedTitleIndex(index);
-    setTimeout(() => setCopiedTitleIndex(null), 2000);
+    setCopiedTitleId(id);
+    setTimeout(() => setCopiedTitleId(null), 2000);
   };
 
   return (
@@ -1076,58 +1077,58 @@ function TitleOptionsBox({
           {titleOptions.map((entry, i) => (
             <div
               key={entry.id}
-              onClick={() => onSelect(i, entry.value)}
+              onClick={() => onSelect(entry.id, entry.value)}
               className={`flex items-center gap-2 rounded-md px-2 py-1.5 cursor-pointer transition-colors group ${
-                selectedIndex === i
+                selectedId === entry.id
                   ? "bg-primary/10 border border-primary/30"
                   : "border border-transparent hover:bg-muted/50"
               }`}
             >
               <div
                 className={`w-2 h-2 rounded-full shrink-0 transition-colors ${
-                  selectedIndex === i
+                  selectedId === entry.id
                     ? "bg-primary"
                     : "bg-foreground/20 group-hover:bg-foreground/40"
                 }`}
               />
               <input
                 ref={(el) => {
-                  inputRefsMap.current.set(i, el);
+                  inputRefsMap.current.set(entry.id, el);
                 }}
                 type="text"
                 value={entry.value}
                 onChange={(e) => {
                   e.stopPropagation();
-                  onEdit(i, e.target.value);
+                  onEdit(entry.id, e.target.value);
                 }}
                 onClick={(e) => e.stopPropagation()}
                 onFocus={() => {
-                  lastFocusedIndex.current = i;
-                  onSelect(i, entry.value);
+                  lastFocusedId.current = entry.id;
+                  onSelect(entry.id, entry.value);
                 }}
                 className={`flex-1 bg-transparent text-sm font-mono border-none outline-none focus:outline-none min-w-0 ${
-                  selectedIndex === i ? "text-foreground" : "text-foreground/70"
+                  selectedId === entry.id ? "text-foreground" : "text-foreground/70"
                 }`}
                 data-testid={`title-option-${i}`}
               />
-              {selectedIndex === i && (
+              {selectedId === entry.id && (
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
                       variant="ghost"
                       size="icon"
                       className="h-6 w-6 shrink-0 text-foreground hover:text-foreground"
-                      onClick={(e) => handleCopyTitle(e, i, entry.value)}
+                      onClick={(e) => handleCopyTitle(e, entry.id, entry.value)}
                       aria-label="Copy title"
                       data-testid={`btn-copy-title-${i}`}
                       disabled={disabled}
                     >
                       <span className="relative flex items-center h-3.5 w-3.5">
                         <Copy
-                          className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 ${copiedTitleIndex === i ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
+                          className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 ${copiedTitleId === entry.id ? "opacity-0 scale-75" : "opacity-100 scale-100"}`}
                         />
                         <Check
-                          className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 text-primary ${copiedTitleIndex === i ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
+                          className={`h-3.5 w-3.5 absolute inset-0 transition-all duration-200 text-primary ${copiedTitleId === entry.id ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}
                         />
                       </span>
                     </Button>
@@ -1661,7 +1662,7 @@ export function ChatPage() {
     }
     return [];
   });
-  const [selectedTitleIndex, setSelectedTitleIndex] = useState<number | null>(null);
+  const [selectedTitleId, setSelectedTitleId] = useState<string | null>(null);
 
   const [toggles, setToggles] = useState<OutputToggles>({
     songTitle: true,
@@ -2578,8 +2579,9 @@ export function ChatPage() {
                 ),
               );
               if (liveToggles.songTitle) {
-                setTitleOptions(toTitleEntries(allTitlesArr));
-                setSelectedTitleIndex(0);
+                const newTitleEntries = toTitleEntries(allTitlesArr);
+                setTitleOptions(newTitleEntries);
+                setSelectedTitleId(newTitleEntries[0]?.id ?? null);
               }
               setOutputs((prev) => ({
                 songTitle: liveToggles.songTitle ? primaryTitle : prev.songTitle,
@@ -2997,7 +2999,7 @@ export function ChatPage() {
     };
     setOutputs(emptyOutputs);
     setTitleOptions([]);
-    setSelectedTitleIndex(null);
+    setSelectedTitleId(null);
     setNotes("");
     // Treat an explicit clear as the new "saved" baseline so the user isn't
     // re-prompted just for emptying the editor.
@@ -3024,7 +3026,7 @@ export function ChatPage() {
     setDebugTerms([]);
     setDebugPanelOpen(false);
     setTitleOptions([]);
-    setSelectedTitleIndex(null);
+    setSelectedTitleId(null);
     hasScrolledRef.current = false;
     setShowNewChatConfirm(false);
   };
@@ -3934,27 +3936,25 @@ export function ChatPage() {
                   {/* Song Title Options — selectable/editable list */}
                   <TitleOptionsBox
                     titleOptions={titleOptions}
-                    selectedIndex={selectedTitleIndex}
+                    selectedId={selectedTitleId}
                     autoUpdate={toggles.songTitle}
                     onToggleAutoUpdate={(val) => setToggle("songTitle", val)}
-                    onSelect={(i, title) => {
-                      setSelectedTitleIndex(i);
+                    onSelect={(id, title) => {
+                      setSelectedTitleId(id);
                       setOutput("songTitle", title);
                       setToggle("songTitle", false);
                     }}
-                    onEdit={(i, value) => {
-                      setTitleOptions((prev) => {
-                        const next = [...prev];
-                        if (next[i]) next[i] = { ...next[i], value };
-                        return next;
-                      });
-                      if (selectedTitleIndex === i) {
+                    onEdit={(id, value) => {
+                      setTitleOptions((prev) =>
+                        prev.map((e) => (e.id === id ? { ...e, value } : e)),
+                      );
+                      if (selectedTitleId === id) {
                         setOutput("songTitle", value);
                       }
                     }}
                     onClear={() => {
                       setTitleOptions([]);
-                      setSelectedTitleIndex(null);
+                      setSelectedTitleId(null);
                       clearOutput("songTitle");
                     }}
                     disabled={isGenerating}
@@ -3963,8 +3963,9 @@ export function ChatPage() {
                       const prev = preChangeSnapshot.songTitle;
                       if (prev !== null) {
                         setOutput("songTitle", prev);
-                        setTitleOptions(toTitleEntries(prev ? [prev] : []));
-                        setSelectedTitleIndex(prev ? 0 : null);
+                        const undoEntries = toTitleEntries(prev ? [prev] : []);
+                        setTitleOptions(undoEntries);
+                        setSelectedTitleId(undoEntries[0]?.id ?? null);
                         setPreChangeSnapshot((s) => ({ ...s, songTitle: null }));
                       }
                     }}
