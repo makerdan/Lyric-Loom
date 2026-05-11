@@ -38,7 +38,7 @@ vi.mock("@workspace/api-client-react", async () => {
         ],
       };
     }),
-    restoreSnapshot: vi.fn(),
+    getSnapshot: vi.fn(),
     useGetSong: () => ({ data: { id: 1, title: "Test" } }),
     useUpdateSong: () => ({ mutate: vi.fn() }),
     getGetSongQueryKey: () => ["song", 1],

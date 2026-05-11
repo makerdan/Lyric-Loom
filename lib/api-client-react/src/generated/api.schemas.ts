@@ -815,7 +815,7 @@ export interface SwitchBranchResponse {
   latestSnapshotId?: number | null;
 }
 
-export interface RestoreSnapshotResponse {
+export interface SnapshotLyricsResponse {
   lyrics: string;
   snapshot: SongSnapshot;
 }

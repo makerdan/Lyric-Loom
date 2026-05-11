@@ -57,7 +57,6 @@ import type {
   MoveSongRequest,
   NotFoundResponse,
   PatchTermVerifiedRequest,
-  RestoreSnapshotResponse,
   SaveByokKeyBody,
   SaveSongRequest,
   SavedSong,
@@ -69,6 +68,7 @@ import type {
   SearchStatusResponse,
   SimilarPendingResponse,
   SimilarRequest,
+  SnapshotLyricsResponse,
   SongBranch,
   SongLineage,
   SongSnapshot,
@@ -3298,86 +3298,73 @@ export function useGetSongLineage<
 }
 
 /**
- * @summary Restore lyrics from a snapshot
+ * @summary Fetch snapshot lyrics and metadata (read-only)
  */
-export const getRestoreSnapshotUrl = (snapshotId: number) => {
-  return `/api/snapshots/${snapshotId}/restore`;
+export const getGetSnapshotUrl = (snapshotId: number) => {
+  return `/api/snapshots/${snapshotId}`;
 };
 
-export const restoreSnapshot = async (
+export const getSnapshot = async (
   snapshotId: number,
   options?: RequestInit,
-): Promise<RestoreSnapshotResponse> => {
-  return customFetch<RestoreSnapshotResponse>(getRestoreSnapshotUrl(snapshotId), {
+): Promise<SnapshotLyricsResponse> => {
+  return customFetch<SnapshotLyricsResponse>(getGetSnapshotUrl(snapshotId), {
     ...options,
-    method: "POST",
+    method: "GET",
   });
 };
 
-export const getRestoreSnapshotMutationOptions = <
-  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof restoreSnapshot>>,
-    TError,
-    { snapshotId: number },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof restoreSnapshot>>,
-  TError,
-  { snapshotId: number },
-  TContext
-> => {
-  const mutationKey = ["restoreSnapshot"];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof restoreSnapshot>>,
-    { snapshotId: number }
-  > = (props) => {
-    const { snapshotId } = props ?? {};
-
-    return restoreSnapshot(snapshotId, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
+export const getGetSnapshotQueryKey = (snapshotId: number) => {
+  return [`/api/snapshots/${snapshotId}`] as const;
 };
 
-export type RestoreSnapshotMutationResult = NonNullable<
-  Awaited<ReturnType<typeof restoreSnapshot>>
->;
+export const getGetSnapshotQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSnapshot>>,
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+>(
+  snapshotId: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getSnapshot>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-export type RestoreSnapshotMutationError = ErrorType<UnauthorizedResponse | NotFoundResponse>;
+  const queryKey = queryOptions?.queryKey ?? getGetSnapshotQueryKey(snapshotId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSnapshot>>> = ({ signal }) =>
+    getSnapshot(snapshotId, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, enabled: !!snapshotId, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSnapshot>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSnapshotQueryResult = NonNullable<Awaited<ReturnType<typeof getSnapshot>>>;
+export type GetSnapshotQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse>;
 
 /**
- * @summary Restore lyrics from a snapshot
+ * @summary Fetch snapshot lyrics and metadata (read-only)
  */
-export const useRestoreSnapshot = <
+
+export function useGetSnapshot<
+  TData = Awaited<ReturnType<typeof getSnapshot>>,
   TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof restoreSnapshot>>,
-    TError,
-    { snapshotId: number },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof restoreSnapshot>>,
-  TError,
-  { snapshotId: number },
-  TContext
-> => {
-  return useMutation(getRestoreSnapshotMutationOptions(options));
-};
+>(
+  snapshotId: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getSnapshot>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSnapshotQueryOptions(snapshotId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Get soft-deleted songs

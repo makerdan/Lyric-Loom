@@ -1603,13 +1603,13 @@ export const GetSongLineageResponse = zod.object({
 });
 
 /**
- * @summary Restore lyrics from a snapshot
+ * @summary Fetch snapshot lyrics and metadata (read-only)
  */
-export const RestoreSnapshotParams = zod.object({
+export const GetSnapshotParams = zod.object({
   snapshotId: zod.coerce.number(),
 });
 
-export const RestoreSnapshotResponse = zod.object({
+export const GetSnapshotResponse = zod.object({
   lyrics: zod.string(),
   snapshot: zod.object({
     id: zod.number(),

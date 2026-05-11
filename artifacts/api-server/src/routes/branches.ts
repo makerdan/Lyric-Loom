@@ -500,29 +500,25 @@ router.post("/branches/switch", validateBody(SwitchBranchBody), async (req, res)
   });
 });
 
-/* ---- POST /snapshots/:snapshotId/restore ---- */
-router.post(
-  "/snapshots/:snapshotId/restore",
-  validateParams(SnapshotIdParams),
-  async (req, res) => {
-    const { snapshotId } = req.params as unknown as { snapshotId: number };
-    const [snapshot] = await db
-      .select()
-      .from(songSnapshots)
-      .where(eq(songSnapshots.id, snapshotId))
-      .limit(1);
-    if (!snapshot) {
-      res.status(404).json({ error: "Snapshot not found" });
-      return;
-    }
-    const branch = await assertBranchOwnership(snapshot.branchId, req.userId);
-    if (!branch) {
-      res.status(404).json({ error: "Snapshot not found" });
-      return;
-    }
-    res.json({ lyrics: snapshot.lyrics, snapshot: formatSnapshot(snapshot) });
-  },
-);
+/* ---- GET /snapshots/:snapshotId — read-only: returns lyrics + metadata ---- */
+router.get("/snapshots/:snapshotId", validateParams(SnapshotIdParams), async (req, res) => {
+  const { snapshotId } = req.params as unknown as { snapshotId: number };
+  const [snapshot] = await db
+    .select()
+    .from(songSnapshots)
+    .where(eq(songSnapshots.id, snapshotId))
+    .limit(1);
+  if (!snapshot) {
+    res.status(404).json({ error: "Snapshot not found" });
+    return;
+  }
+  const branch = await assertBranchOwnership(snapshot.branchId, req.userId);
+  if (!branch) {
+    res.status(404).json({ error: "Snapshot not found" });
+    return;
+  }
+  res.json({ lyrics: snapshot.lyrics, snapshot: formatSnapshot(snapshot) });
+});
 
 const MergeIntoParams = z.object({
   id: z.string().regex(/^\d+$/).transform(Number),

@@ -1315,11 +1315,11 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /snapshots/{snapshotId}/restore:
-    post:
-      operationId: restoreSnapshot
+  /snapshots/{snapshotId}:
+    get:
+      operationId: getSnapshot
       tags: [branches]
-      summary: Restore lyrics from a snapshot
+      summary: Fetch snapshot lyrics and metadata (read-only)
       parameters:
         - name: snapshotId
           in: path
@@ -1328,11 +1328,11 @@ paths:
             type: integer
       responses:
         "200":
-          description: Restored lyrics
+          description: Snapshot lyrics and metadata
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/RestoreSnapshotResponse"
+                $ref: "#/components/schemas/SnapshotLyricsResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -3561,7 +3561,7 @@ components:
         - branch
         - latestLyrics
 
-    RestoreSnapshotResponse:
+    SnapshotLyricsResponse:
       type: object
       properties:
         lyrics:

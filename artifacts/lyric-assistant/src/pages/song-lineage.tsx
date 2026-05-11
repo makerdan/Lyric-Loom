@@ -31,7 +31,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   getSong,
   getSongLineage,
-  restoreSnapshot,
+  getSnapshot,
   useGetSettings,
   useGetSong,
   useUpdateSong,
@@ -223,7 +223,7 @@ export default function SongLineagePage() {
     setSelectedLyrics(null);
     setSnapshotLoading(true);
     try {
-      const data = await restoreSnapshot(snap.id);
+      const data = await getSnapshot(snap.id);
       setSelectedLyrics(data.lyrics);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to load snapshot";
@@ -237,11 +237,10 @@ export default function SongLineagePage() {
     if (!selectedSnapshot || selectedLyrics == null) return;
     setRestoring(true);
     try {
-      // Re-call the restore endpoint to canonically resolve the snapshot
-      // lyrics (single source of truth) and refetch the song to avoid
-      // overwriting unrelated fields with stale cached values.
+      // Re-fetch the snapshot lyrics (single source of truth) and refetch
+      // the song to avoid overwriting unrelated fields with stale cached values.
       const [restored, fresh] = await Promise.all([
-        restoreSnapshot(selectedSnapshot.id),
+        getSnapshot(selectedSnapshot.id),
         getSong(songId),
       ]);
       await updateSongMutation.mutateAsync({

@@ -15,13 +15,13 @@ import { useToast } from "@/hooks/use-toast";
 import {
   useListSnapshots,
   useCreateSnapshot,
-  useRestoreSnapshot,
+  getSnapshot,
   useCreateBranch,
   getListSnapshotsQueryKey,
   getListBranchesQueryKey,
   type SongSnapshot,
 } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   ContextMenu,
@@ -101,18 +101,17 @@ export function VersionHistoryPanel({
     },
   });
 
-  const restoreSnapshotMutation = useRestoreSnapshot({
-    mutation: {
-      onSuccess: (data) => {
-        onRestore(data.lyrics, data.snapshot.id);
-        if (branchId) {
-          queryClient.invalidateQueries({ queryKey: getListSnapshotsQueryKey(branchId) });
-        }
-        toast({ title: `Restored: ${data.snapshot.label}` });
-      },
-      onError: (err) => {
-        toast({ title: "Failed to restore", description: err.message, variant: "destructive" });
-      },
+  const restoreSnapshotMutation = useMutation({
+    mutationFn: ({ snapshotId }: { snapshotId: number }) => getSnapshot(snapshotId),
+    onSuccess: (data) => {
+      onRestore(data.lyrics, data.snapshot.id);
+      if (branchId) {
+        queryClient.invalidateQueries({ queryKey: getListSnapshotsQueryKey(branchId) });
+      }
+      toast({ title: `Restored: ${data.snapshot.label}` });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Failed to restore", description: err.message, variant: "destructive" });
     },
   });
 
