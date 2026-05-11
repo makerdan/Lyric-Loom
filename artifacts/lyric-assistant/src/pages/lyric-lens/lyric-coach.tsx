@@ -270,7 +270,7 @@ export default function LyricCoachPage() {
         const resp = await fetch("/api/lyric-coach/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ songId: selectedSong.id, lyrics: selectedSong.lyrics }),
+          body: JSON.stringify({ songId: selectedSong.id }),
         });
         if (!resp.ok) await throwForAiResponse(resp, "Analysis failed");
         const data = (await resp.json()) as { brackets: AnalyzedBracket[] };
@@ -457,19 +457,23 @@ export default function LyricCoachPage() {
           prev ? { ...prev, lyrics: data.lyrics } : prev,
         );
 
-        setBracketStates((prev) =>
-          prev.map((b) =>
-            b.bracketIndex === bracketIndex
-              ? {
-                  ...b,
-                  originalText: b.localText,
-                  isModified: false,
-                  isSaved: true,
-                  isSavingOne: false,
-                }
-              : b,
-          ),
-        );
+        setBracketStates((prev) => {
+          const edited = prev.find((b) => b.bracketIndex === bracketIndex);
+          if (!edited) return prev;
+          const delta = edited.localText.length - edited.originalText.length;
+          return prev.map((b) => {
+            if (b.bracketIndex === bracketIndex) {
+              return {
+                ...b,
+                originalText: b.localText,
+                isModified: false,
+                isSaved: true,
+                isSavingOne: false,
+              };
+            }
+            return b.position > edited.position ? { ...b, position: b.position + delta } : b;
+          });
+        });
         toast({ title: "Bracket updated" });
       } catch {
         setBracketStates((prev) =>
@@ -503,11 +507,28 @@ export default function LyricCoachPage() {
         prev ? { ...prev, lyrics: data.lyrics } : prev,
       );
 
-      setBracketStates((prev) =>
-        prev.map((b) =>
+      setBracketStates((prev) => {
+        // Recompute positions: sort edits by ascending position, then accumulate
+        // char-offset deltas so brackets after each edit stay accurate.
+        const editedSorted = [...prev]
+          .filter((b) => b.isModified)
+          .sort((a, b) => a.position - b.position);
+
+        const result = [...prev];
+        let accumulated = 0;
+        for (const edited of editedSorted) {
+          const delta = edited.localText.length - edited.originalText.length;
+          for (let i = 0; i < result.length; i++) {
+            if (result[i].position > edited.position + accumulated) {
+              result[i] = { ...result[i], position: result[i].position + delta };
+            }
+          }
+          accumulated += delta;
+        }
+        return result.map((b) =>
           b.isModified ? { ...b, originalText: b.localText, isModified: false, isSaved: true } : b,
-        ),
-      );
+        );
+      });
       toast({
         title: `${modified.length} bracket${modified.length > 1 ? "s" : ""} updated`,
       });

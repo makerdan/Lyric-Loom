@@ -58,19 +58,18 @@ function extractBrackets(lyrics: string): BracketInstruction[] {
 
 const AnalyzeBodySchema = z.object({
   songId: z.number().int().positive(),
-  lyrics: z.string().max(50000),
 });
 
 router.post(
   "/lyric-coach/analyze",
   aiRateLimit,
   validateBody(AnalyzeBodySchema),
-  planGate({ feature: "style_discovery" }),
+  planGate({ feature: "lyric_coach" }),
   async (req, res) => {
-    const { songId, lyrics } = req.body as z.infer<typeof AnalyzeBodySchema>;
+    const { songId } = req.body as z.infer<typeof AnalyzeBodySchema>;
 
     const [song] = await db
-      .select({ id: savedSongs.id })
+      .select({ id: savedSongs.id, lyrics: savedSongs.lyrics })
       .from(savedSongs)
       .where(and(eq(savedSongs.id, songId), eq(savedSongs.userId, req.userId)));
 
@@ -79,6 +78,8 @@ router.post(
       res.status(404).json({ error: "Song not found" });
       return;
     }
+
+    const lyrics = song.lyrics ?? "";
 
     let allTerms: Array<{
       id: number;
