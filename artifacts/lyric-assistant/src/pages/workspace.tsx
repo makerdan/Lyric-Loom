@@ -251,6 +251,20 @@ function NewIdeaDialog({ open, onClose }: { open: boolean; onClose: () => void }
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
 
+  const firstTitleLine = title.split("\n")[0]?.trim().toLowerCase() ?? "";
+  const debouncedTitleLine = useDebounce(firstTitleLine, 350);
+
+  const dupParams = debouncedTitleLine ? { q: debouncedTitleLine, limit: 10 } : undefined;
+  const { data: dupSearchData } = useListSongs(dupParams, {
+    query: { queryKey: getListSongsQueryKey(dupParams), enabled: debouncedTitleLine.length > 0 },
+  });
+  const hasDuplicateName =
+    debouncedTitleLine.length > 0 &&
+    (dupSearchData?.items ?? []).some(
+      (s: SavedSongSummary) =>
+        s.songTitle.split("\n")[0]?.trim().toLowerCase() === debouncedTitleLine,
+    );
+
   const handleSave = () => {
     saveMutation.mutate(
       {
@@ -314,6 +328,12 @@ function NewIdeaDialog({ open, onClose }: { open: boolean; onClose: () => void }
                 }
               }}
             />
+            {hasDuplicateName && (
+              <p className="flex items-center gap-1.5 text-xs text-amber-500">
+                <AlertTriangle className="w-3 h-3 shrink-0" />
+                Another song already has this name
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="idea-notes" className="text-xs font-mono uppercase tracking-wider">
