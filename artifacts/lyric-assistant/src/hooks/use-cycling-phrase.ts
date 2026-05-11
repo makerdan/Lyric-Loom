@@ -15,9 +15,14 @@ export function useCyclingPhrase(
   const [index, setIndex] = useState(0);
   const [visible, setVisible] = useState(true);
   const indexRef = useRef(0);
+  const swapRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!active) {
+      if (swapRef.current !== null) {
+        clearTimeout(swapRef.current);
+        swapRef.current = null;
+      }
       indexRef.current = 0;
       setIndex(0);
       setVisible(true);
@@ -26,15 +31,21 @@ export function useCyclingPhrase(
 
     const timer = setInterval(() => {
       setVisible(false);
-      const swap = setTimeout(() => {
+      swapRef.current = setTimeout(() => {
+        swapRef.current = null;
         indexRef.current = (indexRef.current + 1) % phrases.length;
         setIndex(indexRef.current);
         setVisible(true);
       }, FADE_MS);
-      return () => clearTimeout(swap);
     }, intervalMs);
 
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      if (swapRef.current !== null) {
+        clearTimeout(swapRef.current);
+        swapRef.current = null;
+      }
+    };
   }, [active, intervalMs, phrases.length]);
 
   return { phrase: phrases[index] ?? phrases[0] ?? "", visible };
