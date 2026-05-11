@@ -584,7 +584,9 @@ router.post("/billing/byok/:provider/revalidate", requireAuth, async (req, res) 
     if (elapsedMs < REVALIDATE_RATE_LIMIT_MS) {
       const retryAfterSec = Math.ceil((REVALIDATE_RATE_LIMIT_MS - elapsedMs) / 1000);
       res.set("Retry-After", String(retryAfterSec));
-      res.status(429).json({ error: "Too many revalidation requests. Please wait before retrying." });
+      res
+        .status(429)
+        .json({ error: "Too many revalidation requests. Please wait before retrying." });
       return;
     }
   }

@@ -469,6 +469,14 @@ export function LyricLensPage() {
       const val = sessionStorage.getItem("lyric-loom-lens-load");
       if (val) {
         sessionStorage.removeItem("lyric-loom-lens-load");
+        // Try JSON payload (written by Studio's "Lyric Lens" button).
+        try {
+          const parsed = JSON.parse(val) as { lyrics?: string };
+          if (parsed && typeof parsed === "object" && typeof parsed.lyrics === "string") {
+            return parsed.lyrics;
+          }
+        } catch {}
+        // Fall back to legacy plain-string format.
         return val;
       }
     } catch {}

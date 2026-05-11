@@ -3534,7 +3534,9 @@ export function ChatPage() {
                         </Button>
                       </AlertDialogTrigger>
                     </TooltipTrigger>
-                    <TooltipContent side="top">Clear all output fields and chat history</TooltipContent>
+                    <TooltipContent side="top">
+                      Clear all output fields and chat history
+                    </TooltipContent>
                   </Tooltip>
                   <AlertDialogContent>
                     <AlertDialogHeader>
@@ -3762,7 +3764,9 @@ export function ChatPage() {
                             </Button>
                           </AlertDialogTrigger>
                         </TooltipTrigger>
-                        <TooltipContent side="top">Clear all output fields and chat history</TooltipContent>
+                        <TooltipContent side="top">
+                          Clear all output fields and chat history
+                        </TooltipContent>
                       </Tooltip>
                       <AlertDialogContent>
                         <AlertDialogHeader>
@@ -3795,9 +3799,7 @@ export function ChatPage() {
                             Lyric Lens
                           </Button>
                         </TooltipTrigger>
-                        <TooltipContent side="top">
-                          Analyze lyrics in Lyric Lens
-                        </TooltipContent>
+                        <TooltipContent side="top">Analyze lyrics in Lyric Lens</TooltipContent>
                       </Tooltip>
                       <Tooltip>
                         <TooltipTrigger asChild>
