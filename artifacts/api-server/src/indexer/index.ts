@@ -64,30 +64,77 @@ let _pgvectorAvailable: Promise<boolean> | null = null;
 // "not supported" error (e.g. the Replit AI integration proxy does not
 // expose POST /embeddings).  When true the staleness query falls back to the
 // tag-only predicate so indexing makes forward progress without embeddings.
+//
+// Recovery without restart: after EMBEDDING_RETRY_AFTER_MS the flag is
+// automatically cleared so the next indexer pass can re-probe the API.  If
+// the API still returns "not supported" the flag is set again for another
+// backoff window.  A successful embedding call also clears the flag
+// immediately (see clearEmbeddingApiUnavailable).
 
 let _embeddingApiUnavailable = false;
+let _embeddingApiUnavailableSince: number | null = null;
+
+/** How long to stay in tag-only mode before re-probing the embedding API. */
+const EMBEDDING_RETRY_AFTER_MS = 5 * 60 * 1_000; // 5 minutes
 
 function markEmbeddingApiUnavailable(reason: string): void {
   if (!_embeddingApiUnavailable) {
     logger.warn({ reason }, "indexer: embedding API not supported; switching to tag-only indexing");
     _embeddingApiUnavailable = true;
+    _embeddingApiUnavailableSince = Date.now();
   }
+}
+
+/**
+ * Call when an embedding API call succeeds after a period of unavailability.
+ * Logs an INFO and clears the flag so semantic indexing resumes immediately.
+ */
+function clearEmbeddingApiUnavailable(): void {
+  if (_embeddingApiUnavailable) {
+    logger.info("indexer: embedding API is now available; resuming semantic indexing");
+    _embeddingApiUnavailable = false;
+    _embeddingApiUnavailableSince = null;
+  }
+}
+
+/**
+ * Returns true when the embedding API is currently known to be unavailable.
+ * Auto-resets after EMBEDDING_RETRY_AFTER_MS so the next indexer pass can
+ * re-probe the API — enabling recovery without a process restart.
+ */
+function isEmbeddingApiCurrentlyUnavailable(): boolean {
+  if (!_embeddingApiUnavailable) return false;
+  if (
+    _embeddingApiUnavailableSince !== null &&
+    Date.now() - _embeddingApiUnavailableSince >= EMBEDDING_RETRY_AFTER_MS
+  ) {
+    logger.info(
+      { backoffMs: EMBEDDING_RETRY_AFTER_MS },
+      "indexer: re-probing embedding API after backoff period",
+    );
+    _embeddingApiUnavailable = false;
+    _embeddingApiUnavailableSince = null;
+    return false;
+  }
+  return true;
 }
 
 /** Reset for test isolation — not called in production. */
 export function _resetEmbeddingApiAvailable(): void {
   _embeddingApiUnavailable = false;
+  _embeddingApiUnavailableSince = null;
 }
 
 /**
  * Returns true when both pgvector is available in the DB schema AND the
- * embedding API has not reported a permanent "not supported" error.
+ * embedding API has not reported a permanent "not supported" error (or the
+ * retry backoff window has expired and a re-probe is due).
  * Used by the public GET /search/status endpoint so the frontend can surface
  * a non-blocking banner when semantic search has fallen back to tag-only mode.
  */
 export async function isSemanticSearchAvailable(): Promise<boolean> {
   const hasVector = await pgvectorAvailable();
-  return hasVector && !_embeddingApiUnavailable;
+  return hasVector && !isEmbeddingApiCurrentlyUnavailable();
 }
 
 function pgvectorAvailable(): Promise<boolean> {
@@ -193,7 +240,9 @@ async function callEmbeddings(inputs: string[]): Promise<{
   let lastErr: unknown;
   for (let attempt = 1; attempt <= RATE_LIMIT_MAX_ATTEMPTS; attempt++) {
     try {
-      return await callEmbeddingsOnce(inputs);
+      const result = await callEmbeddingsOnce(inputs);
+      clearEmbeddingApiUnavailable();
+      return result;
     } catch (err) {
       lastErr = err;
       const message = err instanceof Error ? err.message : String(err);
@@ -231,7 +280,7 @@ async function callEmbeddings(inputs: string[]): Promise<{
 export async function findStaleSongs(limit: number): Promise<number[]> {
   const hasVector = await pgvectorAvailable();
 
-  if (hasVector && !_embeddingApiUnavailable) {
+  if (hasVector && !isEmbeddingApiCurrentlyUnavailable()) {
     const res = await pool.query<{ id: number }>(
       `SELECT id FROM saved_songs
         WHERE is_deleted = false
@@ -321,7 +370,7 @@ export async function indexSong(
   let lyricHash: string | null = null;
   let styleHash: string | null = null;
 
-  if (hasVector && !_embeddingApiUnavailable) {
+  if (hasVector && !isEmbeddingApiCurrentlyUnavailable()) {
     const lyricCorpus = buildLyricCorpus(song);
     const styleCorpus = buildStyleCorpus(song);
     lyricHash = computeHash(lyricCorpus);
@@ -464,11 +513,11 @@ export async function batchIndexSongs(
     const storedVersion = song.embedding_version ?? -1;
     const lyricChanged =
       hasVector &&
-      !_embeddingApiUnavailable &&
+      !isEmbeddingApiCurrentlyUnavailable() &&
       (song.indexed_lyric_hash !== lyricHash || storedVersion < EMBEDDING_VERSION);
     const styleChanged =
       hasVector &&
-      !_embeddingApiUnavailable &&
+      !isEmbeddingApiCurrentlyUnavailable() &&
       (song.indexed_style_hash !== styleHash || storedVersion < EMBEDDING_VERSION);
 
     batchResults.push({
@@ -774,7 +823,7 @@ function parseTagsFromLlmResponse(raw: string): string[] {
 export async function countStaleSongs(): Promise<number> {
   const hasVector = await pgvectorAvailable();
 
-  if (hasVector && !_embeddingApiUnavailable) {
+  if (hasVector && !isEmbeddingApiCurrentlyUnavailable()) {
     const res = await pool.query<{ count: string }>(
       `SELECT COUNT(*)::bigint AS count FROM saved_songs
         WHERE is_deleted = false

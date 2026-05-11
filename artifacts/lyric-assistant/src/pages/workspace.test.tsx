@@ -113,6 +113,8 @@ vi.mock("@workspace/api-client-react", () => ({
     isPending: false,
   }),
   useEmptyTrash: () => ({ mutate: vi.fn(), isPending: false }),
+  useGetSearchStatus: () => ({ data: { semanticSearchAvailable: true }, isLoading: false }),
+  getGetSearchStatusQueryKey: () => ["search-status"],
   getListSongsQueryKey: (params?: unknown) =>
     params !== undefined ? ["songs", params] : ["songs"],
   getListFoldersQueryKey: () => ["folders"],
