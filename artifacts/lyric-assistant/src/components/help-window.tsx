@@ -1260,9 +1260,9 @@ function GuideContent({
           <h4 className="text-sm font-semibold text-foreground mb-2">How it works</h4>
           <p className="text-sm text-muted-foreground">
             Select a song from the dropdown at the top of the page. Lyric Coach scans the saved
-            lyrics for bracket patterns and creates a card for each one. Each card shows the original
-            bracket text, keyword chip suggestions from the Music Terms Database, and controls to
-            edit, AI-rewrite, or apply the bracket.
+            lyrics for bracket patterns and creates a card for each one. Each card shows the
+            original bracket text, keyword chip suggestions from the Music Terms Database, and
+            controls to edit, AI-rewrite, or apply the bracket.
           </p>
         </div>
         <div>
@@ -1398,9 +1398,9 @@ function GuideContent({
             </li>
             <li>
               <span className="text-foreground font-medium">Edit</span> — Load any image from your
-              library to apply brightness, contrast, saturation, hue, filter presets (B&amp;W, Sepia,
-              Vivid, Noir, and more), crop, rotate, flip, and vignette controls. Export saves the
-              edited image back to your library.
+              library to apply brightness, contrast, saturation, hue, filter presets (B&amp;W,
+              Sepia, Vivid, Noir, and more), crop, rotate, flip, and vignette controls. Export saves
+              the edited image back to your library.
             </li>
             <li>
               <span className="text-foreground font-medium">My Library</span> — Browse all generated
