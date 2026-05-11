@@ -917,7 +917,11 @@ export function SongCardFull({
           ) : (
             <ChevronRight className="w-4 h-4 text-foreground shrink-0" />
           )}
-          <Music2 className="w-4 h-4 text-primary shrink-0" />
+          {song.isIdea ? (
+            <Lightbulb className="w-4 h-4 text-primary shrink-0" />
+          ) : (
+            <Music2 className="w-4 h-4 text-primary shrink-0" />
+          )}
           <span className="font-bold text-sm truncate">{previewTitle}</span>
           {song.branchCount > 1 && (
             <span
