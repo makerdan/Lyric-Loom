@@ -1541,8 +1541,8 @@ export function SettingsPage() {
               <CardTitle>Export Your Data</CardTitle>
             </div>
             <CardDescription>
-              Download a copy of your content. Each section produces one or more ZIP files — you
-              can download them individually or all at once.
+              Download a copy of your content. Each section produces one or more ZIP files — you can
+              download them individually or all at once.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -1568,8 +1568,8 @@ export function SettingsPage() {
                 <div>
                   <p className="text-sm font-medium">Cover Art</p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    All your generated and uploaded cover images, batched into ZIP files of up to
-                    50 images each.
+                    All your generated and uploaded cover images, batched into ZIP files of up to 50
+                    images each.
                   </p>
                 </div>
                 <ExportDownloadList

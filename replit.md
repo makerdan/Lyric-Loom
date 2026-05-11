@@ -168,13 +168,21 @@ pnpm validate:commit
 
 Checks formatting (Prettier) and runs TypeScript type-check. This is also wired as a **git pre-commit hook** — it runs automatically on every commit via `simple-git-hooks` + `lint-staged` (staged files are auto-formatted by `lint-staged` first, then `validate:commit` runs the full check).
 
-### Tier 3 — CI (strict full suite)
+### Tier 3 — CI (scoped or full suite)
 
-```
-pnpm validate:ci
-```
+Use the decision table below to pick the right command for your task commit:
 
-The complete 6-gate suite — every check must pass with zero warnings before merging:
+| What changed                                                                         | Command                     |
+| ------------------------------------------------------------------------------------ | --------------------------- |
+| Only files in `artifacts/api-server/` or `lib/`                                      | `pnpm validate:ci:api`      |
+| Only files in `artifacts/lyric-assistant/`                                           | `pnpm validate:ci:frontend` |
+| Files in both artifacts, but **not** `package.json`, lockfile, or `vite.config*`     | `pnpm validate:ci:no-build` |
+| `package.json`, `pnpm-lock.yaml`, any `vite.config*`, `.github/`, or `lib/api-spec/` | `pnpm validate:ci`          |
+| Unsure                                                                               | `pnpm validate:ci`          |
+
+**Scoped variants** (`validate:ci:api`, `validate:ci:frontend`, `validate:ci:no-build`) all run the full `check:api-patch`, `format:check`, `lint`, and `typecheck` gates — they only differ in test scope and both skip `build` and `audit`.
+
+**`validate:ci`** — the full suite — is unchanged and remains the default when in doubt:
 
 ```
 format:check → lint (--max-warnings 0) → typecheck → test → build → audit

@@ -18,7 +18,10 @@
     "check:api-patch": "node lib/api-spec/scripts/check-api-patch.mjs",
     "validate:quick": "pnpm run format && pnpm run lint:fix",
     "validate:commit": "pnpm run check:api-patch && pnpm run format:check && pnpm run typecheck && pnpm run lint",
-    "validate:ci": "pnpm run check:api-patch && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run audit"
+    "validate:ci": "pnpm run check:api-patch && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run audit",
+    "validate:ci:api": "pnpm run check:api-patch && pnpm run format:check && pnpm run lint && pnpm run typecheck && vitest run --project api-server",
+    "validate:ci:frontend": "pnpm run check:api-patch && pnpm run format:check && pnpm run lint && pnpm run typecheck && vitest run --project lyric-assistant",
+    "validate:ci:no-build": "pnpm run check:api-patch && pnpm run format:check && pnpm run lint && pnpm run typecheck && vitest run"
   },
   "simple-git-hooks": {
     "pre-commit": "pnpm lint-staged && pnpm validate:commit"

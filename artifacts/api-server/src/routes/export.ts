@@ -60,8 +60,7 @@ router.post("/export/data/manifest", async (req: Request, res: Response) => {
     {
       id: "history",
       label: "Settings & Account Summary",
-      description:
-        "Your preferences and a summary of your account. API keys are never included.",
+      description: "Your preferences and a summary of your account. API keys are never included.",
     },
   ];
 
@@ -82,10 +81,7 @@ router.get("/export/data/part/:partId", async (req: Request, res: Response) => {
   }
 
   res.setHeader("Content-Type", "application/zip");
-  res.setHeader(
-    "Content-Disposition",
-    `attachment; filename="lyric-loom-${partId}.zip"`,
-  );
+  res.setHeader("Content-Disposition", `attachment; filename="lyric-loom-${partId}.zip"`);
 
   const archive = archiver("zip", { zlib: { level: 6 } });
   archive.on("error", (err) => {
@@ -144,7 +140,11 @@ router.get("/export/data/part/:partId", async (req: Request, res: Response) => {
     // history: settings + account summary (no BYOK key values)
     const [settingsRows, subRows, byokRows] = await Promise.all([
       db.select().from(userSettings).where(eq(userSettings.userId, userId)).limit(1),
-      db.select({ tier: subscriptions.tier }).from(subscriptions).where(eq(subscriptions.userId, userId)).limit(1),
+      db
+        .select({ tier: subscriptions.tier })
+        .from(subscriptions)
+        .where(eq(subscriptions.userId, userId))
+        .limit(1),
       db.select({ provider: byokKeys.provider }).from(byokKeys).where(eq(byokKeys.userId, userId)),
     ]);
 
@@ -261,10 +261,7 @@ router.get("/export/cover-art/part/:partId", async (req: Request, res: Response)
   }
 
   res.setHeader("Content-Type", "application/zip");
-  res.setHeader(
-    "Content-Disposition",
-    `attachment; filename="lyric-loom-cover-art-${partId}.zip"`,
-  );
+  res.setHeader("Content-Disposition", `attachment; filename="lyric-loom-cover-art-${partId}.zip"`);
 
   const archive = archiver("zip", { zlib: { level: 1 } });
   archive.on("error", (err) => {
@@ -278,11 +275,7 @@ router.get("/export/cover-art/part/:partId", async (req: Request, res: Response)
   for (let i = 0; i < assets.length; i++) {
     const asset = assets[i]!;
     const ext =
-      asset.mimeType === "image/jpeg"
-        ? "jpg"
-        : asset.mimeType === "image/webp"
-          ? "webp"
-          : "png";
+      asset.mimeType === "image/jpeg" ? "jpg" : asset.mimeType === "image/webp" ? "webp" : "png";
     const fileName = `cover-art-${offset + i + 1}.${ext}`;
 
     try {
