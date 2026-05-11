@@ -1284,6 +1284,7 @@ function SendToSunoModal({
   onClose,
   title,
   keywordStyles,
+  styleDescription,
   lyrics,
   lyricsCharLimit,
 }: {
@@ -1291,6 +1292,7 @@ function SendToSunoModal({
   onClose: () => void;
   title: string;
   keywordStyles: string;
+  styleDescription: string;
   lyrics: string;
   lyricsCharLimit: number;
 }) {
@@ -1309,8 +1311,11 @@ function SendToSunoModal({
 
   useEffect(() => {
     if (mode === "cover" && prevMode.current !== "cover") {
-      setStyleInfluence(25);
+      setWeirdness(50);
+      setStyleInfluence(50);
+      setAudioInfluence(25);
     } else if (mode !== "cover" && prevMode.current === "cover") {
+      setWeirdness(20);
       setStyleInfluence(80);
     }
     prevMode.current = mode;
@@ -1363,14 +1368,22 @@ function SendToSunoModal({
               ))}
             </TabsList>
           </Tabs>
+          {mode === "cover" && (
+            <p className="mt-2 text-[11px] text-muted-foreground/70 leading-snug">
+              Slider defaults are set to recommended values for changing lyrics while keeping the
+              same melody.
+            </p>
+          )}
         </div>
 
         {/* Song fields */}
         <div className="px-6 py-5 flex flex-col gap-5">
           <SunoFieldRow label="Song Title" value={title} />
 
+          <SunoFieldRow label="Style (Description)" value={styleDescription} />
+
           <SunoFieldRow
-            label="Style of Music"
+            label="Style (Keywords)"
             value={sunoStyle}
             limitNote={`${SUNO_STYLE_LIMIT} chars`}
             overLimit={styleOverLimit}
@@ -1389,12 +1402,9 @@ function SendToSunoModal({
 
         {/* Optional settings */}
         <div className="px-6 pb-5 border-t border-border pt-5 flex flex-col gap-5">
-          <div className="flex items-center gap-2">
-            <p className="text-xs font-semibold text-foreground">Optional Settings</p>
-            <span className="text-[10px] font-mono text-muted-foreground/50 border border-border rounded px-1 py-0.5 leading-tight">
-              for your reference
-            </span>
-          </div>
+          <p className="text-sm font-semibold text-foreground underline">
+            More Options - Settings: (suggested)
+          </p>
 
           {/* Vocal Gender */}
           <div className="space-y-2">
@@ -4072,6 +4082,7 @@ export function ChatPage() {
         onClose={() => setSunoModalOpen(false)}
         title={outputs.songTitle}
         keywordStyles={outputs.keywordStyles}
+        styleDescription={outputs.styleDescription}
         lyrics={outputs.lyrics}
         lyricsCharLimit={LYRICS_CHAR_LIMIT}
       />
