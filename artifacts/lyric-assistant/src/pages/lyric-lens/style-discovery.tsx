@@ -8,7 +8,19 @@ import {
 } from "@workspace/api-client-react";
 import type { SavedSong } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Sparkles, Check, ChevronDown, ChevronRight, X, Undo2, Search } from "lucide-react";
+import {
+  Sparkles,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  X,
+  Undo2,
+  Search,
+  Info,
+  Bookmark,
+  BookmarkCheck,
+  Copy,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { throwForAiResponse } from "@/lib/ai-error";
@@ -54,6 +66,24 @@ const TIER_CHIP_CLASS: Record<number, string> = {
   4: "bg-muted text-foreground/70 border-foreground/15",
 };
 
+const ACTIVE_CHIP_CLASS =
+  "bg-green-500/10 text-green-700 dark:text-green-400 border-green-400/20";
+
+const TYPE_DESCRIPTIONS: Record<string, string> = {
+  Genre: "Top-level musical genre (e.g. Pop, Jazz, Metal)",
+  Style: "Specific sub-genre or stylistic aesthetic",
+  Mood: "Emotional atmosphere and feel of the music",
+  Instrumentation: "Featured instruments and sonic palette",
+  "Vocal Elements": "Vocal style, technique, and arrangement",
+  Production: "Production approach and sonic character",
+  Rhythm: "Tempo, groove, and rhythmic patterns",
+  "Blended Music": "Cross-genre or fusion characteristics",
+  Era: "Musical era, decade, or historical period",
+  "Lyrical Composition": "Lyrical style, themes, and narrative approach",
+  "Song Structure": "Arrangement, form, and compositional patterns",
+  Other: "Miscellaneous or uncategorized terms",
+};
+
 function tierClass(tier: number | null) {
   return tier != null ? (TIER_CHIP_CLASS[tier] ?? TIER_CHIP_CLASS[4]) : TIER_CHIP_CLASS[4];
 }
@@ -63,11 +93,15 @@ function TermChip({
   pendingRemoval,
   onAdd,
   onToggleRemoval,
+  onBookmark,
+  isBookmarked,
 }: {
   term: ScoredTerm;
   pendingRemoval: boolean;
   onAdd: () => void;
   onToggleRemoval: () => void;
+  onBookmark?: () => void;
+  isBookmarked?: boolean;
 }) {
   const baseClass = tierClass(term.tier);
 
@@ -80,7 +114,7 @@ function TermChip({
           "group inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-all",
           pendingRemoval
             ? "bg-muted/50 text-muted-foreground border-muted-foreground/20 opacity-60"
-            : baseClass,
+            : ACTIVE_CHIP_CLASS,
         )}
       >
         {pendingRemoval ? (
@@ -102,21 +136,40 @@ function TermChip({
   }
 
   return (
-    <button
-      onClick={onAdd}
-      title={`Add "${term.keyword}" to style`}
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-all",
-        "hover:brightness-95 dark:hover:brightness-110 active:scale-95",
-        baseClass,
+    <div className="group relative inline-flex items-center">
+      <button
+        onClick={onAdd}
+        title={`Add "${term.keyword}" to style`}
+        className={cn(
+          "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-all",
+          "hover:brightness-95 dark:hover:brightness-110 active:scale-95",
+          onBookmark ? "pr-6" : "",
+          baseClass,
+        )}
+      >
+        <span>{term.keyword}</span>
+        {term.genreBoosted && <Sparkles className="h-2.5 w-2.5 shrink-0 opacity-60" />}
+        {term.subElement && (
+          <span className="ml-0.5 opacity-50 text-[10px]">· {term.subElement}</span>
+        )}
+      </button>
+      {onBookmark && (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onBookmark();
+          }}
+          title={isBookmarked ? "Remove bookmark" : "Bookmark this term"}
+          className="absolute right-1.5 p-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-primary"
+        >
+          {isBookmarked ? (
+            <BookmarkCheck className="h-3 w-3 text-primary" />
+          ) : (
+            <Bookmark className="h-3 w-3" />
+          )}
+        </button>
       )}
-    >
-      <span>{term.keyword}</span>
-      {term.genreBoosted && <Sparkles className="h-2.5 w-2.5 shrink-0 opacity-60" />}
-      {term.subElement && (
-        <span className="ml-0.5 opacity-50 text-[10px]">· {term.subElement}</span>
-      )}
-    </button>
+    </div>
   );
 }
 
@@ -130,6 +183,209 @@ function SkeletonChips({ count }: { count: number }) {
           style={{ width: `${60 + (i % 4) * 20}px` }}
         />
       ))}
+    </div>
+  );
+}
+
+function LegendModal({ onClose }: { onClose: () => void }) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+      onClick={onClose}
+    >
+      <div
+        className="bg-card border border-border rounded-xl shadow-xl p-5 max-w-sm w-full mx-4 max-h-[80vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-sm font-semibold">Style Term Legend</h3>
+          <button
+            onClick={onClose}
+            className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="mb-5">
+          <h4 className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+            Tiers
+          </h4>
+          <div className="space-y-1.5">
+            {[1, 2, 3, 4].map((tier) => (
+              <div key={tier} className="flex items-center gap-2">
+                <span
+                  className={cn(
+                    "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium shrink-0",
+                    TIER_CHIP_CLASS[tier],
+                  )}
+                >
+                  T{tier}
+                </span>
+                <span className="text-xs text-foreground">{TIER_LABELS[tier]}</span>
+              </div>
+            ))}
+            <div className="flex items-center gap-2">
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium shrink-0",
+                  ACTIVE_CHIP_CLASS,
+                )}
+              >
+                <Check className="h-2.5 w-2.5" />
+                Active
+              </span>
+              <span className="text-xs text-foreground">Added to your current song</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h4 className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+            Categories
+          </h4>
+          <div className="space-y-2">
+            {ELEMENT_TYPE_ORDER.map((type) => (
+              <div key={type} className="grid grid-cols-[110px_1fr] gap-2 items-start">
+                <span className="text-xs font-medium text-foreground">{type}</span>
+                <span className="text-xs text-muted-foreground">{TYPE_DESCRIPTIONS[type]}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BookmarkSidebar({
+  bookmarked,
+  onAddToSong,
+  onRemoveBookmark,
+  onCopyAll,
+  onClose,
+}: {
+  bookmarked: ScoredTerm[];
+  onAddToSong: (term: ScoredTerm) => void;
+  onRemoveBookmark: (term: ScoredTerm) => void;
+  onCopyAll: () => void;
+  onClose: () => void;
+}) {
+  const grouped = ELEMENT_TYPE_ORDER.map((type) => ({
+    type,
+    terms: bookmarked.filter((t) => t.elementType === type),
+  })).filter(({ terms }) => terms.length > 0);
+
+  const untyped = bookmarked.filter(
+    (t) => !t.elementType || !ELEMENT_TYPE_ORDER.includes(t.elementType),
+  );
+
+  return (
+    <div className="w-56 xl:w-64 border-l border-border flex flex-col overflow-hidden shrink-0 bg-card">
+      <div className="px-3 py-2.5 border-b border-border flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Bookmark className="h-3.5 w-3.5 text-primary shrink-0" />
+          <span className="text-sm font-medium truncate">Bookmarks</span>
+          {bookmarked.length > 0 && (
+            <span className="text-xs text-muted-foreground shrink-0">({bookmarked.length})</span>
+          )}
+        </div>
+        <div className="flex items-center gap-0.5 shrink-0">
+          {bookmarked.length > 0 && (
+            <button
+              onClick={onCopyAll}
+              title="Copy all bookmarked terms to clipboard"
+              className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+            >
+              <Copy className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <button
+            onClick={onClose}
+            title="Close bookmarks"
+            className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto">
+        {bookmarked.length === 0 ? (
+          <div className="px-3 py-8 text-center">
+            <Bookmark className="h-6 w-6 text-muted-foreground/30 mx-auto mb-2" />
+            <p className="text-xs text-muted-foreground">No bookmarks yet.</p>
+            <p className="text-xs text-muted-foreground/70 mt-1 leading-relaxed">
+              Hover a term chip and click the bookmark icon to save it here.
+            </p>
+          </div>
+        ) : (
+          <div className="py-1">
+            {grouped.map(({ type, terms }) => (
+              <div key={type} className="mb-1">
+                <div className="px-3 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider sticky top-0 bg-card">
+                  {type}
+                </div>
+                {terms.map((term) => (
+                  <div
+                    key={term.id}
+                    className="px-3 py-1.5 flex items-center gap-1 group/item hover:bg-muted/50 transition-colors"
+                  >
+                    <span className="flex-1 text-xs truncate" title={term.keyword}>
+                      {term.keyword}
+                    </span>
+                    <button
+                      onClick={() => onAddToSong(term)}
+                      title={`Add "${term.keyword}" to song`}
+                      className="p-0.5 rounded opacity-0 group-hover/item:opacity-100 transition-opacity text-muted-foreground hover:text-primary shrink-0"
+                    >
+                      <Check className="h-3 w-3" />
+                    </button>
+                    <button
+                      onClick={() => onRemoveBookmark(term)}
+                      title="Remove bookmark"
+                      className="p-0.5 rounded opacity-0 group-hover/item:opacity-100 transition-opacity text-muted-foreground hover:text-destructive shrink-0"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ))}
+            {untyped.length > 0 && (
+              <div className="mb-1">
+                <div className="px-3 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider sticky top-0 bg-card">
+                  Uncategorized
+                </div>
+                {untyped.map((term) => (
+                  <div
+                    key={term.id}
+                    className="px-3 py-1.5 flex items-center gap-1 group/item hover:bg-muted/50 transition-colors"
+                  >
+                    <span className="flex-1 text-xs truncate" title={term.keyword}>
+                      {term.keyword}
+                    </span>
+                    <button
+                      onClick={() => onAddToSong(term)}
+                      title={`Add "${term.keyword}" to song`}
+                      className="p-0.5 rounded opacity-0 group-hover/item:opacity-100 transition-opacity text-muted-foreground hover:text-primary shrink-0"
+                    >
+                      <Check className="h-3 w-3" />
+                    </button>
+                    <button
+                      onClick={() => onRemoveBookmark(term)}
+                      title="Remove bookmark"
+                      className="p-0.5 rounded opacity-0 group-hover/item:opacity-100 transition-opacity text-muted-foreground hover:text-destructive shrink-0"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -155,9 +411,12 @@ export default function StyleDiscoveryPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [pendingRemovals, setPendingRemovals] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
-  const [openSections, setOpenSections] = useState<Set<string>>(new Set(ELEMENT_TYPE_ORDER));
+  const [openSections, setOpenSections] = useState<Set<string>>(new Set());
   const [tierFilters, setTierFilters] = useState<Record<string, string>>({});
   const [fetchKey, setFetchKey] = useState(0);
+  const [legendOpen, setLegendOpen] = useState(false);
+  const [bookmarked, setBookmarked] = useState<ScoredTerm[]>([]);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const pendingRemovalsRef = useRef<Set<string>>(new Set());
   const selectedSongRef = useRef<SavedSong | null>(null);
@@ -347,6 +606,30 @@ export default function StyleDiscoveryPage() {
     [selectedSong, pendingRemovals, commitRemovals, allSongs],
   );
 
+  const handleBookmark = useCallback((term: ScoredTerm) => {
+    setBookmarked((prev) => {
+      const exists = prev.some((b) => b.id === term.id);
+      if (exists) return prev.filter((b) => b.id !== term.id);
+      const next = [...prev, term];
+      if (next.length === 1) setSidebarOpen(true);
+      return next;
+    });
+  }, []);
+
+  const handleRemoveBookmark = useCallback((term: ScoredTerm) => {
+    setBookmarked((prev) => prev.filter((b) => b.id !== term.id));
+  }, []);
+
+  const handleCopyBookmarks = useCallback(() => {
+    const text = bookmarked.map((b) => b.keyword).join(", ");
+    navigator.clipboard.writeText(text).then(() => {
+      toast({
+        title: "Copied to clipboard",
+        description: `${bookmarked.length} bookmarked term${bookmarked.length === 1 ? "" : "s"} copied.`,
+      });
+    });
+  }, [bookmarked, toast]);
+
   const filteredSuggestions = search.trim()
     ? suggestions.filter((t) => t.keyword.toLowerCase().includes(search.toLowerCase().trim()))
     : suggestions;
@@ -388,7 +671,30 @@ export default function StyleDiscoveryPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              onClick={() => setLegendOpen(true)}
+              title="Show tier & category legend"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background text-xs px-2.5 py-1.5 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            >
+              <Info className="h-3.5 w-3.5" />
+              Legend
+            </button>
+
+            <button
+              onClick={() => setSidebarOpen((prev) => !prev)}
+              title={sidebarOpen ? "Close bookmarks panel" : "Open bookmarks panel"}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs transition-colors",
+                sidebarOpen
+                  ? "border-primary/30 bg-primary/10 text-primary"
+                  : "border-border bg-background text-muted-foreground hover:text-foreground hover:bg-muted",
+              )}
+            >
+              <Bookmark className="h-3.5 w-3.5" />
+              {bookmarked.length > 0 && <span className="font-medium">{bookmarked.length}</span>}
+            </button>
+
             {pendingRemovals.size > 0 && (
               <button
                 onClick={handleApplyRemovals}
@@ -433,156 +739,174 @@ export default function StyleDiscoveryPage() {
         )}
       </div>
 
-      {!selectedSong && !recentSongs ? (
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-center max-w-xs">
-            <Sparkles className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
-            <p className="text-muted-foreground text-sm">
-              Select a song above to start discovering related style terms.
-            </p>
-          </div>
-        </div>
-      ) : (
-        <div className="flex-1 overflow-y-auto">
-          <div className="px-6 pt-5 pb-3 sticky top-0 bg-background z-10 border-b border-border">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search all terms…"
-                className="w-full rounded-md border border-border bg-background pl-9 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-              />
-              {search && (
-                <button
-                  onClick={() => setSearch("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
+      {legendOpen && <LegendModal onClose={() => setLegendOpen(false)} />}
+
+      <div className="flex-1 flex overflow-hidden">
+        {!selectedSong && !recentSongs ? (
+          <div className="flex-1 flex items-center justify-center">
+            <div className="text-center max-w-xs">
+              <Sparkles className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
+              <p className="text-muted-foreground text-sm">
+                Select a song above to start discovering related style terms.
+              </p>
             </div>
           </div>
-
-          <div className="px-6 py-5 space-y-8">
-            <section>
-              <div className="flex items-center gap-2 mb-3">
-                <h2 className="text-sm font-semibold text-foreground">Top Picks</h2>
-                <span className="text-xs text-muted-foreground">
-                  — matched to your song's style and lyrics
-                </span>
+        ) : (
+          <div className="flex-1 overflow-y-auto">
+            <div className="px-6 pt-5 pb-3 sticky top-0 bg-background z-10 border-b border-border">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search all terms…"
+                  className="w-full rounded-md border border-border bg-background pl-9 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                />
+                {search && (
+                  <button
+                    onClick={() => setSearch("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
+            </div>
 
-              {isLoading ? (
-                <SkeletonChips count={12} />
-              ) : topPicks.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  {search ? "No terms match your search." : "No song selected or no matches found."}
-                </p>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {topPicks.map((term) => (
-                    <div key={term.id} className="relative">
-                      {term.genreBoosted && !term.active && (
-                        <span className="absolute -top-1 -right-1 z-10 text-[9px] font-bold text-primary bg-primary/10 rounded-full px-1 leading-tight border border-primary/20 whitespace-nowrap">
-                          ✦ genre
-                        </span>
-                      )}
-                      <TermChip
-                        term={term}
-                        pendingRemoval={pendingRemovals.has(term.keyword.toLowerCase())}
-                        onAdd={() => handleAddTerm(term)}
-                        onToggleRemoval={() => handleToggleRemoval(term.keyword)}
-                      />
-                    </div>
-                  ))}
+            <div className="px-6 py-5 space-y-8">
+              <section>
+                <div className="flex items-center gap-2 mb-3">
+                  <h2 className="text-sm font-semibold text-foreground">Top Picks</h2>
+                  <span className="text-xs text-muted-foreground">
+                    — matched to your song's style and lyrics
+                  </span>
                 </div>
-              )}
-            </section>
 
-            <section>
-              <h2 className="text-sm font-semibold text-foreground mb-4">Browse by Type</h2>
-
-              <div className="space-y-3">
-                {groupedByType.map(({ type, terms: typeTerms }) => {
-                  const isOpen = openSections.has(type);
-                  const tierFilter = tierFilters[type] ?? "all";
-                  const visibleTerms =
-                    tierFilter === "all"
-                      ? typeTerms
-                      : typeTerms.filter((t) => t.tier === Number(tierFilter));
-
-                  return (
-                    <div key={type} className="border border-border rounded-lg overflow-hidden">
-                      <button
-                        onClick={() => toggleSection(type)}
-                        className="w-full flex items-center justify-between px-4 py-3 bg-card hover:bg-muted/50 transition-colors text-left"
-                      >
-                        <div className="flex items-center gap-2">
-                          {isOpen ? (
-                            <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                          ) : (
-                            <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                          )}
-                          <span className="text-sm font-medium">{type}</span>
-                          <span className="text-xs text-muted-foreground">
-                            ({typeTerms.length})
+                {isLoading ? (
+                  <SkeletonChips count={12} />
+                ) : topPicks.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    {search ? "No terms match your search." : "No song selected or no matches found."}
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {topPicks.map((term) => (
+                      <div key={term.id} className="relative">
+                        {term.genreBoosted && !term.active && (
+                          <span className="absolute -top-1 -right-1 z-10 text-[9px] font-bold text-primary bg-primary/10 rounded-full px-1 leading-tight border border-primary/20 whitespace-nowrap">
+                            ✦ genre
                           </span>
-                        </div>
+                        )}
+                        <TermChip
+                          term={term}
+                          pendingRemoval={pendingRemovals.has(term.keyword.toLowerCase())}
+                          onAdd={() => handleAddTerm(term)}
+                          onToggleRemoval={() => handleToggleRemoval(term.keyword)}
+                          onBookmark={!term.active ? () => handleBookmark(term) : undefined}
+                          isBookmarked={bookmarked.some((b) => b.id === term.id)}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section>
+                <h2 className="text-sm font-semibold text-foreground mb-4">Browse by Type</h2>
+
+                <div className="space-y-3">
+                  {groupedByType.map(({ type, terms: typeTerms }) => {
+                    const isOpen = openSections.has(type);
+                    const tierFilter = tierFilters[type] ?? "all";
+                    const visibleTerms =
+                      tierFilter === "all"
+                        ? typeTerms
+                        : typeTerms.filter((t) => t.tier === Number(tierFilter));
+
+                    return (
+                      <div key={type} className="border border-border rounded-lg overflow-hidden">
+                        <button
+                          onClick={() => toggleSection(type)}
+                          className="w-full flex items-center justify-between px-4 py-3 bg-card hover:bg-muted/50 transition-colors text-left"
+                        >
+                          <div className="flex items-center gap-2">
+                            {isOpen ? (
+                              <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                            ) : (
+                              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                            )}
+                            <span className="text-sm font-medium">{type}</span>
+                            <span className="text-xs text-muted-foreground">
+                              ({typeTerms.length})
+                            </span>
+                          </div>
+
+                          {isOpen && (
+                            <select
+                              value={tierFilter}
+                              onChange={(e) => {
+                                e.stopPropagation();
+                                setTierFilters((prev) => ({ ...prev, [type]: e.target.value }));
+                              }}
+                              onClick={(e) => e.stopPropagation()}
+                              className="rounded border border-border bg-background text-xs px-2 py-1 text-muted-foreground focus:outline-none"
+                            >
+                              <option value="all">All Tiers</option>
+                              {[1, 2, 3, 4].map((t) => (
+                                <option key={t} value={String(t)}>
+                                  T{t} — {TIER_LABELS[t]}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </button>
 
                         {isOpen && (
-                          <select
-                            value={tierFilter}
-                            onChange={(e) => {
-                              e.stopPropagation();
-                              setTierFilters((prev) => ({ ...prev, [type]: e.target.value }));
-                            }}
-                            onClick={(e) => e.stopPropagation()}
-                            className="rounded border border-border bg-background text-xs px-2 py-1 text-muted-foreground focus:outline-none"
-                          >
-                            <option value="all">All Tiers</option>
-                            {[1, 2, 3, 4].map((t) => (
-                              <option key={t} value={String(t)}>
-                                T{t} — {TIER_LABELS[t]}
-                              </option>
-                            ))}
-                          </select>
+                          <div className="px-4 py-3 bg-background border-t border-border">
+                            {isLoading ? (
+                              <SkeletonChips count={8} />
+                            ) : visibleTerms.length === 0 ? (
+                              <p className="text-xs text-muted-foreground italic">
+                                {typeTerms.length === 0
+                                  ? "No terms in this category"
+                                  : "No terms match the selected tier"}
+                              </p>
+                            ) : (
+                              <div className="flex flex-wrap gap-2">
+                                {visibleTerms.map((term) => (
+                                  <TermChip
+                                    key={term.id}
+                                    term={term}
+                                    pendingRemoval={pendingRemovals.has(term.keyword.toLowerCase())}
+                                    onAdd={() => handleAddTerm(term)}
+                                    onToggleRemoval={() => handleToggleRemoval(term.keyword)}
+                                    onBookmark={!term.active ? () => handleBookmark(term) : undefined}
+                                    isBookmarked={bookmarked.some((b) => b.id === term.id)}
+                                  />
+                                ))}
+                              </div>
+                            )}
+                          </div>
                         )}
-                      </button>
-
-                      {isOpen && (
-                        <div className="px-4 py-3 bg-background border-t border-border">
-                          {isLoading ? (
-                            <SkeletonChips count={8} />
-                          ) : visibleTerms.length === 0 ? (
-                            <p className="text-xs text-muted-foreground italic">
-                              {typeTerms.length === 0
-                                ? "No terms in this category"
-                                : "No terms match the selected tier"}
-                            </p>
-                          ) : (
-                            <div className="flex flex-wrap gap-2">
-                              {visibleTerms.map((term) => (
-                                <TermChip
-                                  key={term.id}
-                                  term={term}
-                                  pendingRemoval={pendingRemovals.has(term.keyword.toLowerCase())}
-                                  onAdd={() => handleAddTerm(term)}
-                                  onToggleRemoval={() => handleToggleRemoval(term.keyword)}
-                                />
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+
+        {sidebarOpen && (
+          <BookmarkSidebar
+            bookmarked={bookmarked}
+            onAddToSong={handleAddTerm}
+            onRemoveBookmark={handleRemoveBookmark}
+            onCopyAll={handleCopyBookmarks}
+            onClose={() => setSidebarOpen(false)}
+          />
+        )}
+      </div>
     </div>
   );
 }
