@@ -2,6 +2,8 @@ import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   runAutosaveCleanupOnce,
   startAutosaveCleanupScheduler,
+  getCleanupStats,
+  resetCleanupStats,
   CLEANUP_BOOT_DELAY_MS,
   CLEANUP_INTERVAL_MS,
 } from "./autosave-cleanup-scheduler";
@@ -19,6 +21,7 @@ import { logger } from "./logger";
 describe("runAutosaveCleanupOnce", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetCleanupStats();
   });
 
   test("calls the cleanup function and returns its deletedCount", async () => {
@@ -59,12 +62,53 @@ describe("runAutosaveCleanupOnce", () => {
     const cleanup = vi.fn().mockRejectedValue(new Error("DB connection lost"));
     await expect(runAutosaveCleanupOnce(cleanup)).rejects.toThrow("DB connection lost");
   });
+
+  test("getCleanupStats reflects null lastRunAt before any run", () => {
+    const stats = getCleanupStats();
+    expect(stats.lastRunAt).toBeNull();
+    expect(stats.lastDeletedCount).toBe(0);
+    expect(stats.deletedTotal).toBe(0);
+  });
+
+  test("getCleanupStats is updated after a successful run", async () => {
+    const before = Date.now();
+    const cleanup = vi.fn().mockResolvedValue({ deletedCount: 7 });
+    await runAutosaveCleanupOnce(cleanup);
+    const after = Date.now();
+
+    const stats = getCleanupStats();
+    expect(stats.lastRunAt).toBeInstanceOf(Date);
+    expect(stats.lastRunAt!.getTime()).toBeGreaterThanOrEqual(before);
+    expect(stats.lastRunAt!.getTime()).toBeLessThanOrEqual(after);
+    expect(stats.lastDeletedCount).toBe(7);
+    expect(stats.deletedTotal).toBe(7);
+  });
+
+  test("deletedTotal accumulates across multiple runs", async () => {
+    await runAutosaveCleanupOnce(vi.fn().mockResolvedValue({ deletedCount: 4 }));
+    await runAutosaveCleanupOnce(vi.fn().mockResolvedValue({ deletedCount: 6 }));
+
+    const stats = getCleanupStats();
+    expect(stats.deletedTotal).toBe(10);
+    expect(stats.lastDeletedCount).toBe(6);
+  });
+
+  test("stats are not updated when cleanup throws", async () => {
+    const cleanup = vi.fn().mockRejectedValue(new Error("fail"));
+    await expect(runAutosaveCleanupOnce(cleanup)).rejects.toThrow();
+
+    const stats = getCleanupStats();
+    expect(stats.lastRunAt).toBeNull();
+    expect(stats.lastDeletedCount).toBe(0);
+    expect(stats.deletedTotal).toBe(0);
+  });
 });
 
 describe("startAutosaveCleanupScheduler", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
+    resetCleanupStats();
   });
 
   afterEach(() => {
@@ -134,5 +178,35 @@ describe("startAutosaveCleanupScheduler", () => {
     expect(meta.nextRunIn).toBe("2m");
     expect(meta.interval).toBe("24h");
     expect(msg).toMatch(/scheduler registered/);
+  });
+
+  test("getCleanupStats reflects the last run after the scheduler fires", async () => {
+    const cleanup = vi.fn().mockResolvedValue({ deletedCount: 9 });
+    startAutosaveCleanupScheduler(cleanup);
+
+    expect(getCleanupStats().lastRunAt).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(CLEANUP_BOOT_DELAY_MS);
+
+    const stats = getCleanupStats();
+    expect(stats.lastRunAt).toBeInstanceOf(Date);
+    expect(stats.lastDeletedCount).toBe(9);
+    expect(stats.deletedTotal).toBe(9);
+  });
+
+  test("deletedTotal accumulates across scheduler-driven runs", async () => {
+    const cleanup = vi
+      .fn()
+      .mockResolvedValueOnce({ deletedCount: 3 })
+      .mockResolvedValue({ deletedCount: 5 });
+
+    startAutosaveCleanupScheduler(cleanup);
+
+    await vi.advanceTimersByTimeAsync(CLEANUP_BOOT_DELAY_MS);
+    expect(getCleanupStats().deletedTotal).toBe(3);
+
+    await vi.advanceTimersByTimeAsync(CLEANUP_INTERVAL_MS);
+    expect(getCleanupStats().deletedTotal).toBe(8);
+    expect(getCleanupStats().lastDeletedCount).toBe(5);
   });
 });

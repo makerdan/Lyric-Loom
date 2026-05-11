@@ -27,6 +27,35 @@ import { cleanupOrphanedAutosaves } from "../routes/autosave";
 export const CLEANUP_BOOT_DELAY_MS = 2 * 60 * 1000; // 2 min after startup
 export const CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
+export interface CleanupStats {
+  lastRunAt: Date | null;
+  lastDeletedCount: number;
+  deletedTotal: number;
+}
+
+let lastRunAt: Date | null = null;
+let lastDeletedCount = 0;
+let deletedTotal = 0;
+
+/**
+ * Returns a snapshot of the scheduler's in-memory counters.
+ * Useful for integration tests and a future metrics endpoint to verify
+ * the scheduler has fired and report how many rows it has removed.
+ */
+export function getCleanupStats(): CleanupStats {
+  return { lastRunAt, lastDeletedCount, deletedTotal };
+}
+
+/**
+ * Reset stats to their initial state.
+ * Exported for use in tests that need a clean slate between runs.
+ */
+export function resetCleanupStats(): void {
+  lastRunAt = null;
+  lastDeletedCount = 0;
+  deletedTotal = 0;
+}
+
 /**
  * Run one cleanup pass, log the outcome, and return the deleted count.
  * Exported so tests can invoke the business logic directly without going
@@ -38,6 +67,10 @@ export async function runAutosaveCleanupOnce(
   const start = Date.now();
   const { deletedCount } = await cleanup();
   const durationMs = Date.now() - start;
+
+  lastRunAt = new Date();
+  lastDeletedCount = deletedCount;
+  deletedTotal += deletedCount;
 
   logger.info(
     { deletedCount, durationMs },

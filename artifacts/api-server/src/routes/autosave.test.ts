@@ -275,7 +275,12 @@ describe("cleanupOrphanedAutosaves (Task #441)", () => {
     const res = await supertest(app).post("/api/autosave/admin/cleanup-orphaned");
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ deletedCount: 1 });
+    expect(res.body).toMatchObject({ deletedCount: 1 });
+    expect(res.body).toHaveProperty("schedulerStats");
+    expect(res.body.schedulerStats).toMatchObject({
+      lastDeletedCount: expect.any(Number),
+      deletedTotal: expect.any(Number),
+    });
     expect(requireAdmin).toHaveBeenCalled();
   });
 });

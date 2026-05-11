@@ -6,6 +6,7 @@ import { z } from "zod";
 import { validateBody } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireAdmin } from "../middleware/requireAdmin";
+import { getCleanupStats } from "../lib/autosave-cleanup-scheduler";
 
 const router = Router();
 
@@ -45,9 +46,12 @@ export async function cleanupOrphanedAutosaves(): Promise<{ deletedCount: number
 
 // Admin-only on-demand trigger. A scheduled job can invoke
 // `cleanupOrphanedAutosaves()` directly without going through HTTP.
+// The response includes the scheduler's in-memory stats so callers can
+// confirm whether (and when) the background scheduler has fired.
 router.post("/autosave/admin/cleanup-orphaned", requireAdmin, async (_req, res) => {
   const result = await cleanupOrphanedAutosaves();
-  res.json(result);
+  const stats = getCleanupStats();
+  res.json({ ...result, schedulerStats: stats });
 });
 
 router.use(requireAuth);
