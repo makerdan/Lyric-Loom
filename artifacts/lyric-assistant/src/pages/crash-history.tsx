@@ -285,7 +285,7 @@ export default function CrashHistoryPage() {
   const stormGroups = computeStormGroups(filtered);
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-8" style={{ color: "hsl(0 0% 92%)" }}>
+    <div className="max-w-5xl mx-auto px-4 py-8 pb-[50vh]" style={{ color: "hsl(0 0% 92%)" }}>
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">

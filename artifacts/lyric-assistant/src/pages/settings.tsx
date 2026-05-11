@@ -711,7 +711,7 @@ export function SettingsPage() {
   /* Render                                                             */
   /* ---------------------------------------------------------------- */
   return (
-    <div className="flex flex-col h-full overflow-y-auto p-8 bg-background">
+    <div className="flex flex-col h-full overflow-y-auto p-8 pb-[50vh] bg-background">
       <div className="max-w-2xl mx-auto w-full space-y-8">
         <div className="flex items-center gap-3">
           <Settings className="w-6 h-6 text-primary" />

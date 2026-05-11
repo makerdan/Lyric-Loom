@@ -714,7 +714,7 @@ export default function SearchAnalyticsPage() {
   const reformWarn = summary.avgReformulationPct > 15;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-8 space-y-8">
+    <div className="max-w-5xl mx-auto px-4 py-8 pb-[50vh] space-y-8">
       {/* Header */}
       <div className="flex items-center gap-3 flex-wrap">
         <BarChart3 size={22} style={{ color: "hsl(250 100% 65%)" }} />

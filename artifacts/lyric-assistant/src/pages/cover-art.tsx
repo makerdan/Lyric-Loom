@@ -100,7 +100,7 @@ export function CoverArtPage() {
 
   return (
     <div className="flex flex-col h-full overflow-y-auto bg-background">
-      <div className="max-w-6xl mx-auto w-full p-6 sm:p-8 space-y-6">
+      <div className="max-w-6xl mx-auto w-full p-6 sm:p-8 pb-[50vh] space-y-6">
         <header className="flex items-center gap-3">
           <ImageIcon className="w-7 h-7 text-primary" />
           <div>
