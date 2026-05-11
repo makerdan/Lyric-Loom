@@ -60,6 +60,7 @@ import {
   Wand2,
   RotateCcw,
   Key,
+  ScanText,
 } from "lucide-react";
 import {
   ContextMenu,
@@ -2807,6 +2808,27 @@ export function ChatPage() {
     navigate("/lyric-lens/variant-forge");
   };
 
+  const handleSendToLyricLens = () => {
+    if (!outputs.lyrics.trim()) {
+      toast({ title: "Generate some lyrics first before sending to Lyric Lens" });
+      return;
+    }
+    try {
+      sessionStorage.setItem(
+        LENS_LOAD_KEY,
+        JSON.stringify({
+          id: loadedSongId,
+          songTitle: outputs.songTitle,
+          lyrics: outputs.lyrics,
+          keywordStyles: outputs.keywordStyles,
+          styleDescription: outputs.styleDescription,
+          excludeStyles: outputs.excludeStyles,
+        }),
+      );
+    } catch {}
+    navigate("/lyric-lens");
+  };
+
   const handleClearAll = () => {
     const emptyOutputs: OutputFields = {
       keywordStyles: "",
@@ -2822,6 +2844,12 @@ export function ChatPage() {
     // Treat an explicit clear as the new "saved" baseline so the user isn't
     // re-prompted just for emptying the editor.
     markStudioSaved(emptyOutputs, "");
+    // Also reset chat state so the session returns to a true blank slate.
+    setInteractions([]);
+    setDebugTerms([]);
+    setDebugPanelOpen(false);
+    hasScrolledRef.current = false;
+    setShowNewChatConfirm(false);
   };
 
   const handleNewChat = () => {
@@ -3502,25 +3530,25 @@ export function ChatPage() {
                           disabled={isGenerating}
                         >
                           <X className="h-4 w-4" />
-                          Clear All Text Below
+                          Clear All Song & Chat Text
                         </Button>
                       </AlertDialogTrigger>
                     </TooltipTrigger>
-                    <TooltipContent side="top">Clear all output fields</TooltipContent>
+                    <TooltipContent side="top">Clear all output fields and chat history</TooltipContent>
                   </Tooltip>
                   <AlertDialogContent>
                     <AlertDialogHeader>
                       <AlertDialogTitle>Clear all output?</AlertDialogTitle>
                       <AlertDialogDescription>
                         This will clear Keyword Styles, Style Description, Lyrics, Song Title, Notes
-                        {prefs.showExcludeStyles ? ", and Exclude Styles" : ""}. This cannot be
-                        undone.
+                        {prefs.showExcludeStyles ? ", and Exclude Styles" : ""}, and your chat
+                        history. This cannot be undone.
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                       <AlertDialogCancel>Cancel</AlertDialogCancel>
                       <AlertDialogAction onClick={handleClearAll}>
-                        Clear All Text Below
+                        Clear All Song & Chat Text
                       </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>
@@ -3730,25 +3758,25 @@ export function ChatPage() {
                               disabled={isGenerating}
                             >
                               <X className="h-4 w-4" />
-                              Clear All Text Below
+                              Clear All Song & Chat Text
                             </Button>
                           </AlertDialogTrigger>
                         </TooltipTrigger>
-                        <TooltipContent side="top">Clear all output fields</TooltipContent>
+                        <TooltipContent side="top">Clear all output fields and chat history</TooltipContent>
                       </Tooltip>
                       <AlertDialogContent>
                         <AlertDialogHeader>
                           <AlertDialogTitle>Clear all output?</AlertDialogTitle>
                           <AlertDialogDescription>
                             This will clear Keyword Styles, Style Description, Lyrics, Song Title,
-                            Notes{prefs.showExcludeStyles ? ", and Exclude Styles" : ""}. This
-                            cannot be undone.
+                            Notes{prefs.showExcludeStyles ? ", and Exclude Styles" : ""}, and your
+                            chat history. This cannot be undone.
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                           <AlertDialogCancel>Cancel</AlertDialogCancel>
                           <AlertDialogAction onClick={handleClearAll}>
-                            Clear All Text Below
+                            Clear All Song & Chat Text
                           </AlertDialogAction>
                         </AlertDialogFooter>
                       </AlertDialogContent>
@@ -3760,15 +3788,15 @@ export function ChatPage() {
                           <Button
                             variant="outline"
                             className="gap-2 !border-border"
-                            onClick={handleSendToVariantForge}
+                            onClick={handleSendToLyricLens}
                             disabled={isGenerating}
                           >
-                            <GitBranch className="h-4 w-4" />
-                            Variant Forge
+                            <ScanText className="h-4 w-4" />
+                            Lyric Lens
                           </Button>
                         </TooltipTrigger>
                         <TooltipContent side="top">
-                          Branch and remix lyrics in Variant Forge
+                          Analyze lyrics in Lyric Lens
                         </TooltipContent>
                       </Tooltip>
                       <Tooltip>
