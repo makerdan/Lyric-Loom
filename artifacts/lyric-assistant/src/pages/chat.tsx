@@ -4279,7 +4279,7 @@ export function ChatPage() {
                 }
               }}
             >
-              Switch &amp; restart
+              Switch model &amp; restart
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
