@@ -158,7 +158,7 @@ vi.mock("../lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-const { default: billingRouter } = await import("./billing.js");
+const { default: billingRouter, _resetRevalidateRateLimit } = await import("./billing.js");
 
 const app = express();
 app.use(express.json());
@@ -174,6 +174,7 @@ function userWithEmail(email: string) {
 describe("POST /api/billing/byok/:provider/revalidate — anti-spam email guard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    _resetRevalidateRateLimit();
     storedByokRow = null;
     sendByokKeyInvalidEmailMock.mockResolvedValue({ ok: true });
     sendByokKeyRecoveredEmailMock.mockResolvedValue({ ok: true });
@@ -298,5 +299,79 @@ describe("POST /api/billing/byok/:provider/revalidate — anti-spam email guard"
       to: "user@example.com",
       provider: "anthropic",
     });
+  });
+});
+
+describe("POST /api/billing/byok/:provider/revalidate — rate limiting", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    _resetRevalidateRateLimit();
+    vi.useFakeTimers();
+    storedByokRow = {
+      id: 10,
+      userId: "user-revalidate",
+      provider: "openai",
+      encryptedKey: "encrypted-blob",
+      validationError: null,
+      validatedAt: new Date(),
+      keyHint: "sk-te...",
+    };
+    validateByokKeyMock.mockResolvedValue({ ok: true, models: [] });
+    getUserMock.mockResolvedValue({
+      primaryEmailAddressId: "eml-1",
+      emailAddresses: [{ id: "eml-1", emailAddress: "user@example.com" }],
+    });
+    decryptByokKeyMock.mockReturnValue("sk-plaintext");
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("allows the first request through and returns 200", async () => {
+    const resp = await supertest(app).post("/api/billing/byok/openai/revalidate");
+    expect(resp.status).toBe(200);
+  });
+
+  it("returns 429 with Retry-After when the same user+provider is called again within 30 s", async () => {
+    // First call — should succeed.
+    const first = await supertest(app).post("/api/billing/byok/openai/revalidate");
+    expect(first.status).toBe(200);
+
+    // Second call immediately after — must be rate-limited.
+    const second = await supertest(app).post("/api/billing/byok/openai/revalidate");
+    expect(second.status).toBe(429);
+    expect(second.body.error).toMatch(/too many/i);
+
+    // Retry-After must be a positive integer (seconds until window expires).
+    const retryAfter = Number(second.headers["retry-after"]);
+    expect(retryAfter).toBeGreaterThan(0);
+    expect(retryAfter).toBeLessThanOrEqual(30);
+  });
+
+  it("allows the request after 30 s have elapsed", async () => {
+    // First call succeeds.
+    const first = await supertest(app).post("/api/billing/byok/openai/revalidate");
+    expect(first.status).toBe(200);
+
+    // Advance the fake clock past the rate-limit window.
+    vi.advanceTimersByTime(30_000);
+
+    // Third attempt after the window has expired should succeed again.
+    const second = await supertest(app).post("/api/billing/byok/openai/revalidate");
+    expect(second.status).toBe(200);
+  });
+
+  it("rate-limits each user+provider pair independently (different provider is unaffected)", async () => {
+    // Exhaust the rate limit for openai.
+    await supertest(app).post("/api/billing/byok/openai/revalidate");
+    const blocked = await supertest(app).post("/api/billing/byok/openai/revalidate");
+    expect(blocked.status).toBe(429);
+
+    // A request for a different provider must still go through.
+    storedByokRow = { ...storedByokRow!, provider: "anthropic" };
+    const anthropicResp = await supertest(app).post("/api/billing/byok/anthropic/revalidate");
+    expect(anthropicResp.status).toBe(200);
   });
 });

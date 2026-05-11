@@ -27,6 +27,26 @@ import {
 const router = Router();
 
 /* ------------------------------------------------------------------ */
+/* In-process rate-limit for the manual BYOK revalidate endpoint       */
+/* ------------------------------------------------------------------ */
+
+const REVALIDATE_RATE_LIMIT_MS = 30_000;
+
+/**
+ * Tracks the last time each user+provider combination triggered a
+ * manual revalidation. Keys are `"<userId>:<provider>"`.
+ */
+const revalidateLastCalledAt = new Map<string, number>();
+
+/**
+ * Clears the revalidate rate-limit map. Intended for tests / process
+ * lifecycle resets only — never call this in production code.
+ */
+export function _resetRevalidateRateLimit(): void {
+  revalidateLastCalledAt.clear();
+}
+
+/* ------------------------------------------------------------------ */
 /* GET /billing/me — current plan + usage snapshot (auth required)     */
 /* ------------------------------------------------------------------ */
 
@@ -555,6 +575,20 @@ router.post("/billing/byok/:provider/revalidate", requireAuth, async (req, res) 
     res.status(400).json({ error: "Unknown provider." });
     return;
   }
+
+  const rateLimitKey = `${req.userId}:${provider}`;
+  const lastCalledAt = revalidateLastCalledAt.get(rateLimitKey);
+  const now = Date.now();
+  if (lastCalledAt !== undefined) {
+    const elapsedMs = now - lastCalledAt;
+    if (elapsedMs < REVALIDATE_RATE_LIMIT_MS) {
+      const retryAfterSec = Math.ceil((REVALIDATE_RATE_LIMIT_MS - elapsedMs) / 1000);
+      res.set("Retry-After", String(retryAfterSec));
+      res.status(429).json({ error: "Too many revalidation requests. Please wait before retrying." });
+      return;
+    }
+  }
+  revalidateLastCalledAt.set(rateLimitKey, now);
 
   const [row] = await db
     .select()
