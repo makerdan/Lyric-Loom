@@ -11,8 +11,13 @@ export type SectionId =
   | "rhymesmith"
   | "variant-forge"
   | "connection-maps"
+  | "lyric-coach"
+  | "style-discovery"
+  | "overview"
   | "studio"
   | "mysongs"
+  | "song-lineage"
+  | "cover-art"
   | "knowledge"
   | "terms"
   | "poe-integration"
@@ -23,7 +28,12 @@ export type SectionId =
 const ROUTE_TO_SECTION: Record<string, SectionId> = {
   "/lyric-lens/rhymesmith": "rhymesmith",
   "/lyric-lens/variant-forge": "variant-forge",
+  "/lyric-lens/lyric-coach": "lyric-coach",
+  "/lyric-lens/style-discovery": "style-discovery",
+  "/lyric-lens/overview": "overview",
   "/lyric-lens": "deconstructor",
+  "/cover-art": "cover-art",
+  "/workspace/lineage": "song-lineage",
 };
 
 function loadProgress(): Record<string, number> {

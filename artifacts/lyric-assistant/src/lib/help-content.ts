@@ -519,6 +519,10 @@ export const WELCOME_FEATURES: { name: string; desc: string }[] = [
     desc: "Reverse-engineer the genre, mood, and production palette of any lyrics so you can match (or remix) the style on purpose.",
   },
   {
+    name: "Lyric Lens — Lyric Coach",
+    desc: "Analyzes bracket instructions in your lyrics and suggests Music Terms Database keywords to fill them. AI Rewrite rewrites any single bracket in context.",
+  },
+  {
     name: "Cover Art",
     desc: "Generate AI cover art that matches the mood and style of your saved song, ready to attach when you publish on Suno.",
   },
@@ -849,7 +853,7 @@ export const GENRE_GUIDES: GenreGuide[] = [
 export const SETTINGS_AI_OPTIONS: string[] = [
   "Default tone(s) — 16 presets like Neutral, Poetic, Melancholic, Cinematic, Nostalgic",
   "Default genre(s) — 18 presets plus a free-text custom field",
-  "Default AI model pre-selected in Studio Session (OpenAI, Moonshot, or any Poe model you've configured)",
+  "Default AI model pre-selected in Studio Session — choose from built-in models (GPT-4o, GPT-4.1, and more), any Poe model you've configured, or a model from a BYOK provider you've added",
   "Response length: Short, Medium, or Detailed",
   "Language / dialect for generated lyrics — 20+ presets including AAVE",
   "Emoji usage: Off, Title only, Section headers, Title + headers, or Anywhere",
@@ -1038,4 +1042,134 @@ export const LYRIC_LENS_TOOLS: LyricLensTool[] = [
     access: "Lyric Lens sidebar",
     desc: "Reverse-engineers the genre, mood, and production palette from pasted lyrics. Use it to match an artist's style intentionally or to discover what makes a song sound the way it does.",
   },
+  {
+    name: "Lyric Coach",
+    access: "Lyric Lens sidebar",
+    desc: "Analyzes bracket instructions in your lyrics (e.g. [upbeat pop]) and surfaces ranked Music Terms Database keyword suggestions for each bracket. AI Rewrite regenerates a single bracket in context.",
+  },
+];
+
+// ─── Lyric Coach section ──────────────────────────────────────────────────────
+
+export const LYRIC_COACH_FEATURES: TermDef[] = [
+  {
+    term: "Term Suggestions",
+    desc: "Chip-style keyword suggestions pulled from the Music Terms Database, ranked by relevance to the bracket's content and the song's genre context.",
+  },
+  {
+    term: "AI Rewrite",
+    desc: "Generates a context-aware rewrite of a single bracket using the surrounding lyrics as context — helpful when you want a fresh suggestion rather than a database term.",
+  },
+  {
+    term: "Apply",
+    desc: "Commits a single bracket edit back to the saved song without touching the rest of the lyrics. Other brackets remain open for further editing.",
+  },
+  {
+    term: "Apply All",
+    desc: "Commits every modified bracket at once, saving a single round-trip to the server.",
+  },
+];
+
+export const LYRIC_COACH_TIPS: string[] = [
+  "Use [Genre], [Mood], or [Instrumentation] as bracket text to get the most targeted suggestions",
+  "Be specific — [dark trap] gets better suggestions than [style]",
+  "Use AI Rewrite on a bracket when database chips feel too generic; the AI reads the surrounding lyrics for context",
+  "Apply brackets one at a time if you want to review each edit before moving on",
+];
+
+// ─── Cover Art section ────────────────────────────────────────────────────────
+
+export const COVER_ART_AI_EDITS: TermDef[] = [
+  {
+    term: "Background Swap",
+    desc: "Replace the image background with an AI-generated scene described in your prompt. The subject stays in place.",
+  },
+  {
+    term: "Upscale & Enhance",
+    desc: "Increase resolution and sharpen detail across the whole image — no prompt required.",
+  },
+  {
+    term: "Style Transfer",
+    desc: "Repaint the entire image in a new artistic style (e.g. oil painting, watercolor, cyberpunk illustration) based on your prompt.",
+  },
+];
+
+export const COVER_ART_GENERATE_TIPS: string[] = [
+  "Use the Lyric → Prompt tool to auto-draft a visual prompt from your song's style keywords and lyrics",
+  "Square (1:1) aspect ratio works best for Suno profile artwork; Story (9:16) suits social posts",
+  "Combine a genre term with a specific visual mood: 'dark synthwave, neon-lit alley, rain-soaked streets'",
+  "Generate several variations and compare them in My Library before picking one to attach to a Suno publish",
+];
+
+// ─── Style Discovery section ──────────────────────────────────────────────────
+
+export const STYLE_DISCOVERY_FEATURES: TermDef[] = [
+  {
+    term: "Genre & Style terms",
+    desc: "Top-level genre labels and sub-genre aesthetics reverse-engineered from the pasted lyrics.",
+  },
+  {
+    term: "Mood & Texture terms",
+    desc: "Emotional atmosphere and sonic feel inferred from lyrical themes, language, and imagery.",
+  },
+  {
+    term: "Active terms (green)",
+    desc: "Terms already present in the song's Style Keywords field are highlighted green. Click one to mark it for removal; click again to undo.",
+  },
+  {
+    term: "Bookmark sidebar",
+    desc: "Hover any chip and click the bookmark icon to save it for later reference without immediately adding it to the song. Bookmarks persist across sessions.",
+  },
+  {
+    term: "Apply Removals",
+    desc: "Commits all pending removals to the saved song's Style Keywords in a single update.",
+  },
+];
+
+export const STYLE_DISCOVERY_TIPS: string[] = [
+  "Paste lyrics from a song you admire to discover its style DNA, then add those terms to your own song",
+  "Use the search bar to filter by a specific category such as Genre, Mood, or Instrumentation",
+  "Bookmarked terms build a personal keyword palette you can dip into across any song",
+  "Terms marked with a sparkle icon were AI-boosted — the model flagged them as especially relevant to the detected genre",
+];
+
+// ─── Song Overview section ────────────────────────────────────────────────────
+
+export const SONG_OVERVIEW_PANELS: TermDef[] = [
+  {
+    term: "Narrative Arc",
+    desc: "Maps each section to a narrative role: Setup, Build, Climax, Release, Reflection, or Twist. Roles are auto-detected from section type and can be manually overridden. Click Analyse Arc to let the AI assign roles based on the actual lyrics.",
+  },
+  {
+    term: "Lyric Explainer",
+    desc: "Plain-English summary of what each section means emotionally and narratively. Click Generate Explainer for an AI breakdown, then expand individual sections for line-by-line detail.",
+  },
+  {
+    term: "Structure Gaps",
+    desc: "Detects missing or over-used sections (e.g. no bridge, four consecutive verses) and suggests additions. Click any suggestion to insert an AI-drafted placeholder directly into the lyrics.",
+  },
+  {
+    term: "Rhyme Scheme Map",
+    desc: "Visual display of end-rhyme patterns across every section, with rhyming lines colour-coded for quick identification of ABAB, AABB, and other schemes.",
+  },
+  {
+    term: "More Like This",
+    desc: "Semantic search across your Song Library to find songs with similar style and lyrical themes. Results appear as song cards you can open directly or load into Studio.",
+  },
+];
+
+export const SONG_OVERVIEW_TIPS: string[] = [
+  "Open Song Overview from any song card in the Song Library via the card's action menu",
+  "Click a role badge in the Narrative Arc panel to manually override the AI's assessment",
+  "Use Structure Gaps suggestions to quickly scaffold missing sections — they insert as editable placeholders",
+  "More Like This is powered by the same semantic index as the Song Library search; songs need to be indexed before they appear in results",
+];
+
+// ─── Song Lineage section ─────────────────────────────────────────────────────
+
+export const SONG_LINEAGE_TIPS: string[] = [
+  "Every saved song automatically gets a lineage entry — no setup required",
+  "Click any song card to jump straight to its Branch & Snapshot Lineage View",
+  "Use Song Lineage as a history browser when you want to compare snapshots across all your songs in one place",
+  "Lineage data persists even if you rename or move a song in the Song Library",
 ];

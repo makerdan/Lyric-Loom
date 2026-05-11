@@ -50,6 +50,15 @@ import {
   BRANCH_CONCEPTS,
   SEARCH_FEATURES,
   LYRIC_LENS_TOOLS,
+  LYRIC_COACH_FEATURES,
+  LYRIC_COACH_TIPS,
+  COVER_ART_AI_EDITS,
+  COVER_ART_GENERATE_TIPS,
+  STYLE_DISCOVERY_FEATURES,
+  STYLE_DISCOVERY_TIPS,
+  SONG_OVERVIEW_PANELS,
+  SONG_OVERVIEW_TIPS,
+  SONG_LINEAGE_TIPS,
 } from "@/lib/help-content";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import {
@@ -80,8 +89,13 @@ const SECTIONS: { id: SectionId; label: string; group?: string }[] = [
   { id: "rhymesmith", label: "RhymeSmith", group: "Lyric Lens" },
   { id: "variant-forge", label: "Variant Forge", group: "Lyric Lens" },
   { id: "connection-maps", label: "Connection Maps", group: "Lyric Lens" },
+  { id: "lyric-coach", label: "Lyric Coach", group: "Lyric Lens" },
+  { id: "style-discovery", label: "Style Discovery", group: "Lyric Lens" },
+  { id: "overview", label: "Song Overview", group: "Lyric Lens" },
   { id: "studio", label: "Studio Session" },
   { id: "mysongs", label: "Song Library" },
+  { id: "song-lineage", label: "Song Lineage" },
+  { id: "cover-art", label: "Cover Art" },
   { id: "knowledge", label: "Knowledge Base" },
   { id: "terms", label: "Music Terms" },
   { id: "poe-integration", label: "Poe Integration" },
@@ -1223,6 +1237,250 @@ function GuideContent({
             Click your name at the bottom of the sidebar, then choose{" "}
             <span className="text-foreground font-medium">Sign Out</span> from the menu.
           </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (activeSection === "lyric-coach") {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h3 className="text-base font-semibold text-foreground mb-2">Lyric Coach</h3>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Lyric Coach reads the bracket instructions in your song (e.g.{" "}
+            <span className="font-mono text-xs">[upbeat pop]</span>) and surfaces ranked Music Terms
+            Database keyword suggestions for each one. You can also ask the AI to rewrite any single
+            bracket in context. Find it under{" "}
+            <span className="text-foreground font-medium">Lyric Lens → Lyric Coach</span> in the
+            sidebar.
+          </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">How it works</h4>
+          <p className="text-sm text-muted-foreground">
+            Select a song from the dropdown at the top of the page. Lyric Coach scans the saved
+            lyrics for bracket patterns and creates a card for each one. Each card shows the original
+            bracket text, keyword chip suggestions from the Music Terms Database, and controls to
+            edit, AI-rewrite, or apply the bracket.
+          </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Features</h4>
+          <ul className="space-y-2 text-sm text-muted-foreground">
+            {LYRIC_COACH_FEATURES.map((f) => (
+              <li key={f.term}>
+                <span className="text-foreground font-medium">{f.term}</span> — {f.desc}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
+          <p className="text-xs text-primary font-medium mb-1">Tips</p>
+          <ul className="space-y-1">
+            {LYRIC_COACH_TIPS.map((tip) => (
+              <li key={tip} className="text-xs text-muted-foreground flex gap-2">
+                <span className="text-primary shrink-0">·</span>
+                <span>{tip}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    );
+  }
+
+  if (activeSection === "style-discovery") {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h3 className="text-base font-semibold text-foreground mb-2">Style Discovery</h3>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Style Discovery reverse-engineers the genre, mood, and production palette of any song.
+            Paste lyrics (or open a saved song) and the tool surfaces ranked Music Terms Database
+            keywords that match the style — so you can adopt a sound intentionally rather than by
+            guesswork. Access it via{" "}
+            <span className="text-foreground font-medium">Lyric Lens → Style Discovery</span>.
+          </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Features</h4>
+          <ul className="space-y-2 text-sm text-muted-foreground">
+            {STYLE_DISCOVERY_FEATURES.map((f) => (
+              <li key={f.term}>
+                <span className="text-foreground font-medium">{f.term}</span> — {f.desc}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Adding and removing terms</h4>
+          <p className="text-sm text-muted-foreground">
+            Click any inactive chip to add it to the song&apos;s Style Keywords immediately. Active
+            (green) chips are already in your song — click one to mark it for removal, then click{" "}
+            <span className="text-foreground font-medium">Apply Removals</span> to save. Changes are
+            committed to the saved song in a single update.
+          </p>
+        </div>
+        <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
+          <p className="text-xs text-primary font-medium mb-1">Tips</p>
+          <ul className="space-y-1">
+            {STYLE_DISCOVERY_TIPS.map((tip) => (
+              <li key={tip} className="text-xs text-muted-foreground flex gap-2">
+                <span className="text-primary shrink-0">·</span>
+                <span>{tip}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    );
+  }
+
+  if (activeSection === "overview") {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h3 className="text-base font-semibold text-foreground mb-2">Song Overview</h3>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Song Overview gives you a high-level craft map of any song: narrative arc, rhyme scheme,
+            structural gaps, and key metrics — all in one place. Open it from any song card in your
+            Song Library via the card&apos;s action menu, or navigate to{" "}
+            <span className="text-foreground font-medium">Lyric Lens → Song Overview</span>.
+          </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Panels</h4>
+          <ul className="space-y-2 text-sm text-muted-foreground">
+            {SONG_OVERVIEW_PANELS.map((p) => (
+              <li key={p.term}>
+                <span className="text-foreground font-medium">{p.term}</span> — {p.desc}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
+          <p className="text-xs text-primary font-medium mb-1">Tips</p>
+          <ul className="space-y-1">
+            {SONG_OVERVIEW_TIPS.map((tip) => (
+              <li key={tip} className="text-xs text-muted-foreground flex gap-2">
+                <span className="text-primary shrink-0">·</span>
+                <span>{tip}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    );
+  }
+
+  if (activeSection === "cover-art") {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h3 className="text-base font-semibold text-foreground mb-2">Cover Art</h3>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Cover Art lets you generate AI artwork that matches a song&apos;s mood and style, upload
+            your own images, apply non-destructive edits (filters, crop, rotate, flip), and run
+            server-side AI operations. Finished artwork can be attached when you publish on Suno.
+            Access it via <span className="text-foreground font-medium">Cover Art</span> in the
+            sidebar.
+          </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">Tabs</h4>
+          <ul className="space-y-2 text-sm text-muted-foreground">
+            <li>
+              <span className="text-foreground font-medium">Generate</span> — Write a visual prompt
+              and choose a model and aspect ratio. Use the{" "}
+              <span className="text-foreground font-medium">Lyric → Prompt</span> helper to
+              auto-draft a prompt from your song&apos;s style keywords and lyrics.
+            </li>
+            <li>
+              <span className="text-foreground font-medium">Edit</span> — Load any image from your
+              library to apply brightness, contrast, saturation, hue, filter presets (B&amp;W, Sepia,
+              Vivid, Noir, and more), crop, rotate, flip, and vignette controls. Export saves the
+              edited image back to your library.
+            </li>
+            <li>
+              <span className="text-foreground font-medium">My Library</span> — Browse all generated
+              and uploaded images. Organise into folders, download, delete, or open in the editor.
+            </li>
+          </ul>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">AI edit operations</h4>
+          <ul className="space-y-2 text-sm text-muted-foreground">
+            {COVER_ART_AI_EDITS.map((op) => (
+              <li key={op.term}>
+                <span className="text-foreground font-medium">{op.term}</span> — {op.desc}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
+          <p className="text-xs text-primary font-medium mb-1">Tips</p>
+          <ul className="space-y-1">
+            {COVER_ART_GENERATE_TIPS.map((tip) => (
+              <li key={tip} className="text-xs text-muted-foreground flex gap-2">
+                <span className="text-primary shrink-0">·</span>
+                <span>{tip}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    );
+  }
+
+  if (activeSection === "song-lineage") {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h3 className="text-base font-semibold text-foreground mb-2">Song Lineage</h3>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Song Lineage is a visual picker that lists every saved song alongside its branch and
+            snapshot tree. Use it when you want to browse or restore historical versions across all
+            your songs without having to open each one individually. Find it under{" "}
+            <span className="text-foreground font-medium">Song Lineage</span> in the sidebar.
+          </p>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">How to use it</h4>
+          <ol className="space-y-2 text-sm text-muted-foreground list-decimal list-inside">
+            <li>Navigate to Song Lineage in the sidebar to see all your saved songs.</li>
+            <li>
+              Click any song card to open its full Branch &amp; Snapshot Lineage View — the same
+              timeline accessible from Studio Session&apos;s branch menu.
+            </li>
+            <li>
+              Select any snapshot in the timeline and click Restore to load that historical state
+              back into Studio Session.
+            </li>
+          </ol>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground mb-2">
+            Branches and snapshots recap
+          </h4>
+          <ul className="space-y-2 text-sm text-muted-foreground">
+            {BRANCH_CONCEPTS.map((c) => (
+              <li key={c.term}>
+                <span className="text-foreground font-medium">{c.term}</span> — {c.desc}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
+          <p className="text-xs text-primary font-medium mb-1">Tips</p>
+          <ul className="space-y-1">
+            {SONG_LINEAGE_TIPS.map((tip) => (
+              <li key={tip} className="text-xs text-muted-foreground flex gap-2">
+                <span className="text-primary shrink-0">·</span>
+                <span>{tip}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     );
