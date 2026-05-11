@@ -27,6 +27,7 @@ export const ROUTES = {
   VARIANT_FORGE: "/lyric-lens/variant-forge",
   OVERVIEW: "/lyric-lens/overview",
   STYLE_DISCOVERY: "/lyric-lens/style-discovery",
+  LYRIC_COACH: "/lyric-lens/lyric-coach",
   COVER_ART: "/cover-art",
   KNOWLEDGE: "/knowledge",
   TERMS: "/terms",
@@ -71,6 +72,11 @@ export const PROTECTED_ROUTE_CONFIG: ProtectedRouteConfig[] = [
   {
     path: ROUTES.STYLE_DISCOVERY,
     component: lazy(() => import("@/pages/lyric-lens/style-discovery")),
+    sidebar: true,
+  },
+  {
+    path: ROUTES.LYRIC_COACH,
+    component: lazy(() => import("@/pages/lyric-lens/lyric-coach")),
     sidebar: true,
   },
   {
