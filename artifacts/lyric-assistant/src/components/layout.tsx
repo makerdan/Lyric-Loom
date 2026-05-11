@@ -551,7 +551,9 @@ export function Layout({
                           data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
                           aria-label={collapsed ? item.label : undefined}
                         >
-                          <item.icon className="w-4 h-4 shrink-0" />
+                          <item.icon
+                            className={cn("w-4 h-4 shrink-0", !isActive && item.iconClassName)}
+                          />
                           <span
                             className={cn(
                               "overflow-hidden whitespace-nowrap transition-opacity",
