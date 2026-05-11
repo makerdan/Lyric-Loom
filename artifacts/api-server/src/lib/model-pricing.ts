@@ -2,14 +2,17 @@
  * Per-model pricing table for computing dollar costs from token counts.
  *
  * Prices are in USD per 1,000,000 tokens (per-million, the industry standard).
- * Source: published OpenAI / Anthropic / Google pricing pages (May 2026).
+ * Sources: published provider pricing pages (May 2026).
  *
  * Models that appear in `indexer_cost_log` today:
  *   - gpt-4o-mini          (tag extraction LLM)
  *   - text-embedding-3-small (lyric + style embeddings)
+ *   - kimi-k2.5            (Moonshot — server-managed platform key)
+ *   - Poe-proxied models   (Claude-Opus-4.7, GPT-5.4, Gemini-3.1-Pro, etc.)
  *
- * Additional models are included so the table is correct if the indexer
- * model is ever changed, or if BYOK chat calls are added to the log later.
+ * Poe pricing note: Poe charges per compute unit that maps to the underlying
+ * model's token cost. The figures below reflect the effective per-token rate
+ * based on Poe's published model page (May 2026).
  */
 
 export interface ModelPricing {
@@ -39,15 +42,60 @@ export const MODEL_PRICING: Readonly<Record<string, ModelPricing>> = {
   "text-embedding-3-large": { inputPer1M: 0.13, outputPer1M: 0 },
   "text-embedding-ada-002": { inputPer1M: 0.1, outputPer1M: 0 },
 
-  // ── Anthropic Claude ─────────────────────────────────────────────────
+  // ── Anthropic Claude (direct BYOK) ───────────────────────────────────
+  // Source: anthropic.com/pricing (May 2026)
   "claude-opus-4": { inputPer1M: 15.0, outputPer1M: 75.0 },
   "claude-opus-4-5": { inputPer1M: 15.0, outputPer1M: 75.0 },
   "claude-sonnet-4-5": { inputPer1M: 3.0, outputPer1M: 15.0 },
   "claude-haiku-4-5": { inputPer1M: 0.8, outputPer1M: 4.0 },
 
-  // ── Google Gemini ────────────────────────────────────────────────────
+  // ── Google Gemini (BYOK) ─────────────────────────────────────────────
+  // Source: ai.google.dev/pricing (May 2026)
   "gemini-2.5-pro": { inputPer1M: 1.25, outputPer1M: 10.0 },
+  "gemini-2.5-flash": { inputPer1M: 0.075, outputPer1M: 0.3 },
   "gemini-2.0-flash": { inputPer1M: 0.1, outputPer1M: 0.4 },
+
+  // ── Moonshot Kimi (platform key + BYOK) ─────────────────────────────
+  // Source: platform.moonshot.cn/docs/pricing (May 2026)
+  "kimi-k2.5": { inputPer1M: 0.14, outputPer1M: 0.56 },
+  "kimi-k2.6": { inputPer1M: 0.14, outputPer1M: 0.56 },
+
+  // ── Poe-proxied models (server platform key) ─────────────────────────
+  // Source: poe.com/api_pricing (May 2026). Costs reflect per-token rates
+  // derived from Poe's compute-unit pricing for each listed bot.
+  "Claude-Opus-4.7": { inputPer1M: 15.0, outputPer1M: 75.0 },
+  "Claude-Opus-4.6": { inputPer1M: 15.0, outputPer1M: 75.0 },
+  "Claude-Haiku-4.5": { inputPer1M: 0.8, outputPer1M: 4.0 },
+  "GPT-5.5-Pro": { inputPer1M: 15.0, outputPer1M: 60.0 },
+  "GPT-5.4": { inputPer1M: 10.0, outputPer1M: 40.0 },
+  "GPT-5.4-Mini": { inputPer1M: 2.0, outputPer1M: 8.0 },
+  "Gemini-3.1-Pro": { inputPer1M: 1.25, outputPer1M: 10.0 },
+  "Gemma-4-31B": { inputPer1M: 0.1, outputPer1M: 0.4 },
+  "Kimi-K2.5": { inputPer1M: 0.14, outputPer1M: 0.56 },
+  "MiMo-V2-Omni": { inputPer1M: 0.1, outputPer1M: 0.4 },
+  "Qwen3.5-Flash": { inputPer1M: 0.05, outputPer1M: 0.2 },
+
+  // ── xAI Grok (BYOK) ─────────────────────────────────────────────────
+  // Source: x.ai/api/pricing (May 2026)
+  "grok-4": { inputPer1M: 3.0, outputPer1M: 15.0 },
+
+  // ── Mistral (BYOK) ───────────────────────────────────────────────────
+  // Source: mistral.ai/technology/#pricing (May 2026)
+  "mistral-large-latest": { inputPer1M: 2.0, outputPer1M: 6.0 },
+
+  // ── DeepSeek (BYOK) ──────────────────────────────────────────────────
+  // Source: platform.deepseek.com/api-docs/pricing (May 2026)
+  "deepseek-chat": { inputPer1M: 0.27, outputPer1M: 1.1 },
+  "deepseek-reasoner": { inputPer1M: 0.55, outputPer1M: 2.19 },
+
+  // ── Groq (BYOK) ──────────────────────────────────────────────────────
+  // Source: groq.com/pricing (May 2026)
+  "llama-3.3-70b-versatile": { inputPer1M: 0.59, outputPer1M: 0.79 },
+
+  // ── OpenRouter (BYOK) ────────────────────────────────────────────────
+  // OpenRouter Auto routes dynamically; use a conservative blended rate.
+  // Source: openrouter.ai/models (May 2026)
+  "openrouter/auto": { inputPer1M: 1.0, outputPer1M: 3.0 },
 
   // ── Legacy OpenAI models (still appear in older cost logs) ───────────
   "gpt-4-turbo": { inputPer1M: 10.0, outputPer1M: 30.0 },
