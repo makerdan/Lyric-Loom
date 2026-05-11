@@ -944,6 +944,8 @@ function TitleOptionsBox({
   onEdit,
   onClear,
   disabled,
+  undoAvailable,
+  onUndo,
 }: {
   titleOptions: string[];
   selectedIndex: number | null;
@@ -953,6 +955,8 @@ function TitleOptionsBox({
   onEdit: (index: number, value: string) => void;
   onClear: () => void;
   disabled?: boolean;
+  undoAvailable?: boolean;
+  onUndo?: () => void;
 }) {
   const inputRefsMap = useRef<Map<number, HTMLInputElement | null>>(new Map());
   const lastFocusedIndex = useRef<number | null>(null);
@@ -1009,6 +1013,24 @@ function TitleOptionsBox({
           />
           {titleOptions.length > 0 && (
             <EmojiSymbolPicker onInsert={handlePickerInsert} disabled={disabled} />
+          )}
+          {undoAvailable && onUndo && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                  onClick={onUndo}
+                  aria-label="Undo change"
+                  data-testid="btn-undo-title"
+                  disabled={disabled}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top">Undo Change</TooltipContent>
+            </Tooltip>
           )}
           <Tooltip>
             <TooltipTrigger asChild>
@@ -2374,13 +2396,16 @@ export function ChatPage() {
       const liveToggles = togglesRef.current;
       // Capture pre-change snapshot for each live-toggle-enabled field so the
       // "Undo Change" button can restore the value from before this stream.
-      setPreChangeSnapshot({
+      // Stored as a local variable so onDone (same closure) can reference it
+      // when pruning fields the AI didn't actually change.
+      const streamStartSnapshot: PreChangeSnapshot = {
         songTitle: liveToggles.songTitle ? outputsRef.current.songTitle : null,
         keywordStyles: liveToggles.keywordStyles ? outputsRef.current.keywordStyles : null,
         lyrics: liveToggles.lyrics ? outputsRef.current.lyrics : null,
         styleDescription: liveToggles.styleDescription ? outputsRef.current.styleDescription : null,
         excludeStyles: liveToggles.excludeStyles ? outputsRef.current.excludeStyles : null,
-      });
+      };
+      setPreChangeSnapshot(streamStartSnapshot);
       let scrolled = false;
       const triggerScroll = () => {
         if (scrolled || hasScrolledRef.current) return;
@@ -2489,6 +2514,36 @@ export function ChatPage() {
                   ? (response.excludeStyles ?? "")
                   : prev.excludeStyles,
               }));
+              // Only expose "Undo Change" for fields the AI actually modified.
+              // If the final value equals the pre-stream snapshot the field was
+              // untouched — clear its snapshot so the button stays hidden.
+              setPreChangeSnapshot({
+                songTitle:
+                  streamStartSnapshot.songTitle !== null &&
+                  primaryTitle !== streamStartSnapshot.songTitle
+                    ? streamStartSnapshot.songTitle
+                    : null,
+                keywordStyles:
+                  streamStartSnapshot.keywordStyles !== null &&
+                  response.keywordStyles !== streamStartSnapshot.keywordStyles
+                    ? streamStartSnapshot.keywordStyles
+                    : null,
+                lyrics:
+                  streamStartSnapshot.lyrics !== null &&
+                  response.lyrics !== streamStartSnapshot.lyrics
+                    ? streamStartSnapshot.lyrics
+                    : null,
+                styleDescription:
+                  streamStartSnapshot.styleDescription !== null &&
+                  response.styleDescription !== streamStartSnapshot.styleDescription
+                    ? streamStartSnapshot.styleDescription
+                    : null,
+                excludeStyles:
+                  streamStartSnapshot.excludeStyles !== null &&
+                  (response.excludeStyles ?? "") !== streamStartSnapshot.excludeStyles
+                    ? streamStartSnapshot.excludeStyles
+                    : null,
+              });
               const incoming = response.debugTerms ?? [];
               setDebugTerms(incoming);
               setDebugPanelOpen(incoming.length > 0);
@@ -3599,7 +3654,7 @@ export function ChatPage() {
                     disabled={isGenerating}
                     maxChars={1000}
                     textareaRef={keywordsTextareaRef}
-                    undoAvailable={preChangeSnapshot.keywordStyles !== null}
+                    undoAvailable={!isGenerating && preChangeSnapshot.keywordStyles !== null}
                     onUndo={() => {
                       const prev = preChangeSnapshot.keywordStyles;
                       if (prev !== null) {
@@ -3624,7 +3679,7 @@ export function ChatPage() {
                     disabled={isGenerating}
                     maxChars={1000}
                     textareaRef={styleDescTextareaRef}
-                    undoAvailable={preChangeSnapshot.styleDescription !== null}
+                    undoAvailable={!isGenerating && preChangeSnapshot.styleDescription !== null}
                     onUndo={() => {
                       const prev = preChangeSnapshot.styleDescription;
                       if (prev !== null) {
@@ -3724,7 +3779,7 @@ export function ChatPage() {
                       textareaRef={lyricsTextareaRef}
                       maxChars={LYRICS_CHAR_LIMIT}
                       onOverLimitCopy={showLyricsLimitWarning}
-                      undoAvailable={preChangeSnapshot.lyrics !== null}
+                      undoAvailable={!isGenerating && preChangeSnapshot.lyrics !== null}
                       onUndo={() => {
                         const prev = preChangeSnapshot.lyrics;
                         if (prev !== null) {
@@ -3762,6 +3817,16 @@ export function ChatPage() {
                       clearOutput("songTitle");
                     }}
                     disabled={isGenerating}
+                    undoAvailable={!isGenerating && preChangeSnapshot.songTitle !== null}
+                    onUndo={() => {
+                      const prev = preChangeSnapshot.songTitle;
+                      if (prev !== null) {
+                        setOutput("songTitle", prev);
+                        setTitleOptions(prev ? [prev] : []);
+                        setSelectedTitleIndex(prev ? 0 : null);
+                        setPreChangeSnapshot((s) => ({ ...s, songTitle: null }));
+                      }
+                    }}
                   />
 
                   {/* Notes — manual, no live toggle */}
@@ -3793,7 +3858,7 @@ export function ChatPage() {
                       maxChars={1000}
                       spellCheck={false}
                       disabled={isGenerating}
-                      undoAvailable={preChangeSnapshot.excludeStyles !== null}
+                      undoAvailable={!isGenerating && preChangeSnapshot.excludeStyles !== null}
                       onUndo={() => {
                         const prev = preChangeSnapshot.excludeStyles;
                         if (prev !== null) {
