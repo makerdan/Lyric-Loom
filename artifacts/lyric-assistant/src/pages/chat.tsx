@@ -939,6 +939,18 @@ function ChatLoadingBubble() {
   );
 }
 
+type TitleEntry = { id: string; value: string };
+
+function newTitleId(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : Math.random().toString(36).slice(2);
+}
+
+function toTitleEntries(strs: string[]): TitleEntry[] {
+  return strs.map((value) => ({ id: newTitleId(), value }));
+}
+
 function TitleOptionsBox({
   titleOptions,
   selectedIndex,
@@ -966,6 +978,28 @@ function TitleOptionsBox({
   const lastFocusedIndex = useRef<number | null>(null);
   const [copiedTitleIndex, setCopiedTitleIndex] = useState<number | null>(null);
 
+  // Stable-ID internal state — keeps React keys stable across array replacements
+  // so inputs never steal each other's values or cursor positions.
+  const [entries, setEntries] = useState<TitleEntry[]>(() => toTitleEntries(titleOptions));
+  const isInternalChange = useRef(false);
+
+  useEffect(() => {
+    if (isInternalChange.current) {
+      isInternalChange.current = false;
+      return;
+    }
+    setEntries(toTitleEntries(titleOptions));
+  }, [titleOptions]);
+
+  // Called whenever the user edits a title input: update internal state
+  // optimistically and notify the parent (which will pass the new string[]
+  // back via props — the isInternalChange flag prevents ID churn).
+  const handleEdit = (i: number, id: string, value: string) => {
+    isInternalChange.current = true;
+    setEntries((prev) => prev.map((e) => (e.id === id ? { ...e, value } : e)));
+    onEdit(i, value);
+  };
+
   const titleLiveRegionRef = useRef<HTMLDivElement | null>(null);
   const prevTitleOptionsKeyRef = useRef(titleOptions.join("\x00"));
   const prevSelectedIndexRef = useRef(selectedIndex);
@@ -988,9 +1022,12 @@ function TitleOptionsBox({
     const idx = lastFocusedIndex.current;
     const el = idx !== null ? (inputRefsMap.current.get(idx) ?? null) : null;
     if (el !== null && idx !== null) {
-      insertAtCursor({ current: el } as React.RefObject<HTMLInputElement>, char, (val) =>
-        onEdit(idx, val),
-      );
+      const entryId = entries[idx]?.id;
+      if (entryId) {
+        insertAtCursor({ current: el } as React.RefObject<HTMLInputElement>, char, (val) =>
+          handleEdit(idx, entryId, val),
+        );
+      }
     }
   };
 
@@ -1015,7 +1052,7 @@ function TitleOptionsBox({
             aria-label="Auto-update Song Title Options"
             data-testid="toggle-title"
           />
-          {titleOptions.length > 0 && (
+          {entries.length > 0 && (
             <EmojiSymbolPicker onInsert={handlePickerInsert} disabled={disabled} />
           )}
           {undoAvailable && onUndo && (
@@ -1055,16 +1092,16 @@ function TitleOptionsBox({
         </div>
       </div>
 
-      {titleOptions.length === 0 ? (
+      {entries.length === 0 ? (
         <p className="text-[12px] font-mono text-foreground/50 italic py-2 px-1">
           Titles will appear here after the first generation.
         </p>
       ) : (
         <div className="flex flex-col gap-0.5">
-          {titleOptions.map((title, i) => (
+          {entries.map((entry, i) => (
             <div
-              key={i}
-              onClick={() => onSelect(i, title)}
+              key={entry.id}
+              onClick={() => onSelect(i, entry.value)}
               className={`flex items-center gap-2 rounded-md px-2 py-1.5 cursor-pointer transition-colors group ${
                 selectedIndex === i
                   ? "bg-primary/10 border border-primary/30"
@@ -1083,15 +1120,15 @@ function TitleOptionsBox({
                   inputRefsMap.current.set(i, el);
                 }}
                 type="text"
-                value={title}
+                value={entry.value}
                 onChange={(e) => {
                   e.stopPropagation();
-                  onEdit(i, e.target.value);
+                  handleEdit(i, entry.id, e.target.value);
                 }}
                 onClick={(e) => e.stopPropagation()}
                 onFocus={() => {
                   lastFocusedIndex.current = i;
-                  onSelect(i, title);
+                  onSelect(i, entry.value);
                 }}
                 className={`flex-1 bg-transparent text-sm font-mono border-none outline-none focus:outline-none min-w-0 ${
                   selectedIndex === i ? "text-foreground" : "text-foreground/70"
@@ -1105,7 +1142,7 @@ function TitleOptionsBox({
                       variant="ghost"
                       size="icon"
                       className="h-6 w-6 shrink-0 text-foreground hover:text-foreground"
-                      onClick={(e) => handleCopyTitle(e, i, title)}
+                      onClick={(e) => handleCopyTitle(e, i, entry.value)}
                       aria-label="Copy title"
                       data-testid={`btn-copy-title-${i}`}
                       disabled={disabled}
