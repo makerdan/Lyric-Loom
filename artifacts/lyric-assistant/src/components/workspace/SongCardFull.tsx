@@ -918,7 +918,7 @@ export function SongCardFull({
             <ChevronRight className="w-4 h-4 text-foreground shrink-0" />
           )}
           {song.isIdea ? (
-            <Lightbulb className="w-4 h-4 text-primary shrink-0" />
+            <Lightbulb className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0" />
           ) : (
             <Music2 className="w-4 h-4 text-primary shrink-0" />
           )}
