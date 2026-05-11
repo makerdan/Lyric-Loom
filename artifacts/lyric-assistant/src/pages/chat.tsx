@@ -372,6 +372,8 @@ function OutputBox({
   maxChars,
   textareaRef,
   onOverLimitCopy,
+  undoAvailable,
+  onUndo,
 }: {
   label: string;
   value: string;
@@ -390,6 +392,8 @@ function OutputBox({
   maxChars?: number;
   textareaRef?: React.RefObject<HTMLTextAreaElement | null>;
   onOverLimitCopy?: () => void;
+  undoAvailable?: boolean;
+  onUndo?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const { toast } = useToast();
@@ -446,6 +450,24 @@ function OutputBox({
               onInsert={(char) => insertAtCursor(textareaRef, char, onChange)}
               disabled={disabled}
             />
+          )}
+          {undoAvailable && onUndo && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                  onClick={onUndo}
+                  aria-label="Undo change"
+                  data-testid={`btn-undo-${testId}`}
+                  disabled={disabled}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top">Undo Change</TooltipContent>
+            </Tooltip>
           )}
           <Tooltip>
             <TooltipTrigger asChild>
@@ -1641,6 +1663,22 @@ export function ChatPage() {
   // Per-session cliché filter override. null = use saved setting; boolean = session override.
   const [sessionFilterCliches, setSessionFilterCliches] = useState<boolean | null>(null);
 
+  // Snapshot of each output field captured just before an AI stream begins,
+  // enabling single-level "Undo Change" per box. null = no pending undo.
+  type PreChangeSnapshot = { [K in keyof OutputFields]: string | null };
+  const [preChangeSnapshot, setPreChangeSnapshot] = useState<PreChangeSnapshot>({
+    songTitle: null,
+    keywordStyles: null,
+    lyrics: null,
+    styleDescription: null,
+    excludeStyles: null,
+  });
+  // Ref so doSend (inside submitPrompt's closure) always reads the latest outputs.
+  const outputsRef = useRef(outputs);
+  useEffect(() => {
+    outputsRef.current = outputs;
+  }, [outputs]);
+
   const { data: branchList = [] } = useListBranches(loadedSongId ?? 0, {
     query: { queryKey: getListBranchesQueryKey(loadedSongId ?? 0), enabled: loadedSongId != null },
   });
@@ -2334,6 +2372,15 @@ export function ChatPage() {
       setIsStreaming(true);
 
       const liveToggles = togglesRef.current;
+      // Capture pre-change snapshot for each live-toggle-enabled field so the
+      // "Undo Change" button can restore the value from before this stream.
+      setPreChangeSnapshot({
+        songTitle: liveToggles.songTitle ? outputsRef.current.songTitle : null,
+        keywordStyles: liveToggles.keywordStyles ? outputsRef.current.keywordStyles : null,
+        lyrics: liveToggles.lyrics ? outputsRef.current.lyrics : null,
+        styleDescription: liveToggles.styleDescription ? outputsRef.current.styleDescription : null,
+        excludeStyles: liveToggles.excludeStyles ? outputsRef.current.excludeStyles : null,
+      });
       let scrolled = false;
       const triggerScroll = () => {
         if (scrolled || hasScrolledRef.current) return;
@@ -3552,6 +3599,14 @@ export function ChatPage() {
                     disabled={isGenerating}
                     maxChars={1000}
                     textareaRef={keywordsTextareaRef}
+                    undoAvailable={preChangeSnapshot.keywordStyles !== null}
+                    onUndo={() => {
+                      const prev = preChangeSnapshot.keywordStyles;
+                      if (prev !== null) {
+                        setOutput("keywordStyles", prev);
+                        setPreChangeSnapshot((s) => ({ ...s, keywordStyles: null }));
+                      }
+                    }}
                   />
 
                   {/* Style Description */}
@@ -3569,6 +3624,14 @@ export function ChatPage() {
                     disabled={isGenerating}
                     maxChars={1000}
                     textareaRef={styleDescTextareaRef}
+                    undoAvailable={preChangeSnapshot.styleDescription !== null}
+                    onUndo={() => {
+                      const prev = preChangeSnapshot.styleDescription;
+                      if (prev !== null) {
+                        setOutput("styleDescription", prev);
+                        setPreChangeSnapshot((s) => ({ ...s, styleDescription: null }));
+                      }
+                    }}
                   />
 
                   {/* Lyrics — 4× default height */}
@@ -3661,6 +3724,14 @@ export function ChatPage() {
                       textareaRef={lyricsTextareaRef}
                       maxChars={LYRICS_CHAR_LIMIT}
                       onOverLimitCopy={showLyricsLimitWarning}
+                      undoAvailable={preChangeSnapshot.lyrics !== null}
+                      onUndo={() => {
+                        const prev = preChangeSnapshot.lyrics;
+                        if (prev !== null) {
+                          setOutput("lyrics", prev);
+                          setPreChangeSnapshot((s) => ({ ...s, lyrics: null }));
+                        }
+                      }}
                     />
                   </div>
 
@@ -3722,6 +3793,14 @@ export function ChatPage() {
                       maxChars={1000}
                       spellCheck={false}
                       disabled={isGenerating}
+                      undoAvailable={preChangeSnapshot.excludeStyles !== null}
+                      onUndo={() => {
+                        const prev = preChangeSnapshot.excludeStyles;
+                        if (prev !== null) {
+                          setOutputs((o) => ({ ...o, excludeStyles: prev }));
+                          setPreChangeSnapshot((s) => ({ ...s, excludeStyles: null }));
+                        }
+                      }}
                     />
                   )}
 
