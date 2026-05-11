@@ -545,21 +545,20 @@ export function Layout({
                                   ? "gap-3 pl-3 pr-8 py-2 text-[15px] font-bold"
                                   : "gap-3 px-3 py-2 text-[15px] font-bold",
                             isActive
-                              ? "bg-primary/10 text-primary"
+                              ? "bg-primary/10 text-foreground"
                               : "text-foreground hover:bg-muted",
                           )}
                           data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
                           aria-label={collapsed ? item.label : undefined}
                         >
-                          <item.icon
-                            className={cn("w-4 h-4 shrink-0", !isActive && item.iconClassName)}
-                          />
+                          <item.icon className={cn("w-4 h-4 shrink-0", item.iconClassName)} />
                           <span
                             className={cn(
                               "overflow-hidden whitespace-nowrap transition-opacity",
                               collapsed
                                 ? "opacity-0 duration-100 w-0"
                                 : "opacity-100 duration-150 delay-150",
+                              isActive && "text-primary",
                             )}
                           >
                             {item.label}
