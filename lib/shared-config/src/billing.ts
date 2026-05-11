@@ -1,6 +1,28 @@
+/**
+ * Billing configuration — single source of truth for plan tiers, feature
+ * gates, quotas, and add-on packs.
+ *
+ * Every server-side quota check and client-side pricing page derives from
+ * `TIER_CONFIG`. Adding a new feature requires:
+ *   1. Adding it to the `FEATURES` tuple below.
+ *   2. Adding a `FeatureGate` entry to each tier in `TIER_CONFIG`.
+ *   3. Optionally adding a `CounterType` if the feature needs a usage counter.
+ *
+ * All monetary amounts are in USD. All quota values are per-calendar-month
+ * (keyed by `currentPeriodKey()`).
+ */
+
+/** Ordered list of plan tier identifiers, from least to most permissive. */
 export const TIERS = ["free", "creator", "pro", "admin"] as const;
 export type Tier = (typeof TIERS)[number];
 
+/**
+ * Counter types used to track monthly usage. Each type maps 1:1 to a column
+ * in the `usage_counters` table and to the `add_on_credits.credit_type` column.
+ *
+ * Adding a new counter: add it here, add a quota for it in each tier's
+ * `quotas` object, and add a `FeatureGate` that references it.
+ */
 export const COUNTER_TYPES = [
   "lyric_generation",
   "cover_art",
@@ -15,6 +37,7 @@ export const COUNTER_TYPES = [
 ] as const;
 export type CounterType = (typeof COUNTER_TYPES)[number];
 
+/** All feature identifiers that planGate can gate against. */
 export const FEATURES = [
   "chat",
   "evolve",
@@ -34,18 +57,27 @@ export const FEATURES = [
 ] as const;
 export type Feature = (typeof FEATURES)[number];
 
+/**
+ * Controls whether a feature is enabled for a tier and how it is metered.
+ *
+ *   allowed — false means the route returns 402 before any AI work runs.
+ *   counter — when set, `checkAndConsume` increments this counter each call.
+ *   weight  — how many counter units one call costs (default 1).
+ */
 export interface FeatureGate {
   allowed: boolean;
   counter?: CounterType;
   weight?: number;
 }
 
+/** Full configuration for one tier. */
 export interface TierConfig {
   id: Tier;
   name: string;
   tagline: string;
   monthlyPriceUsd: number;
   annualPriceUsd: number;
+  /** Monthly discount applied when the user enables BYOK. */
   byokDiscountUsd: number;
   highlights: string[];
   badge?: string;
@@ -54,15 +86,23 @@ export interface TierConfig {
    * must never appear on the pricing page. Currently only "admin".
    */
   hidden?: boolean;
+  /** Monthly quotas per counter type. Absent keys mean "no quota for this tier". */
   quotas: Partial<Record<CounterType, number>>;
   features: Record<Feature, FeatureGate>;
+  /** "all" means every model is permitted; otherwise an explicit allow-list. */
   allowedModels: readonly string[] | "all";
   maxKnowledgeDocs: number;
   maxKnowledgeStorageMb: number;
   maxSavedSongs: number;
 }
 
+/** Models available to free-tier users. Intentionally limited to fast/cheap options. */
 const FREE_MODELS = ["gpt-4o-mini", "kimi-k2.5", "kimi-k2.6"] as const;
+
+/**
+ * Creator-tier models: all free models plus mid-tier options. Premium models
+ * (Claude Opus, GPT-5 Pro, Gemini 3.1 Pro) remain pro-only.
+ */
 const CREATOR_MODELS = [
   "gpt-4o-mini",
   "gpt-4o",
@@ -76,6 +116,11 @@ const CREATOR_MODELS = [
   "Claude-Haiku-4.5",
 ] as const;
 
+/**
+ * Sentinel value for admin/unlimited quotas. Set high enough that it will
+ * never be reached in practice but still fits comfortably in a 32-bit integer
+ * so the DB column (integer) never overflows.
+ */
 const UNLIMITED = 999_000_000;
 
 export const TIER_CONFIG: Record<Tier, TierConfig> = {
@@ -157,7 +202,11 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
     features: {
       chat: { allowed: true, counter: "lyric_generation", weight: 1 },
       evolve: { allowed: true, counter: "lyric_generation", weight: 1 },
+      // Deep pass is a creator+ feature; allowed: false causes planGate to
+      // return 402 before the AI is ever invoked.
       evolve_deep_pass: { allowed: false, counter: "deep_pass", weight: 1 },
+      // Variant Forge weight 6 reflects the cost of generating 6 flavors in
+      // one request; the free quota of 0 means the feature is fully blocked.
       variant_forge: { allowed: false, counter: "variant_forge_run", weight: 6 },
       rhymesmith: { allowed: true, counter: "rhymesmith", weight: 1 },
       deconstructor: { allowed: true, counter: "deconstructor", weight: 1 },
@@ -209,6 +258,9 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
       chat: { allowed: true, counter: "lyric_generation", weight: 1 },
       evolve: { allowed: true, counter: "lyric_generation", weight: 1 },
       evolve_deep_pass: { allowed: true, counter: "deep_pass", weight: 1 },
+      // Creator Variant Forge costs 1 counter unit per run (not 6) because
+      // creators get a tighter quota (30/mo) that already accounts for the
+      // multi-flavor cost.
       variant_forge: { allowed: true, counter: "variant_forge_run", weight: 1 },
       rhymesmith: { allowed: true, counter: "rhymesmith", weight: 1 },
       deconstructor: { allowed: true, counter: "deconstructor", weight: 1 },
@@ -279,6 +331,14 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
   },
 };
 
+/**
+ * Add-on credit packs — one-time purchases that top up a specific counter.
+ * Credits are consumed AFTER the monthly quota is exhausted and roll over
+ * indefinitely (no expiry unless `expiresAt` is set on the DB row).
+ *
+ * Each pack's `creditType` must match a `CounterType`; the billing route
+ * validates this at checkout time.
+ */
 export const ADD_ON_PACKS = {
   generation_pack: {
     id: "generation_pack",
@@ -300,30 +360,53 @@ export const ADD_ON_PACKS = {
 
 export type AddOnPackId = keyof typeof ADD_ON_PACKS;
 
+/**
+ * Returns the `TierConfig` for `tier`, falling back to the free tier when the
+ * argument is null, undefined, or an unrecognised string. This covers legacy
+ * DB rows that predate a tier being added.
+ */
 export function getTierConfig(tier: string | null | undefined): TierConfig {
   const t = (tier ?? "free") as Tier;
   return TIER_CONFIG[t] ?? TIER_CONFIG.free;
 }
 
+/**
+ * Returns true when `model` is in the allowed-model list for `tier`.
+ * The `"all"` sentinel short-circuits to true immediately so pro/admin users
+ * are never blocked on a model check.
+ */
 export function isModelAllowedForTier(model: string, tier: Tier): boolean {
   const cfg = TIER_CONFIG[tier];
   if (cfg.allowedModels === "all") return true;
   return cfg.allowedModels.includes(model);
 }
 
+/**
+ * Returns the billing period key for `date` in the format `"YYYY-MM"` (UTC).
+ *
+ * All usage counters and add-on credit queries use this key to scope records
+ * to the current calendar month. Using UTC avoids timezone drift between the
+ * server and the DB — a user near a timezone boundary always gets the same
+ * period key regardless of their local time.
+ */
 export function currentPeriodKey(date: Date = new Date()): string {
   const y = date.getUTCFullYear();
   const m = String(date.getUTCMonth() + 1).padStart(2, "0");
   return `${y}-${m}`;
 }
 
+/** Structured error body returned by the quota gate when a request is blocked. */
 export interface QuotaErrorBody {
   code: "quota_exceeded" | "feature_locked" | "model_not_allowed";
   message: string;
   feature: Feature;
+  /** The counter that was exhausted (absent for feature_locked / model_not_allowed). */
   counter?: CounterType;
+  /** The quota limit that was hit. */
   limit?: number;
+  /** Current usage at the time the request was blocked. */
   used?: number;
+  /** The minimum tier required to unlock this feature or model. */
   planRequired?: Tier;
   upgradeUrl: string;
 }

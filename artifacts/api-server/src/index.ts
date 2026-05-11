@@ -1,3 +1,23 @@
+/**
+ * Server entry point.
+ *
+ * Boot sequence:
+ *   1. Validate PORT from the environment — fail fast with a clear message
+ *      rather than binding to a random default and confusing the proxy.
+ *   2. Run custom DB migrations (GIN full-text index on the terms table).
+ *      The server does NOT start listening until migrations succeed so the
+ *      first request is guaranteed to see a fully-up-to-date schema.
+ *   3. Start listening on PORT.
+ *   4. Launch background schedulers after the server is accepting traffic:
+ *        - Model probe   — periodic health-checks of AI provider endpoints
+ *        - BYOK revalidator — daily re-test of stored user API keys
+ *        - Autosave cleanup — daily purge of orphaned studio_autosave rows
+ *        - Tag indexer worker — indexes lyrics for semantic search
+ *
+ * The schedulers are all fire-and-forget (they catch and log their own errors)
+ * so a flaky provider or empty queue never prevents the server from serving
+ * normal requests.
+ */
 import app from "./app";
 import { logger } from "./lib/logger";
 import { applyCustomMigrations } from "@workspace/db";

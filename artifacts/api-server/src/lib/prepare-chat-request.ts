@@ -1,3 +1,27 @@
+/**
+ * Chat request preparation — assembles the full context that every AI chat
+ * call (regular, evolve, and streaming) needs before dispatching to the model.
+ *
+ * The function is intentionally model-agnostic: callers pass the body, this
+ * module resolves everything from the DB and returns a `PreparedChatRequest`
+ * that the route can hand directly to `ai-call.ts`.
+ *
+ * What it does:
+ *   1. Runs three parallel DB queries:
+ *        a. `knowledgeDocs` — user's Knowledge Base files + system docs (used
+ *           to teach the AI about Suno prompt conventions).
+ *        b. `terms` — music-vocabulary terms ranked by full-text relevance to
+ *           the user's message, capped per `element_type` category.
+ *        c. `userSettings` — tone, genre, language, emoji, and other prefs.
+ *   2. Builds the ~350-line system prompt that includes the knowledge context,
+ *      the relevant terms, keyword-style rules, and lyric formatting rules.
+ *   3. Resolves the AI client (BYOK or server key) for `selectedModel`.
+ *   4. Builds the messages array, inlining text attachments as quoted blocks
+ *      and image attachments as OpenAI content-parts (vision models only).
+ *   5. Returns a `PreparedChatRequest` — a typed bag of everything the route
+ *      needs for the AI call, streaming, quota accounting, and the response
+ *      record.
+ */
 import { db } from "@workspace/db";
 import { knowledgeDocs, userSettings } from "@workspace/db";
 import { KIMI_MODELS, POE_MODELS, VISION_MODELS } from "@workspace/shared-config";
@@ -71,8 +95,15 @@ export async function prepareChatRequest(
     filterCliches: bodyFilterCliches,
     attachments,
   } = body;
+
+  // Trim to 500 chars so the FTS query never exceeds pg_tsvector limits.
   const searchQuery = message.trim().slice(0, 500);
 
+  // Build a PostgreSQL full-text search OR-query string:
+  //   "love rain heartbreak" → "love | rain | heartbreak"
+  // Punctuation is stripped from each token; duplicates are collapsed via Set.
+  // If the message is empty (which sanitizeBody prevents in practice) orQuery
+  // falls back to an empty string and the fallback SQL branch is used instead.
   const orQuery = [
     ...new Set(
       searchQuery
@@ -82,7 +113,11 @@ export async function prepareChatRequest(
     ),
   ].join(" | ");
 
+  // Run all three DB fetches in parallel — they are fully independent.
   const [allDocs, relevantTerms, [userPrefs]] = await Promise.all([
+    // a. Knowledge Base: system docs (visible to all users) + the requesting
+    //    user's own uploaded docs. Only active docs are returned — soft-deleted
+    //    entries (isActive = false) are never shown to the AI.
     db
       .select({ title: knowledgeDocs.title, content: knowledgeDocs.content })
       .from(knowledgeDocs)
@@ -92,6 +127,24 @@ export async function prepareChatRequest(
           or(eq(knowledgeDocs.isSystem, true), eq(knowledgeDocs.userId, userId)),
         ),
       ),
+
+    // b. Music terms: ranked by FTS relevance to the user's message, capped
+    //    per element_type category so no single category floods the context.
+    //
+    //    CTE structure:
+    //      ranked — assigns ROW_NUMBER() within each element_type partition.
+    //               When orQuery is non-empty, rows are ordered by:
+    //                 1. Boolean match (@@) descending — exact FTS hits first.
+    //                 2. ts_rank score descending — partial relevance second.
+    //                 3. id ascending — stable tie-breaking for determinism.
+    //               When orQuery is empty (no searchable words in the message),
+    //               rows are ordered by id only, which gives a stable sample
+    //               of diverse terms rather than an empty or arbitrary set.
+    //
+    //    Per-category caps (rn <= N) are tuned by frequency of use in lyric
+    //    prompts: Mood is the richest dimension (20), Genre is intentionally
+    //    kept tight (5) to avoid keyword bloat, Era is a single landmark (1).
+    //    These caps also keep total token count predictable across requests.
     db
       .execute(
         orQuery
@@ -168,6 +221,9 @@ export async function prepareChatRequest(
           return row;
         }),
       ),
+
+    // c. User settings row — at most one row per userId; destructured as
+    //    [userPrefs] so we get undefined (not an empty array) when absent.
     db.select().from(userSettings).where(eq(userSettings.userId, userId)),
   ]);
 
@@ -350,16 +406,21 @@ Field rules:
 
 Always return valid JSON. Include ALL six fields. Do not include any text outside the JSON.`;
 
+  // Fall back to the server-configured default model when the client omits one.
   const selectedModel = (model ?? AI_MODEL) as AllowedModel;
   const isKimi = KIMI_MODELS.has(selectedModel);
   const isPoe = POE_MODELS.has(selectedModel);
   const supportsVision = VISION_MODELS.has(selectedModel);
 
+  // Separate the upload list into images (for vision content-parts) and plain
+  // text files (inlined as fenced blocks into the user message text).
   const imageAttachments = (attachments ?? []).filter((a) => a.mimeType.startsWith("image/"));
   const textAttachments = (attachments ?? []).filter(
     (a) => a.mimeType === "text/plain" || a.mimeType === "text/markdown",
   );
 
+  // Guard: reject the request before any AI work if the selected model cannot
+  // process images. Failing here is cheaper than a mid-stream error.
   if (imageAttachments.length > 0 && !supportsVision) {
     return {
       status: 400,
@@ -369,7 +430,15 @@ Always return valid JSON. Include ALL six fields. Do not include any text outsid
     };
   }
 
+  // Compatibility mode: Kimi and Poe models use the OpenAI-compatible API but
+  // only recognise "system" as a role; OpenAI's latest API prefers "developer"
+  // for the first system-turn. We switch based on provider, not model ID, so
+  // future models on those providers are handled correctly automatically.
   const useCompatMode = isKimi || isPoe;
+
+  // Resolve the AI client — picks BYOK credentials if the user has them, or
+  // falls back to the server's API key. Returns a typed error body rather than
+  // throwing so the route can forward the 402 response cleanly.
   let aiClient;
   try {
     const resolved = await resolveAiClient({ userId, model: selectedModel });
@@ -383,7 +452,11 @@ Always return valid JSON. Include ALL six fields. Do not include any text outsid
   }
 
   const messages: Array<Record<string, unknown>> = [
+    // "developer" is the OpenAI-recommended role for the system-level prompt in
+    // the responses API; legacy and third-party providers still use "system".
     { role: useCompatMode ? "system" : "developer", content: systemPrompt },
+    // Replay prior turns verbatim. History is managed by the client and is
+    // already sanitized at the request boundary.
     ...history.map((m) => ({
       role: m.role,
       content: m.content,
@@ -393,6 +466,9 @@ Always return valid JSON. Include ALL six fields. Do not include any text outsid
       content: (() => {
         let textPart = message;
 
+        // Text attachments are inlined before the user's message as fenced
+        // blocks so the AI can reference file content directly. The file name
+        // is included to give the AI context about what the file represents.
         if (textAttachments.length > 0) {
           const quotedTexts = textAttachments
             .map((a) => {
@@ -403,6 +479,10 @@ Always return valid JSON. Include ALL six fields. Do not include any text outsid
           textPart = `${quotedTexts}\n\n${message}`;
         }
 
+        // Vision attachments are passed as OpenAI content-parts (type:
+        // "image_url") using the base64 data-URL form. This avoids storing
+        // images on the server; the bytes go straight from the client to the
+        // model provider.
         if (imageAttachments.length > 0) {
           const contentParts: Array<
             { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }
@@ -418,6 +498,9 @@ Always return valid JSON. Include ALL six fields. Do not include any text outsid
           return contentParts;
         }
 
+        // No image attachments — return a plain string for maximum provider
+        // compatibility (content-parts with only a text part work fine too, but
+        // some providers do not yet support the array form).
         return textPart;
       })(),
     },
