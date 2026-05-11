@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { useAnnouncer } from "@/hooks/use-announcer";
 import { useCyclingPhrase } from "@/hooks/use-cycling-phrase";
 import { LOADING_PHRASES } from "@/lib/loading-phrases";
 import { useLocation } from "wouter";
@@ -185,6 +186,7 @@ export function VariantForgePage() {
   const { toast } = useToast();
   const rateLimit = useRateLimit();
   const queryClient = useQueryClient();
+  const { announce, liveRegionProps } = useAnnouncer();
 
   const [inputText, setInputText] = useState<string>(() => {
     const persisted = loadForgeState();
@@ -272,9 +274,11 @@ export function VariantForgePage() {
   } = useGenerateVariants({
     mutation: {
       onSuccess: (data) => {
-        setVariants(data.variants ?? []);
+        const generated = data.variants ?? [];
+        setVariants(generated);
         setCheckedLines({});
         setHasGenerated(true);
+        announce(generated.length === 1 ? "1 variant ready" : `${generated.length} variants ready`);
       },
       onError: (err) => {
         const rate = rateLimit.tripFromError(err);
@@ -498,6 +502,8 @@ export function VariantForgePage() {
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
+      {/* Screen reader live region */}
+      <div {...liveRegionProps} data-testid="variant-forge-live-region" />
       {/* Header */}
       <div className="shrink-0 px-4 pt-5 pb-3 border-b border-border">
         <div className="max-w-6xl mx-auto space-y-0.5">

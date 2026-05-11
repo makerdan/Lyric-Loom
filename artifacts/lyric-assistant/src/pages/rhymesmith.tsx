@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@clerk/react";
+import { useAnnouncer } from "@/hooks/use-announcer";
 import {
   ChevronLeft,
   FlaskConical,
@@ -327,6 +328,7 @@ export default function RhymeSmithPage() {
   const { getToken } = useAuth();
   const { toast } = useToast();
   const rateLimit = useRateLimit();
+  const { announce, liveRegionProps } = useAnnouncer();
 
   const [lyrics, setLyrics] = useState("");
   const [songTitle, setSongTitle] = useState<string | undefined>();
@@ -398,6 +400,7 @@ export default function RhymeSmithPage() {
         if (resp.ok) {
           const data = (await resp.json()) as AiEnriched;
           setAiResult(data);
+          announce("Rhyme suggestions ready");
         } else {
           await throwForAiResponse(resp, "AI request failed");
         }
@@ -420,7 +423,7 @@ export default function RhymeSmithPage() {
         setAiLoading(false);
       }
     },
-    [getToken, songTitle, styleKeywords, rateLimit, toast],
+    [getToken, songTitle, styleKeywords, rateLimit, toast, announce],
   );
 
   const handleRetryAi = useCallback(() => {
@@ -597,6 +600,8 @@ export default function RhymeSmithPage() {
 
   return (
     <div className="flex flex-col h-full bg-background">
+      {/* Screen reader live region */}
+      <div {...liveRegionProps} data-testid="rhymesmith-live-region" />
       {/* Header */}
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
         <Link

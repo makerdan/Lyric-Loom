@@ -1,0 +1,187 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
+import "@testing-library/jest-dom";
+import type { VariantCard } from "@workspace/api-client-react";
+
+/* ------------------------------------------------------------------ */
+/* Mutable state shared between mock and tests                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Tests set this before rendering; the mock's onSuccess handler reads
+ * from it so the returned variants can be varied per-test without
+ * nesting vi.mock() calls (which get hoisted and break other tests).
+ */
+let mockVariantsToReturn: VariantCard[] = [];
+
+/**
+ * The onSuccess callback captured from useGenerateVariants. Tests call
+ * this directly to simulate a successful generation without going through
+ * the real mutation lifecycle.
+ */
+let _capturedOnSuccess: ((data: { variants: VariantCard[] }) => void) | null = null;
+
+const mockMutate = vi.fn();
+
+/* ------------------------------------------------------------------ */
+/* Module mocks                                                         */
+/* ------------------------------------------------------------------ */
+
+vi.mock("wouter", () => ({
+  useLocation: () => ["/lyric-lens/variant-forge", vi.fn()],
+  Link: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
+vi.mock("@/hooks/use-toast", () => ({
+  useToast: () => ({ toast: vi.fn() }),
+}));
+
+vi.mock("@/contexts/RateLimitContext", () => ({
+  useRateLimit: () => ({
+    isLimited: false,
+    remaining: null,
+    updateFromHeaders: vi.fn(),
+    tripFromError: vi.fn(() => null),
+  }),
+}));
+
+vi.mock("@/hooks/use-unsaved-changes-guard", () => ({
+  useUnsavedChangesGuard: () => undefined,
+}));
+
+vi.mock("@/components/ai-parse-failed-banner", () => ({
+  AiParseFailedBanner: () => null,
+}));
+
+vi.mock("@workspace/api-client-react", () => ({
+  useGenerateVariants: ({
+    mutation,
+  }: {
+    mutation: {
+      onSuccess: (data: { variants: VariantCard[] }) => void;
+      onError: (err: unknown) => void;
+    };
+  }) => {
+    _capturedOnSuccess = mutation.onSuccess;
+    mockMutate.mockImplementation(() => {
+      mutation.onSuccess({ variants: mockVariantsToReturn });
+    });
+    return { mutate: mockMutate, isPending: false, error: null, reset: vi.fn() };
+  },
+  useSaveSong: () => ({ mutate: vi.fn() }),
+  useCreateBranch: () => ({ mutate: vi.fn() }),
+  getListSongsQueryKey: () => ["songs"],
+  getListBranchesQueryKey: (id: number) => ["branches", id],
+}));
+
+vi.mock("@tanstack/react-query", () => ({
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+}));
+
+/* ------------------------------------------------------------------ */
+/* Test data                                                            */
+/* ------------------------------------------------------------------ */
+
+const THREE_VARIANTS: VariantCard[] = [
+  {
+    flavorId: "metaphorical",
+    flavorName: "More Metaphorical",
+    lines: ["Under the silver moon"],
+    metrics: { syllableConsistency: 80, rhymeStrength: 75, thematicAlignment: 90 },
+  },
+  {
+    flavorId: "catchier",
+    flavorName: "Catchier Hook",
+    lines: ["Hook it to the sky"],
+    metrics: { syllableConsistency: 85, rhymeStrength: 90, thematicAlignment: 80 },
+  },
+  {
+    flavorId: "darker",
+    flavorName: "Darker",
+    lines: ["Through the broken dark"],
+    metrics: { syllableConsistency: 78, rhymeStrength: 70, thematicAlignment: 85 },
+  },
+];
+
+const ONE_VARIANT: VariantCard[] = [THREE_VARIANTS[0]!];
+
+/* Import after mocks */
+import { VariantForgePage } from "./variant-forge";
+
+/* ------------------------------------------------------------------ */
+/* Tests                                                                */
+/* ------------------------------------------------------------------ */
+
+describe("Variant Forge — aria-live region", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
+    _capturedOnSuccess = null;
+    mockVariantsToReturn = THREE_VARIANTS;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("renders an aria-live=polite, aria-atomic=true sr-only region", () => {
+    render(<VariantForgePage />);
+
+    const region = screen.getByTestId("variant-forge-live-region");
+    expect(region).toHaveAttribute("aria-live", "polite");
+    expect(region).toHaveAttribute("aria-atomic", "true");
+    expect(region).toHaveClass("sr-only");
+  });
+
+  it("announces the variant count after generation completes (plural)", async () => {
+    mockVariantsToReturn = THREE_VARIANTS;
+    vi.useFakeTimers();
+
+    render(<VariantForgePage />);
+
+    const region = screen.getByTestId("variant-forge-live-region");
+    const textarea = screen.getByPlaceholderText(/paste your lyrics here/i);
+
+    fireEvent.change(textarea, { target: { value: "Some lyrics here" } });
+    fireEvent.click(screen.getByRole("button", { name: /forge variants/i }));
+
+    await vi.advanceTimersByTimeAsync(600);
+
+    expect(region.textContent).toBe("3 variants ready");
+  });
+
+  it("uses the singular form when exactly 1 variant is returned", async () => {
+    mockVariantsToReturn = ONE_VARIANT;
+    vi.useFakeTimers();
+
+    render(<VariantForgePage />);
+
+    const region = screen.getByTestId("variant-forge-live-region");
+    const textarea = screen.getByPlaceholderText(/paste your lyrics here/i);
+
+    fireEvent.change(textarea, { target: { value: "Some lyrics here" } });
+    fireEvent.click(screen.getByRole("button", { name: /forge variants/i }));
+
+    await vi.advanceTimersByTimeAsync(600);
+
+    expect(region.textContent).toBe("1 variant ready");
+  });
+
+  it("does not announce before the 500 ms debounce window closes", async () => {
+    mockVariantsToReturn = THREE_VARIANTS;
+    vi.useFakeTimers();
+
+    render(<VariantForgePage />);
+
+    const region = screen.getByTestId("variant-forge-live-region");
+    const textarea = screen.getByPlaceholderText(/paste your lyrics here/i);
+
+    fireEvent.change(textarea, { target: { value: "Some lyrics here" } });
+    fireEvent.click(screen.getByRole("button", { name: /forge variants/i }));
+
+    await vi.advanceTimersByTimeAsync(300);
+
+    expect(region.textContent).toBe("");
+  });
+});
