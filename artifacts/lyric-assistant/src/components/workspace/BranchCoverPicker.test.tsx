@@ -159,6 +159,7 @@ describe("BranchCoverPicker — attach flow", () => {
     fireEvent.click(thumb.closest("button")!);
 
     await waitFor(() => {
+      expect(mockAttachBranchCover).toHaveBeenCalledTimes(1);
       expect(mockAttachBranchCover).toHaveBeenCalledWith(42, ASSET_A.id);
     });
 
@@ -186,6 +187,7 @@ describe("BranchCoverPicker — attach flow", () => {
     fireEvent.click(thumb.closest("button")!);
 
     await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledTimes(1);
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["branch-cover", 42] });
     });
   });
@@ -235,6 +237,7 @@ describe("BranchCoverPicker — remove flow", () => {
     fireEvent.click(screen.getByRole("button", { name: /remove cover/i }));
 
     await waitFor(() => {
+      expect(mockDetachBranchCover).toHaveBeenCalledTimes(1);
       expect(mockDetachBranchCover).toHaveBeenCalledWith(42);
     });
 
@@ -261,6 +264,7 @@ describe("BranchCoverPicker — remove flow", () => {
     fireEvent.click(screen.getByRole("button", { name: /remove cover/i }));
 
     await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledTimes(1);
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["branch-cover", 42] });
     });
   });
@@ -279,6 +283,7 @@ describe("BranchCoverRow — thumbnail rendering", () => {
     renderWithClient(<BranchesModal open songId={1} songTitle="My Song" onClose={vi.fn()} />);
 
     await waitFor(() => {
+      expect(mockGetBranchCover).toHaveBeenCalledTimes(2);
       expect(mockGetBranchCover).toHaveBeenCalledWith(22);
     });
 

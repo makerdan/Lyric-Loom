@@ -14,7 +14,7 @@
  *
  * What the rule checks
  * --------------------
- * Within every `it()` or `test()` callback body, any expression of the form
+ * (1) Within every `it()` or `test()` callback body, any expression of the form
  *
  *   expect(<spy>).toHaveBeenCalledWith(...)
  *
@@ -25,11 +25,18 @@
  *   expect(<spy>).toHaveBeenCalledTimes(<n>)
  *   expect(<spy>).not.toHaveBeenCalled()
  *
+ * (2) The same requirement applies to `toHaveBeenCalledWith` calls nested
+ * directly inside a `waitFor()` or `vi.waitFor()` callback body.  Without a
+ * preceding call-count guard in the same `waitFor` block the assertion will
+ * time out rather than fail fast with a clear message when the spy is never
+ * called.
+ *
  * "Same spy" is determined by the source text of the argument to `expect()`,
  * so `expect(vi.mocked(fn))` and `expect(vi.mocked(fn))` match, but
  * `expect(mockA)` and `expect(mockB)` do not.
  *
- * Scope: only fires inside `it()` / `test()` callback bodies.
+ * Scope: fires inside `it()` / `test()` callback bodies AND inside
+ * `waitFor()` / `vi.waitFor()` callback bodies.
  * Does NOT check `beforeEach`, `describe`, or module-level code.
  */
 
@@ -133,8 +140,8 @@ function getRootCallExpr(stmt) {
  * "Direct child" means: the ExpressionStatement's parent is the BlockStatement
  * that is the body of the `it()`/`test()` callback — with no intervening
  * function boundary. Assertions nested inside `waitFor(...)`, `act(...)`, or
- * any other callback are not flagged (those are async retry patterns that have
- * different semantics from simple synchronous assertions).
+ * any other callback are not flagged by this check (those are handled
+ * separately by findWaitForBody).
  *
  * @param {import("eslint").Rule.Node} exprStmt  An ExpressionStatement node
  * @returns {import("eslint").Rule.Node | null}   BlockStatement or null
@@ -164,6 +171,80 @@ function findDirectItBody(exprStmt) {
   return block;
 }
 
+/**
+ * If `exprStmt` is a DIRECT child of a `waitFor()` or `vi.waitFor()` callback
+ * BlockStatement, return that BlockStatement. Otherwise return null.
+ *
+ * Both @testing-library/react's `waitFor` and Vitest's `vi.waitFor` are
+ * matched.  The guard must appear in the same `waitFor` block because
+ * `waitFor` retries until all assertions in its callback pass — a preceding
+ * count guard inside the same block ensures a clear failure message when the
+ * spy was never called instead of a timeout.
+ *
+ * @param {import("eslint").Rule.Node} exprStmt  An ExpressionStatement node
+ * @returns {import("eslint").Rule.Node | null}   BlockStatement or null
+ */
+function findWaitForBody(exprStmt) {
+  const block = exprStmt.parent;
+  if (!block || block.type !== "BlockStatement") return null;
+
+  const fn = block.parent;
+  if (!fn || (fn.type !== "ArrowFunctionExpression" && fn.type !== "FunctionExpression")) {
+    return null;
+  }
+
+  const call = fn.parent;
+  if (
+    !call ||
+    call.type !== "CallExpression" ||
+    !call.arguments ||
+    !call.arguments.some((a) => a === fn)
+  ) {
+    return null;
+  }
+
+  const callee = call.callee;
+
+  // waitFor(...)
+  if (callee.type === "Identifier" && callee.name === "waitFor") {
+    return block;
+  }
+
+  // vi.waitFor(...)
+  if (
+    callee.type === "MemberExpression" &&
+    callee.object?.type === "Identifier" &&
+    callee.object.name === "vi" &&
+    callee.property?.type === "Identifier" &&
+    callee.property.name === "waitFor"
+  ) {
+    return block;
+  }
+
+  return null;
+}
+
+/**
+ * Check whether `block` contains a call-count assertion for `spyText` that
+ * appears strictly before `nodeStart` (source offset).
+ *
+ * @param {import("eslint").Rule.Node[]} stmts     The body of the block
+ * @param {string} spyText                          Source text of the spy arg
+ * @param {number} nodeStart                        Start offset of the calledWith node
+ * @param {import("eslint").SourceCode} sourceCode
+ * @returns {boolean}
+ */
+function blockHasGuardBefore(stmts, spyText, nodeStart, sourceCode) {
+  return stmts.some((stmt) => {
+    const stmtEnd = stmt.range?.[1] ?? stmt.end;
+    if (stmtEnd > nodeStart) return false;
+    const expr = getRootCallExpr(stmt);
+    if (!expr) return false;
+    if (!isCallCountAssertion(expr)) return false;
+    return getExpectArgText(expr, sourceCode) === spyText;
+  });
+}
+
 /** @type {import("eslint").Rule.RuleModule} */
 export const requireCallCountBeforeCalledWith = {
   meta: {
@@ -172,14 +253,14 @@ export const requireCallCountBeforeCalledWith = {
       description:
         "Require a call-count assertion (toHaveBeenCalledOnce, toHaveBeenCalledTimes, or " +
         "not.toHaveBeenCalled) to precede every toHaveBeenCalledWith for the same spy " +
-        "within the same it() block. Prevents assertions that silently pass when a spy " +
-        "was never called.",
+        "within the same it() block or waitFor() callback. Prevents assertions that " +
+        "silently pass (or time out) when a spy was never called.",
     },
     messages: {
       missingCallCount:
         "expect({{ spy }}).toHaveBeenCalledWith(...) must be preceded by a call-count " +
         "assertion (toHaveBeenCalledOnce, toHaveBeenCalledTimes, or not.toHaveBeenCalled) " +
-        "for the same spy within the same it() block.",
+        "for the same spy within the same it() block or waitFor() callback.",
     },
     schema: [],
   },
@@ -194,33 +275,34 @@ export const requireCallCountBeforeCalledWith = {
         const spyText = getExpectArgText(node, sourceCode);
         if (!spyText) return;
 
-        // Only apply when the toHaveBeenCalledWith call is a direct statement
-        // inside an it()/test() callback body — not nested inside waitFor,
-        // act, or any other inner callback.
         const exprStmt = node.parent;
         if (!exprStmt || exprStmt.type !== "ExpressionStatement") return;
 
-        const body = findDirectItBody(exprStmt);
-        if (!body) return;
-
         const nodeStart = node.range?.[0] ?? node.start;
 
-        const hasGuard = body.body.some((stmt) => {
-          const stmtEnd = stmt.range?.[1] ?? stmt.end;
-          if (stmtEnd > nodeStart) return false;
+        // Check 1: direct it()/test() callback body
+        const itBody = findDirectItBody(exprStmt);
+        if (itBody) {
+          if (!blockHasGuardBefore(itBody.body, spyText, nodeStart, sourceCode)) {
+            context.report({
+              node,
+              messageId: "missingCallCount",
+              data: { spy: spyText },
+            });
+          }
+          return;
+        }
 
-          const expr = getRootCallExpr(stmt);
-          if (!expr) return false;
-          if (!isCallCountAssertion(expr)) return false;
-          return getExpectArgText(expr, sourceCode) === spyText;
-        });
-
-        if (!hasGuard) {
-          context.report({
-            node,
-            messageId: "missingCallCount",
-            data: { spy: spyText },
-          });
+        // Check 2: waitFor() / vi.waitFor() callback body
+        const waitForBody = findWaitForBody(exprStmt);
+        if (waitForBody) {
+          if (!blockHasGuardBefore(waitForBody.body, spyText, nodeStart, sourceCode)) {
+            context.report({
+              node,
+              messageId: "missingCallCount",
+              data: { spy: spyText },
+            });
+          }
         }
       },
     };

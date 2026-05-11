@@ -219,6 +219,7 @@ describe("Deconstructor — aria-live region", () => {
     fireEvent.click(lineBtn);
 
     await vi.waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledTimes(1);
       expect(global.fetch).toHaveBeenCalledWith(
         "/api/deconstructor",
         expect.objectContaining({ method: "POST" }),
@@ -268,6 +269,7 @@ describe("Deconstructor — aria-live region", () => {
     fireEvent.click(lineBtn);
 
     await vi.waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledTimes(1);
       expect(global.fetch).toHaveBeenCalledWith(
         "/api/deconstructor",
         expect.objectContaining({ method: "POST" }),

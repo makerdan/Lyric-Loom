@@ -365,6 +365,7 @@ describe("WorkspacePage — folder-delete Undo toast", () => {
 
     // A "Folder restored" success toast is shown.
     await waitFor(() => {
+      expect(mockToast).toHaveBeenCalledTimes(2);
       expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Folder restored" }));
     });
   });

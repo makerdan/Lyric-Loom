@@ -138,6 +138,7 @@ describe("EvolvePanel — cache miss", () => {
     render(<EvolvePanel {...BASE_PROPS} />);
 
     await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/evolve",
         expect.objectContaining({ method: "POST" }),
@@ -244,6 +245,7 @@ describe("EvolvePanel — refresh", () => {
     fireEvent.click(screen.getByRole("button", { name: /refresh/i }));
 
     await waitFor(() => {
+      expect(mockSaveEvolveCache).toHaveBeenCalledTimes(1);
       expect(mockSaveEvolveCache).toHaveBeenCalledWith(expect.any(String), refreshedSuggestions);
     });
   });

@@ -25,7 +25,7 @@ const ruleTester = new RuleTester({
 });
 
 describe("require-call-count-before-called-with", () => {
-  // ── Valid cases ─────────────────────────────────────────────────────────
+  // ── Valid cases — direct it() body ──────────────────────────────────────
 
   test("valid: toHaveBeenCalledOnce immediately before toHaveBeenCalledWith", () => {
     ruleTester.run("require-call-count-before-called-with", requireCallCountBeforeCalledWith, {
@@ -129,29 +129,11 @@ describe("require-call-count-before-called-with", () => {
     });
   });
 
-  test("valid: toHaveBeenCalledWith nested inside a waitFor callback is not flagged", () => {
-    ruleTester.run("require-call-count-before-called-with", requireCallCountBeforeCalledWith, {
-      valid: [
-        {
-          name: "waitFor callback is a function boundary — not a direct it() statement",
-          code: `
-            it("test", async () => {
-              await waitFor(() => {
-                expect(mockFn).toHaveBeenCalledWith("arg");
-              });
-            });
-          `,
-        },
-      ],
-      invalid: [],
-    });
-  });
-
   test("valid: toHaveBeenCalledWith nested inside an act callback is not flagged", () => {
     ruleTester.run("require-call-count-before-called-with", requireCallCountBeforeCalledWith, {
       valid: [
         {
-          name: "act callback is a function boundary — not a direct it() statement",
+          name: "act callback is not waitFor — not flagged by the waitFor check",
           code: `
             it("test", async () => {
               await act(async () => {
@@ -201,7 +183,66 @@ describe("require-call-count-before-called-with", () => {
     });
   });
 
-  // ── Invalid cases ────────────────────────────────────────────────────────
+  // ── Valid cases — waitFor() body ─────────────────────────────────────────
+
+  test("valid: toHaveBeenCalledWith inside waitFor with preceding toHaveBeenCalledTimes", () => {
+    ruleTester.run("require-call-count-before-called-with", requireCallCountBeforeCalledWith, {
+      valid: [
+        {
+          name: "waitFor with toHaveBeenCalledTimes(1) before toHaveBeenCalledWith",
+          code: `
+            it("test", async () => {
+              await waitFor(() => {
+                expect(mockFn).toHaveBeenCalledTimes(1);
+                expect(mockFn).toHaveBeenCalledWith("arg");
+              });
+            });
+          `,
+        },
+      ],
+      invalid: [],
+    });
+  });
+
+  test("valid: toHaveBeenCalledWith inside waitFor with preceding toHaveBeenCalledOnce", () => {
+    ruleTester.run("require-call-count-before-called-with", requireCallCountBeforeCalledWith, {
+      valid: [
+        {
+          name: "waitFor with toHaveBeenCalledOnce() before toHaveBeenCalledWith",
+          code: `
+            it("test", async () => {
+              await waitFor(() => {
+                expect(mockFn).toHaveBeenCalledOnce();
+                expect(mockFn).toHaveBeenCalledWith("arg");
+              });
+            });
+          `,
+        },
+      ],
+      invalid: [],
+    });
+  });
+
+  test("valid: toHaveBeenCalledWith inside vi.waitFor with preceding call-count guard", () => {
+    ruleTester.run("require-call-count-before-called-with", requireCallCountBeforeCalledWith, {
+      valid: [
+        {
+          name: "vi.waitFor with toHaveBeenCalledTimes before toHaveBeenCalledWith",
+          code: `
+            it("test", async () => {
+              await vi.waitFor(() => {
+                expect(mockFn).toHaveBeenCalledTimes(1);
+                expect(mockFn).toHaveBeenCalledWith("arg");
+              });
+            });
+          `,
+        },
+      ],
+      invalid: [],
+    });
+  });
+
+  // ── Invalid cases — direct it() body ────────────────────────────────────
 
   test("invalid: toHaveBeenCalledWith with no call-count guard", () => {
     ruleTester.run("require-call-count-before-called-with", requireCallCountBeforeCalledWith, {
@@ -283,6 +324,86 @@ describe("require-call-count-before-called-with", () => {
             it("test", async () => {
               const res = await supertest(app).post("/").send({});
               expect(mockFn).toHaveBeenCalledWith({ key: "value" });
+            });
+          `,
+          errors: [{ messageId: "missingCallCount" }],
+        },
+      ],
+    });
+  });
+
+  // ── Invalid cases — waitFor() body ──────────────────────────────────────
+
+  test("invalid: toHaveBeenCalledWith inside waitFor without call-count guard", () => {
+    ruleTester.run("require-call-count-before-called-with", requireCallCountBeforeCalledWith, {
+      valid: [],
+      invalid: [
+        {
+          name: "waitFor callback with no preceding call-count guard",
+          code: `
+            it("test", async () => {
+              await waitFor(() => {
+                expect(mockFn).toHaveBeenCalledWith("arg");
+              });
+            });
+          `,
+          errors: [{ messageId: "missingCallCount" }],
+        },
+      ],
+    });
+  });
+
+  test("invalid: toHaveBeenCalledWith inside waitFor with guard for a different spy", () => {
+    ruleTester.run("require-call-count-before-called-with", requireCallCountBeforeCalledWith, {
+      valid: [],
+      invalid: [
+        {
+          name: "guard inside waitFor for spyA does not cover spyB",
+          code: `
+            it("test", async () => {
+              await waitFor(() => {
+                expect(spyA).toHaveBeenCalledTimes(1);
+                expect(spyB).toHaveBeenCalledWith("arg");
+              });
+            });
+          `,
+          errors: [{ messageId: "missingCallCount" }],
+        },
+      ],
+    });
+  });
+
+  test("invalid: toHaveBeenCalledWith inside vi.waitFor without call-count guard", () => {
+    ruleTester.run("require-call-count-before-called-with", requireCallCountBeforeCalledWith, {
+      valid: [],
+      invalid: [
+        {
+          name: "vi.waitFor callback with no preceding call-count guard",
+          code: `
+            it("test", async () => {
+              await vi.waitFor(() => {
+                expect(mockFn).toHaveBeenCalledWith("arg");
+              });
+            });
+          `,
+          errors: [{ messageId: "missingCallCount" }],
+        },
+      ],
+    });
+  });
+
+  test("invalid: guard inside waitFor comes AFTER toHaveBeenCalledWith (wrong order)", () => {
+    ruleTester.run("require-call-count-before-called-with", requireCallCountBeforeCalledWith, {
+      valid: [],
+      invalid: [
+        {
+          name: "guard after calledWith inside waitFor is not valid",
+          code: `
+            it("test", async () => {
+              await waitFor(() => {
+                expect(mockFn).toHaveBeenCalledWith("arg");
+                expect(mockFn).toHaveBeenCalledTimes(1);
+              });
             });
           `,
           errors: [{ messageId: "missingCallCount" }],
