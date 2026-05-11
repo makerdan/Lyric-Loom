@@ -3025,6 +3025,9 @@ components:
           format: date-time
         originalFolderId:
           type: ["integer", "null"]
+        originalFolderName:
+          type: ["string", "null"]
+          description: Name of the folder this song was in before it was moved to trash.
         branchCount:
           type: integer
           minimum: 0
@@ -3054,6 +3057,7 @@ components:
         - isDeleted
         - deletedAt
         - originalFolderId
+        - originalFolderName
         - branchCount
         - explainerGeneratedAt
         - sunoUrls

@@ -582,6 +582,10 @@ export const ListSongsResponse = zod
           isDeleted: zod.boolean(),
           deletedAt: zod.coerce.date().nullable(),
           originalFolderId: zod.number().nullable(),
+          originalFolderName: zod
+            .string()
+            .nullable()
+            .describe("Name of the folder this song was in before it was moved to trash."),
           branchCount: zod.number().min(listSongsResponseItemsItemBranchCountMin),
           explainerGeneratedAt: zod.coerce.date().nullable(),
           sunoUrls: zod.array(zod.string()).describe("Suno song URLs for this saved song."),
@@ -843,6 +847,10 @@ export const ListStarredSongsResponseItem = zod
     isDeleted: zod.boolean(),
     deletedAt: zod.coerce.date().nullable(),
     originalFolderId: zod.number().nullable(),
+    originalFolderName: zod
+      .string()
+      .nullable()
+      .describe("Name of the folder this song was in before it was moved to trash."),
     branchCount: zod.number().min(listStarredSongsResponseBranchCountMin),
     explainerGeneratedAt: zod.coerce.date().nullable(),
     sunoUrls: zod.array(zod.string()).describe("Suno song URLs for this saved song."),
@@ -876,6 +884,10 @@ export const ListRecentSongsResponseItem = zod
     isDeleted: zod.boolean(),
     deletedAt: zod.coerce.date().nullable(),
     originalFolderId: zod.number().nullable(),
+    originalFolderName: zod
+      .string()
+      .nullable()
+      .describe("Name of the folder this song was in before it was moved to trash."),
     branchCount: zod.number().min(listRecentSongsResponseBranchCountMin),
     explainerGeneratedAt: zod.coerce.date().nullable(),
     sunoUrls: zod.array(zod.string()).describe("Suno song URLs for this saved song."),
@@ -1826,6 +1838,10 @@ export const SearchSongsResponse = zod.object({
         isDeleted: zod.boolean(),
         deletedAt: zod.coerce.date().nullable(),
         originalFolderId: zod.number().nullable(),
+        originalFolderName: zod
+          .string()
+          .nullable()
+          .describe("Name of the folder this song was in before it was moved to trash."),
         branchCount: zod.number().min(searchSongsResponseItemsItemBranchCountMin),
         explainerGeneratedAt: zod.coerce.date().nullable(),
         sunoUrls: zod.array(zod.string()).describe("Suno song URLs for this saved song."),
@@ -1885,6 +1901,10 @@ export const FindSimilarSongsResponse = zod.object({
         isDeleted: zod.boolean(),
         deletedAt: zod.coerce.date().nullable(),
         originalFolderId: zod.number().nullable(),
+        originalFolderName: zod
+          .string()
+          .nullable()
+          .describe("Name of the folder this song was in before it was moved to trash."),
         branchCount: zod.number().min(findSimilarSongsResponseItemsItemBranchCountMin),
         explainerGeneratedAt: zod.coerce.date().nullable(),
         sunoUrls: zod.array(zod.string()).describe("Suno song URLs for this saved song."),

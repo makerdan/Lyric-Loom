@@ -412,6 +412,11 @@ export interface SavedSongSummary {
   deletedAt: string | null;
   /** @nullable */
   originalFolderId: number | null;
+  /**
+   * Name of the folder this song was in before it was moved to trash.
+   * @nullable
+   */
+  originalFolderName: string | null;
   /** @minimum 0 */
   branchCount: number;
   /** @nullable */
