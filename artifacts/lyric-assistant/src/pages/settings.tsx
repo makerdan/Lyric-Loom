@@ -33,6 +33,7 @@ import {
   Music2,
   X,
   Keyboard,
+  Archive,
 } from "lucide-react";
 import { useLocation } from "wouter";
 import {
@@ -63,6 +64,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { BillingTab } from "@/components/billing-tab";
+import { ExportDownloadList } from "@/components/export-download-list";
 
 /* ------------------------------------------------------------------ */
 /* Constants                                                            */
@@ -1528,6 +1530,56 @@ export function SettingsPage() {
                 />
               </>
             )}
+          </CardContent>
+        </Card>
+
+        {/* ---- Export Your Data Card ---- */}
+        <Card className="border-border bg-card/50">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Archive className="w-4 h-4 text-primary" />
+              <CardTitle>Export Your Data</CardTitle>
+            </div>
+            <CardDescription>
+              Download a copy of your content. Each section produces one or more ZIP files — you
+              can download them individually or all at once.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {/* My Data */}
+              <div className="rounded-lg border border-border bg-background/40 p-4 space-y-3">
+                <div>
+                  <p className="text-sm font-medium">My Data</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Songs, ideas, settings and account summary. API keys are never exported.
+                  </p>
+                </div>
+                <ExportDownloadList
+                  manifestUrl="/api/export/data/manifest"
+                  partUrl={(partId) => `/api/export/data/part/${partId}`}
+                  filenamePrefix="lyric-loom-data"
+                  emptyMessage="No songs or ideas saved yet."
+                />
+              </div>
+
+              {/* Cover Art */}
+              <div className="rounded-lg border border-border bg-background/40 p-4 space-y-3">
+                <div>
+                  <p className="text-sm font-medium">Cover Art</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    All your generated and uploaded cover images, batched into ZIP files of up to
+                    50 images each.
+                  </p>
+                </div>
+                <ExportDownloadList
+                  manifestUrl="/api/export/cover-art/manifest"
+                  partUrl={(partId) => `/api/export/cover-art/part/${partId}`}
+                  filenamePrefix="lyric-loom-cover-art"
+                  emptyMessage="No cover art saved yet."
+                />
+              </div>
+            </div>
           </CardContent>
         </Card>
 
