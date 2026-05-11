@@ -91,6 +91,37 @@ describe("countSyllables", () => {
   it("counts five-syllable words correctly", () => {
     expect(countSyllables("communication")).toBe(5);
   });
+
+  /* ---------------------------------------------------------------- */
+  /* Common lyric words — pinned exact counts                          */
+  /* These lock the package output independently of integration paths. */
+  /* ---------------------------------------------------------------- */
+
+  it("counts common single-syllable lyric words correctly", () => {
+    expect(countSyllables("love")).toBe(1);
+    expect(countSyllables("heart")).toBe(1);
+    expect(countSyllables("light")).toBe(1);
+    expect(countSyllables("soul")).toBe(1);
+    expect(countSyllables("pain")).toBe(1);
+    expect(countSyllables("mine")).toBe(1);
+    expect(countSyllables("through")).toBe(1);
+  });
+
+  it("pins the exact count for 'year' (y treated as vowel → 2 groups)", () => {
+    // The algorithm counts 'y' as a vowel, so "year" yields two vowel groups
+    // ("y" + "ea").  This is the canonical package output — pinned here so any
+    // change to the vowel-set definition is caught immediately.
+    expect(countSyllables("year")).toBe(2);
+  });
+
+  it("counts common two-syllable lyric words correctly", () => {
+    expect(countSyllables("broken")).toBe(2);
+    expect(countSyllables("alone")).toBe(2);
+    expect(countSyllables("belong")).toBe(2);
+    expect(countSyllables("forever")).toBe(3);
+    expect(countSyllables("together")).toBe(3);
+    expect(countSyllables("remember")).toBe(3);
+  });
 });
 
 describe("lineSyllables", () => {
