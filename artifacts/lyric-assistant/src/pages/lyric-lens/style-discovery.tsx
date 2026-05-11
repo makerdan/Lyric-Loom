@@ -66,8 +66,7 @@ const TIER_CHIP_CLASS: Record<number, string> = {
   4: "bg-muted text-foreground/70 border-foreground/15",
 };
 
-const ACTIVE_CHIP_CLASS =
-  "bg-green-500/10 text-green-700 dark:text-green-400 border-green-400/20";
+const ACTIVE_CHIP_CLASS = "bg-green-500/10 text-green-700 dark:text-green-400 border-green-400/20";
 
 const TYPE_DESCRIPTIONS: Record<string, string> = {
   Genre: "Top-level musical genre (e.g. Pop, Jazz, Metal)",
@@ -548,6 +547,11 @@ export default function StyleDiscoveryPage() {
     (term: ScoredTerm) => {
       if (!selectedSong) return;
       const current = selectedSong.keywordStyles.trim();
+      const existingKeywords = current
+        .split(",")
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+      if (existingKeywords.includes(term.keyword.toLowerCase())) return;
       const newKeywordStyles = current ? `${current}, ${term.keyword}` : term.keyword;
 
       const song = selectedSong;
@@ -622,12 +626,21 @@ export default function StyleDiscoveryPage() {
 
   const handleCopyBookmarks = useCallback(() => {
     const text = bookmarked.map((b) => b.keyword).join(", ");
-    navigator.clipboard.writeText(text).then(() => {
-      toast({
-        title: "Copied to clipboard",
-        description: `${bookmarked.length} bookmarked term${bookmarked.length === 1 ? "" : "s"} copied.`,
-      });
-    });
+    navigator.clipboard.writeText(text).then(
+      () => {
+        toast({
+          title: "Copied to clipboard",
+          description: `${bookmarked.length} bookmarked term${bookmarked.length === 1 ? "" : "s"} copied.`,
+        });
+      },
+      () => {
+        toast({
+          title: "Copy failed",
+          description: "Could not access the clipboard. Try copying manually.",
+          variant: "destructive",
+        });
+      },
+    );
   }, [bookmarked, toast]);
 
   const filteredSuggestions = search.trim()
@@ -786,7 +799,9 @@ export default function StyleDiscoveryPage() {
                   <SkeletonChips count={12} />
                 ) : topPicks.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    {search ? "No terms match your search." : "No song selected or no matches found."}
+                    {search
+                      ? "No terms match your search."
+                      : "No song selected or no matches found."}
                   </p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
@@ -880,7 +895,9 @@ export default function StyleDiscoveryPage() {
                                     pendingRemoval={pendingRemovals.has(term.keyword.toLowerCase())}
                                     onAdd={() => handleAddTerm(term)}
                                     onToggleRemoval={() => handleToggleRemoval(term.keyword)}
-                                    onBookmark={!term.active ? () => handleBookmark(term) : undefined}
+                                    onBookmark={
+                                      !term.active ? () => handleBookmark(term) : undefined
+                                    }
                                     isBookmarked={bookmarked.some((b) => b.id === term.id)}
                                   />
                                 ))}
