@@ -27,6 +27,7 @@ import searchAnalyticsRouter from "./search-analytics";
 import crashLogRouter from "./crash-log";
 import indexerRouter from "./indexer";
 import costsRouter from "./costs";
+import adminIndexerHealthRouter from "./admin-indexer-health";
 
 const router: IRouter = Router();
 
@@ -63,5 +64,6 @@ router.use(searchAnalyticsRouter);
 router.use(crashLogRouter);
 router.use(indexerRouter);
 router.use(costsRouter);
+router.use(adminIndexerHealthRouter);
 
 export default router;

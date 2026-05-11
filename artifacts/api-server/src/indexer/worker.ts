@@ -31,6 +31,35 @@ import {
 const POLL_INTERVAL_MS = 10_000;
 const BATCH_LIMIT = 50;
 
+// ── In-memory health stats ─────────────────────────────────────────────────
+
+export interface IndexerHealthStats {
+  lastPassDurationMs: number | null;
+  totalTicksFired: number;
+  totalTicksSkipped: number;
+  staleSongCount: number | null;
+}
+
+const healthStats: IndexerHealthStats = {
+  lastPassDurationMs: null,
+  totalTicksFired: 0,
+  totalTicksSkipped: 0,
+  staleSongCount: null,
+};
+
+/** Returns a snapshot of the current in-memory indexer health stats. */
+export function getIndexerHealthStats(): IndexerHealthStats {
+  return { ...healthStats };
+}
+
+/** Reset health stats. Intended for tests / process lifecycle resets. */
+export function _resetIndexerHealthStats(): void {
+  healthStats.lastPassDurationMs = null;
+  healthStats.totalTicksFired = 0;
+  healthStats.totalTicksSkipped = 0;
+  healthStats.staleSongCount = null;
+}
+
 /**
  * Number of consecutive per-song indexing failures before the worker
  * emits a "stuck song" warning. Reset on the next successful index pass
@@ -115,10 +144,12 @@ export async function runIndexerPass(deps: IndexerPassDeps = defaultDeps): Promi
   const alertedSongs = deps.alertedSongs ?? new Set<number>();
 
   passesInFlight += 1;
+  const t0 = Date.now();
   try {
     await runIndexerPassInner(deps, failureCounts, alertedSongs);
   } finally {
     passesInFlight -= 1;
+    healthStats.lastPassDurationMs = Date.now() - t0;
   }
 }
 
@@ -134,6 +165,8 @@ async function runIndexerPassInner(
     logger.error({ err }, "tag-indexer: failed to query stale songs");
     return;
   }
+
+  healthStats.staleSongCount = stale.length;
 
   if (stale.length === 0) {
     // Nothing to do this tick; leave the failure map alone (a song could
@@ -221,7 +254,9 @@ export function startTagIndexerWorker(runPass: () => Promise<void> = runIndexerP
   let tickInFlight = false;
 
   const handle = setInterval(() => {
+    healthStats.totalTicksFired += 1;
     if (tickInFlight) {
+      healthStats.totalTicksSkipped += 1;
       logger.info("tag-indexer: skipping tick — pass already in flight");
       return;
     }
