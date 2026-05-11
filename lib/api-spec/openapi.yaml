@@ -1741,6 +1741,637 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  # ---------------------------------------------------------------------------
+  # Billing
+  # ---------------------------------------------------------------------------
+
+  /billing/me:
+    get:
+      operationId: getBillingMe
+      tags: [billing]
+      summary: Current user's billing snapshot (auth required)
+      responses:
+        "200":
+          description: Billing snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingMeResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /billing/plans:
+    get:
+      operationId: getBillingPlans
+      tags: [billing]
+      summary: Public tier and add-on plan matrix (no auth)
+      responses:
+        "200":
+          description: All public tiers and add-on packs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingPlansResponse"
+
+  /billing/checkout:
+    post:
+      operationId: createBillingCheckout
+      tags: [billing]
+      summary: Create a Stripe Checkout Session for a subscription tier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BillingCheckoutRequest"
+      responses:
+        "200":
+          description: Stripe Checkout URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutUrlResponse"
+        "400":
+          description: Invalid promo code or request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Stripe not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /billing/validate-promo:
+    post:
+      operationId: validatePromoCode
+      tags: [billing]
+      summary: Look up a Stripe promotion code and return its discount details
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+      responses:
+        "200":
+          description: Promo code details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidatePromoResponse"
+        "404":
+          description: Code not found or expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Stripe not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /billing/portal:
+    post:
+      operationId: createBillingPortalSession
+      tags: [billing]
+      summary: Open a Stripe customer portal session (auth required)
+      responses:
+        "200":
+          description: Stripe portal URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutUrlResponse"
+        "400":
+          description: No Stripe customer on file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Stripe not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /billing/addon-checkout:
+    post:
+      operationId: createAddonCheckout
+      tags: [billing]
+      summary: Create a Stripe Checkout Session for a one-time add-on pack
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [packId]
+              properties:
+                packId:
+                  type: string
+                successUrl:
+                  type: string
+                  format: uri
+                cancelUrl:
+                  type: string
+                  format: uri
+      responses:
+        "200":
+          description: Stripe Checkout URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutUrlResponse"
+        "400":
+          description: Unknown add-on pack
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Stripe not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /billing/cancel:
+    post:
+      operationId: cancelSubscription
+      tags: [billing]
+      summary: Schedule the active subscription to cancel at period end
+      responses:
+        "200":
+          description: Cancellation scheduled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  cancelAtPeriodEnd:
+                    type: boolean
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No active subscription
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /billing/byok:
+    post:
+      operationId: saveByokKey
+      tags: [billing]
+      summary: Save (or replace) a Bring-Your-Own-Key API key for a provider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, apiKey]
+              properties:
+                provider:
+                  type: string
+                apiKey:
+                  type: string
+                  minLength: 8
+                  maxLength: 500
+      responses:
+        "200":
+          description: Key saved and validated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ByokSaveResponse"
+        "400":
+          description: Key validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Key storage not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /billing/byok/{provider}/revalidate:
+    post:
+      operationId: revalidateByokKey
+      tags: [billing]
+      summary: Re-test a stored BYOK key against its provider
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Revalidation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ByokSaveResponse"
+        "400":
+          description: Unknown provider
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No stored key for this provider
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit — please wait before retrying
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /billing/byok/{provider}:
+    delete:
+      operationId: deleteByokKey
+      tags: [billing]
+      summary: Remove a stored BYOK key for a provider
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Key removed; discount removal deferred to next billing period
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  discountRemovalScheduled:
+                    type: boolean
+        "400":
+          description: Unknown provider
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # ---------------------------------------------------------------------------
+  # Lyric Coach
+  # ---------------------------------------------------------------------------
+
+  /lyric-coach/analyze:
+    post:
+      operationId: lyricCoachAnalyze
+      tags: [lyric-coach]
+      summary: Analyze a song's bracket instructions and suggest style terms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [songId]
+              properties:
+                songId:
+                  type: integer
+                  minimum: 1
+      responses:
+        "200":
+          description: Bracket analysis with suggestions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LyricCoachAnalyzeResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Song not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /lyric-coach/rewrite-bracket:
+    post:
+      operationId: lyricCoachRewriteBracket
+      tags: [lyric-coach]
+      summary: Ask AI to rewrite a single bracket instruction with more precise musical terms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [songId, bracketText]
+              properties:
+                songId:
+                  type: integer
+                  minimum: 1
+                bracketText:
+                  type: string
+                  maxLength: 500
+                contextBefore:
+                  type: string
+                  maxLength: 2000
+                contextAfter:
+                  type: string
+                  maxLength: 2000
+                keywordStyles:
+                  type: string
+                  maxLength: 5000
+      responses:
+        "200":
+          description: Rewritten bracket text
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rewritten]
+                properties:
+                  rewritten:
+                    type: string
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Song not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /lyric-coach/apply:
+    post:
+      operationId: lyricCoachApply
+      tags: [lyric-coach]
+      summary: Apply bracket edits to a song's lyrics and persist the result
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [songId, edits]
+              properties:
+                songId:
+                  type: integer
+                  minimum: 1
+                edits:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [bracketIndex, newText]
+                    properties:
+                      bracketIndex:
+                        type: integer
+                        minimum: 0
+                      newText:
+                        type: string
+                        maxLength: 500
+      responses:
+        "200":
+          description: Updated lyrics
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lyrics]
+                properties:
+                  lyrics:
+                    type: string
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Song not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # ---------------------------------------------------------------------------
+  # Style
+  # ---------------------------------------------------------------------------
+
+  /style/refactor:
+    post:
+      operationId: styleRefactor
+      tags: [style]
+      summary: Ask AI to clean up and reorder a comma-separated style keyword string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [keywordStyles]
+              properties:
+                keywordStyles:
+                  type: string
+                  minLength: 1
+                  maxLength: 5000
+                model:
+                  type: string
+      responses:
+        "200":
+          description: Refactored keyword style string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [keywordStyles]
+                properties:
+                  keywordStyles:
+                    type: string
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: AI response could not be parsed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /style-discovery/suggest:
+    post:
+      operationId: styleDiscoverySuggest
+      tags: [style]
+      summary: Score and rank style terms against a song's lyrics and current keyword styles
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [songId, keywordStyles, lyrics]
+              properties:
+                songId:
+                  type: integer
+                  minimum: 1
+                keywordStyles:
+                  type: string
+                  maxLength: 5000
+                lyrics:
+                  type: string
+                  maxLength: 50000
+      responses:
+        "200":
+          description: Scored and ranked style terms
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StyleDiscoverySuggestResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Song not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # ---------------------------------------------------------------------------
+  # Admin
+  # ---------------------------------------------------------------------------
+
+  /admin/indexer-health:
+    get:
+      operationId: getAdminIndexerHealth
+      tags: [admin]
+      summary: In-memory indexer health stats (admin only)
+      responses:
+        "200":
+          description: Indexer health stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminIndexerHealthResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden — admin only
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/autosave-orphan-count:
+    get:
+      operationId: getAdminAutosaveOrphanCount
+      tags: [admin]
+      summary: Count of orphaned studio_autosave rows (admin only)
+      responses:
+        "200":
+          description: Orphan count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAutosaveOrphanCountResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden — admin only
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   responses:
     Unauthorized:
@@ -3199,3 +3830,321 @@ components:
             $ref: "#/components/schemas/ExportManifestPart"
       required:
         - parts
+
+    # -------------------------------------------------------------------------
+    # Billing schemas
+    # -------------------------------------------------------------------------
+
+    BillingByokEntry:
+      type: object
+      properties:
+        provider:
+          type: string
+        keyHint:
+          type: string
+        validated:
+          type: boolean
+        validationError:
+          type: ["string", "null"]
+      required:
+        - provider
+        - keyHint
+        - validated
+        - validationError
+
+    BillingMeResponse:
+      type: object
+      properties:
+        tier:
+          type: string
+        status:
+          type: string
+        cancelAtPeriodEnd:
+          type: boolean
+        currentPeriodEnd:
+          type: ["string", "null"]
+          format: date-time
+        byokDiscount:
+          type: boolean
+        hasStripeCustomer:
+          type: boolean
+        tierConfig:
+          type: object
+          additionalProperties: true
+        usage:
+          type: object
+          additionalProperties: true
+        addOns:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        byok:
+          type: array
+          items:
+            $ref: "#/components/schemas/BillingByokEntry"
+        periodKey:
+          type: string
+        stripeConfigured:
+          type: boolean
+      required:
+        - tier
+        - status
+        - cancelAtPeriodEnd
+        - currentPeriodEnd
+        - byokDiscount
+        - hasStripeCustomer
+        - tierConfig
+        - usage
+        - addOns
+        - byok
+        - periodKey
+        - stripeConfigured
+
+    BillingPlansResponse:
+      type: object
+      properties:
+        tiers:
+          type: object
+          additionalProperties: true
+        addOns:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+        - tiers
+        - addOns
+
+    BillingCheckoutRequest:
+      type: object
+      required: [tier, interval]
+      properties:
+        tier:
+          type: string
+          enum: [creator, pro]
+        interval:
+          type: string
+          enum: [month, year]
+        promotionCodeId:
+          type: string
+        successUrl:
+          type: string
+          format: uri
+        cancelUrl:
+          type: string
+          format: uri
+
+    CheckoutUrlResponse:
+      type: object
+      properties:
+        url:
+          type: ["string", "null"]
+          format: uri
+      required:
+        - url
+
+    ValidatePromoResponse:
+      type: object
+      properties:
+        valid:
+          type: boolean
+        promotionCodeId:
+          type: string
+        code:
+          type: string
+        discountType:
+          type: string
+          enum: [percent, amount]
+        percentOff:
+          type: ["number", "null"]
+        amountOffCents:
+          type: ["integer", "null"]
+        amountOffCurrency:
+          type: ["string", "null"]
+        description:
+          type: string
+        applicableTiers:
+          oneOf:
+            - type: string
+              enum: [all]
+            - type: array
+              items:
+                type: object
+                required: [tier, interval]
+                properties:
+                  tier:
+                    type: string
+                    enum: [creator, pro]
+                  interval:
+                    type: string
+                    enum: [month, year]
+      required:
+        - valid
+        - promotionCodeId
+        - code
+        - discountType
+        - percentOff
+        - amountOffCents
+        - amountOffCurrency
+        - description
+        - applicableTiers
+
+    ByokSaveResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        provider:
+          type: string
+        keyHint:
+          type: string
+        validated:
+          type: boolean
+        models:
+          type: array
+          items:
+            type: string
+      required:
+        - ok
+        - provider
+        - keyHint
+        - validated
+        - models
+
+    # -------------------------------------------------------------------------
+    # Lyric Coach schemas
+    # -------------------------------------------------------------------------
+
+    LyricCoachSuggestion:
+      type: object
+      properties:
+        id:
+          type: integer
+        keyword:
+          type: string
+        tier:
+          type: ["integer", "null"]
+        elementType:
+          type: ["string", "null"]
+        subElement:
+          type: ["string", "null"]
+        score:
+          type: number
+        alreadyPresent:
+          type: boolean
+      required:
+        - id
+        - keyword
+        - tier
+        - elementType
+        - subElement
+        - score
+        - alreadyPresent
+
+    LyricCoachBracket:
+      type: object
+      properties:
+        bracketIndex:
+          type: integer
+          minimum: 0
+        originalText:
+          type: string
+        position:
+          type: integer
+          minimum: 0
+        suggestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/LyricCoachSuggestion"
+      required:
+        - bracketIndex
+        - originalText
+        - position
+        - suggestions
+
+    LyricCoachAnalyzeResponse:
+      type: object
+      properties:
+        brackets:
+          type: array
+          items:
+            $ref: "#/components/schemas/LyricCoachBracket"
+      required:
+        - brackets
+
+    # -------------------------------------------------------------------------
+    # Style schemas
+    # -------------------------------------------------------------------------
+
+    StyleDiscoveryTerm:
+      type: object
+      properties:
+        id:
+          type: integer
+        keyword:
+          type: string
+        tier:
+          type: ["integer", "null"]
+        elementType:
+          type: ["string", "null"]
+        subElement:
+          type: ["string", "null"]
+        score:
+          type: number
+        active:
+          type: boolean
+        genreBoosted:
+          type: boolean
+      required:
+        - id
+        - keyword
+        - tier
+        - elementType
+        - subElement
+        - score
+        - active
+        - genreBoosted
+
+    StyleDiscoverySuggestResponse:
+      type: object
+      properties:
+        terms:
+          type: array
+          items:
+            $ref: "#/components/schemas/StyleDiscoveryTerm"
+      required:
+        - terms
+
+    # -------------------------------------------------------------------------
+    # Admin schemas
+    # -------------------------------------------------------------------------
+
+    AdminIndexerHealthResponse:
+      type: object
+      properties:
+        lastPassDurationMs:
+          type: ["number", "null"]
+        totalTicksFired:
+          type: integer
+          minimum: 0
+        totalTicksSkipped:
+          type: integer
+          minimum: 0
+        staleSongCount:
+          type: ["integer", "null"]
+          minimum: 0
+      required:
+        - lastPassDurationMs
+        - totalTicksFired
+        - totalTicksSkipped
+        - staleSongCount
+
+    AdminAutosaveOrphanCountResponse:
+      type: object
+      properties:
+        orphanCount:
+          type: integer
+          minimum: 0
+      required:
+        - orphanCount

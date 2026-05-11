@@ -266,12 +266,6 @@ export const SendChatMessageBody = zod.object({
     .number()
     .nullish()
     .describe("ID of the previous generation_record this one was built from, if any."),
-  quickAnswer: zod
-    .boolean()
-    .optional()
-    .describe(
-      "When true, forces fast-model question-answer mode (no field updates). When false, forces full edit pipeline regardless of intent. When omitted, the server classifies intent automatically.",
-    ),
 });
 
 export const SendChatMessageResponse = zod.object({
@@ -361,7 +355,9 @@ export const GetSettingsResponse = zod.object({
   genreWeighting: zod.boolean(),
   filterCliches: zod.boolean(),
   showExcludeStyles: zod.boolean(),
-  lineageViewMode: zod.enum(["snapshot", "hierarchy"]),
+  lineageViewMode: zod
+    .enum(["snapshot", "hierarchy"])
+    .describe("Default view mode for the Song Lineage page."),
   emojiInLyrics: zod.enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"]),
   sunoProfileUrl: zod.string().nullish(),
   defaultInstrumental: zod.boolean().optional(),
@@ -436,7 +432,10 @@ export const UpdateSettingsBody = zod.object({
   genreWeighting: zod.boolean().optional(),
   filterCliches: zod.boolean().optional(),
   showExcludeStyles: zod.boolean().optional(),
-  lineageViewMode: zod.enum(["snapshot", "hierarchy"]).optional(),
+  lineageViewMode: zod
+    .enum(["snapshot", "hierarchy"])
+    .optional()
+    .describe("Default view mode for the Song Lineage page."),
   sunoProfileUrl: zod.string().nullish(),
   defaultInstrumental: zod.boolean().optional(),
   shortcutOverrides: zod
@@ -503,7 +502,9 @@ export const UpdateSettingsResponse = zod.object({
   genreWeighting: zod.boolean(),
   filterCliches: zod.boolean(),
   showExcludeStyles: zod.boolean(),
-  lineageViewMode: zod.enum(["snapshot", "hierarchy"]),
+  lineageViewMode: zod
+    .enum(["snapshot", "hierarchy"])
+    .describe("Default view mode for the Song Lineage page."),
   emojiInLyrics: zod.enum(["off", "title-only", "headers-only", "title-and-headers", "anywhere"]),
   sunoProfileUrl: zod.string().nullish(),
   defaultInstrumental: zod.boolean().optional(),
@@ -579,12 +580,14 @@ export const ListSongsResponse = zod
           isStarred: zod.boolean(),
           lastOpenedAt: zod.coerce.date().nullable(),
           isDeleted: zod.boolean(),
-          isIdea: zod.boolean(),
           deletedAt: zod.coerce.date().nullable(),
           originalFolderId: zod.number().nullable(),
           branchCount: zod.number().min(listSongsResponseItemsItemBranchCountMin),
           explainerGeneratedAt: zod.coerce.date().nullable(),
-          sunoUrls: zod.array(zod.string()),
+          sunoUrls: zod.array(zod.string()).describe("Suno song URLs for this saved song."),
+          isIdea: zod
+            .boolean()
+            .describe("When true, this entry is a lightweight idea note rather than a full song."),
         })
         .describe(
           "Slim song shape returned by list endpoints. Excludes the heavy\n`lyrics` and `explainer` payloads — fetch `GET \/songs\/{id}` for the\nfull record when a song is opened.\n",
@@ -672,7 +675,6 @@ export const GetSongResponse = zod.object({
   isStarred: zod.boolean(),
   lastOpenedAt: zod.coerce.date().nullable(),
   isDeleted: zod.boolean(),
-  isIdea: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(getSongResponseBranchCountMin),
@@ -711,9 +713,10 @@ export const GetSongResponse = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
-  sunoUrls: zod
-    .array(zod.string())
-    .describe("Suno song URLs for this saved song."),
+  sunoUrls: zod.array(zod.string()).describe("Suno song URLs for this saved song."),
+  isIdea: zod
+    .boolean()
+    .describe("When true, this entry is a lightweight idea note rather than a full song."),
 });
 
 /**
@@ -768,7 +771,6 @@ export const UpdateSongResponse = zod.object({
   isStarred: zod.boolean(),
   lastOpenedAt: zod.coerce.date().nullable(),
   isDeleted: zod.boolean(),
-  isIdea: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(updateSongResponseBranchCountMin),
@@ -807,9 +809,10 @@ export const UpdateSongResponse = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
-  sunoUrls: zod
-    .array(zod.string())
-    .describe("Suno song URLs for this saved song."),
+  sunoUrls: zod.array(zod.string()).describe("Suno song URLs for this saved song."),
+  isIdea: zod
+    .boolean()
+    .describe("When true, this entry is a lightweight idea note rather than a full song."),
 });
 
 /**
@@ -838,12 +841,14 @@ export const ListStarredSongsResponseItem = zod
     isStarred: zod.boolean(),
     lastOpenedAt: zod.coerce.date().nullable(),
     isDeleted: zod.boolean(),
-    isIdea: zod.boolean(),
     deletedAt: zod.coerce.date().nullable(),
     originalFolderId: zod.number().nullable(),
     branchCount: zod.number().min(listStarredSongsResponseBranchCountMin),
     explainerGeneratedAt: zod.coerce.date().nullable(),
-    sunoUrls: zod.array(zod.string()),
+    sunoUrls: zod.array(zod.string()).describe("Suno song URLs for this saved song."),
+    isIdea: zod
+      .boolean()
+      .describe("When true, this entry is a lightweight idea note rather than a full song."),
   })
   .describe(
     "Slim song shape returned by list endpoints. Excludes the heavy\n`lyrics` and `explainer` payloads — fetch `GET \/songs\/{id}` for the\nfull record when a song is opened.\n",
@@ -869,17 +874,36 @@ export const ListRecentSongsResponseItem = zod
     isStarred: zod.boolean(),
     lastOpenedAt: zod.coerce.date().nullable(),
     isDeleted: zod.boolean(),
-    isIdea: zod.boolean(),
     deletedAt: zod.coerce.date().nullable(),
     originalFolderId: zod.number().nullable(),
     branchCount: zod.number().min(listRecentSongsResponseBranchCountMin),
     explainerGeneratedAt: zod.coerce.date().nullable(),
-    sunoUrls: zod.array(zod.string()),
+    sunoUrls: zod.array(zod.string()).describe("Suno song URLs for this saved song."),
+    isIdea: zod
+      .boolean()
+      .describe("When true, this entry is a lightweight idea note rather than a full song."),
   })
   .describe(
     "Slim song shape returned by list endpoints. Excludes the heavy\n`lyrics` and `explainer` payloads — fetch `GET \/songs\/{id}` for the\nfull record when a song is opened.\n",
   );
 export const ListRecentSongsResponse = zod.array(ListRecentSongsResponseItem);
+
+/**
+ * Copies all snapshots from the source song's main branch into the target
+song as a new branch named "Merged from [source title]", then deletes
+the source song. Wrapped in a transaction so partial failures leave both
+songs intact.
+
+ * @summary Merge a song into another song
+ */
+export const MergeSongParams = zod.object({
+  id: zod.coerce.number(),
+  targetId: zod.coerce.number(),
+});
+
+export const MergeSongResponse = zod.object({
+  targetSongId: zod.number(),
+});
 
 /**
  * @summary Duplicate a saved song
@@ -914,7 +938,6 @@ export const MoveSongResponse = zod.object({
   isStarred: zod.boolean(),
   lastOpenedAt: zod.coerce.date().nullable(),
   isDeleted: zod.boolean(),
-  isIdea: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(moveSongResponseBranchCountMin),
@@ -953,9 +976,10 @@ export const MoveSongResponse = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
-  sunoUrls: zod
-    .array(zod.string())
-    .describe("Suno song URLs for this saved song."),
+  sunoUrls: zod.array(zod.string()).describe("Suno song URLs for this saved song."),
+  isIdea: zod
+    .boolean()
+    .describe("When true, this entry is a lightweight idea note rather than a full song."),
 });
 
 /**
@@ -980,7 +1004,6 @@ export const StarSongResponse = zod.object({
   isStarred: zod.boolean(),
   lastOpenedAt: zod.coerce.date().nullable(),
   isDeleted: zod.boolean(),
-  isIdea: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(starSongResponseBranchCountMin),
@@ -1019,9 +1042,10 @@ export const StarSongResponse = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
-  sunoUrls: zod
-    .array(zod.string())
-    .describe("Suno song URLs for this saved song."),
+  sunoUrls: zod.array(zod.string()).describe("Suno song URLs for this saved song."),
+  isIdea: zod
+    .boolean()
+    .describe("When true, this entry is a lightweight idea note rather than a full song."),
 });
 
 /**
@@ -1046,7 +1070,6 @@ export const TouchSongResponse = zod.object({
   isStarred: zod.boolean(),
   lastOpenedAt: zod.coerce.date().nullable(),
   isDeleted: zod.boolean(),
-  isIdea: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(touchSongResponseBranchCountMin),
@@ -1085,9 +1108,10 @@ export const TouchSongResponse = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
-  sunoUrls: zod
-    .array(zod.string())
-    .describe("Suno song URLs for this saved song."),
+  sunoUrls: zod.array(zod.string()).describe("Suno song URLs for this saved song."),
+  isIdea: zod
+    .boolean()
+    .describe("When true, this entry is a lightweight idea note rather than a full song."),
 });
 
 /**
@@ -1187,7 +1211,6 @@ export const ListFolderSongsResponseItem = zod.object({
   isStarred: zod.boolean(),
   lastOpenedAt: zod.coerce.date().nullable(),
   isDeleted: zod.boolean(),
-  isIdea: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(listFolderSongsResponseBranchCountMin),
@@ -1226,9 +1249,10 @@ export const ListFolderSongsResponseItem = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
-  sunoUrls: zod
-    .array(zod.string())
-    .describe("Suno song URLs for this saved song."),
+  sunoUrls: zod.array(zod.string()).describe("Suno song URLs for this saved song."),
+  isIdea: zod
+    .boolean()
+    .describe("When true, this entry is a lightweight idea note rather than a full song."),
 });
 export const ListFolderSongsResponse = zod.array(ListFolderSongsResponseItem);
 
@@ -1609,7 +1633,6 @@ export const GetTrashResponse = zod.object({
       isStarred: zod.boolean(),
       lastOpenedAt: zod.coerce.date().nullable(),
       isDeleted: zod.boolean(),
-      isIdea: zod.boolean(),
       deletedAt: zod.coerce.date().nullable(),
       originalFolderId: zod.number().nullable(),
       branchCount: zod.number().min(getTrashResponseSongsItemBranchCountMin),
@@ -1650,9 +1673,10 @@ export const GetTrashResponse = zod.object({
         zod.null(),
       ]),
       explainerGeneratedAt: zod.coerce.date().nullable(),
-      sunoUrls: zod
-        .array(zod.string())
-        .describe("Suno song URLs for this saved song."),
+      sunoUrls: zod.array(zod.string()).describe("Suno song URLs for this saved song."),
+      isIdea: zod
+        .boolean()
+        .describe("When true, this entry is a lightweight idea note rather than a full song."),
     }),
   ),
 });
@@ -1680,7 +1704,6 @@ export const RestoreFromTrashResponse = zod.object({
   isStarred: zod.boolean(),
   lastOpenedAt: zod.coerce.date().nullable(),
   isDeleted: zod.boolean(),
-  isIdea: zod.boolean(),
   deletedAt: zod.coerce.date().nullable(),
   originalFolderId: zod.number().nullable(),
   branchCount: zod.number().min(restoreFromTrashResponseBranchCountMin),
@@ -1719,9 +1742,10 @@ export const RestoreFromTrashResponse = zod.object({
     zod.null(),
   ]),
   explainerGeneratedAt: zod.coerce.date().nullable(),
-  sunoUrls: zod
-    .array(zod.string())
-    .describe("Suno song URLs for this saved song."),
+  sunoUrls: zod.array(zod.string()).describe("Suno song URLs for this saved song."),
+  isIdea: zod
+    .boolean()
+    .describe("When true, this entry is a lightweight idea note rather than a full song."),
 });
 
 /**
@@ -1800,12 +1824,14 @@ export const SearchSongsResponse = zod.object({
         isStarred: zod.boolean(),
         lastOpenedAt: zod.coerce.date().nullable(),
         isDeleted: zod.boolean(),
-        isIdea: zod.boolean(),
         deletedAt: zod.coerce.date().nullable(),
         originalFolderId: zod.number().nullable(),
         branchCount: zod.number().min(searchSongsResponseItemsItemBranchCountMin),
         explainerGeneratedAt: zod.coerce.date().nullable(),
-        sunoUrls: zod.array(zod.string()),
+        sunoUrls: zod.array(zod.string()).describe("Suno song URLs for this saved song."),
+        isIdea: zod
+          .boolean()
+          .describe("When true, this entry is a lightweight idea note rather than a full song."),
       })
       .describe(
         "Slim song shape returned by list endpoints. Excludes the heavy\n`lyrics` and `explainer` payloads — fetch `GET \/songs\/{id}` for the\nfull record when a song is opened.\n",
@@ -1857,12 +1883,14 @@ export const FindSimilarSongsResponse = zod.object({
         isStarred: zod.boolean(),
         lastOpenedAt: zod.coerce.date().nullable(),
         isDeleted: zod.boolean(),
-        isIdea: zod.boolean(),
         deletedAt: zod.coerce.date().nullable(),
         originalFolderId: zod.number().nullable(),
         branchCount: zod.number().min(findSimilarSongsResponseItemsItemBranchCountMin),
         explainerGeneratedAt: zod.coerce.date().nullable(),
-        sunoUrls: zod.array(zod.string()),
+        sunoUrls: zod.array(zod.string()).describe("Suno song URLs for this saved song."),
+        isIdea: zod
+          .boolean()
+          .describe("When true, this entry is a lightweight idea note rather than a full song."),
       })
       .describe(
         "Slim song shape returned by list endpoints. Excludes the heavy\n`lyrics` and `explainer` payloads — fetch `GET \/songs\/{id}` for the\nfull record when a song is opened.\n",
@@ -1922,4 +1950,347 @@ export const PutStudioAutosaveResponse = zod.object({
     .union([zod.record(zod.string(), zod.unknown()), zod.null()])
     .describe("Serialized Studio draft state (object). Null when no draft is stored."),
   updatedAt: zod.coerce.date().nullable(),
+});
+
+/**
+ * @summary Compute "My Data" export parts list
+ */
+export const GetDataExportManifestResponse = zod.object({
+  parts: zod.array(
+    zod.object({
+      id: zod.string().describe("Stable identifier passed to the part download endpoint."),
+      label: zod.string().describe("Human-readable part name shown in the UI."),
+      description: zod.string().describe("Short description of what this part contains."),
+    }),
+  ),
+});
+
+/**
+ * @summary Stream a ZIP for one "My Data" export part
+ */
+export const DownloadDataPartParams = zod.object({
+  partId: zod.coerce.string(),
+});
+
+/**
+ * @summary Compute cover-art export parts list
+ */
+export const GetCoverArtExportManifestResponse = zod.object({
+  parts: zod.array(
+    zod.object({
+      id: zod.string().describe("Stable identifier passed to the part download endpoint."),
+      label: zod.string().describe("Human-readable part name shown in the UI."),
+      description: zod.string().describe("Short description of what this part contains."),
+    }),
+  ),
+});
+
+/**
+ * @summary Stream a ZIP for one cover-art export batch
+ */
+export const DownloadCoverArtPartParams = zod.object({
+  partId: zod.coerce.string(),
+});
+
+/**
+ * @summary Current user's billing snapshot (auth required)
+ */
+export const GetBillingMeResponse = zod.object({
+  tier: zod.string(),
+  status: zod.string(),
+  cancelAtPeriodEnd: zod.boolean(),
+  currentPeriodEnd: zod.coerce.date().nullable(),
+  byokDiscount: zod.boolean(),
+  hasStripeCustomer: zod.boolean(),
+  tierConfig: zod.record(zod.string(), zod.unknown()),
+  usage: zod.record(zod.string(), zod.unknown()),
+  addOns: zod.array(zod.record(zod.string(), zod.unknown())),
+  byok: zod.array(
+    zod.object({
+      provider: zod.string(),
+      keyHint: zod.string(),
+      validated: zod.boolean(),
+      validationError: zod.string().nullable(),
+    }),
+  ),
+  periodKey: zod.string(),
+  stripeConfigured: zod.boolean(),
+});
+
+/**
+ * @summary Public tier and add-on plan matrix (no auth)
+ */
+export const GetBillingPlansResponse = zod.object({
+  tiers: zod.record(zod.string(), zod.unknown()),
+  addOns: zod.array(zod.record(zod.string(), zod.unknown())),
+});
+
+/**
+ * @summary Create a Stripe Checkout Session for a subscription tier
+ */
+export const CreateBillingCheckoutBody = zod.object({
+  tier: zod.enum(["creator", "pro"]),
+  interval: zod.enum(["month", "year"]),
+  promotionCodeId: zod.string().optional(),
+  successUrl: zod.string().url().optional(),
+  cancelUrl: zod.string().url().optional(),
+});
+
+export const CreateBillingCheckoutResponse = zod.object({
+  url: zod.string().url().nullable(),
+});
+
+/**
+ * @summary Look up a Stripe promotion code and return its discount details
+ */
+export const validatePromoCodeBodyCodeMax = 50;
+
+export const ValidatePromoCodeBody = zod.object({
+  code: zod.string().min(1).max(validatePromoCodeBodyCodeMax),
+});
+
+export const ValidatePromoCodeResponse = zod.object({
+  valid: zod.boolean(),
+  promotionCodeId: zod.string(),
+  code: zod.string(),
+  discountType: zod.enum(["percent", "amount"]),
+  percentOff: zod.number().nullable(),
+  amountOffCents: zod.number().nullable(),
+  amountOffCurrency: zod.string().nullable(),
+  description: zod.string(),
+  applicableTiers: zod.union([
+    zod.enum(["all"]),
+    zod.array(
+      zod.object({
+        tier: zod.enum(["creator", "pro"]),
+        interval: zod.enum(["month", "year"]),
+      }),
+    ),
+  ]),
+});
+
+/**
+ * @summary Open a Stripe customer portal session (auth required)
+ */
+export const CreateBillingPortalSessionResponse = zod.object({
+  url: zod.string().url().nullable(),
+});
+
+/**
+ * @summary Create a Stripe Checkout Session for a one-time add-on pack
+ */
+export const CreateAddonCheckoutBody = zod.object({
+  packId: zod.string(),
+  successUrl: zod.string().url().optional(),
+  cancelUrl: zod.string().url().optional(),
+});
+
+export const CreateAddonCheckoutResponse = zod.object({
+  url: zod.string().url().nullable(),
+});
+
+/**
+ * @summary Schedule the active subscription to cancel at period end
+ */
+export const CancelSubscriptionResponse = zod.object({
+  ok: zod.boolean().optional(),
+  cancelAtPeriodEnd: zod.boolean().optional(),
+});
+
+/**
+ * @summary Save (or replace) a Bring-Your-Own-Key API key for a provider
+ */
+export const saveByokKeyBodyApiKeyMin = 8;
+export const saveByokKeyBodyApiKeyMax = 500;
+
+export const SaveByokKeyBody = zod.object({
+  provider: zod.string(),
+  apiKey: zod.string().min(saveByokKeyBodyApiKeyMin).max(saveByokKeyBodyApiKeyMax),
+});
+
+export const SaveByokKeyResponse = zod.object({
+  ok: zod.boolean(),
+  provider: zod.string(),
+  keyHint: zod.string(),
+  validated: zod.boolean(),
+  models: zod.array(zod.string()),
+});
+
+/**
+ * @summary Re-test a stored BYOK key against its provider
+ */
+export const RevalidateByokKeyParams = zod.object({
+  provider: zod.coerce.string(),
+});
+
+export const RevalidateByokKeyResponse = zod.object({
+  ok: zod.boolean(),
+  provider: zod.string(),
+  keyHint: zod.string(),
+  validated: zod.boolean(),
+  models: zod.array(zod.string()),
+});
+
+/**
+ * @summary Remove a stored BYOK key for a provider
+ */
+export const DeleteByokKeyParams = zod.object({
+  provider: zod.coerce.string(),
+});
+
+export const DeleteByokKeyResponse = zod.object({
+  ok: zod.boolean().optional(),
+  discountRemovalScheduled: zod.boolean().optional(),
+});
+
+/**
+ * @summary Analyze a song's bracket instructions and suggest style terms
+ */
+
+export const LyricCoachAnalyzeBody = zod.object({
+  songId: zod.number().min(1),
+});
+
+export const lyricCoachAnalyzeResponseBracketsItemBracketIndexMin = 0;
+
+export const lyricCoachAnalyzeResponseBracketsItemPositionMin = 0;
+
+export const LyricCoachAnalyzeResponse = zod.object({
+  brackets: zod.array(
+    zod.object({
+      bracketIndex: zod.number().min(lyricCoachAnalyzeResponseBracketsItemBracketIndexMin),
+      originalText: zod.string(),
+      position: zod.number().min(lyricCoachAnalyzeResponseBracketsItemPositionMin),
+      suggestions: zod.array(
+        zod.object({
+          id: zod.number(),
+          keyword: zod.string(),
+          tier: zod.number().nullable(),
+          elementType: zod.string().nullable(),
+          subElement: zod.string().nullable(),
+          score: zod.number(),
+          alreadyPresent: zod.boolean(),
+        }),
+      ),
+    }),
+  ),
+});
+
+/**
+ * @summary Ask AI to rewrite a single bracket instruction with more precise musical terms
+ */
+
+export const lyricCoachRewriteBracketBodyBracketTextMax = 500;
+
+export const lyricCoachRewriteBracketBodyContextBeforeMax = 2000;
+
+export const lyricCoachRewriteBracketBodyContextAfterMax = 2000;
+
+export const lyricCoachRewriteBracketBodyKeywordStylesMax = 5000;
+
+export const LyricCoachRewriteBracketBody = zod.object({
+  songId: zod.number().min(1),
+  bracketText: zod.string().max(lyricCoachRewriteBracketBodyBracketTextMax),
+  contextBefore: zod.string().max(lyricCoachRewriteBracketBodyContextBeforeMax).optional(),
+  contextAfter: zod.string().max(lyricCoachRewriteBracketBodyContextAfterMax).optional(),
+  keywordStyles: zod.string().max(lyricCoachRewriteBracketBodyKeywordStylesMax).optional(),
+});
+
+export const LyricCoachRewriteBracketResponse = zod.object({
+  rewritten: zod.string(),
+});
+
+/**
+ * @summary Apply bracket edits to a song's lyrics and persist the result
+ */
+
+export const lyricCoachApplyBodyEditsItemBracketIndexMin = 0;
+
+export const lyricCoachApplyBodyEditsItemNewTextMax = 500;
+
+export const lyricCoachApplyBodyEditsMax = 100;
+
+export const LyricCoachApplyBody = zod.object({
+  songId: zod.number().min(1),
+  edits: zod
+    .array(
+      zod.object({
+        bracketIndex: zod.number().min(lyricCoachApplyBodyEditsItemBracketIndexMin),
+        newText: zod.string().max(lyricCoachApplyBodyEditsItemNewTextMax),
+      }),
+    )
+    .min(1)
+    .max(lyricCoachApplyBodyEditsMax),
+});
+
+export const LyricCoachApplyResponse = zod.object({
+  lyrics: zod.string(),
+});
+
+/**
+ * @summary Ask AI to clean up and reorder a comma-separated style keyword string
+ */
+export const styleRefactorBodyKeywordStylesMax = 5000;
+
+export const StyleRefactorBody = zod.object({
+  keywordStyles: zod.string().min(1).max(styleRefactorBodyKeywordStylesMax),
+  model: zod.string().optional(),
+});
+
+export const StyleRefactorResponse = zod.object({
+  keywordStyles: zod.string(),
+});
+
+/**
+ * @summary Score and rank style terms against a song's lyrics and current keyword styles
+ */
+
+export const styleDiscoverySuggestBodyKeywordStylesMax = 5000;
+
+export const styleDiscoverySuggestBodyLyricsMax = 50000;
+
+export const StyleDiscoverySuggestBody = zod.object({
+  songId: zod.number().min(1),
+  keywordStyles: zod.string().max(styleDiscoverySuggestBodyKeywordStylesMax),
+  lyrics: zod.string().max(styleDiscoverySuggestBodyLyricsMax),
+});
+
+export const StyleDiscoverySuggestResponse = zod.object({
+  terms: zod.array(
+    zod.object({
+      id: zod.number(),
+      keyword: zod.string(),
+      tier: zod.number().nullable(),
+      elementType: zod.string().nullable(),
+      subElement: zod.string().nullable(),
+      score: zod.number(),
+      active: zod.boolean(),
+      genreBoosted: zod.boolean(),
+    }),
+  ),
+});
+
+/**
+ * @summary In-memory indexer health stats (admin only)
+ */
+export const getAdminIndexerHealthResponseTotalTicksFiredMin = 0;
+
+export const getAdminIndexerHealthResponseTotalTicksSkippedMin = 0;
+
+export const getAdminIndexerHealthResponseStaleSongCountMin = 0;
+
+export const GetAdminIndexerHealthResponse = zod.object({
+  lastPassDurationMs: zod.number().nullable(),
+  totalTicksFired: zod.number().min(getAdminIndexerHealthResponseTotalTicksFiredMin),
+  totalTicksSkipped: zod.number().min(getAdminIndexerHealthResponseTotalTicksSkippedMin),
+  staleSongCount: zod.number().min(getAdminIndexerHealthResponseStaleSongCountMin).nullable(),
+});
+
+/**
+ * @summary Count of orphaned studio_autosave rows (admin only)
+ */
+export const getAdminAutosaveOrphanCountResponseOrphanCountMin = 0;
+
+export const GetAdminAutosaveOrphanCountResponse = zod.object({
+  orphanCount: zod.number().min(getAdminAutosaveOrphanCountResponseOrphanCountMin),
 });

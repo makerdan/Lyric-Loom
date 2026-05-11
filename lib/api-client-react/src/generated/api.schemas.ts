@@ -183,6 +183,10 @@ export interface DebugTerm {
   elementType: string | null;
 }
 
+export interface MergeSongResponse {
+  targetSongId: number;
+}
+
 export interface ChatResponse {
   songTitle: string;
   lyrics: string;
@@ -256,6 +260,17 @@ export const UserSettingsResponseLength = {
   detailed: "detailed",
 } as const;
 
+/**
+ * Default view mode for the Song Lineage page.
+ */
+export type UserSettingsLineageViewMode =
+  (typeof UserSettingsLineageViewMode)[keyof typeof UserSettingsLineageViewMode];
+
+export const UserSettingsLineageViewMode = {
+  snapshot: "snapshot",
+  hierarchy: "hierarchy",
+} as const;
+
 export type UserSettingsEmojiInLyrics =
   (typeof UserSettingsEmojiInLyrics)[keyof typeof UserSettingsEmojiInLyrics];
 
@@ -265,14 +280,6 @@ export const UserSettingsEmojiInLyrics = {
   "headers-only": "headers-only",
   "title-and-headers": "title-and-headers",
   anywhere: "anywhere",
-} as const;
-
-export type UserSettingsLineageViewMode =
-  (typeof UserSettingsLineageViewMode)[keyof typeof UserSettingsLineageViewMode];
-
-export const UserSettingsLineageViewMode = {
-  snapshot: "snapshot",
-  hierarchy: "hierarchy",
 } as const;
 
 export interface UserSettings {
@@ -306,6 +313,7 @@ export interface UserSettings {
   genreWeighting: boolean;
   filterCliches: boolean;
   showExcludeStyles: boolean;
+  /** Default view mode for the Song Lineage page. */
   lineageViewMode: UserSettingsLineageViewMode;
   emojiInLyrics: UserSettingsEmojiInLyrics;
   sunoProfileUrl?: string | null;
@@ -404,8 +412,6 @@ export interface SavedSongSummary {
   deletedAt: string | null;
   /** @nullable */
   originalFolderId: number | null;
-  /** @nullable */
-  originalFolderName: string | null;
   /** @minimum 0 */
   branchCount: number;
   /** @nullable */
@@ -574,14 +580,6 @@ export const UpdateSettingsRequestEmojiInLyrics = {
   anywhere: "anywhere",
 } as const;
 
-export type UpdateSettingsRequestLineageViewMode =
-  (typeof UpdateSettingsRequestLineageViewMode)[keyof typeof UpdateSettingsRequestLineageViewMode];
-
-export const UpdateSettingsRequestLineageViewMode = {
-  snapshot: "snapshot",
-  hierarchy: "hierarchy",
-} as const;
-
 export type UpdateSettingsRequestFontSize =
   (typeof UpdateSettingsRequestFontSize)[keyof typeof UpdateSettingsRequestFontSize];
 
@@ -640,6 +638,17 @@ export const UpdateSettingsRequestResponseLength = {
   short: "short",
   medium: "medium",
   detailed: "detailed",
+} as const;
+
+/**
+ * Default view mode for the Song Lineage page.
+ */
+export type UpdateSettingsRequestLineageViewMode =
+  (typeof UpdateSettingsRequestLineageViewMode)[keyof typeof UpdateSettingsRequestLineageViewMode];
+
+export const UpdateSettingsRequestLineageViewMode = {
+  snapshot: "snapshot",
+  hierarchy: "hierarchy",
 } as const;
 
 export interface UpdateSettingsRequest {
@@ -990,6 +999,188 @@ export interface StudioAutosavePutRequest {
   payload: StudioAutosavePutRequestPayload;
 }
 
+export interface ExportManifestPart {
+  /** Stable identifier passed to the part download endpoint. */
+  id: string;
+  /** Human-readable part name shown in the UI. */
+  label: string;
+  /** Short description of what this part contains. */
+  description: string;
+}
+
+export interface ExportManifest {
+  parts: ExportManifestPart[];
+}
+
+export interface BillingByokEntry {
+  provider: string;
+  keyHint: string;
+  validated: boolean;
+  /** @nullable */
+  validationError: string | null;
+}
+
+export type BillingMeResponseTierConfig = { [key: string]: unknown };
+
+export type BillingMeResponseUsage = { [key: string]: unknown };
+
+export type BillingMeResponseAddOnsItem = { [key: string]: unknown };
+
+export interface BillingMeResponse {
+  tier: string;
+  status: string;
+  cancelAtPeriodEnd: boolean;
+  /** @nullable */
+  currentPeriodEnd: string | null;
+  byokDiscount: boolean;
+  hasStripeCustomer: boolean;
+  tierConfig: BillingMeResponseTierConfig;
+  usage: BillingMeResponseUsage;
+  addOns: BillingMeResponseAddOnsItem[];
+  byok: BillingByokEntry[];
+  periodKey: string;
+  stripeConfigured: boolean;
+}
+
+export type BillingPlansResponseTiers = { [key: string]: unknown };
+
+export type BillingPlansResponseAddOnsItem = { [key: string]: unknown };
+
+export interface BillingPlansResponse {
+  tiers: BillingPlansResponseTiers;
+  addOns: BillingPlansResponseAddOnsItem[];
+}
+
+export type BillingCheckoutRequestTier =
+  (typeof BillingCheckoutRequestTier)[keyof typeof BillingCheckoutRequestTier];
+
+export const BillingCheckoutRequestTier = {
+  creator: "creator",
+  pro: "pro",
+} as const;
+
+export type BillingCheckoutRequestInterval =
+  (typeof BillingCheckoutRequestInterval)[keyof typeof BillingCheckoutRequestInterval];
+
+export const BillingCheckoutRequestInterval = {
+  month: "month",
+  year: "year",
+} as const;
+
+export interface BillingCheckoutRequest {
+  tier: BillingCheckoutRequestTier;
+  interval: BillingCheckoutRequestInterval;
+  promotionCodeId?: string;
+  successUrl?: string;
+  cancelUrl?: string;
+}
+
+export interface CheckoutUrlResponse {
+  /** @nullable */
+  url: string | null;
+}
+
+export type ValidatePromoResponseDiscountType =
+  (typeof ValidatePromoResponseDiscountType)[keyof typeof ValidatePromoResponseDiscountType];
+
+export const ValidatePromoResponseDiscountType = {
+  percent: "percent",
+  amount: "amount",
+} as const;
+
+export type ValidatePromoResponseApplicableTiers =
+  | "all"
+  | {
+      tier: "creator" | "pro";
+      interval: "month" | "year";
+    }[];
+
+export interface ValidatePromoResponse {
+  valid: boolean;
+  promotionCodeId: string;
+  code: string;
+  discountType: ValidatePromoResponseDiscountType;
+  /** @nullable */
+  percentOff: number | null;
+  /** @nullable */
+  amountOffCents: number | null;
+  /** @nullable */
+  amountOffCurrency: string | null;
+  description: string;
+  applicableTiers: ValidatePromoResponseApplicableTiers;
+}
+
+export interface ByokSaveResponse {
+  ok: boolean;
+  provider: string;
+  keyHint: string;
+  validated: boolean;
+  models: string[];
+}
+
+export interface LyricCoachSuggestion {
+  id: number;
+  keyword: string;
+  /** @nullable */
+  tier: number | null;
+  /** @nullable */
+  elementType: string | null;
+  /** @nullable */
+  subElement: string | null;
+  score: number;
+  alreadyPresent: boolean;
+}
+
+export interface LyricCoachBracket {
+  /** @minimum 0 */
+  bracketIndex: number;
+  originalText: string;
+  /** @minimum 0 */
+  position: number;
+  suggestions: LyricCoachSuggestion[];
+}
+
+export interface LyricCoachAnalyzeResponse {
+  brackets: LyricCoachBracket[];
+}
+
+export interface StyleDiscoveryTerm {
+  id: number;
+  keyword: string;
+  /** @nullable */
+  tier: number | null;
+  /** @nullable */
+  elementType: string | null;
+  /** @nullable */
+  subElement: string | null;
+  score: number;
+  active: boolean;
+  genreBoosted: boolean;
+}
+
+export interface StyleDiscoverySuggestResponse {
+  terms: StyleDiscoveryTerm[];
+}
+
+export interface AdminIndexerHealthResponse {
+  /** @nullable */
+  lastPassDurationMs: number | null;
+  /** @minimum 0 */
+  totalTicksFired: number;
+  /** @minimum 0 */
+  totalTicksSkipped: number;
+  /**
+   * @minimum 0
+   * @nullable
+   */
+  staleSongCount: number | null;
+}
+
+export interface AdminAutosaveOrphanCountResponse {
+  /** @minimum 0 */
+  orphanCount: number;
+}
+
 /**
  * Unauthorized
  */
@@ -1067,7 +1258,7 @@ literal string `unfiled` to return only songs with no folder.
    */
   starred?: boolean;
   /**
-   * When `true`, returns only idea notes; when `false`, excludes idea notes.
+   * When `true`, returns only idea notes. When `false`, returns only non-idea songs. Omit to return all.
    */
   isIdea?: boolean;
   /**
@@ -1096,6 +1287,100 @@ export const ExportSongFormat = {
   md: "md",
 } as const;
 
-export type MergeSongResponse = {
-  targetSongId: number;
+export type ValidatePromoCodeBody = {
+  /**
+   * @minLength 1
+   * @maxLength 50
+   */
+  code: string;
+};
+
+export type CreateAddonCheckoutBody = {
+  packId: string;
+  successUrl?: string;
+  cancelUrl?: string;
+};
+
+export type CancelSubscription200 = {
+  ok?: boolean;
+  cancelAtPeriodEnd?: boolean;
+};
+
+export type SaveByokKeyBody = {
+  provider: string;
+  /**
+   * @minLength 8
+   * @maxLength 500
+   */
+  apiKey: string;
+};
+
+export type DeleteByokKey200 = {
+  ok?: boolean;
+  discountRemovalScheduled?: boolean;
+};
+
+export type LyricCoachAnalyzeBody = {
+  /** @minimum 1 */
+  songId: number;
+};
+
+export type LyricCoachRewriteBracketBody = {
+  /** @minimum 1 */
+  songId: number;
+  /** @maxLength 500 */
+  bracketText: string;
+  /** @maxLength 2000 */
+  contextBefore?: string;
+  /** @maxLength 2000 */
+  contextAfter?: string;
+  /** @maxLength 5000 */
+  keywordStyles?: string;
+};
+
+export type LyricCoachRewriteBracket200 = {
+  rewritten: string;
+};
+
+export type LyricCoachApplyBodyEditsItem = {
+  /** @minimum 0 */
+  bracketIndex: number;
+  /** @maxLength 500 */
+  newText: string;
+};
+
+export type LyricCoachApplyBody = {
+  /** @minimum 1 */
+  songId: number;
+  /**
+   * @minItems 1
+   * @maxItems 100
+   */
+  edits: LyricCoachApplyBodyEditsItem[];
+};
+
+export type LyricCoachApply200 = {
+  lyrics: string;
+};
+
+export type StyleRefactorBody = {
+  /**
+   * @minLength 1
+   * @maxLength 5000
+   */
+  keywordStyles: string;
+  model?: string;
+};
+
+export type StyleRefactor200 = {
+  keywordStyles: string;
+};
+
+export type StyleDiscoverySuggestBody = {
+  /** @minimum 1 */
+  songId: number;
+  /** @maxLength 5000 */
+  keywordStyles: string;
+  /** @maxLength 50000 */
+  lyrics: string;
 };

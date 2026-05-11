@@ -17,13 +17,24 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AdminAutosaveOrphanCountResponse,
+  AdminIndexerHealthResponse,
+  BillingCheckoutRequest,
+  BillingMeResponse,
+  BillingPlansResponse,
+  ByokSaveResponse,
+  CancelSubscription200,
   ChatRequest,
   ChatResponse,
+  CheckoutUrlResponse,
+  CreateAddonCheckoutBody,
   CreateBranchRequest,
   CreateBranchResponse,
   CreateFolderRequest,
   CreateSnapshotRequest,
+  DeleteByokKey200,
   ErrorResponse,
+  ExportManifest,
   ExportSongParams,
   Folder,
   GenerationRecord,
@@ -36,11 +47,18 @@ import type {
   KnowledgeDoc,
   KnowledgeDocToggleResponse,
   ListSongsParams,
+  LyricCoachAnalyzeBody,
+  LyricCoachAnalyzeResponse,
+  LyricCoachApply200,
+  LyricCoachApplyBody,
+  LyricCoachRewriteBracket200,
+  LyricCoachRewriteBracketBody,
   MergeSongResponse,
   MoveSongRequest,
   NotFoundResponse,
   PatchTermVerifiedRequest,
   RestoreSnapshotResponse,
+  SaveByokKeyBody,
   SaveSongRequest,
   SavedSong,
   SavedSongList,
@@ -55,6 +73,10 @@ import type {
   SongSnapshot,
   StudioAutosavePutRequest,
   StudioAutosaveResponse,
+  StyleDiscoverySuggestBody,
+  StyleDiscoverySuggestResponse,
+  StyleRefactor200,
+  StyleRefactorBody,
   SwitchBranchRequest,
   SwitchBranchResponse,
   Term,
@@ -65,6 +87,8 @@ import type {
   UpdateSettingsRequest,
   UserSettings,
   UserVerifyTermResponse,
+  ValidatePromoCodeBody,
+  ValidatePromoResponse,
   VariantForgeRequest,
   VariantForgeResponse,
 } from "./api.schemas";
@@ -1642,6 +1666,11 @@ export function useListRecentSongs<
 }
 
 /**
+ * Copies all snapshots from the source song's main branch into the target
+song as a new branch named "Merged from [source title]", then deletes
+the source song. Wrapped in a transaction so partial failures leave both
+songs intact.
+
  * @summary Merge a song into another song
  */
 export const getMergeSongUrl = (id: number, targetId: number) => {
@@ -1688,6 +1717,7 @@ export const getMergeSongMutationOptions = <
     { id: number; targetId: number }
   > = (props) => {
     const { id, targetId } = props ?? {};
+
     return mergeSong(id, targetId, requestOptions);
   };
 
@@ -4147,3 +4177,1591 @@ export const useDeleteStudioAutosave = <
 }): UseMutationResult<Awaited<ReturnType<typeof deleteStudioAutosave>>, TError, void, TContext> => {
   return useMutation(getDeleteStudioAutosaveMutationOptions(options));
 };
+
+/**
+ * @summary Compute "My Data" export parts list
+ */
+export const getGetDataExportManifestUrl = () => {
+  return `/api/export/data/manifest`;
+};
+
+export const getDataExportManifest = async (options?: RequestInit): Promise<ExportManifest> => {
+  return customFetch<ExportManifest>(getGetDataExportManifestUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getGetDataExportManifestMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getDataExportManifest>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof getDataExportManifest>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["getDataExportManifest"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof getDataExportManifest>>,
+    void
+  > = () => {
+    return getDataExportManifest(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GetDataExportManifestMutationResult = NonNullable<
+  Awaited<ReturnType<typeof getDataExportManifest>>
+>;
+
+export type GetDataExportManifestMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Compute "My Data" export parts list
+ */
+export const useGetDataExportManifest = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getDataExportManifest>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof getDataExportManifest>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getGetDataExportManifestMutationOptions(options));
+};
+
+/**
+ * @summary Stream a ZIP for one "My Data" export part
+ */
+export const getDownloadDataPartUrl = (partId: string) => {
+  return `/api/export/data/part/${partId}`;
+};
+
+export const downloadDataPart = async (partId: string, options?: RequestInit): Promise<Blob> => {
+  return customFetch<Blob>(getDownloadDataPartUrl(partId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getDownloadDataPartQueryKey = (partId: string) => {
+  return [`/api/export/data/part/${partId}`] as const;
+};
+
+export const getDownloadDataPartQueryOptions = <
+  TData = Awaited<ReturnType<typeof downloadDataPart>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  partId: string,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof downloadDataPart>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getDownloadDataPartQueryKey(partId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadDataPart>>> = ({ signal }) =>
+    downloadDataPart(partId, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, enabled: !!partId, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof downloadDataPart>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type DownloadDataPartQueryResult = NonNullable<Awaited<ReturnType<typeof downloadDataPart>>>;
+export type DownloadDataPartQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Stream a ZIP for one "My Data" export part
+ */
+
+export function useDownloadDataPart<
+  TData = Awaited<ReturnType<typeof downloadDataPart>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  partId: string,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof downloadDataPart>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getDownloadDataPartQueryOptions(partId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Compute cover-art export parts list
+ */
+export const getGetCoverArtExportManifestUrl = () => {
+  return `/api/export/cover-art/manifest`;
+};
+
+export const getCoverArtExportManifest = async (options?: RequestInit): Promise<ExportManifest> => {
+  return customFetch<ExportManifest>(getGetCoverArtExportManifestUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getGetCoverArtExportManifestMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getCoverArtExportManifest>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof getCoverArtExportManifest>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["getCoverArtExportManifest"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof getCoverArtExportManifest>>,
+    void
+  > = () => {
+    return getCoverArtExportManifest(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GetCoverArtExportManifestMutationResult = NonNullable<
+  Awaited<ReturnType<typeof getCoverArtExportManifest>>
+>;
+
+export type GetCoverArtExportManifestMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Compute cover-art export parts list
+ */
+export const useGetCoverArtExportManifest = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getCoverArtExportManifest>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof getCoverArtExportManifest>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getGetCoverArtExportManifestMutationOptions(options));
+};
+
+/**
+ * @summary Stream a ZIP for one cover-art export batch
+ */
+export const getDownloadCoverArtPartUrl = (partId: string) => {
+  return `/api/export/cover-art/part/${partId}`;
+};
+
+export const downloadCoverArtPart = async (
+  partId: string,
+  options?: RequestInit,
+): Promise<Blob> => {
+  return customFetch<Blob>(getDownloadCoverArtPartUrl(partId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getDownloadCoverArtPartQueryKey = (partId: string) => {
+  return [`/api/export/cover-art/part/${partId}`] as const;
+};
+
+export const getDownloadCoverArtPartQueryOptions = <
+  TData = Awaited<ReturnType<typeof downloadCoverArtPart>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  partId: string,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof downloadCoverArtPart>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getDownloadCoverArtPartQueryKey(partId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadCoverArtPart>>> = ({ signal }) =>
+    downloadCoverArtPart(partId, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, enabled: !!partId, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof downloadCoverArtPart>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type DownloadCoverArtPartQueryResult = NonNullable<
+  Awaited<ReturnType<typeof downloadCoverArtPart>>
+>;
+export type DownloadCoverArtPartQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Stream a ZIP for one cover-art export batch
+ */
+
+export function useDownloadCoverArtPart<
+  TData = Awaited<ReturnType<typeof downloadCoverArtPart>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  partId: string,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof downloadCoverArtPart>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getDownloadCoverArtPartQueryOptions(partId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Current user's billing snapshot (auth required)
+ */
+export const getGetBillingMeUrl = () => {
+  return `/api/billing/me`;
+};
+
+export const getBillingMe = async (options?: RequestInit): Promise<BillingMeResponse> => {
+  return customFetch<BillingMeResponse>(getGetBillingMeUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetBillingMeQueryKey = () => {
+  return [`/api/billing/me`] as const;
+};
+
+export const getGetBillingMeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getBillingMe>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getBillingMe>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetBillingMeQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getBillingMe>>> = ({ signal }) =>
+    getBillingMe({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getBillingMe>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetBillingMeQueryResult = NonNullable<Awaited<ReturnType<typeof getBillingMe>>>;
+export type GetBillingMeQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Current user's billing snapshot (auth required)
+ */
+
+export function useGetBillingMe<
+  TData = Awaited<ReturnType<typeof getBillingMe>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getBillingMe>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetBillingMeQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Public tier and add-on plan matrix (no auth)
+ */
+export const getGetBillingPlansUrl = () => {
+  return `/api/billing/plans`;
+};
+
+export const getBillingPlans = async (options?: RequestInit): Promise<BillingPlansResponse> => {
+  return customFetch<BillingPlansResponse>(getGetBillingPlansUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetBillingPlansQueryKey = () => {
+  return [`/api/billing/plans`] as const;
+};
+
+export const getGetBillingPlansQueryOptions = <
+  TData = Awaited<ReturnType<typeof getBillingPlans>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getBillingPlans>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetBillingPlansQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getBillingPlans>>> = ({ signal }) =>
+    getBillingPlans({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getBillingPlans>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetBillingPlansQueryResult = NonNullable<Awaited<ReturnType<typeof getBillingPlans>>>;
+export type GetBillingPlansQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Public tier and add-on plan matrix (no auth)
+ */
+
+export function useGetBillingPlans<
+  TData = Awaited<ReturnType<typeof getBillingPlans>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getBillingPlans>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetBillingPlansQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a Stripe Checkout Session for a subscription tier
+ */
+export const getCreateBillingCheckoutUrl = () => {
+  return `/api/billing/checkout`;
+};
+
+export const createBillingCheckout = async (
+  billingCheckoutRequest: BillingCheckoutRequest,
+  options?: RequestInit,
+): Promise<CheckoutUrlResponse> => {
+  return customFetch<CheckoutUrlResponse>(getCreateBillingCheckoutUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(billingCheckoutRequest),
+  });
+};
+
+export const getCreateBillingCheckoutMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createBillingCheckout>>,
+    TError,
+    { data: BodyType<BillingCheckoutRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createBillingCheckout>>,
+  TError,
+  { data: BodyType<BillingCheckoutRequest> },
+  TContext
+> => {
+  const mutationKey = ["createBillingCheckout"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createBillingCheckout>>,
+    { data: BodyType<BillingCheckoutRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createBillingCheckout(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateBillingCheckoutMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createBillingCheckout>>
+>;
+export type CreateBillingCheckoutMutationBody = BodyType<BillingCheckoutRequest>;
+export type CreateBillingCheckoutMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Create a Stripe Checkout Session for a subscription tier
+ */
+export const useCreateBillingCheckout = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createBillingCheckout>>,
+    TError,
+    { data: BodyType<BillingCheckoutRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createBillingCheckout>>,
+  TError,
+  { data: BodyType<BillingCheckoutRequest> },
+  TContext
+> => {
+  return useMutation(getCreateBillingCheckoutMutationOptions(options));
+};
+
+/**
+ * @summary Look up a Stripe promotion code and return its discount details
+ */
+export const getValidatePromoCodeUrl = () => {
+  return `/api/billing/validate-promo`;
+};
+
+export const validatePromoCode = async (
+  validatePromoCodeBody: ValidatePromoCodeBody,
+  options?: RequestInit,
+): Promise<ValidatePromoResponse> => {
+  return customFetch<ValidatePromoResponse>(getValidatePromoCodeUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(validatePromoCodeBody),
+  });
+};
+
+export const getValidatePromoCodeMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof validatePromoCode>>,
+    TError,
+    { data: BodyType<ValidatePromoCodeBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof validatePromoCode>>,
+  TError,
+  { data: BodyType<ValidatePromoCodeBody> },
+  TContext
+> => {
+  const mutationKey = ["validatePromoCode"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof validatePromoCode>>,
+    { data: BodyType<ValidatePromoCodeBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return validatePromoCode(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ValidatePromoCodeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof validatePromoCode>>
+>;
+export type ValidatePromoCodeMutationBody = BodyType<ValidatePromoCodeBody>;
+export type ValidatePromoCodeMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Look up a Stripe promotion code and return its discount details
+ */
+export const useValidatePromoCode = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof validatePromoCode>>,
+    TError,
+    { data: BodyType<ValidatePromoCodeBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof validatePromoCode>>,
+  TError,
+  { data: BodyType<ValidatePromoCodeBody> },
+  TContext
+> => {
+  return useMutation(getValidatePromoCodeMutationOptions(options));
+};
+
+/**
+ * @summary Open a Stripe customer portal session (auth required)
+ */
+export const getCreateBillingPortalSessionUrl = () => {
+  return `/api/billing/portal`;
+};
+
+export const createBillingPortalSession = async (
+  options?: RequestInit,
+): Promise<CheckoutUrlResponse> => {
+  return customFetch<CheckoutUrlResponse>(getCreateBillingPortalSessionUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getCreateBillingPortalSessionMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createBillingPortalSession>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createBillingPortalSession>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["createBillingPortalSession"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createBillingPortalSession>>,
+    void
+  > = () => {
+    return createBillingPortalSession(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateBillingPortalSessionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createBillingPortalSession>>
+>;
+
+export type CreateBillingPortalSessionMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Open a Stripe customer portal session (auth required)
+ */
+export const useCreateBillingPortalSession = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createBillingPortalSession>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createBillingPortalSession>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getCreateBillingPortalSessionMutationOptions(options));
+};
+
+/**
+ * @summary Create a Stripe Checkout Session for a one-time add-on pack
+ */
+export const getCreateAddonCheckoutUrl = () => {
+  return `/api/billing/addon-checkout`;
+};
+
+export const createAddonCheckout = async (
+  createAddonCheckoutBody: CreateAddonCheckoutBody,
+  options?: RequestInit,
+): Promise<CheckoutUrlResponse> => {
+  return customFetch<CheckoutUrlResponse>(getCreateAddonCheckoutUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createAddonCheckoutBody),
+  });
+};
+
+export const getCreateAddonCheckoutMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAddonCheckout>>,
+    TError,
+    { data: BodyType<CreateAddonCheckoutBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createAddonCheckout>>,
+  TError,
+  { data: BodyType<CreateAddonCheckoutBody> },
+  TContext
+> => {
+  const mutationKey = ["createAddonCheckout"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createAddonCheckout>>,
+    { data: BodyType<CreateAddonCheckoutBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createAddonCheckout(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateAddonCheckoutMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createAddonCheckout>>
+>;
+export type CreateAddonCheckoutMutationBody = BodyType<CreateAddonCheckoutBody>;
+export type CreateAddonCheckoutMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Create a Stripe Checkout Session for a one-time add-on pack
+ */
+export const useCreateAddonCheckout = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAddonCheckout>>,
+    TError,
+    { data: BodyType<CreateAddonCheckoutBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createAddonCheckout>>,
+  TError,
+  { data: BodyType<CreateAddonCheckoutBody> },
+  TContext
+> => {
+  return useMutation(getCreateAddonCheckoutMutationOptions(options));
+};
+
+/**
+ * @summary Schedule the active subscription to cancel at period end
+ */
+export const getCancelSubscriptionUrl = () => {
+  return `/api/billing/cancel`;
+};
+
+export const cancelSubscription = async (options?: RequestInit): Promise<CancelSubscription200> => {
+  return customFetch<CancelSubscription200>(getCancelSubscriptionUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getCancelSubscriptionMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelSubscription>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<Awaited<ReturnType<typeof cancelSubscription>>, TError, void, TContext> => {
+  const mutationKey = ["cancelSubscription"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelSubscription>>, void> = () => {
+    return cancelSubscription(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CancelSubscriptionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof cancelSubscription>>
+>;
+
+export type CancelSubscriptionMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Schedule the active subscription to cancel at period end
+ */
+export const useCancelSubscription = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelSubscription>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<Awaited<ReturnType<typeof cancelSubscription>>, TError, void, TContext> => {
+  return useMutation(getCancelSubscriptionMutationOptions(options));
+};
+
+/**
+ * @summary Save (or replace) a Bring-Your-Own-Key API key for a provider
+ */
+export const getSaveByokKeyUrl = () => {
+  return `/api/billing/byok`;
+};
+
+export const saveByokKey = async (
+  saveByokKeyBody: SaveByokKeyBody,
+  options?: RequestInit,
+): Promise<ByokSaveResponse> => {
+  return customFetch<ByokSaveResponse>(getSaveByokKeyUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(saveByokKeyBody),
+  });
+};
+
+export const getSaveByokKeyMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof saveByokKey>>,
+    TError,
+    { data: BodyType<SaveByokKeyBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof saveByokKey>>,
+  TError,
+  { data: BodyType<SaveByokKeyBody> },
+  TContext
+> => {
+  const mutationKey = ["saveByokKey"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof saveByokKey>>,
+    { data: BodyType<SaveByokKeyBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return saveByokKey(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SaveByokKeyMutationResult = NonNullable<Awaited<ReturnType<typeof saveByokKey>>>;
+export type SaveByokKeyMutationBody = BodyType<SaveByokKeyBody>;
+export type SaveByokKeyMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Save (or replace) a Bring-Your-Own-Key API key for a provider
+ */
+export const useSaveByokKey = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof saveByokKey>>,
+    TError,
+    { data: BodyType<SaveByokKeyBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof saveByokKey>>,
+  TError,
+  { data: BodyType<SaveByokKeyBody> },
+  TContext
+> => {
+  return useMutation(getSaveByokKeyMutationOptions(options));
+};
+
+/**
+ * @summary Re-test a stored BYOK key against its provider
+ */
+export const getRevalidateByokKeyUrl = (provider: string) => {
+  return `/api/billing/byok/${provider}/revalidate`;
+};
+
+export const revalidateByokKey = async (
+  provider: string,
+  options?: RequestInit,
+): Promise<ByokSaveResponse> => {
+  return customFetch<ByokSaveResponse>(getRevalidateByokKeyUrl(provider), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRevalidateByokKeyMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof revalidateByokKey>>,
+    TError,
+    { provider: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof revalidateByokKey>>,
+  TError,
+  { provider: string },
+  TContext
+> => {
+  const mutationKey = ["revalidateByokKey"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof revalidateByokKey>>,
+    { provider: string }
+  > = (props) => {
+    const { provider } = props ?? {};
+
+    return revalidateByokKey(provider, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RevalidateByokKeyMutationResult = NonNullable<
+  Awaited<ReturnType<typeof revalidateByokKey>>
+>;
+
+export type RevalidateByokKeyMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Re-test a stored BYOK key against its provider
+ */
+export const useRevalidateByokKey = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof revalidateByokKey>>,
+    TError,
+    { provider: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof revalidateByokKey>>,
+  TError,
+  { provider: string },
+  TContext
+> => {
+  return useMutation(getRevalidateByokKeyMutationOptions(options));
+};
+
+/**
+ * @summary Remove a stored BYOK key for a provider
+ */
+export const getDeleteByokKeyUrl = (provider: string) => {
+  return `/api/billing/byok/${provider}`;
+};
+
+export const deleteByokKey = async (
+  provider: string,
+  options?: RequestInit,
+): Promise<DeleteByokKey200> => {
+  return customFetch<DeleteByokKey200>(getDeleteByokKeyUrl(provider), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteByokKeyMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteByokKey>>,
+    TError,
+    { provider: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteByokKey>>,
+  TError,
+  { provider: string },
+  TContext
+> => {
+  const mutationKey = ["deleteByokKey"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteByokKey>>,
+    { provider: string }
+  > = (props) => {
+    const { provider } = props ?? {};
+
+    return deleteByokKey(provider, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteByokKeyMutationResult = NonNullable<Awaited<ReturnType<typeof deleteByokKey>>>;
+
+export type DeleteByokKeyMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Remove a stored BYOK key for a provider
+ */
+export const useDeleteByokKey = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteByokKey>>,
+    TError,
+    { provider: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteByokKey>>,
+  TError,
+  { provider: string },
+  TContext
+> => {
+  return useMutation(getDeleteByokKeyMutationOptions(options));
+};
+
+/**
+ * @summary Analyze a song's bracket instructions and suggest style terms
+ */
+export const getLyricCoachAnalyzeUrl = () => {
+  return `/api/lyric-coach/analyze`;
+};
+
+export const lyricCoachAnalyze = async (
+  lyricCoachAnalyzeBody: LyricCoachAnalyzeBody,
+  options?: RequestInit,
+): Promise<LyricCoachAnalyzeResponse> => {
+  return customFetch<LyricCoachAnalyzeResponse>(getLyricCoachAnalyzeUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(lyricCoachAnalyzeBody),
+  });
+};
+
+export const getLyricCoachAnalyzeMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof lyricCoachAnalyze>>,
+    TError,
+    { data: BodyType<LyricCoachAnalyzeBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof lyricCoachAnalyze>>,
+  TError,
+  { data: BodyType<LyricCoachAnalyzeBody> },
+  TContext
+> => {
+  const mutationKey = ["lyricCoachAnalyze"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof lyricCoachAnalyze>>,
+    { data: BodyType<LyricCoachAnalyzeBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return lyricCoachAnalyze(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LyricCoachAnalyzeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof lyricCoachAnalyze>>
+>;
+export type LyricCoachAnalyzeMutationBody = BodyType<LyricCoachAnalyzeBody>;
+export type LyricCoachAnalyzeMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Analyze a song's bracket instructions and suggest style terms
+ */
+export const useLyricCoachAnalyze = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof lyricCoachAnalyze>>,
+    TError,
+    { data: BodyType<LyricCoachAnalyzeBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof lyricCoachAnalyze>>,
+  TError,
+  { data: BodyType<LyricCoachAnalyzeBody> },
+  TContext
+> => {
+  return useMutation(getLyricCoachAnalyzeMutationOptions(options));
+};
+
+/**
+ * @summary Ask AI to rewrite a single bracket instruction with more precise musical terms
+ */
+export const getLyricCoachRewriteBracketUrl = () => {
+  return `/api/lyric-coach/rewrite-bracket`;
+};
+
+export const lyricCoachRewriteBracket = async (
+  lyricCoachRewriteBracketBody: LyricCoachRewriteBracketBody,
+  options?: RequestInit,
+): Promise<LyricCoachRewriteBracket200> => {
+  return customFetch<LyricCoachRewriteBracket200>(getLyricCoachRewriteBracketUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(lyricCoachRewriteBracketBody),
+  });
+};
+
+export const getLyricCoachRewriteBracketMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof lyricCoachRewriteBracket>>,
+    TError,
+    { data: BodyType<LyricCoachRewriteBracketBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof lyricCoachRewriteBracket>>,
+  TError,
+  { data: BodyType<LyricCoachRewriteBracketBody> },
+  TContext
+> => {
+  const mutationKey = ["lyricCoachRewriteBracket"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof lyricCoachRewriteBracket>>,
+    { data: BodyType<LyricCoachRewriteBracketBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return lyricCoachRewriteBracket(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LyricCoachRewriteBracketMutationResult = NonNullable<
+  Awaited<ReturnType<typeof lyricCoachRewriteBracket>>
+>;
+export type LyricCoachRewriteBracketMutationBody = BodyType<LyricCoachRewriteBracketBody>;
+export type LyricCoachRewriteBracketMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Ask AI to rewrite a single bracket instruction with more precise musical terms
+ */
+export const useLyricCoachRewriteBracket = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof lyricCoachRewriteBracket>>,
+    TError,
+    { data: BodyType<LyricCoachRewriteBracketBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof lyricCoachRewriteBracket>>,
+  TError,
+  { data: BodyType<LyricCoachRewriteBracketBody> },
+  TContext
+> => {
+  return useMutation(getLyricCoachRewriteBracketMutationOptions(options));
+};
+
+/**
+ * @summary Apply bracket edits to a song's lyrics and persist the result
+ */
+export const getLyricCoachApplyUrl = () => {
+  return `/api/lyric-coach/apply`;
+};
+
+export const lyricCoachApply = async (
+  lyricCoachApplyBody: LyricCoachApplyBody,
+  options?: RequestInit,
+): Promise<LyricCoachApply200> => {
+  return customFetch<LyricCoachApply200>(getLyricCoachApplyUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(lyricCoachApplyBody),
+  });
+};
+
+export const getLyricCoachApplyMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof lyricCoachApply>>,
+    TError,
+    { data: BodyType<LyricCoachApplyBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof lyricCoachApply>>,
+  TError,
+  { data: BodyType<LyricCoachApplyBody> },
+  TContext
+> => {
+  const mutationKey = ["lyricCoachApply"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof lyricCoachApply>>,
+    { data: BodyType<LyricCoachApplyBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return lyricCoachApply(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LyricCoachApplyMutationResult = NonNullable<
+  Awaited<ReturnType<typeof lyricCoachApply>>
+>;
+export type LyricCoachApplyMutationBody = BodyType<LyricCoachApplyBody>;
+export type LyricCoachApplyMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Apply bracket edits to a song's lyrics and persist the result
+ */
+export const useLyricCoachApply = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof lyricCoachApply>>,
+    TError,
+    { data: BodyType<LyricCoachApplyBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof lyricCoachApply>>,
+  TError,
+  { data: BodyType<LyricCoachApplyBody> },
+  TContext
+> => {
+  return useMutation(getLyricCoachApplyMutationOptions(options));
+};
+
+/**
+ * @summary Ask AI to clean up and reorder a comma-separated style keyword string
+ */
+export const getStyleRefactorUrl = () => {
+  return `/api/style/refactor`;
+};
+
+export const styleRefactor = async (
+  styleRefactorBody: StyleRefactorBody,
+  options?: RequestInit,
+): Promise<StyleRefactor200> => {
+  return customFetch<StyleRefactor200>(getStyleRefactorUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(styleRefactorBody),
+  });
+};
+
+export const getStyleRefactorMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof styleRefactor>>,
+    TError,
+    { data: BodyType<StyleRefactorBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof styleRefactor>>,
+  TError,
+  { data: BodyType<StyleRefactorBody> },
+  TContext
+> => {
+  const mutationKey = ["styleRefactor"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof styleRefactor>>,
+    { data: BodyType<StyleRefactorBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return styleRefactor(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type StyleRefactorMutationResult = NonNullable<Awaited<ReturnType<typeof styleRefactor>>>;
+export type StyleRefactorMutationBody = BodyType<StyleRefactorBody>;
+export type StyleRefactorMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Ask AI to clean up and reorder a comma-separated style keyword string
+ */
+export const useStyleRefactor = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof styleRefactor>>,
+    TError,
+    { data: BodyType<StyleRefactorBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof styleRefactor>>,
+  TError,
+  { data: BodyType<StyleRefactorBody> },
+  TContext
+> => {
+  return useMutation(getStyleRefactorMutationOptions(options));
+};
+
+/**
+ * @summary Score and rank style terms against a song's lyrics and current keyword styles
+ */
+export const getStyleDiscoverySuggestUrl = () => {
+  return `/api/style-discovery/suggest`;
+};
+
+export const styleDiscoverySuggest = async (
+  styleDiscoverySuggestBody: StyleDiscoverySuggestBody,
+  options?: RequestInit,
+): Promise<StyleDiscoverySuggestResponse> => {
+  return customFetch<StyleDiscoverySuggestResponse>(getStyleDiscoverySuggestUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(styleDiscoverySuggestBody),
+  });
+};
+
+export const getStyleDiscoverySuggestMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof styleDiscoverySuggest>>,
+    TError,
+    { data: BodyType<StyleDiscoverySuggestBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof styleDiscoverySuggest>>,
+  TError,
+  { data: BodyType<StyleDiscoverySuggestBody> },
+  TContext
+> => {
+  const mutationKey = ["styleDiscoverySuggest"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof styleDiscoverySuggest>>,
+    { data: BodyType<StyleDiscoverySuggestBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return styleDiscoverySuggest(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type StyleDiscoverySuggestMutationResult = NonNullable<
+  Awaited<ReturnType<typeof styleDiscoverySuggest>>
+>;
+export type StyleDiscoverySuggestMutationBody = BodyType<StyleDiscoverySuggestBody>;
+export type StyleDiscoverySuggestMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Score and rank style terms against a song's lyrics and current keyword styles
+ */
+export const useStyleDiscoverySuggest = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof styleDiscoverySuggest>>,
+    TError,
+    { data: BodyType<StyleDiscoverySuggestBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof styleDiscoverySuggest>>,
+  TError,
+  { data: BodyType<StyleDiscoverySuggestBody> },
+  TContext
+> => {
+  return useMutation(getStyleDiscoverySuggestMutationOptions(options));
+};
+
+/**
+ * @summary In-memory indexer health stats (admin only)
+ */
+export const getGetAdminIndexerHealthUrl = () => {
+  return `/api/admin/indexer-health`;
+};
+
+export const getAdminIndexerHealth = async (
+  options?: RequestInit,
+): Promise<AdminIndexerHealthResponse> => {
+  return customFetch<AdminIndexerHealthResponse>(getGetAdminIndexerHealthUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAdminIndexerHealthQueryKey = () => {
+  return [`/api/admin/indexer-health`] as const;
+};
+
+export const getGetAdminIndexerHealthQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminIndexerHealth>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getAdminIndexerHealth>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAdminIndexerHealthQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminIndexerHealth>>> = ({ signal }) =>
+    getAdminIndexerHealth({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminIndexerHealth>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminIndexerHealthQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminIndexerHealth>>
+>;
+export type GetAdminIndexerHealthQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary In-memory indexer health stats (admin only)
+ */
+
+export function useGetAdminIndexerHealth<
+  TData = Awaited<ReturnType<typeof getAdminIndexerHealth>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getAdminIndexerHealth>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminIndexerHealthQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Count of orphaned studio_autosave rows (admin only)
+ */
+export const getGetAdminAutosaveOrphanCountUrl = () => {
+  return `/api/admin/autosave-orphan-count`;
+};
+
+export const getAdminAutosaveOrphanCount = async (
+  options?: RequestInit,
+): Promise<AdminAutosaveOrphanCountResponse> => {
+  return customFetch<AdminAutosaveOrphanCountResponse>(getGetAdminAutosaveOrphanCountUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAdminAutosaveOrphanCountQueryKey = () => {
+  return [`/api/admin/autosave-orphan-count`] as const;
+};
+
+export const getGetAdminAutosaveOrphanCountQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminAutosaveOrphanCount>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getAdminAutosaveOrphanCount>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAdminAutosaveOrphanCountQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminAutosaveOrphanCount>>> = ({
+    signal,
+  }) => getAdminAutosaveOrphanCount({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminAutosaveOrphanCount>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminAutosaveOrphanCountQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminAutosaveOrphanCount>>
+>;
+export type GetAdminAutosaveOrphanCountQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Count of orphaned studio_autosave rows (admin only)
+ */
+
+export function useGetAdminAutosaveOrphanCount<
+  TData = Awaited<ReturnType<typeof getAdminAutosaveOrphanCount>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getAdminAutosaveOrphanCount>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminAutosaveOrphanCountQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
