@@ -1930,6 +1930,19 @@ export const FindSimilarSongsResponse = zod.object({
 });
 
 /**
+ * Public endpoint (no authentication required). Returns whether semantic (embedding-based) search is currently available. When `semanticSearchAvailable` is false the server has fallen back to tag-only search and the frontend should surface a non-blocking informational banner.
+
+ * @summary Get semantic search availability
+ */
+export const GetSearchStatusResponse = zod.object({
+  semanticSearchAvailable: zod
+    .boolean()
+    .describe(
+      'True when pgvector is available and the embedding API has not reported a permanent \"not supported\" error. False means the server has fallen back to tag-only search.\n',
+    ),
+});
+
+/**
  * @summary Record a click/interaction on a search result
  */
 export const logSearchClickEventBodySearchEventIdRegExp = new RegExp("^[0-9]+$");

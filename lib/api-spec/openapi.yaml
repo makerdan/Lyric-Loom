@@ -1545,6 +1545,26 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /search/status:
+    get:
+      operationId: getSearchStatus
+      tags: [search]
+      summary: Get semantic search availability
+      description: >
+        Public endpoint (no authentication required). Returns whether
+        semantic (embedding-based) search is currently available. When
+        `semanticSearchAvailable` is false the server has fallen back to
+        tag-only search and the frontend should surface a non-blocking
+        informational banner.
+      security: []
+      responses:
+        "200":
+          description: Search status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchStatusResponse"
+
   /search/click:
     post:
       operationId: logSearchClickEvent
@@ -3776,6 +3796,18 @@ components:
           enum: [indexing_pending]
       required:
         - status
+
+    SearchStatusResponse:
+      type: object
+      properties:
+        semanticSearchAvailable:
+          type: boolean
+          description: >
+            True when pgvector is available and the embedding API has not
+            reported a permanent "not supported" error. False means the server
+            has fallen back to tag-only search.
+      required:
+        - semanticSearchAvailable
 
     SearchClickRequest:
       type: object

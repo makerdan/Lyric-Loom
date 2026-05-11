@@ -968,6 +968,12 @@ export interface SimilarPendingResponse {
   status: SimilarPendingResponseStatus;
 }
 
+export interface SearchStatusResponse {
+  /** True when pgvector is available and the embedding API has not reported a permanent "not supported" error. False means the server has fallen back to tag-only search.
+   */
+  semanticSearchAvailable: boolean;
+}
+
 export type SearchClickRequestAction =
   (typeof SearchClickRequestAction)[keyof typeof SearchClickRequestAction];
 

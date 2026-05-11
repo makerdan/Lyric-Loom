@@ -79,6 +79,17 @@ export function _resetEmbeddingApiAvailable(): void {
   _embeddingApiUnavailable = false;
 }
 
+/**
+ * Returns true when both pgvector is available in the DB schema AND the
+ * embedding API has not reported a permanent "not supported" error.
+ * Used by the public GET /search/status endpoint so the frontend can surface
+ * a non-blocking banner when semantic search has fallen back to tag-only mode.
+ */
+export async function isSemanticSearchAvailable(): Promise<boolean> {
+  const hasVector = await pgvectorAvailable();
+  return hasVector && !_embeddingApiUnavailable;
+}
+
 function pgvectorAvailable(): Promise<boolean> {
   if (_pgvectorAvailable) return _pgvectorAvailable;
   _pgvectorAvailable = pool

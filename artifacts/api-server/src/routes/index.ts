@@ -19,6 +19,7 @@ import lyricCoachRouter from "./lyric-coach";
 import branchesRouter from "./branches";
 import generationRecordsRouter from "./generation_records";
 import billingRouter from "./billing";
+import searchStatusRouter from "./search-status";
 import autosaveRouter from "./autosave";
 import storageRouter from "./storage";
 import coverArtRouter from "./cover-art";
@@ -42,6 +43,10 @@ router.use(termsRouter);
 // unmatched path that reaches them — including the public `/billing/plans`
 // endpoint — and reject the request with 401 before billingRouter is reached.
 router.use(billingRouter);
+// Public, no-auth endpoints — must be mounted BEFORE any router that calls
+// router.use(requireAuth), or those middlewares will intercept unmatched paths
+// and return 401 before the request reaches its intended handler.
+router.use(searchStatusRouter);
 router.use(userTermsRouter);
 router.use(knowledgeRouter);
 router.use(chatRouter);

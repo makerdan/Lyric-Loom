@@ -60,6 +60,8 @@ import {
   useMoveSong,
   useRestoreFromTrash,
   useEmptyTrash,
+  useGetSearchStatus,
+  getGetSearchStatusQueryKey,
   getListSongsQueryKey,
   getListFoldersQueryKey,
   getListStarredSongsQueryKey,
@@ -707,6 +709,19 @@ export function WorkspacePage() {
   const [collapseAllTick, setCollapseAllTick] = useState(0);
   const [expandAllTick, setExpandAllTick] = useState(0);
 
+  /* Semantic search availability — polled every 60 s so the banner
+     disappears automatically if the server is fixed and restarted. */
+  const { data: searchStatusData } = useGetSearchStatus({
+    query: {
+      queryKey: getGetSearchStatusQueryKey(),
+      refetchInterval: 60_000,
+      staleTime: 30_000,
+    },
+  });
+  const [searchBannerDismissed, setSearchBannerDismissed] = useState(false);
+  const showSemanticSearchBanner =
+    !searchBannerDismissed && searchStatusData?.semanticSearchAvailable === false;
+
   /* Accessibility live region */
   const announceRef = useRef<((msg: string) => void) | null>(null);
   announceRef.current = (msg: string) => {
@@ -1083,6 +1098,29 @@ export function WorkspacePage() {
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
+          </div>
+        )}
+
+        {/* ---- Semantic Search Degraded Banner ---- */}
+        {showSemanticSearchBanner && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-start gap-2.5 px-3 py-2.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-300"
+          >
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+            <p className="text-xs leading-relaxed flex-1">
+              <strong>Smart search temporarily limited.</strong> Semantic (meaning-based) search is
+              unavailable right now — results are based on tags and keywords only.
+            </p>
+            <button
+              type="button"
+              aria-label="Dismiss search warning"
+              onClick={() => setSearchBannerDismissed(true)}
+              className="shrink-0 text-amber-600 hover:text-amber-900 dark:text-amber-400 dark:hover:text-amber-100 transition-colors"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         )}
 

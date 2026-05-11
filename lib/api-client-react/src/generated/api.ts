@@ -66,6 +66,7 @@ import type {
   SearchClickRequest,
   SearchRequest,
   SearchResponse,
+  SearchStatusResponse,
   SimilarPendingResponse,
   SimilarRequest,
   SongBranch,
@@ -3875,6 +3876,68 @@ export const useFindSimilarSongs = <
 > => {
   return useMutation(getFindSimilarSongsMutationOptions(options));
 };
+
+/**
+ * Public endpoint (no authentication required). Returns whether semantic (embedding-based) search is currently available. When `semanticSearchAvailable` is false the server has fallen back to tag-only search and the frontend should surface a non-blocking informational banner.
+
+ * @summary Get semantic search availability
+ */
+export const getGetSearchStatusUrl = () => {
+  return `/api/search/status`;
+};
+
+export const getSearchStatus = async (options?: RequestInit): Promise<SearchStatusResponse> => {
+  return customFetch<SearchStatusResponse>(getGetSearchStatusUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSearchStatusQueryKey = () => {
+  return [`/api/search/status`] as const;
+};
+
+export const getGetSearchStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSearchStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getSearchStatus>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSearchStatusQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSearchStatus>>> = ({ signal }) =>
+    getSearchStatus({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSearchStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSearchStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getSearchStatus>>>;
+export type GetSearchStatusQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get semantic search availability
+ */
+
+export function useGetSearchStatus<
+  TData = Awaited<ReturnType<typeof getSearchStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getSearchStatus>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSearchStatusQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Record a click/interaction on a search result
