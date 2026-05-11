@@ -252,21 +252,30 @@ export function startTagIndexerWorker(runPass: () => Promise<void> = runIndexerP
   );
 
   let tickInFlight = false;
+  // Wall-clock timestamp recorded when the in-flight pass was launched.
+  // Used to compute the elapsed duration for the skipped-tick warning.
+  let passStartedAt: number | null = null;
 
   const handle = setInterval(() => {
     healthStats.totalTicksFired += 1;
     if (tickInFlight) {
       healthStats.totalTicksSkipped += 1;
-      logger.info("tag-indexer: skipping tick — pass already in flight");
+      const elapsedMs = passStartedAt !== null ? Date.now() - passStartedAt : null;
+      logger.warn(
+        { elapsedMs },
+        `tag-indexer: skipping tick — pass still in flight after ${elapsedMs ?? "?"}ms`,
+      );
       return;
     }
     tickInFlight = true;
+    passStartedAt = Date.now();
     runPass()
       .catch((err: unknown) => {
         logger.error({ err }, "tag-indexer: unexpected crash in pass");
       })
       .finally(() => {
         tickInFlight = false;
+        passStartedAt = null;
       });
   }, POLL_INTERVAL_MS);
 

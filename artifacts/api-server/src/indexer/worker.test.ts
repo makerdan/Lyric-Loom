@@ -8,6 +8,17 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+
+vi.mock("../lib/logger", () => ({
+  logger: {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+  },
+}));
+
+import { logger } from "../lib/logger";
 import {
   runIndexerPass,
   startTagIndexerWorker,
@@ -350,6 +361,7 @@ describe("isIndexerPassRunning — in-flight tracking", () => {
 describe("startTagIndexerWorker — single-flight scheduler", () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.clearAllMocks();
   });
 
   afterEach(() => {
@@ -415,5 +427,42 @@ describe("startTagIndexerWorker — single-flight scheduler", () => {
     // Tick 3 — pass has finished, a new one should start.
     await vi.advanceTimersByTimeAsync(10_000);
     expect(runPass).toHaveBeenCalledTimes(2);
+  });
+
+  it("emits a warn log with elapsedMs when a tick is skipped", async () => {
+    // Gate the pass so it stays in flight across two timer ticks.
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+
+    const runPass = vi.fn(async () => {
+      await gate;
+    });
+
+    startTagIndexerWorker(runPass);
+
+    // Tick 1 — pass starts, blocking on gate.
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(runPass).toHaveBeenCalledTimes(1);
+
+    // Tick 2 — pass is still in flight; the scheduler must emit a warn.
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    const warnMock = logger.warn as ReturnType<typeof vi.fn>;
+    expect(warnMock).toHaveBeenCalledOnce();
+
+    // The first argument is the structured metadata object.
+    const [meta, msg] = warnMock.mock.calls[0] as [{ elapsedMs: number | null }, string];
+    expect(typeof meta.elapsedMs).toBe("number");
+    // elapsedMs should reflect the ~10 000 ms the fake clock advanced.
+    expect(meta.elapsedMs).toBeGreaterThanOrEqual(10_000);
+    expect(msg).toMatch(/skipping tick/);
+    expect(msg).toMatch(/in flight/);
+
+    // Unblock so the promise chain settles cleanly before afterEach.
+    release();
+    await Promise.resolve();
+    await Promise.resolve();
   });
 });
