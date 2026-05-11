@@ -24,6 +24,46 @@ import { canAttempt, recordSuccess, recordFailure } from "../lib/ai-circuit-brea
 import { modelProvider } from "@workspace/shared-config";
 import { resolveAiClient } from "../lib/byok-resolver";
 
+/** Fast model used for conversational question answers. */
+const QUESTION_FAST_MODEL = "gpt-4.1-nano";
+
+/** System prompt for question-answer mode — intentionally lightweight. */
+const QUESTION_SYSTEM_PROMPT =
+  "You are a helpful music creation assistant for Lyric Loom. Answer the user's question directly and concisely. Focus on practical, actionable advice about songwriting, lyrics, musical style, song structure, or Suno. Keep answers under 300 words.";
+
+/** Heuristic intent classifier — returns "question" for messages that are clearly
+ *  asking something rather than commanding a lyric edit. Fast and cheap: no AI call. */
+function classifyIntent(message: string): "question" | "edit" {
+  const m = message.trim().toLowerCase();
+  if (m.endsWith("?")) return "question";
+  const questionStarters = [
+    "how ",
+    "what ",
+    "why ",
+    "when ",
+    "where ",
+    "who ",
+    "which ",
+    "can you explain",
+    "could you explain",
+    "tell me",
+    "explain ",
+    "does ",
+    "do ",
+    "is ",
+    "are ",
+    "will ",
+    "would ",
+    "should ",
+    "what's ",
+    "how's ",
+  ];
+  for (const q of questionStarters) {
+    if (m.startsWith(q)) return "question";
+  }
+  return "edit";
+}
+
 const router = Router();
 
 router.use(requireAuth);
@@ -272,6 +312,80 @@ router.post(
       } catch {}
     };
     req.on("close", onClose);
+
+    // ── Question / fast-answer path ─────────────────────────────────────────
+    // quickAnswer === true  → always use fast answer mode
+    // quickAnswer === false → always use full pipeline (e.g., "Apply to lyrics" button)
+    // quickAnswer undefined → auto-classify via heuristic
+    const isQuestionMode =
+      p.body.quickAnswer === true ||
+      (p.body.quickAnswer !== false && classifyIntent(p.message) === "question");
+
+    if (isQuestionMode) {
+      let questionAnswered = false;
+      try {
+        const { client: qClient } = await resolveAiClient({
+          userId: req.userId,
+          model: QUESTION_FAST_MODEL,
+        });
+        let answerText = "";
+        const qStream = await qClient.chat.completions.create(
+          {
+            model: QUESTION_FAST_MODEL,
+            max_completion_tokens: 600,
+            messages: [
+              { role: "system", content: QUESTION_SYSTEM_PROMPT },
+              { role: "user", content: p.message },
+            ],
+            stream: true,
+          },
+          { signal: upstreamAbort!.signal },
+        );
+
+        for await (const chunk of qStream as AsyncIterable<{
+          choices?: Array<{ delta?: { content?: string | null } }>;
+        }>) {
+          if (clientClosed) break;
+          const piece = chunk.choices?.[0]?.delta?.content;
+          if (!piece) continue;
+          answerText += piece;
+          sendEvent("delta", { answerText });
+        }
+
+        if (clientClosed) {
+          await refundQuotaIfConsumed(req, {
+            route: "chat/stream",
+            reason: "client_cancelled",
+          });
+        } else {
+          sendEvent("done", { responseType: "answer", answerText });
+          questionAnswered = true;
+        }
+      } catch (qErr) {
+        if (clientClosed) {
+          await refundQuotaIfConsumed(req, {
+            route: "chat/stream",
+            reason: "client_cancelled",
+          });
+        } else if (!questionAnswered) {
+          await refundQuotaIfConsumed(req, {
+            route: "chat/stream",
+            reason: "ai_stream_failed",
+          });
+          const msg = qErr instanceof Error ? qErr.message : "Failed to answer question";
+          sendEvent("error", { error: msg });
+        }
+      } finally {
+        clearInterval(keepalive);
+        req.off("close", onClose);
+        upstreamAbort = null;
+        try {
+          res.end();
+        } catch {}
+      }
+      return;
+    }
+    // ── End question path ────────────────────────────────────────────────────
 
     let raw = "";
     let lastEmitted: Record<string, string | string[]> = {};

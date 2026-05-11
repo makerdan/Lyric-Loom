@@ -60,6 +60,7 @@ import {
   RotateCcw,
   Key,
   ScanText,
+  Zap,
 } from "lucide-react";
 import {
   ContextMenu,
@@ -132,6 +133,9 @@ type Interaction = {
    *  styled card with deep links to fix it instead of the generic error
    *  bubble. */
   byokError?: ByokErrorInfo;
+  /** Plain-text conversational answer when the message was classified as a
+   *  question. Streams in progressively during loading; finalised on done. */
+  answerText?: string;
 };
 
 type ByokErrorInfo = {
@@ -1694,6 +1698,7 @@ export function ChatPage() {
   const [showVersionHistory, setShowVersionHistory] = useState(false);
   // Per-session cliché filter override. null = use saved setting; boolean = session override.
   const [sessionFilterCliches, setSessionFilterCliches] = useState<boolean | null>(null);
+  const [quickAnswer, setQuickAnswer] = useState(false);
 
   // Snapshot of each output field captured just before an AI stream begins,
   // enabling single-level "Undo Change" per box. null = no pending undo.
@@ -2326,7 +2331,11 @@ export function ChatPage() {
   // `override` lets the Retry button on a failed interaction re-run the
   // exact same prompt + model without disturbing whatever the user has
   // since typed into the input box.
-  const submitPrompt = async (override?: { promptText: string; model: string }) => {
+  const submitPrompt = async (override?: {
+    promptText: string;
+    model: string;
+    quickAnswer?: boolean;
+  }) => {
     const promptText = override?.promptText ?? input.trim();
     const modelToUse = override?.model ?? selectedModel;
     if (!promptText || isGenerating) return;
@@ -2446,9 +2455,29 @@ export function ChatPage() {
             songId: loadedSongId ?? null,
             branchId: branchIdRef.current ?? null,
             parentRecordId: latestGenerationRecordIdRef.current ?? null,
+            // Compute effective quickAnswer:
+            //   override.quickAnswer !== undefined → explicit (Apply button uses false)
+            //   quickAnswer state true             → force fast answer
+            //   otherwise undefined               → server classifies intent
+            quickAnswer:
+              override?.quickAnswer !== undefined
+                ? override.quickAnswer
+                : quickAnswer
+                  ? true
+                  : undefined,
           },
           {
             onDelta: (delta) => {
+              // Answer-mode delta: accumulate plain text in the interaction;
+              // skip all song-field updates for this streaming response.
+              if (delta.answerText !== undefined) {
+                setInteractions((prev) =>
+                  prev.map((ix) =>
+                    ix.id === newInteraction.id ? { ...ix, answerText: delta.answerText } : ix,
+                  ),
+                );
+                return;
+              }
               setOutputs((prev) => {
                 const next = { ...prev };
                 if (liveToggles.songTitle && typeof delta.songTitle === "string") {
@@ -2484,6 +2513,26 @@ export function ChatPage() {
                 });
                 return prev.filter((a) => !captured.has(a.id));
               });
+
+              // Answer mode: mark complete with the answer text, skip all
+              // field updates — the song fields are unchanged.
+              if (response.responseType === "answer") {
+                setInteractions((prev) =>
+                  prev.map((ix) =>
+                    ix.id === newInteraction.id
+                      ? {
+                          ...ix,
+                          status: "complete",
+                          answerText: response.answerText ?? ix.answerText,
+                        }
+                      : ix,
+                  ),
+                );
+                try {
+                  doAutoSaveRef.current?.();
+                } catch {}
+                return;
+              }
               const allTitlesArr = [
                 response.songTitle,
                 ...(response.alternativeTitles ?? []),
@@ -3184,7 +3233,39 @@ export function ChatPage() {
                           </div>
                         )}
 
-                      {interaction.status === "loading" && <ChatLoadingBubble />}
+                      {interaction.status === "loading" && !interaction.answerText && (
+                        <ChatLoadingBubble />
+                      )}
+
+                      {/* Answer mode: streaming or complete plain-text response */}
+                      {interaction.answerText && (
+                        <div className="flex justify-start">
+                          <div className="bg-card border border-border px-5 py-4 rounded-2xl rounded-tl-sm text-sm max-w-[85%] space-y-3">
+                            <p className="whitespace-pre-wrap leading-relaxed text-foreground">
+                              {interaction.answerText}
+                            </p>
+                            {interaction.status === "complete" && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="gap-1.5"
+                                disabled={isGenerating || rateLimit.isLimited}
+                                onClick={() => {
+                                  void submitPrompt({
+                                    promptText: interaction.prompt,
+                                    model: selectedModel,
+                                    quickAnswer: false,
+                                  });
+                                }}
+                                data-testid={`apply-to-lyrics-${interaction.id}`}
+                              >
+                                <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                Apply to lyrics below
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      )}
 
                       {interaction.status === "error" && interaction.byokError && (
                         <div className="flex justify-start">
@@ -3594,6 +3675,32 @@ export function ChatPage() {
                         {(sessionFilterCliches ?? prefs.filterCliches ?? true)
                           ? "Cliché filter on — AI will refine overused phrases after generating. Click to skip for this session."
                           : "Cliché filter off for this session. Click to re-enable."}
+                      </TooltipContent>
+                    </Tooltip>
+
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          data-testid="toggle-quick-answer"
+                          aria-pressed={quickAnswer}
+                          className={`gap-1.5 text-xs h-7 px-2 ${
+                            quickAnswer
+                              ? "text-primary hover:text-primary/80"
+                              : "text-muted-foreground/50 hover:text-foreground"
+                          }`}
+                          onClick={() => setQuickAnswer((prev) => !prev)}
+                        >
+                          <Zap className="h-3.5 w-3.5" />
+                          Quick answer
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent side="top" className="text-xs max-w-[260px]">
+                        {quickAnswer
+                          ? "Quick answer on — next message goes to the fast model for a plain conversational reply. Click to turn off."
+                          : "Quick answer off — questions are auto-detected and routed to the fast model. Turn on to force it."}
                       </TooltipContent>
                     </Tooltip>
                   </div>

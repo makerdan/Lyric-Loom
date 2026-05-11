@@ -266,6 +266,12 @@ export const SendChatMessageBody = zod.object({
     .number()
     .nullish()
     .describe("ID of the previous generation_record this one was built from, if any."),
+  quickAnswer: zod
+    .boolean()
+    .optional()
+    .describe(
+      "When true, forces fast-model question-answer mode (no field updates). When false, forces full edit pipeline regardless of intent. When omitted, the server classifies intent automatically.",
+    ),
 });
 
 export const SendChatMessageResponse = zod.object({

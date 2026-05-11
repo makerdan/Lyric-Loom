@@ -18,6 +18,8 @@ export type ChatStreamRequest = {
   songId?: number | null;
   branchId?: number | null;
   parentRecordId?: number | null;
+  /** When true, forces fast-model answer mode. When false, forces full edit pipeline. When omitted, server classifies intent. */
+  quickAnswer?: boolean;
 };
 
 export type ChatStreamDelta = Partial<{
@@ -27,6 +29,8 @@ export type ChatStreamDelta = Partial<{
   styleDescription: string;
   excludeStyles: string;
   alternativeTitles: string[];
+  /** Streaming plain-text answer for question-mode responses. Accumulates the full text so far. */
+  answerText: string;
 }>;
 
 export type StreamedChatResponse = {
@@ -41,6 +45,10 @@ export type StreamedChatResponse = {
   /** Set when the server transparently swapped to a backup model
    *  because the user's chosen model failed or returned nothing. */
   fallbackModel?: string;
+  /** "answer" when the message was classified as a question; "edit" for the full generation pipeline. */
+  responseType?: "answer" | "edit";
+  /** Plain-text conversational answer; only present when responseType === "answer". */
+  answerText?: string;
 };
 
 export type ChatStreamCallbacks = {

@@ -46,6 +46,8 @@ export type ChatRequestBody = {
   songId?: number | null;
   branchId?: number | null;
   parentRecordId?: number | null;
+  /** When true, forces fast-model answer mode. When false, forces full edit pipeline. When omitted, intent is classified automatically. */
+  quickAnswer?: boolean;
 };
 
 export type ChatPrepError = { status: number; body: { error: string } };
