@@ -96,8 +96,16 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
   const abortRef = useRef<AbortController | null>(null);
 
   const { announce, liveRegionProps } = useAnnouncer();
-  const loadingPhrase = useCyclingPhrase(LOADING_PHRASES, 2500, loading);
-  const deepLoadingPhrase = useCyclingPhrase(LOADING_PHRASES, 2500, deepLoading);
+  const { phrase: loadingPhrase, visible: loadingPhraseVisible } = useCyclingPhrase(
+    LOADING_PHRASES,
+    2500,
+    loading,
+  );
+  const { phrase: deepLoadingPhrase, visible: deepLoadingPhraseVisible } = useCyclingPhrase(
+    LOADING_PHRASES,
+    2500,
+    deepLoading,
+  );
 
   useEffect(() => {
     if (!hasUserSelectedModel && prefs.defaultModel) {
@@ -290,7 +298,11 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
               className="text-xs text-muted-foreground mb-3 flex items-center gap-1.5"
             >
               <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
-              {loadingPhrase}
+              <span
+                className={`transition-opacity duration-200 ${loadingPhraseVisible ? "opacity-100" : "opacity-0"}`}
+              >
+                {loadingPhrase}
+              </span>
             </p>
             {Array.from({ length: 5 }).map((_, i) => (
               <SkeletonCard key={i} />
@@ -347,7 +359,11 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
             className="text-xs text-muted-foreground flex items-center gap-1.5 py-2"
           >
             <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
-            {deepLoadingPhrase}
+            <span
+              className={`transition-opacity duration-200 ${deepLoadingPhraseVisible ? "opacity-100" : "opacity-0"}`}
+            >
+              {deepLoadingPhrase}
+            </span>
           </p>
         )}
       </div>

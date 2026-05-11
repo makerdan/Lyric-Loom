@@ -893,7 +893,7 @@ function DebugTermsPanel({
 }
 
 function ChatLoadingBubble() {
-  const phrase = useCyclingPhrase(LOADING_PHRASES, 2500, true);
+  const { phrase, visible } = useCyclingPhrase(LOADING_PHRASES, 2500, true);
   return (
     <div className="flex justify-start">
       <div
@@ -903,7 +903,11 @@ function ChatLoadingBubble() {
         className="bg-card border border-border px-5 py-4 rounded-2xl rounded-tl-sm flex items-center gap-3 text-muted-foreground text-sm"
       >
         <Loader2 className="w-4 h-4 animate-spin text-primary" aria-hidden="true" />
-        {phrase}
+        <span
+          className={`transition-opacity duration-200 ${visible ? "opacity-100" : "opacity-0"}`}
+        >
+          {phrase}
+        </span>
       </div>
     </div>
   );

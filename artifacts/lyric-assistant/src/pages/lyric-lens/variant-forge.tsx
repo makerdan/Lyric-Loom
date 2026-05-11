@@ -490,7 +490,11 @@ export function VariantForgePage() {
   }, []);
 
   const retryable = !isGenerating && hasGenerated;
-  const generatingPhrase = useCyclingPhrase(LOADING_PHRASES, 2500, isGenerating);
+  const { phrase: generatingPhrase, visible: generatingPhraseVisible } = useCyclingPhrase(
+    LOADING_PHRASES,
+    2500,
+    isGenerating,
+  );
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
@@ -651,7 +655,15 @@ export function VariantForgePage() {
                 aria-atomic="true"
                 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
               >
-                {isGenerating ? generatingPhrase : "Variant Cards"}
+                {isGenerating ? (
+                  <span
+                    className={`transition-opacity duration-200 ${generatingPhraseVisible ? "opacity-100" : "opacity-0"}`}
+                  >
+                    {generatingPhrase}
+                  </span>
+                ) : (
+                  "Variant Cards"
+                )}
               </span>
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {isGenerating
