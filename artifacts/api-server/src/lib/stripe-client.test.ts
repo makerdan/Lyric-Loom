@@ -1,6 +1,7 @@
 // Unit tests for the stripe-client credential-fetch path.
 // Mocks `fetch` (not the whole module) so the real getCredentials() logic runs.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import Stripe from "stripe";
 
 vi.mock("stripe", () => ({
   default: vi.fn().mockImplementation((key: string) => ({ __tag: "stripe-instance", key })),
@@ -27,6 +28,7 @@ beforeEach(() => {
     delete process.env[key];
   }
   mockFetch.mockReset();
+  vi.mocked(Stripe).mockClear();
 });
 
 afterEach(() => {
@@ -75,12 +77,29 @@ describe("connector success path", () => {
     expect(client).not.toBeNull();
   });
 
+  it("passes the `secret` field value verbatim to the Stripe constructor", async () => {
+    await getUncachableStripeClient();
+    expect(vi.mocked(Stripe)).toHaveBeenCalledWith("sk_test_connector");
+  });
+
   it("getStripePublishableKey returns the `publishable` field value", async () => {
     expect(await getStripePublishableKey()).toBe("pk_test_connector");
   });
 
   it("getWebhookSecret returns the `webhook_secret` field value", async () => {
     expect(await getWebhookSecret()).toBe("wh_test_connector");
+  });
+
+  it("round-trips all three connector credentials to their callers without mutation", async () => {
+    const [client, publishable, webhook] = await Promise.all([
+      getUncachableStripeClient(),
+      getStripePublishableKey(),
+      getWebhookSecret(),
+    ]);
+    expect(vi.mocked(Stripe)).toHaveBeenLastCalledWith("sk_test_connector");
+    expect((client as unknown as { key: string }).key).toBe("sk_test_connector");
+    expect(publishable).toBe("pk_test_connector");
+    expect(webhook).toBe("wh_test_connector");
   });
 
   it("fetches from the connector URL with include_secrets=true and connector_names=stripe", async () => {
@@ -174,6 +193,12 @@ describe("connector failure falls back to env vars", () => {
     mockFetch.mockRejectedValue(new Error("network error"));
     expect(await isStripeConfigured()).toBe(true);
     expect(await getStripePublishableKey()).toBe("pk_env_fallback");
+  });
+
+  it("passes STRIPE_SECRET_KEY env var verbatim to the Stripe constructor on fallback", async () => {
+    mockFetch.mockRejectedValue(new Error("network error"));
+    await getUncachableStripeClient();
+    expect(vi.mocked(Stripe)).toHaveBeenCalledWith("sk_env_fallback");
   });
 
   it("falls back when fetch returns a non-ok HTTP response", async () => {
