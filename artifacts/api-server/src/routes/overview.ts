@@ -143,7 +143,7 @@ Return JSON with roles for these section IDs: ${sections.map((s) => s.id).join("
     const detail = err instanceof AiJsonParseError ? err.detail : "unknown parse error";
     logger.warn({ detail, raw: raw.slice(0, 200) }, "overview/arc: failed to parse AI JSON");
     await refundQuotaIfConsumed(req, { route: "overview/arc", reason: "ai_parse_failed" });
-    res.status(502).json({ error: "ai_parse_failed", detail });
+    res.status(502).json({ error: "The AI returned an unreadable response. Please try again." });
     return;
   }
 
@@ -153,8 +153,7 @@ Return JSON with roles for these section IDs: ${sections.map((s) => s.id).join("
       reason: "ai_response_missing_sections",
     });
     res.status(502).json({
-      error: "ai_parse_failed",
-      detail: "AI response missing `sections` array",
+      error: "The AI response was missing required data. Please try again.",
     });
     return;
   }
@@ -775,7 +774,7 @@ async function handleExplainer(
     }
     if (err instanceof AiJsonParseError) {
       await refundQuotaIfConsumed(req, { route: routeLabel, reason: "ai_parse_failed" });
-      res.status(502).json({ error: "ai_parse_failed", detail: err.detail });
+      res.status(502).json({ error: "The AI returned an unreadable response. Please try again." });
       return;
     }
     await refundQuotaIfConsumed(req, { route: routeLabel, reason: "ai_call_failed" });

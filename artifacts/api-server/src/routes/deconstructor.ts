@@ -230,7 +230,7 @@ Return ONLY the JSON object. No markdown. No preamble.`;
         "Failed to parse deconstructor AI response as JSON",
       );
       await refundQuotaIfConsumed(req, { route: "deconstructor", reason: "ai_parse_failed" });
-      res.status(502).json({ error: "ai_parse_failed", detail });
+      res.status(502).json({ error: "The AI returned an unreadable response. Please try again." });
       return;
     }
 
