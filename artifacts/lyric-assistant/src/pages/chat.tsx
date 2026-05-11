@@ -2394,18 +2394,19 @@ export function ChatPage() {
       setIsStreaming(true);
 
       const liveToggles = togglesRef.current;
-      // Capture pre-change snapshot for each live-toggle-enabled field so the
-      // "Undo Change" button can restore the value from before this stream.
-      // Stored as a local variable so onDone (same closure) can reference it
-      // when pruning fields the AI didn't actually change.
-      const streamStartSnapshot: PreChangeSnapshot = {
-        songTitle: liveToggles.songTitle ? outputsRef.current.songTitle : null,
-        keywordStyles: liveToggles.keywordStyles ? outputsRef.current.keywordStyles : null,
-        lyrics: liveToggles.lyrics ? outputsRef.current.lyrics : null,
-        styleDescription: liveToggles.styleDescription ? outputsRef.current.styleDescription : null,
-        excludeStyles: liveToggles.excludeStyles ? outputsRef.current.excludeStyles : null,
+      // Capture the values that exist just before this stream modifies them.
+      // We don't commit to state yet — we only update per-field snapshots in
+      // onDone, and only for fields the AI actually changed. This means:
+      // - Error/abort → existing undo targets remain untouched (no spurious buttons)
+      // - A field not updated by this run → its previous undo target is preserved
+      // - A field updated by this run → snapshot is refreshed to the pre-run value
+      const streamStartSnapshot = {
+        songTitle: outputsRef.current.songTitle,
+        keywordStyles: outputsRef.current.keywordStyles,
+        lyrics: outputsRef.current.lyrics,
+        styleDescription: outputsRef.current.styleDescription,
+        excludeStyles: outputsRef.current.excludeStyles,
       };
-      setPreChangeSnapshot(streamStartSnapshot);
       let scrolled = false;
       const triggerScroll = () => {
         if (scrolled || hasScrolledRef.current) return;
@@ -2514,36 +2515,31 @@ export function ChatPage() {
                   ? (response.excludeStyles ?? "")
                   : prev.excludeStyles,
               }));
-              // Only expose "Undo Change" for fields the AI actually modified.
-              // If the final value equals the pre-stream snapshot the field was
-              // untouched — clear its snapshot so the button stays hidden.
-              setPreChangeSnapshot({
-                songTitle:
-                  streamStartSnapshot.songTitle !== null &&
-                  primaryTitle !== streamStartSnapshot.songTitle
-                    ? streamStartSnapshot.songTitle
-                    : null,
-                keywordStyles:
-                  streamStartSnapshot.keywordStyles !== null &&
-                  response.keywordStyles !== streamStartSnapshot.keywordStyles
-                    ? streamStartSnapshot.keywordStyles
-                    : null,
-                lyrics:
-                  streamStartSnapshot.lyrics !== null &&
-                  response.lyrics !== streamStartSnapshot.lyrics
-                    ? streamStartSnapshot.lyrics
-                    : null,
-                styleDescription:
-                  streamStartSnapshot.styleDescription !== null &&
-                  response.styleDescription !== streamStartSnapshot.styleDescription
-                    ? streamStartSnapshot.styleDescription
-                    : null,
-                excludeStyles:
-                  streamStartSnapshot.excludeStyles !== null &&
-                  (response.excludeStyles ?? "") !== streamStartSnapshot.excludeStyles
-                    ? streamStartSnapshot.excludeStyles
-                    : null,
-              });
+              // For each live-toggle-enabled field that the AI actually changed,
+              // record the pre-stream value so the user can undo it. We use a
+              // functional updater so unrelated fields keep their existing undo
+              // targets (a field not touched by this run is left alone).
+              setPreChangeSnapshot((prev) => ({
+                ...prev,
+                ...(liveToggles.songTitle && primaryTitle !== streamStartSnapshot.songTitle
+                  ? { songTitle: streamStartSnapshot.songTitle }
+                  : {}),
+                ...(liveToggles.keywordStyles &&
+                response.keywordStyles !== streamStartSnapshot.keywordStyles
+                  ? { keywordStyles: streamStartSnapshot.keywordStyles }
+                  : {}),
+                ...(liveToggles.lyrics && response.lyrics !== streamStartSnapshot.lyrics
+                  ? { lyrics: streamStartSnapshot.lyrics }
+                  : {}),
+                ...(liveToggles.styleDescription &&
+                response.styleDescription !== streamStartSnapshot.styleDescription
+                  ? { styleDescription: streamStartSnapshot.styleDescription }
+                  : {}),
+                ...(liveToggles.excludeStyles &&
+                (response.excludeStyles ?? "") !== streamStartSnapshot.excludeStyles
+                  ? { excludeStyles: streamStartSnapshot.excludeStyles }
+                  : {}),
+              }));
               const incoming = response.debugTerms ?? [];
               setDebugTerms(incoming);
               setDebugPanelOpen(incoming.length > 0);
