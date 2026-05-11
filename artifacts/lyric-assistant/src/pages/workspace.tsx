@@ -848,6 +848,9 @@ export function WorkspacePage() {
     // Close dialog immediately for instant feel.
     setDeleteFolderTarget(null);
 
+    // Record the deadline before creating the toast so the closure captures it.
+    const undoDeadlineMs = Date.now() + 5_000;
+
     const { dismiss } = toast({
       title: "Folder deleted",
       // Auto-dismiss after 5 s so the Undo window is clearly time-bounded.
@@ -858,6 +861,10 @@ export function WorkspacePage() {
           data-testid="undo-folder-delete"
           onClick={() => {
             dismiss();
+            if (Date.now() > undoDeadlineMs) {
+              toast({ title: "Too late — restore songs from Trash" });
+              return;
+            }
             void handleUndoFolderDelete(undoPayload);
           }}
         >
