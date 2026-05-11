@@ -14,6 +14,7 @@ import {
   Moon,
   BarChart3,
   AlertTriangle,
+  Database,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUser, useClerk } from "@clerk/react";
@@ -183,6 +184,17 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
                 Crash History
               </Link>
             )}
+            {settings?.isAdmin && (
+              <Link
+                href="/admin/autosave-health"
+                className="flex items-center gap-2 px-3 py-2 text-[15px] font-bold text-foreground hover:bg-muted transition-colors"
+                onClick={() => setOpen(false)}
+                data-testid="nav-autosave-health-collapsed"
+              >
+                <Database className="w-4 h-4 text-muted-foreground" />
+                Autosave Health
+              </Link>
+            )}
             <button
               onClick={() => signOut({ redirectUrl: "/" })}
               className="flex items-center gap-2 px-3 py-2 text-[15px] font-bold text-destructive hover:bg-destructive/10 transition-colors w-full text-left"
@@ -262,6 +274,17 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
             >
               <AlertTriangle className="w-4 h-4 text-muted-foreground" />
               Crash History
+            </Link>
+          )}
+          {settings?.isAdmin && (
+            <Link
+              href="/admin/autosave-health"
+              className="flex items-center gap-2 px-3 py-2 text-[15px] font-bold text-foreground hover:bg-muted transition-colors"
+              onClick={() => setOpen(false)}
+              data-testid="nav-autosave-health"
+            >
+              <Database className="w-4 h-4 text-muted-foreground" />
+              Autosave Health
             </Link>
           )}
           <button

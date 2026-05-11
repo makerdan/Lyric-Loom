@@ -28,6 +28,7 @@ import crashLogRouter from "./crash-log";
 import indexerRouter from "./indexer";
 import costsRouter from "./costs";
 import adminIndexerHealthRouter from "./admin-indexer-health";
+import adminAutosaveHealthRouter from "./admin-autosave-health";
 
 const router: IRouter = Router();
 
@@ -65,5 +66,6 @@ router.use(crashLogRouter);
 router.use(indexerRouter);
 router.use(costsRouter);
 router.use(adminIndexerHealthRouter);
+router.use(adminAutosaveHealthRouter);
 
 export default router;
