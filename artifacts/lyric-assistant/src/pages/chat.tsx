@@ -54,7 +54,6 @@ import {
   ImageIcon,
   FolderOpen,
   Info,
-  GitBranch,
   History,
   Square,
   Wand2,
@@ -286,8 +285,6 @@ export const AUTO_SAVE_KEY = getTabAutoSaveKey();
     localStorage.removeItem(SHARED_AUTO_SAVE_KEY);
   } catch {}
 })();
-const VARIANT_FORGE_LOAD_KEY = "lyric-loom-variant-forge-load";
-
 const peekStudioLoad = peekStudioLoadPayload;
 
 function getWordSyllableCount(text: string): { words: number; syllables: number } {
@@ -2783,30 +2780,6 @@ export function ChatPage() {
       },
     },
   ]);
-
-  const handleSendToVariantForge = () => {
-    if (!outputs.lyrics.trim()) {
-      toast({ title: "Generate some lyrics first before sending to Variant Forge" });
-      return;
-    }
-    try {
-      sessionStorage.setItem(VARIANT_FORGE_LOAD_KEY, outputs.lyrics);
-      if (loadedSongId != null) {
-        sessionStorage.setItem(
-          LENS_LOAD_KEY,
-          JSON.stringify({
-            id: loadedSongId,
-            songTitle: outputs.songTitle,
-            lyrics: outputs.lyrics,
-            keywordStyles: outputs.keywordStyles,
-            styleDescription: outputs.styleDescription,
-            excludeStyles: outputs.excludeStyles,
-          }),
-        );
-      }
-    } catch {}
-    navigate("/lyric-lens/variant-forge");
-  };
 
   const handleSendToLyricLens = () => {
     if (!outputs.lyrics.trim()) {
