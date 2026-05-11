@@ -79,6 +79,7 @@ describe("connector success path", () => {
 
   it("passes the `secret` field value verbatim to the Stripe constructor", async () => {
     await getUncachableStripeClient();
+    expect(vi.mocked(Stripe)).toHaveBeenCalledOnce();
     expect(vi.mocked(Stripe)).toHaveBeenCalledWith("sk_test_connector");
   });
 
@@ -198,6 +199,7 @@ describe("connector failure falls back to env vars", () => {
   it("passes STRIPE_SECRET_KEY env var verbatim to the Stripe constructor on fallback", async () => {
     mockFetch.mockRejectedValue(new Error("network error"));
     await getUncachableStripeClient();
+    expect(vi.mocked(Stripe)).toHaveBeenCalledOnce();
     expect(vi.mocked(Stripe)).toHaveBeenCalledWith("sk_env_fallback");
   });
 
