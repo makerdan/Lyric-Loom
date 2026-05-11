@@ -124,6 +124,7 @@ describe("RhymeSmith — aria-live region", () => {
     selectWordAndDoubleClick("moon", "moon is bright tonight");
 
     await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledOnce();
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/rhymesmith",
         expect.objectContaining({ method: "POST" }),
@@ -147,6 +148,7 @@ describe("RhymeSmith — aria-live region", () => {
     selectWordAndDoubleClick("moon", "moon is bright tonight");
 
     await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledOnce();
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/rhymesmith",
         expect.objectContaining({ method: "POST" }),

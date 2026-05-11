@@ -1693,6 +1693,7 @@ export function ChatPage() {
   const [copiedFeedback, setCopiedFeedback] = useState(false);
   const [savedFeedback, setSavedFeedback] = useState(false);
   const [showNewChatConfirm, setShowNewChatConfirm] = useState(false);
+  const [pendingModelChange, setPendingModelChange] = useState<string | null>(null);
   const [sunoModalOpen, setSunoModalOpen] = useState(false);
   const [activeBranchId, setActiveBranchId] = useState<number | null>(null);
   const [showVersionHistory, setShowVersionHistory] = useState(false);
@@ -1812,6 +1813,13 @@ export function ChatPage() {
   const [isStreaming, setIsStreaming] = useState(false);
   const streamAbortRef = useRef<AbortController | null>(null);
   const isGenerating = isStreaming || sendMessageMutation.isPending;
+  // Stable ref always pointing to the latest submitPrompt closure — used by
+  // the model-change restart path to call submitPrompt after React has
+  // committed the isStreaming=false state update.
+  const submitPromptRef = useRef<
+    | ((override?: { promptText: string; model: string; quickAnswer?: boolean }) => Promise<void>)
+    | null
+  >(null);
 
   useEffect(() => {
     return () => {
@@ -2736,6 +2744,10 @@ export function ChatPage() {
       doSend();
     }
   };
+  // Keep the ref in sync with the latest submitPrompt on every render so the
+  // model-change restart handler can call the version that sees the freshly
+  // committed isStreaming=false state.
+  submitPromptRef.current = submitPrompt;
 
   const setToggle = (field: keyof OutputToggles, val: boolean) => {
     setToggles((prev) => ({ ...prev, [field]: val }));
@@ -3063,6 +3075,10 @@ export function ChatPage() {
             <ModelSelector
               value={selectedModel}
               onValueChange={(v) => {
+                if (isStreaming && v !== selectedModel) {
+                  setPendingModelChange(v);
+                  return;
+                }
                 setSelectedModel(v as ChatRequestModel);
                 updateSettingsMutation.mutate({ data: { defaultModel: v } });
               }}
@@ -4206,6 +4222,68 @@ export function ChatPage() {
         source={genDetailsRecordId != null ? { kind: "record", id: genDetailsRecordId } : null}
         title="Prompt that produced these lyrics"
       />
+      <AlertDialog
+        open={pendingModelChange !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingModelChange(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Generation in progress</AlertDialogTitle>
+            <AlertDialogDescription>
+              A response is being generated with{" "}
+              <span className="font-mono font-medium text-foreground">
+                {getModelDisplayName(selectedModel)}
+              </span>
+              . Switch to{" "}
+              <span className="font-mono font-medium text-foreground">
+                {pendingModelChange ? getModelDisplayName(pendingModelChange) : ""}
+              </span>{" "}
+              and restart generation with your last message, or keep the current response running
+              and use the new model for future messages.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              onClick={() => {
+                if (!pendingModelChange) return;
+                setSelectedModel(pendingModelChange as ChatRequestModel);
+                updateSettingsMutation.mutate({ data: { defaultModel: pendingModelChange } });
+                setPendingModelChange(null);
+              }}
+            >
+              Keep running
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!pendingModelChange) return;
+                const lastLoading = [...interactions]
+                  .reverse()
+                  .find((ix) => ix.status === "loading");
+                const newModel = pendingModelChange;
+                streamAbortRef.current?.abort();
+                streamAbortRef.current = null;
+                setIsStreaming(false);
+                if (lastLoading) {
+                  setInteractions((prev) => prev.filter((ix) => ix.id !== lastLoading.id));
+                }
+                setSelectedModel(newModel as ChatRequestModel);
+                updateSettingsMutation.mutate({ data: { defaultModel: newModel } });
+                setPendingModelChange(null);
+                if (lastLoading) {
+                  const prompt = lastLoading.prompt;
+                  setTimeout(() => {
+                    void submitPromptRef.current?.({ promptText: prompt, model: newModel });
+                  }, 0);
+                }
+              }}
+            >
+              Switch &amp; restart
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </TooltipProvider>
   );
 }
