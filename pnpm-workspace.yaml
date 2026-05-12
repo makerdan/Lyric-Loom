@@ -135,3 +135,4 @@ overrides:
   rollup>@rollup/rollup-win32-x64-gnu: "-"
   rollup>@rollup/rollup-win32-x64-msvc: "-"
   yaml: ">=2.8.3"
+  fast-uri: ">=3.1.2"
