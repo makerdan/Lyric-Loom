@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { parseSunoLabel } from "@/lib/suno-url";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useEditHistory } from "@/hooks/use-edit-history";
@@ -903,6 +904,7 @@ export function SongCardFull({
             const urls = song.sunoUrls ?? [];
             if (urls.length === 0) return null;
             if (urls.length === 1) {
+              const label = parseSunoLabel(urls[0], "Suno");
               return (
                 <a
                   href={urls[0]}
@@ -914,7 +916,7 @@ export function SongCardFull({
                   aria-label="Open Suno link in new tab"
                 >
                   <ExternalLink className="h-2.5 w-2.5" />
-                  <span>Suno</span>
+                  <span>{label}</span>
                 </a>
               );
             }
@@ -949,7 +951,7 @@ export function SongCardFull({
                         title={url}
                       >
                         <ExternalLink className="h-3 w-3 shrink-0" />
-                        <span className="truncate">Suno {i + 1}</span>
+                        <span className="truncate">{parseSunoLabel(url, `Suno ${i + 1}`)}</span>
                       </a>
                     ))}
                   </div>
