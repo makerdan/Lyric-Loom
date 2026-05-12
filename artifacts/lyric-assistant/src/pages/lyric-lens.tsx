@@ -459,7 +459,7 @@ function DeconstructorContent({
 
 export function LyricLensPage() {
   const { getToken } = useAuth();
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
   const { data: songsData } = useListSongs({ limit: 200 });
   const songs = useMemo(() => songsData?.items ?? [], [songsData]);
 
@@ -1138,18 +1138,20 @@ export function LyricLensPage() {
             <div className="flex items-center gap-2 shrink-0 flex-wrap">
               <Button
                 size="sm"
-                variant="outline"
+                variant={location === "/lyric-lens/rhymesmith" ? "default" : "outline"}
                 className="gap-1.5 h-8 text-xs"
                 onClick={() => navigate("/lyric-lens/rhymesmith")}
+                aria-pressed={location === "/lyric-lens/rhymesmith"}
               >
                 <FlaskConical className="w-3.5 h-3.5" />
                 RhymeSmith
               </Button>
               <Button
                 size="sm"
-                variant="outline"
+                variant={location === "/lyric-lens/variant-forge" ? "default" : "outline"}
                 className="gap-1.5 h-8 text-xs"
                 onClick={() => navigate("/lyric-lens/variant-forge")}
+                aria-pressed={location === "/lyric-lens/variant-forge"}
               >
                 <GitBranch className="w-3.5 h-3.5" />
                 Variant Forge
@@ -1167,27 +1169,30 @@ export function LyricLensPage() {
               </Button>
               <Button
                 size="sm"
-                variant="outline"
+                variant={location === "/lyric-lens/overview" ? "default" : "outline"}
                 className="gap-1.5 h-8 text-xs"
                 onClick={() => navigate("/lyric-lens/overview")}
+                aria-pressed={location === "/lyric-lens/overview"}
               >
                 <BookOpen className="w-3.5 h-3.5" />
                 Song Overview
               </Button>
               <Button
                 size="sm"
-                variant="outline"
+                variant={location === "/lyric-lens/style-discovery" ? "default" : "outline"}
                 className="gap-1.5 h-8 text-xs"
                 onClick={() => navigate("/lyric-lens/style-discovery")}
+                aria-pressed={location === "/lyric-lens/style-discovery"}
               >
                 <Palette className="w-3.5 h-3.5" />
                 Style Discovery
               </Button>
               <Button
                 size="sm"
-                variant="outline"
+                variant={location === "/lyric-lens/lyric-coach" ? "default" : "outline"}
                 className="gap-1.5 h-8 text-xs"
                 onClick={() => navigate("/lyric-lens/lyric-coach")}
+                aria-pressed={location === "/lyric-lens/lyric-coach"}
               >
                 <GraduationCap className="w-3.5 h-3.5" />
                 Lyric Coach
