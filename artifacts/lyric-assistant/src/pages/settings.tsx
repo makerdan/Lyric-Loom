@@ -484,6 +484,7 @@ export function SettingsPage() {
 
   /* AI Post-Processing */
   const [filterCliches, setFilterCliches] = useState(true);
+  const [quickAnswer, setQuickAnswer] = useState(false);
 
   /* Suno */
   const [sunoProfileUrl, setSunoProfileUrl] = useState("");
@@ -582,6 +583,7 @@ export function SettingsPage() {
     setEmojiInLyrics((settings.emojiInLyrics ?? "off") as UpdateSettingsRequestEmojiInLyrics);
     setGenreWeighting(settings.genreWeighting ?? false);
     setFilterCliches(settings.filterCliches ?? true);
+    setQuickAnswer(settings.quickAnswer ?? false);
     setSunoProfileUrl(settings.sunoProfileUrl ?? "");
     setDefaultInstrumental(settings.defaultInstrumental ?? false);
     setAutoSave(settings.autoSave);
@@ -648,6 +650,7 @@ export function SettingsPage() {
     emojiInLyrics,
     genreWeighting,
     filterCliches,
+    quickAnswer,
     sunoProfileUrl: sunoProfileUrl.trim() || null,
     defaultInstrumental,
     autoSave,
@@ -1258,6 +1261,19 @@ export function SettingsPage() {
                     checked={filterCliches}
                     onCheckedChange={(v) => {
                       setFilterCliches(v);
+                      setAiDirty(true);
+                    }}
+                  />
+                </SettingRow>
+
+                <SettingRow
+                  label="Quick answer (default on)"
+                  description="When enabled, questions are automatically routed to the fast model for a brief conversational reply instead of a full generation. You can still toggle this per-message in the chat toolbar."
+                >
+                  <Switch
+                    checked={quickAnswer}
+                    onCheckedChange={(v) => {
+                      setQuickAnswer(v);
                       setAiDirty(true);
                     }}
                   />

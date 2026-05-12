@@ -1967,6 +1967,15 @@ export function ChatPage() {
     }
   }, [prefs.filterCliches]);
 
+  // Initialise the quick-answer toggle from the saved setting (once prefs load).
+  const quickAnswerInitializedRef = useRef(false);
+  useEffect(() => {
+    if (!quickAnswerInitializedRef.current && prefs.quickAnswer !== undefined) {
+      quickAnswerInitializedRef.current = true;
+      setQuickAnswer(prefs.quickAnswer);
+    }
+  }, [prefs.quickAnswer]);
+
   useEffect(() => {
     if (loadedSongId != null) {
       ensureMainBranchMutation.mutate({ songId: loadedSongId });
@@ -3729,7 +3738,11 @@ export function ChatPage() {
                               ? "text-primary hover:text-primary/80"
                               : "text-muted-foreground/50 hover:text-foreground"
                           }`}
-                          onClick={() => setQuickAnswer((prev) => !prev)}
+                          onClick={() => {
+                            const next = !quickAnswer;
+                            setQuickAnswer(next);
+                            updateSettingsMutation.mutate({ data: { quickAnswer: next } });
+                          }}
                         >
                           <Zap className="h-3.5 w-3.5" />
                           Quick answer

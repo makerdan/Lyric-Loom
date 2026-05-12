@@ -21,6 +21,7 @@ type UserPreferences = Pick<
   | "spellcheck"
   | "showExcludeStyles"
   | "filterCliches"
+  | "quickAnswer"
   | "reduceMotion"
   | "highContrast"
   | "dyslexiaFont"
@@ -46,6 +47,7 @@ const defaults: UserPreferences = {
   spellcheck: true,
   showExcludeStyles: false,
   filterCliches: true,
+  quickAnswer: false,
   reduceMotion: false,
   highContrast: false,
   dyslexiaFont: false,
@@ -158,6 +160,7 @@ export function UserPreferencesProvider({ children }: { children: React.ReactNod
             spellcheck: settings.spellcheck,
             showExcludeStyles: settings.showExcludeStyles,
             filterCliches: settings.filterCliches,
+            quickAnswer: settings.quickAnswer,
             reduceMotion: settings.reduceMotion,
             highContrast: settings.highContrast,
             dyslexiaFont: settings.dyslexiaFont,
@@ -187,6 +190,7 @@ export function UserPreferencesProvider({ children }: { children: React.ReactNod
       settings?.spellcheck,
       settings?.showExcludeStyles,
       settings?.filterCliches,
+      settings?.quickAnswer,
       settings?.reduceMotion,
       settings?.highContrast,
       settings?.dyslexiaFont,

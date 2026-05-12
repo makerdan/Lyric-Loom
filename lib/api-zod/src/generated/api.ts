@@ -354,6 +354,7 @@ export const GetSettingsResponse = zod.object({
   dyslexiaFont: zod.boolean(),
   genreWeighting: zod.boolean(),
   filterCliches: zod.boolean(),
+  quickAnswer: zod.boolean(),
   showExcludeStyles: zod.boolean(),
   lineageViewMode: zod
     .enum(["snapshot", "hierarchy"])
@@ -431,6 +432,7 @@ export const UpdateSettingsBody = zod.object({
   dyslexiaFont: zod.boolean().optional(),
   genreWeighting: zod.boolean().optional(),
   filterCliches: zod.boolean().optional(),
+  quickAnswer: zod.boolean().optional(),
   showExcludeStyles: zod.boolean().optional(),
   lineageViewMode: zod
     .enum(["snapshot", "hierarchy"])
@@ -501,6 +503,7 @@ export const UpdateSettingsResponse = zod.object({
   dyslexiaFont: zod.boolean(),
   genreWeighting: zod.boolean(),
   filterCliches: zod.boolean(),
+  quickAnswer: zod.boolean(),
   showExcludeStyles: zod.boolean(),
   lineageViewMode: zod
     .enum(["snapshot", "hierarchy"])

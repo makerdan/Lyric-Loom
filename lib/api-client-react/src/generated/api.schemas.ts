@@ -312,6 +312,7 @@ export interface UserSettings {
   dyslexiaFont: boolean;
   genreWeighting: boolean;
   filterCliches: boolean;
+  quickAnswer: boolean;
   showExcludeStyles: boolean;
   /** Default view mode for the Song Lineage page. */
   lineageViewMode: UserSettingsLineageViewMode;
@@ -684,6 +685,7 @@ export interface UpdateSettingsRequest {
   dyslexiaFont?: boolean;
   genreWeighting?: boolean;
   filterCliches?: boolean;
+  quickAnswer?: boolean;
   showExcludeStyles?: boolean;
   /** Default view mode for the Song Lineage page. */
   lineageViewMode?: UpdateSettingsRequestLineageViewMode;

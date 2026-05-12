@@ -67,6 +67,7 @@ const UpdateSettingsBodySchema = z.object({
     .optional(),
   genreWeighting: z.boolean().optional(),
   filterCliches: z.boolean().optional(),
+  quickAnswer: z.boolean().optional(),
   // Suno
   sunoProfileUrl: z.string().max(500).nullable().optional(),
   defaultInstrumental: z.boolean().optional(),
@@ -119,6 +120,7 @@ function formatSettings(settings: NonNullable<typeof userSettings.$inferSelect>)
     emojiInLyrics: settings.emojiInLyrics,
     genreWeighting: settings.genreWeighting,
     filterCliches: settings.filterCliches,
+    quickAnswer: settings.quickAnswer,
     // Suno
     sunoProfileUrl: settings.sunoProfileUrl,
     defaultInstrumental: settings.defaultInstrumental,
@@ -177,6 +179,7 @@ router.patch("/settings", validateBody(UpdateSettingsBodySchema), async (req, re
     "emojiInLyrics",
     "genreWeighting",
     "filterCliches",
+    "quickAnswer",
     "sunoProfileUrl",
     "defaultInstrumental",
     "autoSave",

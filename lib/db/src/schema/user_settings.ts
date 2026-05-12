@@ -33,6 +33,7 @@ export const userSettings = pgTable(
 
     // AI Post-Processing
     filterCliches: boolean("filter_cliches").notNull().default(true),
+    quickAnswer: boolean("quick_answer").notNull().default(false),
 
     // Suno
     sunoProfileUrl: text("suno_profile_url"),

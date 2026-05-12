@@ -8364,4 +8364,18 @@ export async function applyCustomMigrations(): Promise<void> {
       delayed_until_ms BIGINT NOT NULL DEFAULT 0
     )
   `);
+
+  await db.execute(sql`
+    DO $stage14$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'user_settings' AND column_name = 'quick_answer'
+      ) THEN
+        ALTER TABLE user_settings
+          ADD COLUMN quick_answer boolean NOT NULL DEFAULT false;
+      END IF;
+    END;
+    $stage14$
+  `);
 }
