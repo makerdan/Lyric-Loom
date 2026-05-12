@@ -175,7 +175,8 @@ async function fetchBranchCounts(songIds: number[]): Promise<Map<number, number>
   return new Map(rows.map((r) => [r.songId, Number(r.cnt)]));
 }
 
-function songToText(song: typeof savedSongs.$inferSelect, fmt: "txt" | "md"): string {
+export function songToText(song: typeof savedSongs.$inferSelect, fmt: "txt" | "md"): string {
+  const urls = (song.sunoUrls ?? []).filter(Boolean);
   if (fmt === "md") {
     const parts: string[] = [`# ${song.songTitle.split("\n")[0] || "Untitled"}`, ""];
     if (song.keywordStyles)
@@ -183,6 +184,7 @@ function songToText(song: typeof savedSongs.$inferSelect, fmt: "txt" | "md"): st
     if (song.styleDescription) parts.push("## Style Description", "", song.styleDescription, "");
     if (song.lyrics) parts.push("## Lyrics", "", song.lyrics, "");
     if (song.notes) parts.push("## Notes", "", song.notes, "");
+    if (urls.length > 0) parts.push("## Suno Links", "", ...urls.map((u) => `- ${u}`), "");
     return parts.join("\n");
   }
   const sep = "─".repeat(40);
@@ -191,6 +193,7 @@ function songToText(song: typeof savedSongs.$inferSelect, fmt: "txt" | "md"): st
   if (song.styleDescription) parts.push("STYLE DESCRIPTION:", song.styleDescription, "");
   if (song.lyrics) parts.push("LYRICS:", song.lyrics, "");
   if (song.notes) parts.push("NOTES:", song.notes, "");
+  if (urls.length > 0) parts.push("SUNO LINKS:", ...urls, "");
   return parts.join("\n");
 }
 

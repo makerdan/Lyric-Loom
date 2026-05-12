@@ -450,12 +450,14 @@ function formatSong(song: typeof savedSongs.$inferSelect, branchCount = 0) {
   };
 }
 
-function songToMarkdown(song: typeof savedSongs.$inferSelect): string {
+export function songToMarkdown(song: typeof savedSongs.$inferSelect): string {
+  const urls = (song.sunoUrls ?? []).filter(Boolean);
   const parts: string[] = [`# ${song.songTitle.split("\n")[0] || "Untitled"}`, ""];
   if (song.keywordStyles) parts.push("## Keyword Styles", "", "```", song.keywordStyles, "```", "");
   if (song.styleDescription) parts.push("## Style Description", "", song.styleDescription, "");
   if (song.lyrics) parts.push("## Lyrics", "", song.lyrics, "");
   if (song.notes) parts.push("## Notes", "", song.notes, "");
+  if (urls.length > 0) parts.push("## Suno Links", "", ...urls.map((u) => `- ${u}`), "");
   return parts.join("\n");
 }
 
