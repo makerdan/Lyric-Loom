@@ -186,6 +186,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
     byokDiscountUsd: 0,
     highlights: [
       "10 lyric generations per month",
+      "5 Lyric Coach AI rewrites per month",
       "GPT-4o Mini and Kimi K2.5 models",
       "Lyric Lens read-only insights",
       "Music Terms Database (full)",
@@ -241,6 +242,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
     badge: "Most popular",
     highlights: [
       "200 lyric generations per month",
+      "100 Lyric Coach AI rewrites per month",
       "All standard chat models (GPT-4o, Claude Haiku, Gemma, Kimi…)",
       "Variant Forge unlocked",
       "Suno Send & Cover Art unlocked",
@@ -296,6 +298,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
     byokDiscountUsd: 8,
     highlights: [
       "1,000 lyric generations per month",
+      "1,000 Lyric Coach AI rewrites per month",
       "All premium models (Claude Opus 4.7, GPT-5.5 Pro, Gemini 3.1 Pro…)",
       "Unlimited Variant Forge & deep-pass evolves",
       "200 cover art images per month",

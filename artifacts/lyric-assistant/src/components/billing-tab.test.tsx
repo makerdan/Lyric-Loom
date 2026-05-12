@@ -220,3 +220,47 @@ describe("BillingTab — banner auto-dismiss on data reload", () => {
     });
   });
 });
+
+/* ------------------------------------------------------------------ */
+/* Lyric Coach usage display                                            */
+/* ------------------------------------------------------------------ */
+
+describe("BillingTab — Lyric Coach usage", () => {
+  it("shows the Lyric Coach rewrites usage row with a progress bar", async () => {
+    mockFetchBillingMe.mockResolvedValue(
+      makeBillingData({
+        usage: { lyric_coach: 3 },
+        tierConfig: {
+          ...makeBillingData().tierConfig,
+          quotas: { lyric_generation: 10, cover_art: 10, kb_storage_mb: 5, lyric_coach: 5 },
+        },
+      }),
+    );
+
+    render(<BillingTab />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Lyric Coach rewrites")).toBeInTheDocument();
+    });
+    expect(screen.getByText("3 / 5")).toBeInTheDocument();
+  });
+
+  it("shows 0 / quota when lyric_coach counter is absent from usage", async () => {
+    mockFetchBillingMe.mockResolvedValue(
+      makeBillingData({
+        usage: { lyric_generation: 1, cover_art: 2, kb_storage_mb: 3 },
+        tierConfig: {
+          ...makeBillingData().tierConfig,
+          quotas: { lyric_generation: 10, cover_art: 30, kb_storage_mb: 100, lyric_coach: 5 },
+        },
+      }),
+    );
+
+    render(<BillingTab />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Lyric Coach rewrites")).toBeInTheDocument();
+    });
+    expect(screen.getByText("0 / 5")).toBeInTheDocument();
+  });
+});

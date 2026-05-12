@@ -45,9 +45,10 @@ const COUNTER_LABELS: Record<string, string> = {
   deconstructor: "Deconstructor requests",
   style_discovery: "Style Discovery requests",
   help: "Help assistant messages",
+  lyric_coach: "Lyric Coach rewrites",
 };
 
-const PRIMARY_COUNTERS = ["lyric_generation", "cover_art", "kb_storage_mb"];
+const PRIMARY_COUNTERS = ["lyric_generation", "cover_art", "kb_storage_mb", "lyric_coach"];
 
 const ADDON_PACKS = [
   { id: "generation_pack", label: "Generation Pack — +50 generations", price: 7 },
