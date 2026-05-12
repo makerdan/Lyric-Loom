@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { MODEL_CATALOG } from "@workspace/shared-config";
 import { LLM_MODEL, EMBEDDING_MODEL } from "../indexer/index";
-import { MODEL_PRICING, computeCostUsd } from "./model-pricing";
+import { MODEL_PRICING, PRICING_LAST_VERIFIED, PRICING_STALENESS_DAYS, computeCostUsd } from "./model-pricing";
 
 describe("model-pricing", () => {
   it("computeCostUsd returns a number for known models", () => {
@@ -47,5 +47,37 @@ describe("model-pricing", () => {
       missing,
       `Models in MODEL_CATALOG with no pricing entry:\n  ${missing.join("\n  ")}`,
     ).toEqual([]);
+  });
+
+  /**
+   * Pricing staleness guard: PRICING_LAST_VERIFIED must be within
+   * PRICING_STALENESS_DAYS of today.
+   *
+   * When this test fails, re-verify all provider pricing pages (URLs listed
+   * in the file-level comment of model-pricing.ts), update any changed rates,
+   * and bump PRICING_LAST_VERIFIED to today's date.
+   *
+   * Poe and Moonshot rates are the most likely to drift — check those first:
+   *   poe.com/api_pricing
+   *   platform.moonshot.cn/docs/pricing
+   */
+  it(`pricing table was verified within the last ${PRICING_STALENESS_DAYS} days (staleness guard)`, () => {
+    const verifiedMs = Date.parse(`${PRICING_LAST_VERIFIED}T00:00:00Z`);
+    expect(
+      Number.isNaN(verifiedMs),
+      `PRICING_LAST_VERIFIED ("${PRICING_LAST_VERIFIED}") is not a valid ISO date`,
+    ).toBe(false);
+
+    const ageMs = Date.now() - verifiedMs;
+    const ageDays = Math.floor(ageMs / (24 * 60 * 60 * 1000));
+
+    expect(
+      ageDays <= PRICING_STALENESS_DAYS,
+      [
+        `Pricing table is ${ageDays} days old (limit: ${PRICING_STALENESS_DAYS}).`,
+        `Re-verify all provider pricing pages and bump PRICING_LAST_VERIFIED in model-pricing.ts.`,
+        `Priority pages to check: poe.com/api_pricing · platform.moonshot.cn/docs/pricing`,
+      ].join(" "),
+    ).toBe(true);
   });
 });

@@ -2,7 +2,7 @@
  * Per-model pricing table for computing dollar costs from token counts.
  *
  * Prices are in USD per 1,000,000 tokens (per-million, the industry standard).
- * Sources: published provider pricing pages (May 2026).
+ * Sources: published provider pricing pages (see per-section "Source:" comments).
  *
  * Models that appear in `indexer_cost_log` today:
  *   - gpt-4o-mini          (tag extraction LLM)
@@ -12,8 +12,32 @@
  *
  * Poe pricing note: Poe charges per compute unit that maps to the underlying
  * model's token cost. The figures below reflect the effective per-token rate
- * based on Poe's published model page (May 2026).
+ * based on Poe's published model page.
+ *
+ * ── Staleness guard ────────────────────────────────────────────────────────
+ * PRICING_LAST_VERIFIED records when these rates were last manually checked.
+ * A CI test in model-pricing.test.ts fails when this date is more than
+ * PRICING_STALENESS_DAYS old, prompting a fresh review of all provider pages:
+ *
+ *   Poe:      poe.com/api_pricing
+ *   Moonshot: platform.moonshot.cn/docs/pricing
+ *   OpenAI:   platform.openai.com/docs/pricing
+ *   Anthropic: anthropic.com/pricing
+ *   Google:   ai.google.dev/pricing
+ *   xAI:      x.ai/api/pricing
+ *   Mistral:  mistral.ai/technology/#pricing
+ *   DeepSeek: platform.deepseek.com/api-docs/pricing
+ *   Groq:     groq.com/pricing
+ *   OpenRouter: openrouter.ai/models
+ *
+ * When you update any price, bump PRICING_LAST_VERIFIED to today's date.
  */
+
+/** ISO date (YYYY-MM-DD) when ALL provider pricing pages were last verified. */
+export const PRICING_LAST_VERIFIED = "2026-05-12";
+
+/** CI tests fail when PRICING_LAST_VERIFIED is older than this many days. */
+export const PRICING_STALENESS_DAYS = 90;
 
 export interface ModelPricing {
   inputPer1M: number;
