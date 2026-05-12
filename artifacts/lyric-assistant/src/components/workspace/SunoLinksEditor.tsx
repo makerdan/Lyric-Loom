@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { X, Plus } from "lucide-react";
+import { X, Plus, GripVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -54,6 +54,47 @@ export function SunoLinksEditor({
   const handleChange = (id: string, val: string) =>
     commit(entries.map((e) => (e.id === id ? { ...e, url: val } : e)));
 
+  // Drag-to-reorder state. dragIndexRef is set only when the drag starts via
+  // the handle, so accidental drags from the input or button don't reorder.
+  const dragIndexRef = useRef<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    dragIndexRef.current = index;
+    e.dataTransfer.effectAllowed = "move";
+  };
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    if (dragIndexRef.current === null) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    setDragOverIndex(index);
+  };
+
+  const handleDrop = (e: React.DragEvent, dropIndex: number) => {
+    e.preventDefault();
+    const fromIndex = dragIndexRef.current;
+    if (fromIndex === null || fromIndex === dropIndex) {
+      dragIndexRef.current = null;
+      setDragOverIndex(null);
+      return;
+    }
+    const next = [...entries];
+    const [moved] = next.splice(fromIndex, 1);
+    // When dragging downward, the target index is 1 ahead of where the item
+    // visually sits after removal, so we adjust to land in the expected slot.
+    const insertAt = fromIndex < dropIndex ? dropIndex - 1 : dropIndex;
+    next.splice(insertAt, 0, moved);
+    dragIndexRef.current = null;
+    setDragOverIndex(null);
+    commit(next);
+  };
+
+  const handleDragEnd = () => {
+    dragIndexRef.current = null;
+    setDragOverIndex(null);
+  };
+
   return (
     <div className="space-y-1.5">
       <label className="text-xs font-mono uppercase tracking-wider text-foreground">
@@ -63,9 +104,30 @@ export function SunoLinksEditor({
         {entries.map((entry, i) => {
           const trimmed = entry.url.trim();
           const hasError = trimmed.length > 0 && !isValidHttpUrl(trimmed);
+          const isDragOver = dragOverIndex === i && dragIndexRef.current !== i;
           return (
-            <div key={entry.id} className="space-y-0.5">
-              <div className="flex items-center gap-1.5">
+            <div
+              key={entry.id}
+              className="space-y-0.5"
+              onDragOver={(e) => handleDragOver(e, i)}
+              onDrop={(e) => handleDrop(e, i)}
+            >
+              <div
+                className={`flex items-center gap-1.5 rounded-md transition-colors ${
+                  isDragOver ? "ring-1 ring-primary/50 bg-primary/5" : ""
+                }`}
+              >
+                {/* Drag handle — draggable is scoped here so the input stays unaffected */}
+                <span
+                  draggable
+                  onDragStart={(e) => handleDragStart(e, i)}
+                  onDragEnd={handleDragEnd}
+                  className="cursor-grab active:cursor-grabbing text-foreground/30 hover:text-foreground/60 shrink-0 px-0.5 touch-none select-none"
+                  aria-label={`Drag to reorder Suno Link ${i + 1}`}
+                  title="Drag to reorder"
+                >
+                  <GripVertical className="h-4 w-4" />
+                </span>
                 <Input
                   type="url"
                   value={entry.url}
@@ -87,7 +149,7 @@ export function SunoLinksEditor({
                 </Button>
               </div>
               {hasError && (
-                <p className="text-xs text-destructive">
+                <p className="text-xs text-destructive pl-6">
                   Enter a valid http(s) URL or remove this row.
                 </p>
               )}
