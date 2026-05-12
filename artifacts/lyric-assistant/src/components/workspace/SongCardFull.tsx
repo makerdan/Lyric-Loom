@@ -68,6 +68,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useUserPreferences } from "@/contexts/UserPreferencesContext";
 import { ContextMenu, type ContextMenuEntry, type ContextMenuPosition } from "./ContextMenu";
 import { BranchesModal } from "./BranchesModal";
@@ -898,27 +899,64 @@ export function SongCardFull({
         </button>
 
         {!isEditing &&
-          (song.sunoUrls ?? []).map((url, i, arr) => (
-            <a
-              key={`${url}-${i}`}
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="shrink-0 inline-flex items-center gap-1 text-xs text-primary hover:underline"
-              title={`Open Suno link: ${url}`}
-              aria-label={
-                arr.length === 1
-                  ? "Open Suno link in new tab"
-                  : `Open Suno link ${i + 1} in new tab`
-              }
-            >
-              <ExternalLink className="h-3 w-3" />
-              <span className="hidden md:inline">
-                {arr.length === 1 ? "Suno" : `Suno ${i + 1}`}
-              </span>
-            </a>
-          ))}
+          (() => {
+            const urls = song.sunoUrls ?? [];
+            if (urls.length === 0) return null;
+            if (urls.length === 1) {
+              return (
+                <a
+                  href={urls[0]}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium leading-none hover:bg-primary/20 transition-colors"
+                  title={`Open Suno link: ${urls[0]}`}
+                  aria-label="Open Suno link in new tab"
+                >
+                  <ExternalLink className="h-2.5 w-2.5" />
+                  <span>Suno</span>
+                </a>
+              );
+            }
+            return (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    onClick={(e) => e.stopPropagation()}
+                    className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium leading-none hover:bg-primary/20 transition-colors"
+                    aria-label={`${urls.length} Suno links`}
+                    title={`${urls.length} Suno links`}
+                  >
+                    <ExternalLink className="h-2.5 w-2.5" />
+                    <span>Suno {urls.length}</span>
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="start"
+                  className="w-56 p-2"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <p className="text-xs font-semibold text-foreground/70 mb-1.5 px-1">Suno links</p>
+                  <div className="flex flex-col gap-1">
+                    {urls.map((url, i) => (
+                      <a
+                        key={`${url}-${i}`}
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex items-center gap-1.5 px-1 py-1 rounded text-xs text-primary hover:bg-primary/10 transition-colors truncate"
+                        title={url}
+                      >
+                        <ExternalLink className="h-3 w-3 shrink-0" />
+                        <span className="truncate">Suno {i + 1}</span>
+                      </a>
+                    ))}
+                  </div>
+                </PopoverContent>
+              </Popover>
+            );
+          })()}
 
         <span className="text-xs text-foreground shrink-0 hidden sm:block">{formattedDate}</span>
 
