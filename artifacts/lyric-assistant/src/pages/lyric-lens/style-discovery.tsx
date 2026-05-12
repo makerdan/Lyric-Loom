@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { usePersistedBookmarks } from "@/hooks/use-persisted-bookmarks";
 import {
   useListSongs,
   useListRecentSongs,
@@ -414,7 +415,9 @@ export default function StyleDiscoveryPage() {
   const [tierFilters, setTierFilters] = useState<Record<string, string>>({});
   const [fetchKey, setFetchKey] = useState(0);
   const [legendOpen, setLegendOpen] = useState(false);
-  const [bookmarked, setBookmarked] = useState<ScoredTerm[]>([]);
+  const [bookmarked, setBookmarked] = usePersistedBookmarks<ScoredTerm>(
+    "lyric-loom-style-bookmarks",
+  );
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const pendingRemovalsRef = useRef<Set<string>>(new Set());
