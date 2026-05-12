@@ -293,6 +293,77 @@ describe("POST /api/variant-forge", () => {
   });
 
   /* ------------------------------------------------------------------ */
+  /* partialFailure flag (Task #737)                                     */
+  /*                                                                     */
+  /* Variant-forge reports partialFailure: true in the response body     */
+  /* when at least one flavor falls back to the original lines because   */
+  /* its AI response could not be parsed. This lets the client surface   */
+  /* a helpful notice without suppressing the variants that did succeed. */
+  /* ------------------------------------------------------------------ */
+
+  describe("partialFailure flag", () => {
+    it("sets partialFailure: false when all flavors parse and return AI lines", async () => {
+      const res = await supertest(app)
+        .post("/api/variant-forge")
+        .send({ lines: SAMPLE_LINES, flavorIds: ["metaphorical"] });
+
+      expect(res.status).toBe(200);
+      expect(res.body.partialFailure).toBe(false);
+    });
+
+    it("sets partialFailure: true when a flavor's AI response is unparseable JSON", async () => {
+      mockCreate.mockResolvedValue({
+        choices: [{ message: { content: "not json at all {{" } }],
+      });
+
+      const res = await supertest(app)
+        .post("/api/variant-forge")
+        .send({ lines: SAMPLE_LINES, flavorIds: ["darker"] });
+
+      expect(res.status).toBe(200);
+      expect(res.body.partialFailure).toBe(true);
+    });
+
+    it("sets partialFailure: true when the AI returns valid JSON but missing 'lines'", async () => {
+      mockCreate.mockResolvedValue({
+        choices: [{ message: { content: JSON.stringify({ thematicAlignment: 60 }) } }],
+      });
+
+      const res = await supertest(app)
+        .post("/api/variant-forge")
+        .send({ lines: SAMPLE_LINES, flavorIds: ["vulnerable"] });
+
+      expect(res.status).toBe(200);
+      expect(res.body.partialFailure).toBe(true);
+    });
+
+    it("sets partialFailure: true for all flavors when all AI calls fail", async () => {
+      mockCreate.mockRejectedValue(new Error("All providers down"));
+
+      const res = await supertest(app)
+        .post("/api/variant-forge")
+        .send({ lines: SAMPLE_LINES, flavorIds: ["catchier", "anthemic"] });
+
+      expect(res.status).toBe(200);
+      expect(res.body.partialFailure).toBe(true);
+      // All variants degrade to the original lines.
+      for (const variant of res.body.variants) {
+        expect(variant.lines).toEqual(SAMPLE_LINES);
+      }
+    });
+
+    it("partialFailure: false is present even on a full success (not absent/undefined)", async () => {
+      const res = await supertest(app)
+        .post("/api/variant-forge")
+        .send({ lines: SAMPLE_LINES, flavorIds: ["concise"] });
+
+      expect(res.status).toBe(200);
+      expect(Object.prototype.hasOwnProperty.call(res.body, "partialFailure")).toBe(true);
+      expect(res.body.partialFailure).toBe(false);
+    });
+  });
+
+  /* ------------------------------------------------------------------ */
   /* Metric computation (via API response)                               */
   /* ------------------------------------------------------------------ */
 
