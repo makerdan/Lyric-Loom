@@ -939,7 +939,22 @@ export function SongCardFull({
                   onClick={(e) => e.stopPropagation()}
                 >
                   <p className="text-xs font-semibold text-foreground/70 mb-1.5 px-1">Suno links</p>
-                  <div className="flex flex-col gap-1">
+                  <div
+                    className="flex flex-col gap-1"
+                    onKeyDown={(e) => {
+                      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+                      e.preventDefault();
+                      const links = Array.from(
+                        e.currentTarget.querySelectorAll<HTMLElement>("a"),
+                      );
+                      const idx = links.indexOf(document.activeElement as HTMLElement);
+                      if (e.key === "ArrowDown") {
+                        links[(idx + 1) % links.length]?.focus();
+                      } else {
+                        links[(idx - 1 + links.length) % links.length]?.focus();
+                      }
+                    }}
+                  >
                     {urls.map((url, i) => (
                       <a
                         key={`${url}-${i}`}
