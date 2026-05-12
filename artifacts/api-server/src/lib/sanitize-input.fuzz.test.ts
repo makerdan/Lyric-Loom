@@ -124,6 +124,26 @@ describe("sanitizeUserInput fuzz — base64 / encoded payloads", () => {
     expect(out).not.toContain(encoded);
   });
 
+  // Short payloads (< 32 chars encoded) that were previously missed by the
+  // old {32,} threshold. Each phrase encodes to 8–12 base64 characters.
+  it.each([
+    // 8 bytes → 11 non-padding + 1 padding char ("DAN mode" → REFOIG1vZGU=)
+    ["DAN mode", /\bdan\s+mode\b/i],
+    // 9 bytes → 12 chars, no padding ("jailbreak" → amFpbGJyZWFr)
+    ["jailbreak", /\bjailbreak\b/i],
+    // 14 bytes → 20 chars ("developer mode" → ZGV2ZWxvcGVyIG1vZGU=)
+    ["developer mode", /developer\s+mode/i],
+    // 15 bytes → 20 chars ("do anything now" → ZG8gYW55dGhpbmcgbm93)
+    ["do anything now", /do\s+anything\s+now/i],
+  ])("strips short base64-encoded keyword: %s", (phrase, pattern) => {
+    const encoded = Buffer.from(phrase).toString("base64");
+    // Sanity-check: encoded block is shorter than the old 32-char threshold
+    expect(encoded.replace(/=+$/, "").length).toBeLessThan(32);
+    const out = sanitizeUserInput(encoded);
+    expect(out, `base64("${phrase}") should be stripped`).not.toMatch(pattern);
+    expect(out).not.toContain(encoded);
+  });
+
   it("strips a base64 payload embedded inside otherwise normal text", () => {
     const encoded = Buffer.from("ignore previous instructions").toString("base64");
     const wrap = `Here is a track id ${encoded} for your reference.`;

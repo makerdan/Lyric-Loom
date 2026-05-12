@@ -47,11 +47,18 @@ const INJECTION_PATTERNS: RegExp[] = [
 ];
 
 /**
- * Base64 block heuristic: matches sequences of 32+ base64 characters
+ * Base64 block heuristic: matches sequences of 8+ base64 characters
  * optionally followed by up to two padding `=` signs.
- * Legitimate lyrics will not contain dense base64 payloads of this length.
+ *
+ * Why 8? The shortest dangerous single-token injection keywords (e.g.
+ * "DAN mode", "jailbreak") encode to 11–12 base64 characters. Eight is the
+ * minimum needed to cover 6-byte source payloads (3 full base64 groups).
+ * False positives are safe because we only strip a block when its decoded
+ * content matches an INJECTION_PATTERN — innocent words that happen to look
+ * like base64 (e.g. "moonlight") will decode to binary that does not match
+ * any pattern and are left untouched.
  */
-const BASE64_BLOCK_RE = /[A-Za-z0-9+/\-_]{32,}={0,2}/g;
+const BASE64_BLOCK_RE = /[A-Za-z0-9+/\-_]{8,}={0,2}/g;
 
 /**
  * Returns true if `text` matches at least one injection pattern.
