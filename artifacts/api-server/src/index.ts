@@ -14,6 +14,7 @@
  *        - Autosave cleanup — daily purge of orphaned studio_autosave rows
  *        - Offender cleanup — daily purge of inert injection_offenders rows
  *        - Tag indexer worker — indexes lyrics for semantic search
+ *        - Pricing staleness alerter — warns before CI-fail staleness deadline
  *
  * The schedulers are all fire-and-forget (they catch and log their own errors)
  * so a flaky provider or empty queue never prevents the server from serving
@@ -28,6 +29,7 @@ import { startAutosaveCleanupScheduler } from "./lib/autosave-cleanup-scheduler"
 import { startOffenderCleanupScheduler } from "./lib/injection-offender-cleanup-scheduler";
 import { startTagIndexerWorker } from "./indexer/worker";
 import { initSpikeSettings, startSpikeScanScheduler } from "./lib/spend-spike-alerter";
+import { startPricingStalenessScheduler } from "./lib/pricing-staleness-alerter";
 const rawPort = process.env["PORT"];
 
 if (!rawPort) {
@@ -58,6 +60,7 @@ applyCustomMigrations()
       startOffenderCleanupScheduler();
       startTagIndexerWorker();
       startSpikeScanScheduler();
+      startPricingStalenessScheduler();
     });
   })
   .catch((err: unknown) => {
