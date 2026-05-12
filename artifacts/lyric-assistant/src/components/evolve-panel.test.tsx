@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, act } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import type { EvolveSuggestion } from "./evolve-panel";
 
@@ -261,7 +261,7 @@ describe("EvolvePanel — refresh", () => {
 
 describe("EvolvePanel — aria-live announcements", () => {
   beforeEach(() => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
   });
 
   afterEach(() => {
@@ -288,11 +288,11 @@ describe("EvolvePanel — aria-live announcements", () => {
 
     render(<EvolvePanel {...BASE_PROPS} />);
 
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(mockSaveEvolveCache).toHaveBeenCalled();
     });
 
-    await vi.advanceTimersByTimeAsync(600);
+    await act(() => vi.advanceTimersByTimeAsync(600));
 
     const region = screen.getByTestId("evolve-live-region");
     expect(region.textContent).toBe("2 evolve suggestions ready");
