@@ -1347,6 +1347,8 @@ export function LyricLensPage() {
                           }}
                           initialTransform={songMapTransformRef.current}
                           onTransformChange={handleSongMapTransformChange}
+                          songId={currentSongNumericId}
+                          songTitle={songTitle}
                         />
                       </AppErrorBoundary>
                     </div>

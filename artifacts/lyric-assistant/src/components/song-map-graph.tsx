@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, useCallback, useEffect } from "react";
-import { List, RotateCcw, Shuffle, ZoomIn, ZoomOut } from "lucide-react";
+import { List, Merge, RotateCcw, Shuffle, ZoomIn, ZoomOut } from "lucide-react";
 import type { ParsedLyrics, LyricLine, LyricSection, SectionType } from "@/lib/lyric-parser";
+import { MergeSongDialog } from "@/components/workspace/MergeSongDialog";
 import { buildConnectionsAll } from "@/lib/deconstructor";
 
 /* ------------------------------------------------------------------ */
@@ -162,6 +163,9 @@ interface SongMapGraphProps {
   initialTransform?: ViewTransform;
   /** Called whenever the view transform changes (pan or zoom). */
   onTransformChange?: (t: ViewTransform) => void;
+  /** When provided, enables "Merge into another song…" on node right-click. */
+  songId?: number | null;
+  songTitle?: string;
 }
 
 export interface ViewTransform {
@@ -182,12 +186,18 @@ export function SongMapGraph({
   onDeselect,
   initialTransform,
   onTransformChange,
+  songId,
+  songTitle,
 }: SongMapGraphProps) {
   const svgRef = useRef<SVGSVGElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const [showList, setShowList] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [clickedId, setClickedId] = useState<string | null>(null);
   const recentClickRef = useRef(false);
+
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [mergeOpen, setMergeOpen] = useState(false);
 
   const [layoutSeed, setLayoutSeed] = useState(0);
 
@@ -241,16 +251,29 @@ export function SongMapGraph({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && (selectedLineId || clickedId)) {
-        setClickedId(null);
-        setHoveredId(null);
-        setTooltip(null);
-        onDeselect?.();
+      if (e.key === "Escape") {
+        if (contextMenu) {
+          setContextMenu(null);
+          return;
+        }
+        if (selectedLineId || clickedId) {
+          setClickedId(null);
+          setHoveredId(null);
+          setTooltip(null);
+          onDeselect?.();
+        }
       }
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [selectedLineId, clickedId, onDeselect]);
+  }, [selectedLineId, clickedId, onDeselect, contextMenu]);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const handleClickOutside = () => setContextMenu(null);
+    document.addEventListener("click", handleClickOutside);
+    return () => document.removeEventListener("click", handleClickOutside);
+  }, [contextMenu]);
 
   const { nodes, edges } = useMemo(() => {
     const simNodes: SimNode[] = [];
@@ -585,7 +608,11 @@ export function SongMapGraph({
     gestureRef.current?.type === "pinch";
 
   return (
-    <div className="relative w-full" style={{ touchAction: "none", userSelect: "none" }}>
+    <div
+      ref={containerRef}
+      className="relative w-full"
+      style={{ touchAction: "none", userSelect: "none" }}
+    >
       {/* Toolbar */}
       <div className="flex items-center justify-end gap-1.5 mb-2 flex-wrap">
         <button
@@ -720,6 +747,15 @@ export function SongMapGraph({
                       handleClick(node);
                     }
                   }}
+                  onContextMenu={(e) => {
+                    if (!songId) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const container = containerRef.current;
+                    if (!container) return;
+                    const rect = container.getBoundingClientRect();
+                    setContextMenu({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+                  }}
                   role="button"
                   aria-label={`${node.sectionLabel}: ${node.text}`}
                   tabIndex={0}
@@ -727,6 +763,10 @@ export function SongMapGraph({
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
                       handleClick(node);
+                    }
+                    if (e.key === "ContextMenu" && songId) {
+                      e.preventDefault();
+                      setContextMenu({ x: 0, y: 0 });
                     }
                   }}
                   onFocus={() => handleMouseEnter(node)}
@@ -907,6 +947,36 @@ export function SongMapGraph({
           ))}
         </div>
       </div>
+
+      {/* Node right-click context menu */}
+      {contextMenu && songId != null && (
+        <div
+          className="absolute z-50 min-w-[180px] rounded-md border border-border bg-popover shadow-md py-1"
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-sm hover:bg-muted/60 transition-colors"
+            onClick={() => {
+              setContextMenu(null);
+              setMergeOpen(true);
+            }}
+          >
+            <Merge className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
+            Merge into another song…
+          </button>
+        </div>
+      )}
+
+      {/* Merge dialog */}
+      {songId != null && (
+        <MergeSongDialog
+          songId={songId}
+          songTitle={songTitle ?? ""}
+          open={mergeOpen}
+          onOpenChange={setMergeOpen}
+        />
+      )}
     </div>
   );
 }
