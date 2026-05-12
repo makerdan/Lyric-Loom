@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 
 /* ------------------------------------------------------------------ */
@@ -215,10 +215,10 @@ describe("Deconstructor — aria-live region", () => {
 
     const lineBtn = getLineItem(/Analyze: Line one here/i);
 
-    vi.useFakeTimers();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     fireEvent.click(lineBtn);
 
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledTimes(1);
       expect(global.fetch).toHaveBeenCalledWith(
         "/api/deconstructor",
@@ -265,10 +265,10 @@ describe("Deconstructor — aria-live region", () => {
 
     const lineBtn = getLineItem(/Analyze: Line one here/i);
 
-    vi.useFakeTimers();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     fireEvent.click(lineBtn);
 
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledTimes(1);
       expect(global.fetch).toHaveBeenCalledWith(
         "/api/deconstructor",

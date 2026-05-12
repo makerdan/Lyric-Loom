@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 
 /* ------------------------------------------------------------------ */
@@ -116,14 +116,14 @@ describe("RhymeSmith — aria-live region", () => {
     const fetchMock = makeRhymeSmithFetch();
     vi.stubGlobal("fetch", fetchMock);
 
-    vi.useFakeTimers();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<RhymeSmithPage />);
 
     const region = screen.getByTestId("rhymesmith-live-region");
 
     selectWordAndDoubleClick("moon", "moon is bright tonight");
 
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledOnce();
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/rhymesmith",
@@ -159,14 +159,14 @@ describe("RhymeSmith — aria-live region", () => {
     const fetchMock = makeRhymeSmithFetch();
     vi.stubGlobal("fetch", fetchMock);
 
-    vi.useFakeTimers();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<RhymeSmithPage />);
 
     const region = screen.getByTestId("rhymesmith-live-region");
 
     selectWordAndDoubleClick("moon", "moon is bright tonight");
 
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledOnce();
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/rhymesmith",
