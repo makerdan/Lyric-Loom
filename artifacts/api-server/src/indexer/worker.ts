@@ -19,6 +19,12 @@
  * optional `onStuckSong` hook is called) so that operators can surface the
  * issue before it becomes silent data loss.  The map is pruned every pass
  * to remove entries for songs that are no longer stale.
+ *
+ * Pass history persistence
+ * ------------------------
+ * At the end of every completed pass the worker writes a row to
+ * `indexer_pass_log` so admins can view trends across server restarts.
+ * DB write failures are caught and logged — they never crash the worker.
  */
 
 import { logger } from "../lib/logger";
@@ -90,11 +96,34 @@ export interface IndexerPassDeps {
    * tests can pass a spy.
    */
   onStuckSong?: (songId: number, failureCount: number) => void;
+  /**
+   * Called after a pass completes to persist stats to the database.
+   * Production default writes a row to `indexer_pass_log`.
+   * Tests can omit this (undefined → no DB write) or pass a spy.
+   */
+  recordPassStats?: (stats: {
+    durationMs: number;
+    staleSongCount: number;
+    ticksSkipped: number;
+  }) => Promise<void>;
 }
 
 /** Module-level production state — shared across passes. */
 const productionFailureCounts = new Map<number, number>();
 const productionAlertedSongs = new Set<number>();
+
+async function defaultRecordPassStats(stats: {
+  durationMs: number;
+  staleSongCount: number;
+  ticksSkipped: number;
+}): Promise<void> {
+  const { db, indexerPassLog } = await import("@workspace/db");
+  await db.insert(indexerPassLog).values({
+    durationMs: stats.durationMs,
+    staleSongCount: stats.staleSongCount,
+    ticksSkipped: stats.ticksSkipped,
+  });
+}
 
 const defaultDeps: IndexerPassDeps = {
   findStaleSongs: defaultFindStaleSongs,
@@ -108,6 +137,7 @@ const defaultDeps: IndexerPassDeps = {
       "tag-indexer: song stuck — exceeded consecutive failure threshold",
     );
   },
+  recordPassStats: defaultRecordPassStats,
 };
 
 /**
@@ -145,11 +175,27 @@ export async function runIndexerPass(deps: IndexerPassDeps = defaultDeps): Promi
 
   passesInFlight += 1;
   const t0 = Date.now();
+  // Snapshot the cumulative skip counter before this pass so we can record
+  // how many ticks were skipped *while this specific pass was running*.
+  const skippedBefore = healthStats.totalTicksSkipped;
   try {
     await runIndexerPassInner(deps, failureCounts, alertedSongs);
   } finally {
     passesInFlight -= 1;
-    healthStats.lastPassDurationMs = Date.now() - t0;
+    const durationMs = Date.now() - t0;
+    healthStats.lastPassDurationMs = durationMs;
+
+    if (deps.recordPassStats) {
+      deps
+        .recordPassStats({
+          durationMs,
+          staleSongCount: healthStats.staleSongCount ?? 0,
+          ticksSkipped: healthStats.totalTicksSkipped - skippedBefore,
+        })
+        .catch((err: unknown) => {
+          logger.error({ err }, "tag-indexer: failed to persist pass stats to DB");
+        });
+    }
   }
 }
 

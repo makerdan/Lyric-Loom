@@ -11,3 +11,4 @@ export * from "./billing";
 export * from "./studio_autosave";
 export * from "./cover_art";
 export * from "./injection_offenders";
+export * from "./indexer_pass_log";

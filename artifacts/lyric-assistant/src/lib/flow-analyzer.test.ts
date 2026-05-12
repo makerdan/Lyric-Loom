@@ -453,11 +453,7 @@ describe("analyzeFlow — empty and whitespace-only line filtering", () => {
   });
 
   it("a section that is entirely blank lines produces avgSyllables = 0 and no outliers", () => {
-    const lines = [
-      makeLine("b1", "", 0),
-      makeLine("b2", "  ", 1),
-      makeLine("b3", "\t", 2),
-    ];
+    const lines = [makeLine("b1", "", 0), makeLine("b2", "  ", 1), makeLine("b3", "\t", 2)];
     const sec = makeSection("s1", "Spacer", "verse", lines);
     const song = makeSong(sec);
     const data = analyzeFlow(song).get("s1")!;

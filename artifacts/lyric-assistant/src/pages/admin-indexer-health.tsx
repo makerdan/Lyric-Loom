@@ -9,6 +9,19 @@ interface IndexerHealthStats {
   staleSongCount: number | null;
 }
 
+interface IndexerPassRecord {
+  id: number;
+  recordedAt: string;
+  durationMs: number;
+  staleSongCount: number;
+  ticksSkipped: number;
+}
+
+interface IndexerHealthResponse {
+  live: IndexerHealthStats;
+  history: IndexerPassRecord[];
+}
+
 function formatDuration(ms: number): string {
   if (ms < 1000) return `${ms}ms`;
   const s = ms / 1000;
@@ -16,6 +29,16 @@ function formatDuration(ms: number): string {
   const m = Math.floor(s / 60);
   const rem = (s % 60).toFixed(0);
   return `${m}m ${rem}s`;
+}
+
+function formatTime(iso: string): string {
+  const d = new Date(iso);
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+function formatDate(iso: string): string {
+  const d = new Date(iso);
+  return d.toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
 function StatCard({
@@ -43,9 +66,48 @@ function StatCard({
   );
 }
 
+function PassDurationChart({ history }: { history: IndexerPassRecord[] }) {
+  if (history.length === 0) return null;
+
+  const sorted = [...history].reverse();
+  const maxDuration = Math.max(...sorted.map((r) => r.durationMs), 1);
+  const chartH = 80;
+  const chartW = 100;
+  const pts = sorted.map((r, i) => {
+    const x = sorted.length === 1 ? chartW / 2 : (i / (sorted.length - 1)) * chartW;
+    const y = chartH - (r.durationMs / maxDuration) * chartH;
+    return { x, y, r };
+  });
+
+  const pathD =
+    pts.length === 1
+      ? `M ${pts[0].x} ${pts[0].y}`
+      : pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
+
+  const fillD =
+    pts.length === 1
+      ? ""
+      : `${pathD} L ${pts[pts.length - 1].x.toFixed(1)} ${chartH} L ${pts[0].x.toFixed(1)} ${chartH} Z`;
+
+  return (
+    <svg
+      viewBox={`0 0 ${chartW} ${chartH}`}
+      preserveAspectRatio="none"
+      className="w-full h-full"
+      aria-hidden="true"
+    >
+      {fillD && <path d={fillD} fill="hsl(250 100% 65% / 0.12)" />}
+      <path d={pathD} fill="none" stroke="hsl(250 100% 65%)" strokeWidth="1.5" />
+      {pts.map((p, i) => (
+        <circle key={i} cx={p.x.toFixed(1)} cy={p.y.toFixed(1)} r="2" fill="hsl(250 100% 65%)" />
+      ))}
+    </svg>
+  );
+}
+
 export default function AdminIndexerHealthPage() {
   const { getToken } = useAuth();
-  const [data, setData] = useState<IndexerHealthStats | null>(null);
+  const [data, setData] = useState<IndexerHealthResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorKind, setErrorKind] = useState<"forbidden" | "server" | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -73,7 +135,7 @@ export default function AdminIndexerHealthPage() {
           setLoading(false);
           return;
         }
-        const json = (await res.json()) as IndexerHealthStats;
+        const json = (await res.json()) as IndexerHealthResponse;
         if (cancelled) return;
         setData(json);
         setLastFetched(new Date());
@@ -89,9 +151,12 @@ export default function AdminIndexerHealthPage() {
     };
   }, [getToken, refreshKey]);
 
+  const live = data?.live ?? null;
+  const history = data?.history ?? [];
+
   const skipRate =
-    data && data.totalTicksFired > 0
-      ? ((data.totalTicksSkipped / data.totalTicksFired) * 100).toFixed(1)
+    live && live.totalTicksFired > 0
+      ? ((live.totalTicksSkipped / live.totalTicksFired) * 100).toFixed(1)
       : null;
 
   return (
@@ -103,7 +168,7 @@ export default function AdminIndexerHealthPage() {
             Indexer Health
           </h1>
           <p className="mt-1 text-sm text-[hsl(240_5%_55%)]">
-            Live in-memory stats from the background tag-indexer worker.
+            Live stats and historical pass data from the background tag-indexer worker.
           </p>
         </div>
         <button
@@ -137,48 +202,150 @@ export default function AdminIndexerHealthPage() {
         </div>
       )}
 
-      {data && !errorKind && (
+      {live && !errorKind && (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <StatCard
-              icon={Clock}
-              label="Last pass duration"
-              value={
-                data.lastPassDurationMs !== null ? formatDuration(data.lastPassDurationMs) : "—"
-              }
-              sub={data.lastPassDurationMs === null ? "No pass has run yet" : undefined}
-            />
-            <StatCard
-              icon={Music}
-              label="Stale songs"
-              value={data.staleSongCount !== null ? String(data.staleSongCount) : "—"}
-              sub={data.staleSongCount === null ? "No pass has run yet" : "as of last pass"}
-              accent={
-                data.staleSongCount !== null && data.staleSongCount > 0
-                  ? "text-[hsl(38_92%_60%)]"
-                  : "text-[hsl(142_71%_45%)]"
-              }
-            />
-            <StatCard
-              icon={Activity}
-              label="Total ticks fired"
-              value={String(data.totalTicksFired)}
-              sub="since server start"
-            />
-            <StatCard
-              icon={SkipForward}
-              label="Ticks skipped"
-              value={String(data.totalTicksSkipped)}
-              sub={
-                skipRate !== null
-                  ? `${skipRate}% skip rate — pass was already in flight`
-                  : "no ticks yet"
-              }
-              accent={
-                data.totalTicksSkipped > 0 ? "text-[hsl(38_92%_60%)]" : "text-[hsl(142_71%_45%)]"
-              }
-            />
+          <div>
+            <h2 className="text-xs font-semibold uppercase tracking-widest text-[hsl(240_5%_45%)] mb-3">
+              Live (since last restart)
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <StatCard
+                icon={Clock}
+                label="Last pass duration"
+                value={
+                  live.lastPassDurationMs !== null ? formatDuration(live.lastPassDurationMs) : "—"
+                }
+                sub={live.lastPassDurationMs === null ? "No pass has run yet" : undefined}
+              />
+              <StatCard
+                icon={Music}
+                label="Stale songs"
+                value={live.staleSongCount !== null ? String(live.staleSongCount) : "—"}
+                sub={live.staleSongCount === null ? "No pass has run yet" : "as of last pass"}
+                accent={
+                  live.staleSongCount !== null && live.staleSongCount > 0
+                    ? "text-[hsl(38_92%_60%)]"
+                    : "text-[hsl(142_71%_45%)]"
+                }
+              />
+              <StatCard
+                icon={Activity}
+                label="Total ticks fired"
+                value={String(live.totalTicksFired)}
+                sub="since server start"
+              />
+              <StatCard
+                icon={SkipForward}
+                label="Ticks skipped"
+                value={String(live.totalTicksSkipped)}
+                sub={
+                  skipRate !== null
+                    ? `${skipRate}% skip rate — pass was already in flight`
+                    : "no ticks yet"
+                }
+                accent={
+                  live.totalTicksSkipped > 0 ? "text-[hsl(38_92%_60%)]" : "text-[hsl(142_71%_45%)]"
+                }
+              />
+            </div>
           </div>
+
+          {history.length > 0 && (
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-widest text-[hsl(240_5%_45%)] mb-3">
+                Pass History ({history.length} recorded)
+              </h2>
+
+              <div className="rounded-xl border border-[hsl(240_10%_15%)] bg-[hsl(240_10%_8%)] p-4 mb-4">
+                <p className="text-xs text-[hsl(240_5%_50%)] mb-2">
+                  Pass duration over time (oldest → newest)
+                </p>
+                <div className="h-20">
+                  <PassDurationChart history={history} />
+                </div>
+                <div className="flex justify-between text-[10px] text-[hsl(240_5%_40%)] mt-1">
+                  <span>{formatDate(history[history.length - 1]?.recordedAt ?? "")}</span>
+                  <span>{formatDate(history[0]?.recordedAt ?? "")}</span>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[hsl(240_10%_15%)] bg-[hsl(240_10%_8%)] overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-[hsl(240_10%_13%)]">
+                        <th className="text-left px-4 py-3 text-xs font-medium text-[hsl(240_5%_45%)] uppercase tracking-wide">
+                          Time
+                        </th>
+                        <th className="text-right px-4 py-3 text-xs font-medium text-[hsl(240_5%_45%)] uppercase tracking-wide">
+                          Duration
+                        </th>
+                        <th className="text-right px-4 py-3 text-xs font-medium text-[hsl(240_5%_45%)] uppercase tracking-wide">
+                          Stale songs
+                        </th>
+                        <th className="text-right px-4 py-3 text-xs font-medium text-[hsl(240_5%_45%)] uppercase tracking-wide">
+                          Ticks skipped
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {history.map((row, i) => {
+                        const isSlowPass = row.durationMs > 30_000;
+                        return (
+                          <tr
+                            key={row.id}
+                            className={`border-b border-[hsl(240_10%_11%)] last:border-0 ${
+                              i % 2 === 0 ? "" : "bg-[hsl(240_10%_6%)]"
+                            }`}
+                          >
+                            <td className="px-4 py-2.5 text-[hsl(240_5%_60%)]">
+                              <span className="text-[hsl(240_5%_45%)] text-xs mr-2">
+                                {formatDate(row.recordedAt)}
+                              </span>
+                              {formatTime(row.recordedAt)}
+                            </td>
+                            <td
+                              className={`px-4 py-2.5 text-right font-mono tabular-nums ${
+                                isSlowPass ? "text-[hsl(38_92%_60%)]" : "text-[hsl(240_5%_75%)]"
+                              }`}
+                            >
+                              {formatDuration(row.durationMs)}
+                            </td>
+                            <td
+                              className={`px-4 py-2.5 text-right font-mono tabular-nums ${
+                                row.staleSongCount > 0
+                                  ? "text-[hsl(38_92%_60%)]"
+                                  : "text-[hsl(142_71%_45%)]"
+                              }`}
+                            >
+                              {row.staleSongCount}
+                            </td>
+                            <td
+                              className={`px-4 py-2.5 text-right font-mono tabular-nums ${
+                                row.ticksSkipped > 0
+                                  ? "text-[hsl(38_92%_60%)]"
+                                  : "text-[hsl(240_5%_50%)]"
+                              }`}
+                            >
+                              {row.ticksSkipped}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {history.length === 0 && !loading && (
+            <div className="rounded-xl border border-[hsl(240_10%_15%)] bg-[hsl(240_10%_8%)] px-5 py-8 text-center">
+              <p className="text-sm text-[hsl(240_5%_50%)]">
+                No historical pass data yet — records appear after the first indexer pass completes.
+              </p>
+            </div>
+          )}
 
           {lastFetched && (
             <p className="text-xs text-[hsl(240_5%_40%)] text-right">
