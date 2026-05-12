@@ -5,20 +5,22 @@
  * Algorithm:
  *   1. Lowercase + strip non-letters.
  *   2. Words of length <= 2 count as 1 syllable.
- *   3. Drop trailing silent -ile / -yle endings (smile→smi, style→sty).
+ *   3. Strip a leading 'y' that is immediately followed by another vowel.
+ *      In that position 'y' is a consonant, not a vowel (year→ear=1,
+ *      yearn→earn=1, yet→et=1, you→ou=1, yeah→eah=1).  A leading 'y'
+ *      NOT followed by a vowel (yell, gym) is kept so it contributes its
+ *      vowel count normally.
+ *   4. Drop trailing silent -ile / -yle endings (smile→smi, style→sty).
  *      Multi-syllable words ending in -ile keep their count correctly
  *      because the remaining vowels still produce the right group count
  *      (e.g. reptile→repti → "e"+"i" = 2).
- *   4. Drop trailing silent endings: a non-l-vowel followed by "es", a
+ *   5. Drop trailing silent endings: a non-l-vowel followed by "es", a
  *      bare "ed", or a non-l-vowel followed by "e".
- *   5. Collapse "-cious" → "ci" and "-tious" → "ti" so the suffix counts
+ *   6. Collapse "-cious" → "ci" and "-tious" → "ti" so the suffix counts
  *      as a single syllable (precious→preci=2, cautious→cauti=2).
- *   6. Collapse "-eau" → "au" so the French-origin trigram counts as one
+ *   7. Collapse "-eau" → "au" so the French-origin trigram counts as one
  *      vowel group (beautiful→bautiful=3, beauty→bauty=2).
- *   7. Count vowel groups ([aeiouy] runs of 1–2), with a floor of 1.
- *
- * Note: `deconstructor.ts` keeps a *deliberately divergent* variant that
- * additionally strips a leading "y" — see the comment there.
+ *   8. Count vowel groups ([aeiouy] runs of 1–2), with a floor of 1.
  */
 export function countSyllables(word: string): number {
   word = word.toLowerCase().replace(/[^a-z]/g, "");
@@ -26,14 +28,16 @@ export function countSyllables(word: string): number {
   if (word.length <= 2) return 1;
 
   const cleaned = word
-    // Step 3: silent -ile / -yle  (smile→smi, file→fi, style→sty)
+    // Step 3: leading 'y' before a vowel = consonant; strip it
+    .replace(/^y(?=[aeiouy])/, "")
+    // Step 4: silent -ile / -yle  (smile→smi, file→fi, style→sty)
     .replace(/ile$|yle$/, (m) => m[0])
-    // Step 4: existing silent-e rules
+    // Step 5: existing silent-e rules
     .replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "")
-    // Step 5: -cious / -tious suffixes are one syllable each
+    // Step 6: -cious / -tious suffixes are one syllable each
     .replace(/cious$/, "ci")
     .replace(/tious$/, "ti")
-    // Step 6: eau trigram (beautiful, beauty)
+    // Step 7: eau trigram (beautiful, beauty)
     .replace(/eau/g, "au");
 
   const matches = cleaned.match(/[aeiouy]{1,2}/g);

@@ -107,11 +107,32 @@ describe("countSyllables", () => {
     expect(countSyllables("through")).toBe(1);
   });
 
-  it("pins the exact count for 'year' (y treated as vowel → 2 groups)", () => {
-    // The algorithm counts 'y' as a vowel, so "year" yields two vowel groups
-    // ("y" + "ea").  This is the canonical package output — pinned here so any
-    // change to the vowel-set definition is caught immediately.
-    expect(countSyllables("year")).toBe(2);
+  it("counts single-syllable leading-y words correctly (y as consonant before vowel)", () => {
+    // A leading 'y' immediately followed by another vowel is a consonant in
+    // English — it is stripped before counting vowel groups so these common
+    // lyric words are no longer over-counted.
+    expect(countSyllables("year")).toBe(1); // y+ear → ear (1 group)
+    expect(countSyllables("yearn")).toBe(1); // y+earn → earn (1 group)
+    expect(countSyllables("yet")).toBe(1); // y+et → et (1 group)
+    expect(countSyllables("yes")).toBe(1); // y+es → es → silent-es strip → floor 1
+    expect(countSyllables("you")).toBe(1); // y+ou → ou (1 group)
+    expect(countSyllables("your")).toBe(1); // y+our → our (1 group)
+    expect(countSyllables("youth")).toBe(1); // y+outh → outh (1 group)
+    expect(countSyllables("yeah")).toBe(1); // y+eah → eah (1 group)
+    expect(countSyllables("yard")).toBe(1); // y+ard → ard (1 group)
+  });
+
+  it("keeps correct counts for leading-y words where y is NOT before a vowel", () => {
+    // When the character after the leading 'y' is a consonant, 'y' IS a vowel
+    // (e.g. "yell" → one vowel group from 'e'; 'y' stripped only before vowels).
+    expect(countSyllables("yell")).toBe(1); // no leading-vowel strip; e = 1 group
+  });
+
+  it("counts multi-syllable leading-y words correctly (yellow, yoga, young, yummy)", () => {
+    expect(countSyllables("yellow")).toBe(2); // y+ellow → ellow; e+o = 2 groups
+    expect(countSyllables("yoga")).toBe(2); // y+oga → oga; o+a = 2 groups
+    expect(countSyllables("young")).toBe(1); // y+oung → oung; ou = 1 group
+    expect(countSyllables("yummy")).toBe(2); // y+ummy → ummy; u+y = 2 groups
   });
 
   it("counts common two-syllable lyric words correctly", () => {
