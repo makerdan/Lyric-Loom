@@ -30,6 +30,7 @@ import {
   buildTagExtractionUserMessage,
 } from "./prompts";
 import { logger } from "../lib/logger";
+import { computeCostUsd } from "../lib/model-pricing";
 
 export const INDEXER_VERSION = 4;
 export const EMBEDDING_VERSION = 1;
@@ -205,6 +206,19 @@ async function logCost(opts: {
         opts.billedTo,
       ],
     );
+    const knownCost = computeCostUsd(opts.model, opts.inputTokens, opts.outputTokens);
+    if (knownCost === null) {
+      logger.warn(
+        {
+          model: opts.model,
+          inputTokens: opts.inputTokens,
+          outputTokens: opts.outputTokens,
+          callType: opts.callType,
+          songId: opts.songId,
+        },
+        "indexer: unknown model — cost not recorded",
+      );
+    }
   } catch (err) {
     logger.warn({ err, songId: opts.songId }, "indexer: failed to write cost log row");
   }
