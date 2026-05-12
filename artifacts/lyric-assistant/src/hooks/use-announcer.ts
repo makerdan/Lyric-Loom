@@ -21,6 +21,13 @@ export function useAnnouncer() {
     }, ANNOUNCE_DELAY_MS);
   }, []);
 
+  const announceImmediate = useCallback((message: string) => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    if (liveRegionRef.current) {
+      liveRegionRef.current.textContent = message;
+    }
+  }, []);
+
   const liveRegionProps = {
     ref: liveRegionRef,
     "aria-live": "polite" as const,
@@ -28,5 +35,5 @@ export function useAnnouncer() {
     className: "sr-only",
   };
 
-  return { announce, liveRegionProps };
+  return { announce, announceImmediate, liveRegionProps };
 }

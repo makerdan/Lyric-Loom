@@ -136,7 +136,26 @@ describe("RhymeSmith — aria-live region", () => {
     expect(region.textContent).toBe("Rhyme suggestions ready");
   });
 
-  it("does not announce before the 500 ms debounce window closes", async () => {
+  it("announces 'Showing rhyme suggestions for <word>' immediately on double-click", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        headers: { get: () => null },
+        json: () => Promise.resolve(MOCK_AI_RESULT),
+      }),
+    );
+
+    render(<RhymeSmithPage />);
+
+    const region = screen.getByTestId("rhymesmith-live-region");
+
+    selectWordAndDoubleClick("moon", "moon is bright tonight");
+
+    expect(region.textContent).toBe("Showing rhyme suggestions for moon");
+  });
+
+  it("'Rhyme suggestions ready' does not appear before the 500 ms debounce window closes", async () => {
     const fetchMock = makeRhymeSmithFetch();
     vi.stubGlobal("fetch", fetchMock);
 
@@ -157,6 +176,7 @@ describe("RhymeSmith — aria-live region", () => {
 
     await vi.advanceTimersByTimeAsync(300);
 
-    expect(region.textContent).toBe("");
+    expect(region.textContent).toBe("Showing rhyme suggestions for moon");
+    expect(region.textContent).not.toBe("Rhyme suggestions ready");
   });
 });

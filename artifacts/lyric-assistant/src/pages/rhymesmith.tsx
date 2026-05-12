@@ -328,7 +328,7 @@ export default function RhymeSmithPage() {
   const { getToken } = useAuth();
   const { toast } = useToast();
   const rateLimit = useRateLimit();
-  const { announce, liveRegionProps } = useAnnouncer();
+  const { announce, announceImmediate, liveRegionProps } = useAnnouncer();
 
   const [lyrics, setLyrics] = useState("");
   const [songTitle, setSongTitle] = useState<string | undefined>();
@@ -450,12 +450,13 @@ export default function RhymeSmithPage() {
 
       setSelection({ word, lineText, selStart, selEnd, lineStart, lineEnd });
       setAiResult(null);
+      announceImmediate(`Showing rhyme suggestions for ${word}`);
 
       const result = toolkit.getToolkit(lineText, word, styleKeywords);
       setLocalResult(result);
       void fireAiEnrichment(word, lineText, result);
     },
-    [lyrics, styleKeywords, fireAiEnrichment],
+    [lyrics, styleKeywords, fireAiEnrichment, announceImmediate],
   );
 
   const handleReplace = useCallback(
