@@ -66,13 +66,16 @@ export function analyzeFlow(parsed: ParsedLyrics): Map<string, SectionFlowData> 
   const result = new Map<string, SectionFlowData>();
 
   for (const section of parsed.sections) {
-    const syllables = section.lines.map((l) => lineSyllables(l.text));
+    // Skip blank separator lines so they don't drag down avgSyllables or
+    // inflate variance — a whitespace-only line carries no rhythmic content.
+    const contentLines = section.lines.filter((l) => l.text.trim().length > 0);
+    const syllables = contentLines.map((l) => lineSyllables(l.text));
     const avg = mean(syllables);
     const sd = stdDev(syllables);
     const outlierLineIds = new Set<string>();
 
     if (syllables.length > 2) {
-      section.lines.forEach((line, i) => {
+      contentLines.forEach((line, i) => {
         const diff = Math.abs(syllables[i]! - avg);
         if (diff > Math.max(sd * 1.3, 2)) {
           outlierLineIds.add(line.id);
