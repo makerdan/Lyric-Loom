@@ -2404,8 +2404,14 @@ export function ChatPage() {
     const capturedAttachments = attachments;
 
     const history: ChatMessage[] = interactions
-      .filter((ix) => ix.status === "complete" && ix.responseSnapshot)
+      .filter((ix) => ix.status === "complete" && (ix.responseSnapshot || ix.answerText))
       .flatMap((ix) => {
+        if (!ix.responseSnapshot && ix.answerText) {
+          return [
+            { role: "user" as const, content: ix.prompt },
+            { role: "assistant" as const, content: ix.answerText },
+          ];
+        }
         const snap = ix.responseSnapshot!;
         return [
           { role: "user" as const, content: ix.prompt },

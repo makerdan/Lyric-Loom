@@ -323,6 +323,7 @@ router.post(
             max_completion_tokens: 600,
             messages: [
               { role: "system", content: QUESTION_SYSTEM_PROMPT },
+              ...body.history,
               { role: "user", content: body.message },
             ],
             stream: true,

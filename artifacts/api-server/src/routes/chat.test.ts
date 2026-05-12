@@ -954,6 +954,90 @@ describe("Task #401 — refund regression — quota refunded on every failure pa
       );
     });
 
+    /* ---------------------------------------------------------------- */
+    /* Question-path history threading                                   */
+    /* Task #706: ensure body.history is woven into the fast-answer     */
+    /* messages array so follow-up questions have prior context.        */
+    /* ---------------------------------------------------------------- */
+
+    describe("POST /api/chat/stream — question-path history threading", () => {
+      function makeQClient(captureArgs: { messages?: unknown[] }) {
+        async function* fakeQStream() {
+          yield { choices: [{ delta: { content: "Follow-up answer text" } }] };
+        }
+        return {
+          chat: {
+            completions: {
+              create: vi.fn().mockImplementationOnce((args: { messages?: unknown[] }) => {
+                captureArgs.messages = args.messages;
+                return fakeQStream();
+              }),
+            },
+          },
+        };
+      }
+
+      beforeEach(() => {
+        // Reset resolveAiClient to return the capturing mock client.
+        // The makeQClient() is passed in per-test so we can inspect the args.
+      });
+
+      it("passes prior history messages between system and user when quickAnswer=true and history is non-empty", async () => {
+        const captured: { messages?: unknown[] } = {};
+        const { resolveAiClient } = await import("../lib/byok-resolver.js");
+        vi.mocked(resolveAiClient).mockResolvedValueOnce({
+          client: makeQClient(captured),
+          source: "server",
+          provider: "openai",
+        } as never);
+
+        const history = [
+          { role: "user", content: "What is reverb?" },
+          {
+            role: "assistant",
+            content: "Reverb is an audio effect that simulates room acoustics.",
+          },
+        ];
+
+        await supertest(app)
+          .post("/api/chat/stream")
+          .send({ message: "Can you expand on that?", history, quickAnswer: true });
+
+        const msgs = captured.messages as Array<{ role: string; content: string }>;
+        expect(msgs).toBeDefined();
+        // System prompt is first.
+        expect(msgs[0].role).toBe("system");
+        // History is injected in order after system.
+        expect(msgs[1]).toMatchObject({ role: "user", content: "What is reverb?" });
+        expect(msgs[2]).toMatchObject({
+          role: "assistant",
+          content: "Reverb is an audio effect that simulates room acoustics.",
+        });
+        // User's new message is last.
+        expect(msgs[3]).toMatchObject({ role: "user", content: "Can you expand on that?" });
+      });
+
+      it("sends only system + user message when history is empty and quickAnswer=true", async () => {
+        const captured: { messages?: unknown[] } = {};
+        const { resolveAiClient } = await import("../lib/byok-resolver.js");
+        vi.mocked(resolveAiClient).mockResolvedValueOnce({
+          client: makeQClient(captured),
+          source: "server",
+          provider: "openai",
+        } as never);
+
+        await supertest(app)
+          .post("/api/chat/stream")
+          .send({ message: "What is a bridge in a song?", history: [], quickAnswer: true });
+
+        const msgs = captured.messages as Array<{ role: string; content: string }>;
+        expect(msgs).toBeDefined();
+        expect(msgs).toHaveLength(2);
+        expect(msgs[0].role).toBe("system");
+        expect(msgs[1]).toMatchObject({ role: "user", content: "What is a bridge in a song?" });
+      });
+    });
+
     it("calls refundQuotaIfConsumed with client_cancelled when the HTTP connection closes mid-stream", async () => {
       let capturedReq: express.Request | undefined;
       vi.mocked(requireAuth).mockImplementationOnce(
