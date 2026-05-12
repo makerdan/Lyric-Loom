@@ -8345,4 +8345,23 @@ export async function applyCustomMigrations(): Promise<void> {
     END;
     $stage13$
   `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS injection_hits (
+      key         TEXT   NOT NULL,
+      hit_time_ms BIGINT NOT NULL
+    )
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS injection_hits_key_time_idx
+      ON injection_hits (key, hit_time_ms)
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS injection_offenders (
+      key              TEXT   PRIMARY KEY,
+      delayed_until_ms BIGINT NOT NULL DEFAULT 0
+    )
+  `);
 }
