@@ -35,7 +35,7 @@ export const EMBEDDING_VERSION = 1;
 export const EMBEDDING_MODEL = "text-embedding-3-small";
 
 const MAX_TAGS = 10;
-const LLM_MODEL = "gpt-4o-mini";
+export const LLM_MODEL = "gpt-4o-mini";
 const LLM_TIMEOUT_MS = 8_000;
 const EMBEDDING_TIMEOUT_MS = 15_000;
 

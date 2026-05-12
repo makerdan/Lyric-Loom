@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { MODEL_CATALOG } from "@workspace/shared-config";
+import { LLM_MODEL, EMBEDDING_MODEL } from "../indexer/index";
 import { MODEL_PRICING, computeCostUsd } from "./model-pricing";
 
 describe("model-pricing", () => {
@@ -10,6 +11,26 @@ describe("model-pricing", () => {
 
   it("computeCostUsd returns null for unknown models", () => {
     expect(computeCostUsd("not-a-real-model", 100, 100)).toBeNull();
+  });
+
+  /**
+   * Indexer model drift guard: the two models the indexer actively uses for
+   * tag-extraction (LLM_MODEL) and embeddings (EMBEDDING_MODEL) must always
+   * have pricing entries. If either constant is renamed or replaced without
+   * updating MODEL_PRICING, this test will fail immediately.
+   */
+  it("indexer LLM_MODEL is present in MODEL_PRICING (drift guard)", () => {
+    expect(
+      LLM_MODEL in MODEL_PRICING,
+      `Indexer LLM_MODEL "${LLM_MODEL}" has no entry in MODEL_PRICING — add one to model-pricing.ts`,
+    ).toBe(true);
+  });
+
+  it("indexer EMBEDDING_MODEL is present in MODEL_PRICING (drift guard)", () => {
+    expect(
+      EMBEDDING_MODEL in MODEL_PRICING,
+      `Indexer EMBEDDING_MODEL "${EMBEDDING_MODEL}" has no entry in MODEL_PRICING — add one to model-pricing.ts`,
+    ).toBe(true);
   });
 
   /**
