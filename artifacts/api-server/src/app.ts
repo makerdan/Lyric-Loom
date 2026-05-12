@@ -6,6 +6,7 @@ import { CLERK_PROXY_PATH, clerkProxyMiddleware } from "./middlewares/clerkProxy
 import { sanitizeBody } from "./middleware/sanitizeBody";
 import router from "./routes";
 import { processStripeWebhook, checkStripePriceConfig } from "./routes/billing";
+import { getWebhookSecret } from "./lib/stripe-client";
 import { logger } from "./lib/logger";
 
 const app: Express = express();
@@ -21,6 +22,12 @@ app.post("/api/billing/webhook", express.raw({ type: "application/json" }), asyn
   if (!Buffer.isBuffer(req.body)) {
     logger.error("Stripe webhook body is not a Buffer (express.json ran first?)");
     res.status(500).json({ error: "Webhook payload misconfigured" });
+    return;
+  }
+  const webhookSecret = await getWebhookSecret();
+  if (!webhookSecret) {
+    logger.error("STRIPE_WEBHOOK_SECRET not configured — rejecting webhook");
+    res.status(500).json({ error: "Webhook not configured" });
     return;
   }
   try {
