@@ -12,6 +12,7 @@
  *        - Model probe   — periodic health-checks of AI provider endpoints
  *        - BYOK revalidator — daily re-test of stored user API keys
  *        - Autosave cleanup — daily purge of orphaned studio_autosave rows
+ *        - Offender cleanup — daily purge of inert injection_offenders rows
  *        - Tag indexer worker — indexes lyrics for semantic search
  *
  * The schedulers are all fire-and-forget (they catch and log their own errors)
@@ -24,6 +25,7 @@ import { applyCustomMigrations } from "@workspace/db";
 import { startModelProbeScheduler } from "./lib/model-prober";
 import { startByokRevalidationScheduler } from "./lib/byok-revalidator";
 import { startAutosaveCleanupScheduler } from "./lib/autosave-cleanup-scheduler";
+import { startOffenderCleanupScheduler } from "./lib/injection-offender-cleanup-scheduler";
 import { startTagIndexerWorker } from "./indexer/worker";
 import { initSpikeSettings, startSpikeScanScheduler } from "./lib/spend-spike-alerter";
 const rawPort = process.env["PORT"];
@@ -53,6 +55,7 @@ applyCustomMigrations()
       startModelProbeScheduler();
       startByokRevalidationScheduler();
       startAutosaveCleanupScheduler();
+      startOffenderCleanupScheduler();
       startTagIndexerWorker();
       startSpikeScanScheduler();
     });
