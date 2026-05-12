@@ -10,6 +10,7 @@ import {
   Map,
   Sparkles,
   Music2,
+  Lightbulb,
   Loader2,
 } from "lucide-react";
 import {
@@ -223,7 +224,11 @@ export function CommandPalette({ open, onClose, onOpenHelp }: CommandPaletteProp
                 value={`song:${song.id}:${song.songTitle}:${query}`}
                 onSelect={() => void handleSongSelect(song, index)}
               >
-                <Music2 className="mr-2 h-4 w-4 shrink-0 text-primary" />
+                {song.isIdea ? (
+                  <Lightbulb className="mr-2 h-4 w-4 shrink-0 text-amber-500 dark:text-amber-400" />
+                ) : (
+                  <Music2 className="mr-2 h-4 w-4 shrink-0 text-primary" />
+                )}
                 <span className="truncate">{song.songTitle || "Untitled"}</span>
                 {song.keywordStyles && (
                   <span className="ml-2 truncate text-xs text-muted-foreground">

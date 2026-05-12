@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Link } from "wouter";
-import { GitBranch, Music2, Loader2 } from "lucide-react";
+import { GitBranch, Music2, Lightbulb, Loader2 } from "lucide-react";
 import { useListSongs, type SavedSongSummary } from "@workspace/api-client-react";
 
 export default function SongLineagePickerPage() {
@@ -43,7 +43,11 @@ export default function SongLineagePickerPage() {
                   href={`/song-lineage/${s.id}`}
                   className="flex items-center gap-3 rounded-lg border border-border bg-card/50 hover:bg-card transition-colors p-3 text-left"
                 >
-                  <Music2 className="h-4 w-4 text-muted-foreground shrink-0" />
+                  {s.isIdea ? (
+                    <Lightbulb className="h-4 w-4 text-amber-500 dark:text-amber-400 shrink-0" />
+                  ) : (
+                    <Music2 className="h-4 w-4 text-muted-foreground shrink-0" />
+                  )}
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium truncate">{s.songTitle || "Untitled song"}</p>
                     <p className="text-[11px] text-muted-foreground">
