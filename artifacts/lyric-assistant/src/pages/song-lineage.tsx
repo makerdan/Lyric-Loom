@@ -465,6 +465,7 @@ export default function SongLineagePage() {
             ) : (
               <LineageCanvas
                 ref={canvasRef}
+                songId={songId}
                 lanes={lanes}
                 snapshotPosition={snapshotPosition}
                 activeBranchId={activeBranchId}
@@ -576,6 +577,7 @@ export default function SongLineagePage() {
 /* ---------- Canvas ---------- */
 
 interface LineageCanvasProps {
+  songId: number;
   lanes: BranchLane[];
   snapshotPosition: Map<number, { laneIdx: number; slotIdx: number }>;
   activeBranchId: number | null;
@@ -594,8 +596,35 @@ interface XformState {
   ty: number;
 }
 
+const XFORM_STORAGE_KEY = (songId: number) => `lineage-xform-${songId}`;
+
+function readStoredXform(songId: number): XformState {
+  try {
+    const raw = sessionStorage.getItem(XFORM_STORAGE_KEY(songId));
+    if (raw) {
+      const parsed = JSON.parse(raw) as unknown;
+      if (
+        parsed !== null &&
+        typeof parsed === "object" &&
+        typeof (parsed as XformState).scale === "number" &&
+        typeof (parsed as XformState).tx === "number" &&
+        typeof (parsed as XformState).ty === "number" &&
+        Number.isFinite((parsed as XformState).scale) &&
+        Number.isFinite((parsed as XformState).tx) &&
+        Number.isFinite((parsed as XformState).ty)
+      ) {
+        return parsed as XformState;
+      }
+    }
+  } catch {
+    // sessionStorage unavailable (private browsing, quota exceeded) — fall through
+  }
+  return { scale: 1, tx: 0, ty: 0 };
+}
+
 const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function LineageCanvas(
   {
+    songId,
     lanes,
     snapshotPosition,
     activeBranchId,
@@ -614,7 +643,8 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
   // React state holds only the *committed* transform — used by Fit/Reset math
   // and by the zoom-level indicator. During gestures we mutate the DOM directly
   // via writeXform so very large trees don't trigger a React re-render per frame.
-  const [xform, setXform] = useState<XformState>({ scale: 1, tx: 0, ty: 0 });
+  // The lazy initializer restores the last stored position for this song.
+  const [xform, setXform] = useState<XformState>(() => readStoredXform(songId));
   const xformRef = useRef(xform);
 
   // writeXform updates the ref + the DOM transform without touching React state.
@@ -659,6 +689,15 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
   useLayoutEffect(() => {
     writeXform(xformRef.current);
   }, [writeXform]);
+
+  // Persist every committed transform to sessionStorage so it survives navigation.
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(XFORM_STORAGE_KEY(songId), JSON.stringify(xform));
+    } catch {
+      // sessionStorage unavailable — ignore
+    }
+  }, [songId, xform]);
 
   useEffect(() => {
     return () => {
