@@ -8393,4 +8393,19 @@ export async function applyCustomMigrations(): Promise<void> {
     CREATE INDEX IF NOT EXISTS indexer_pass_log_recorded_at_idx
       ON indexer_pass_log (recorded_at)
   `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS bracket_templates (
+      id         serial      PRIMARY KEY,
+      user_id    text        NOT NULL,
+      name       text        NOT NULL,
+      content    text        NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS bracket_templates_user_id_idx
+      ON bracket_templates (user_id)
+  `);
 }

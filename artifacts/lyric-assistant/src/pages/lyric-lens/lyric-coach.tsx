@@ -16,6 +16,9 @@ import {
   Loader2,
   Pencil,
   RefreshCw,
+  BookmarkPlus,
+  BookOpen,
+  Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -45,6 +48,13 @@ interface BracketState extends AnalyzedBracket {
   isSaved: boolean;
   isLoadingAI: boolean;
   isSavingOne: boolean;
+}
+
+interface BracketTemplate {
+  id: number;
+  name: string;
+  content: string;
+  createdAt: string;
 }
 
 const TIER_CHIP_CLASS: Record<number, string> = {
@@ -80,6 +90,51 @@ function SkeletonCards() {
   );
 }
 
+function SaveTemplateForm({
+  initialName,
+  isSaving,
+  onSave,
+  onCancel,
+}: {
+  initialName: string;
+  isSaving: boolean;
+  onSave: (name: string) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState(initialName);
+
+  return (
+    <div className="flex items-center gap-2 mt-2 pt-2 border-t border-border">
+      <input
+        autoFocus
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") onSave(name);
+          if (e.key === "Escape") onCancel();
+        }}
+        maxLength={100}
+        placeholder="Template name…"
+        className="flex-1 rounded-md border border-border bg-background px-2.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-primary/30"
+      />
+      <button
+        onClick={() => onSave(name)}
+        disabled={!name.trim() || isSaving}
+        className="inline-flex items-center gap-1 rounded-md bg-primary text-primary-foreground px-2.5 py-1 text-xs font-medium hover:bg-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+      >
+        {isSaving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+        Save
+      </button>
+      <button
+        onClick={onCancel}
+        className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
+
 function BracketCard({
   state,
   onTextChange,
@@ -88,6 +143,7 @@ function BracketCard({
   onAcceptSuggestion,
   onDismissSuggestion,
   onApplyOne,
+  onSaveTemplate,
 }: {
   state: BracketState;
   onTextChange: (bracketIndex: number, text: string) => void;
@@ -96,9 +152,27 @@ function BracketCard({
   onAcceptSuggestion: (bracketIndex: number) => void;
   onDismissSuggestion: (bracketIndex: number) => void;
   onApplyOne: (bracketIndex: number) => void;
+  onSaveTemplate: (bracketIndex: number, name: string, content: string) => Promise<void>;
 }) {
+  const [showSaveForm, setShowSaveForm] = useState(false);
+  const [isSavingTemplate, setIsSavingTemplate] = useState(false);
+
   const preview =
     state.originalText.length > 42 ? `${state.originalText.slice(0, 42)}…` : state.originalText;
+
+  const defaultName =
+    state.localText.length > 60 ? `${state.localText.slice(0, 60)}…` : state.localText;
+
+  const handleSaveTemplate = async (name: string) => {
+    if (!name.trim()) return;
+    setIsSavingTemplate(true);
+    try {
+      await onSaveTemplate(state.bracketIndex, name.trim(), state.localText);
+      setShowSaveForm(false);
+    } finally {
+      setIsSavingTemplate(false);
+    }
+  };
 
   return (
     <div
@@ -208,19 +282,163 @@ function BracketCard({
             AI Rewrite
           </button>
 
-          <button
-            onClick={() => onApplyOne(state.bracketIndex)}
-            disabled={!state.isModified || state.isSavingOne}
-            className="inline-flex items-center gap-1.5 rounded-md bg-primary text-primary-foreground px-3 py-1.5 text-xs font-medium hover:bg-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            {state.isSavingOne ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
-            ) : (
-              <Check className="h-3 w-3" />
+          <div className="flex items-center gap-1.5">
+            {state.isSaved && !state.isModified && !showSaveForm && (
+              <button
+                onClick={() => setShowSaveForm(true)}
+                title="Save this bracket text as a reusable template"
+                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-muted-foreground hover:text-primary hover:bg-primary/5 hover:border-primary/20 transition-colors"
+              >
+                <BookmarkPlus className="h-3 w-3" />
+                Save as template
+              </button>
             )}
-            Apply
-          </button>
+
+            <button
+              onClick={() => onApplyOne(state.bracketIndex)}
+              disabled={!state.isModified || state.isSavingOne}
+              className="inline-flex items-center gap-1.5 rounded-md bg-primary text-primary-foreground px-3 py-1.5 text-xs font-medium hover:bg-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {state.isSavingOne ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <Check className="h-3 w-3" />
+              )}
+              Apply
+            </button>
+          </div>
         </div>
+
+        {showSaveForm && (
+          <SaveTemplateForm
+            initialName={defaultName}
+            isSaving={isSavingTemplate}
+            onSave={handleSaveTemplate}
+            onCancel={() => setShowSaveForm(false)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TemplateSidebar({
+  templates,
+  brackets,
+  onApply,
+  onDelete,
+  onClose,
+}: {
+  templates: BracketTemplate[];
+  brackets: BracketState[];
+  onApply: (bracketIndex: number, content: string) => void;
+  onDelete: (id: number) => void;
+  onClose: () => void;
+}) {
+  const [applyTarget, setApplyTarget] = useState<Record<number, string>>({});
+
+  const getTarget = (templateId: number) => {
+    if (applyTarget[templateId] !== undefined) return applyTarget[templateId];
+    if (brackets.length === 1) return String(brackets[0].bracketIndex);
+    return "";
+  };
+
+  return (
+    <div className="w-60 xl:w-72 border-l border-border flex flex-col overflow-hidden shrink-0 bg-card">
+      <div className="px-3 py-2.5 border-b border-border flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <BookOpen className="h-3.5 w-3.5 text-primary shrink-0" />
+          <span className="text-sm font-medium truncate">Templates</span>
+          {templates.length > 0 && (
+            <span className="text-xs text-muted-foreground shrink-0">({templates.length})</span>
+          )}
+        </div>
+        <button
+          onClick={onClose}
+          title="Close templates panel"
+          className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground shrink-0"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto">
+        {templates.length === 0 ? (
+          <div className="px-3 py-8 text-center">
+            <BookOpen className="h-6 w-6 text-muted-foreground/30 mx-auto mb-2" />
+            <p className="text-xs text-muted-foreground">No templates saved yet.</p>
+            <p className="text-xs text-muted-foreground/70 mt-1 leading-relaxed">
+              Apply a bracket edit and click{" "}
+              <span className="font-medium">Save&nbsp;as&nbsp;template</span>.
+            </p>
+          </div>
+        ) : (
+          <div className="py-1 space-y-0">
+            {templates.map((tmpl) => {
+              const target = getTarget(tmpl.id);
+              return (
+                <div
+                  key={tmpl.id}
+                  className="px-3 py-2.5 border-b border-border/50 last:border-b-0"
+                >
+                  <div className="flex items-start justify-between gap-1 mb-1.5">
+                    <span className="text-xs font-medium text-foreground leading-tight flex-1 min-w-0 break-words">
+                      {tmpl.name}
+                    </span>
+                    <button
+                      onClick={() => onDelete(tmpl.id)}
+                      title="Delete template"
+                      className="p-0.5 rounded text-muted-foreground hover:text-destructive transition-colors shrink-0 mt-0.5"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+
+                  <p className="text-[10px] text-muted-foreground font-mono leading-snug mb-2 line-clamp-2">
+                    {tmpl.content}
+                  </p>
+
+                  <div className="flex items-center gap-1.5">
+                    {brackets.length > 1 && (
+                      <select
+                        value={target}
+                        onChange={(e) =>
+                          setApplyTarget((prev) => ({ ...prev, [tmpl.id]: e.target.value }))
+                        }
+                        className="flex-1 rounded border border-border bg-background text-[11px] px-1.5 py-1 text-foreground focus:outline-none focus:ring-1 focus:ring-primary/30"
+                      >
+                        <option value="">Pick bracket…</option>
+                        {brackets.map((b) => (
+                          <option key={b.bracketIndex} value={String(b.bracketIndex)}>
+                            Bracket {b.bracketIndex + 1}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <button
+                      onClick={() => {
+                        const idx = parseInt(target, 10);
+                        if (!Number.isFinite(idx)) return;
+                        onApply(idx, tmpl.content);
+                      }}
+                      disabled={target === "" || brackets.length === 0}
+                      title="Load template into selected bracket"
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium transition-colors",
+                        "border-primary/30 bg-primary/5 text-primary hover:bg-primary/10",
+                        "disabled:opacity-40 disabled:cursor-not-allowed",
+                        brackets.length === 1 && "flex-1 justify-center",
+                      )}
+                    >
+                      <Check className="h-3 w-3" />
+                      Use
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -247,6 +465,9 @@ export default function LyricCoachPage() {
   const [isSavingAll, setIsSavingAll] = useState(false);
   const [fetchKey, setFetchKey] = useState(0);
 
+  const [templates, setTemplates] = useState<BracketTemplate[]>([]);
+  const [templateSidebarOpen, setTemplateSidebarOpen] = useState(false);
+
   useEffect(() => {
     if (selectedSongId == null && recentSongs && recentSongs.length > 0) {
       setSelectedSongId(recentSongs[0].id);
@@ -259,6 +480,16 @@ export default function LyricCoachPage() {
       setFetchKey((k) => k + 1);
     }
   }, [selectedSongId]);
+
+  // Load user's saved templates once on mount.
+  useEffect(() => {
+    fetch("/api/lyric-coach/templates")
+      .then((r) => r.json())
+      .then((data: { templates: BracketTemplate[] }) => {
+        if (Array.isArray(data.templates)) setTemplates(data.templates);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!selectedSong) return;
@@ -539,6 +770,49 @@ export default function LyricCoachPage() {
     }
   }, [selectedSong, bracketStates, queryClient, toast]);
 
+  const handleSaveTemplate = useCallback(
+    async (_bracketIndex: number, name: string, content: string) => {
+      const resp = await fetch("/api/lyric-coach/templates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, content }),
+      });
+      if (!resp.ok) {
+        toast({ title: "Failed to save template", variant: "destructive" });
+        throw new Error("Save failed");
+      }
+      const data = (await resp.json()) as { template: BracketTemplate };
+      setTemplates((prev) => [data.template, ...prev]);
+      setTemplateSidebarOpen(true);
+      toast({ title: "Template saved", description: `"${name}" added to your templates.` });
+    },
+    [toast],
+  );
+
+  const handleDeleteTemplate = useCallback(
+    async (id: number) => {
+      const resp = await fetch(`/api/lyric-coach/templates/${id}`, { method: "DELETE" });
+      if (!resp.ok) {
+        toast({ title: "Failed to delete template", variant: "destructive" });
+        return;
+      }
+      setTemplates((prev) => prev.filter((t) => t.id !== id));
+      toast({ title: "Template deleted" });
+    },
+    [toast],
+  );
+
+  const handleApplyTemplate = useCallback(
+    (bracketIndex: number, content: string) => {
+      handleTextChange(bracketIndex, content);
+      toast({
+        title: "Template loaded",
+        description: "Edit and apply the bracket to save the change.",
+      });
+    },
+    [handleTextChange, toast],
+  );
+
   const modifiedCount = bracketStates.filter((b) => b.isModified).length;
   const showEmpty = !isLoadingAnalysis && bracketStates.length === 0 && selectedSong != null;
 
@@ -567,6 +841,21 @@ export default function LyricCoachPage() {
                 Re-analyze
               </button>
             )}
+
+            <button
+              onClick={() => setTemplateSidebarOpen((prev) => !prev)}
+              title={templateSidebarOpen ? "Close templates panel" : "Open templates panel"}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs transition-colors",
+                templateSidebarOpen
+                  ? "border-primary/30 bg-primary/10 text-primary"
+                  : "border-border bg-background text-muted-foreground hover:text-foreground hover:bg-muted",
+              )}
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              Templates
+              {templates.length > 0 && <span className="font-medium">{templates.length}</span>}
+            </button>
 
             {modifiedCount > 0 && (
               <button
@@ -599,52 +888,67 @@ export default function LyricCoachPage() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
-        {!selectedSong && !recentSongs ? (
-          <div className="flex items-center justify-center h-full">
-            <div className="text-center max-w-xs">
-              <GraduationCap className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
-              <p className="text-muted-foreground text-sm">
-                Select a song to start coaching its bracket instructions.
-              </p>
+      <div className="flex-1 flex overflow-hidden">
+        <div className="flex-1 overflow-y-auto">
+          {!selectedSong && !recentSongs ? (
+            <div className="flex items-center justify-center h-full">
+              <div className="text-center max-w-xs">
+                <GraduationCap className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
+                <p className="text-muted-foreground text-sm">
+                  Select a song to start coaching its bracket instructions.
+                </p>
+              </div>
             </div>
-          </div>
-        ) : isLoadingAnalysis ? (
-          <SkeletonCards />
-        ) : showEmpty ? (
-          <div className="flex items-center justify-center h-full">
-            <div className="text-center max-w-xs py-16">
-              <GraduationCap className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
-              <p className="text-muted-foreground text-sm font-medium">
-                No bracket instructions found
-              </p>
-              <p className="text-muted-foreground/70 text-xs mt-2 leading-relaxed">
-                Add bracket instructions like{" "}
-                <code className="bg-muted px-1 py-0.5 rounded text-[10px]">[Verse]</code> or{" "}
-                <code className="bg-muted px-1 py-0.5 rounded text-[10px]">[hard rock guitar]</code>{" "}
-                to your song lyrics to use Lyric Coach.
-              </p>
+          ) : isLoadingAnalysis ? (
+            <SkeletonCards />
+          ) : showEmpty ? (
+            <div className="flex items-center justify-center h-full">
+              <div className="text-center max-w-xs py-16">
+                <GraduationCap className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
+                <p className="text-muted-foreground text-sm font-medium">
+                  No bracket instructions found
+                </p>
+                <p className="text-muted-foreground/70 text-xs mt-2 leading-relaxed">
+                  Add bracket instructions like{" "}
+                  <code className="bg-muted px-1 py-0.5 rounded text-[10px]">[Verse]</code> or{" "}
+                  <code className="bg-muted px-1 py-0.5 rounded text-[10px]">
+                    [hard rock guitar]
+                  </code>{" "}
+                  to your song lyrics to use Lyric Coach.
+                </p>
+              </div>
             </div>
-          </div>
-        ) : (
-          <div className="px-6 py-5 space-y-4">
-            <p className="text-xs text-muted-foreground">
-              {bracketStates.length} bracket{bracketStates.length !== 1 ? "s" : ""} found — click
-              chips to append terms, or use AI Rewrite to get a full suggestion.
-            </p>
-            {bracketStates.map((state) => (
-              <BracketCard
-                key={state.bracketIndex}
-                state={state}
-                onTextChange={handleTextChange}
-                onAppendTerm={handleAppendTerm}
-                onAIRewrite={handleAIRewrite}
-                onAcceptSuggestion={handleAcceptSuggestion}
-                onDismissSuggestion={handleDismissSuggestion}
-                onApplyOne={handleApplyOne}
-              />
-            ))}
-          </div>
+          ) : (
+            <div className="px-6 py-5 space-y-4">
+              <p className="text-xs text-muted-foreground">
+                {bracketStates.length} bracket{bracketStates.length !== 1 ? "s" : ""} found — click
+                chips to append terms, or use AI Rewrite to get a full suggestion.
+              </p>
+              {bracketStates.map((state) => (
+                <BracketCard
+                  key={state.bracketIndex}
+                  state={state}
+                  onTextChange={handleTextChange}
+                  onAppendTerm={handleAppendTerm}
+                  onAIRewrite={handleAIRewrite}
+                  onAcceptSuggestion={handleAcceptSuggestion}
+                  onDismissSuggestion={handleDismissSuggestion}
+                  onApplyOne={handleApplyOne}
+                  onSaveTemplate={handleSaveTemplate}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {templateSidebarOpen && (
+          <TemplateSidebar
+            templates={templates}
+            brackets={bracketStates}
+            onApply={handleApplyTemplate}
+            onDelete={handleDeleteTemplate}
+            onClose={() => setTemplateSidebarOpen(false)}
+          />
         )}
       </div>
     </div>

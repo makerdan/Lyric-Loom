@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { db, terms, savedSongs } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { db, terms, savedSongs, bracketTemplates } from "@workspace/db";
+import { eq, and, desc } from "drizzle-orm";
 import { z } from "zod";
 import { validateBody } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
@@ -295,6 +295,63 @@ router.post("/lyric-coach/apply", validateBody(ApplyBodySchema), async (req, res
     logger.error({ err }, "lyric-coach: failed to apply edits");
     res.status(500).json({ error: "Failed to save lyrics" });
   }
+});
+
+/* ------------------------------------------------------------------
+ * Bracket Template CRUD
+ * ------------------------------------------------------------------ */
+
+const TemplateCreateSchema = z.object({
+  name: z.string().min(1).max(100),
+  content: z.string().min(1).max(500),
+});
+
+/** List all templates for the authenticated user, newest first. */
+router.get("/lyric-coach/templates", async (req, res) => {
+  const rows = await db
+    .select({
+      id: bracketTemplates.id,
+      name: bracketTemplates.name,
+      content: bracketTemplates.content,
+      createdAt: bracketTemplates.createdAt,
+    })
+    .from(bracketTemplates)
+    .where(eq(bracketTemplates.userId, req.userId))
+    .orderBy(desc(bracketTemplates.createdAt));
+
+  res.json({ templates: rows });
+});
+
+/** Save a bracket edit as a named template. */
+router.post("/lyric-coach/templates", validateBody(TemplateCreateSchema), async (req, res) => {
+  const { name, content } = req.body as z.infer<typeof TemplateCreateSchema>;
+
+  const [inserted] = await db
+    .insert(bracketTemplates)
+    .values({ userId: req.userId, name: name.trim(), content: content.trim() })
+    .returning();
+
+  if (!inserted) {
+    res.status(500).json({ error: "Failed to save template" });
+    return;
+  }
+
+  res.status(201).json({ template: inserted });
+});
+
+/** Delete one of the authenticated user's templates. */
+router.delete("/lyric-coach/templates/:id", async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (!Number.isFinite(id) || id <= 0) {
+    res.status(400).json({ error: "Invalid template ID" });
+    return;
+  }
+
+  await db
+    .delete(bracketTemplates)
+    .where(and(eq(bracketTemplates.id, id), eq(bracketTemplates.userId, req.userId)));
+
+  res.json({ success: true });
 });
 
 export default router;
