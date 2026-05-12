@@ -3381,6 +3381,9 @@ components:
             type: string
         metrics:
           $ref: "#/components/schemas/VariantMetrics"
+        failed:
+          type: boolean
+          description: True when the AI call for this flavor failed and original lines were kept as a fallback
       required:
         - flavorId
         - flavorName
@@ -3413,6 +3416,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/VariantCard"
+        partialFailure:
+          type: boolean
+          description: True when at least one flavor failed to generate and its original lines were kept
       required:
         - variants
 

@@ -1787,8 +1787,20 @@ export const GenerateVariantsResponse = zod.object({
           .number()
           .describe("0-100 AI self-assessment of thematic alignment with the original"),
       }),
+      failed: zod
+        .boolean()
+        .optional()
+        .describe(
+          "True when the AI call for this flavor failed and original lines were kept as a fallback",
+        ),
     }),
   ),
+  partialFailure: zod
+    .boolean()
+    .optional()
+    .describe(
+      "True when at least one flavor failed to generate and its original lines were kept",
+    ),
 });
 
 /**

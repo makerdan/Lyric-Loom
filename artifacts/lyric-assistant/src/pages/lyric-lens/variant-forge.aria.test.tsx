@@ -19,7 +19,12 @@ let mockVariantsToReturn: VariantCard[] = [];
  * this directly to simulate a successful generation without going through
  * the real mutation lifecycle.
  */
-let _capturedOnSuccess: ((data: { variants: VariantCard[] }) => void) | null = null;
+let _capturedOnSuccess:
+  | ((data: { variants: VariantCard[]; partialFailure?: boolean }) => void)
+  | null = null;
+
+/** Set to true before rendering to simulate a partial-failure response. */
+let mockPartialFailureToReturn = false;
 
 const mockMutate = vi.fn();
 
@@ -58,13 +63,16 @@ vi.mock("@workspace/api-client-react", () => ({
     mutation,
   }: {
     mutation: {
-      onSuccess: (data: { variants: VariantCard[] }) => void;
+      onSuccess: (data: { variants: VariantCard[]; partialFailure?: boolean }) => void;
       onError: (err: unknown) => void;
     };
   }) => {
     _capturedOnSuccess = mutation.onSuccess;
     mockMutate.mockImplementation(() => {
-      mutation.onSuccess({ variants: mockVariantsToReturn });
+      mutation.onSuccess({
+        variants: mockVariantsToReturn,
+        partialFailure: mockPartialFailureToReturn,
+      });
     });
     return { mutate: mockMutate, isPending: false, error: null, reset: vi.fn() };
   },
@@ -119,6 +127,7 @@ describe("Variant Forge — aria-live region", () => {
     localStorage.clear();
     _capturedOnSuccess = null;
     mockVariantsToReturn = THREE_VARIANTS;
+    mockPartialFailureToReturn = false;
   });
 
   afterEach(() => {
@@ -183,5 +192,91 @@ describe("Variant Forge — aria-live region", () => {
     await vi.advanceTimersByTimeAsync(300);
 
     expect(region.textContent).toBe("");
+  });
+});
+
+describe("Variant Forge — partialFailure handling", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
+    mockVariantsToReturn = THREE_VARIANTS;
+    mockPartialFailureToReturn = false;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows the partial-failure notice when partialFailure is true", () => {
+    mockPartialFailureToReturn = true;
+
+    render(<VariantForgePage />);
+
+    const textarea = screen.getByPlaceholderText(/paste your lyrics here/i);
+    fireEvent.change(textarea, { target: { value: "Some lyrics here" } });
+    fireEvent.click(screen.getByRole("button", { name: /forge variants/i }));
+
+    expect(screen.getByTestId("partial-failure-notice")).toBeInTheDocument();
+    expect(screen.getByTestId("partial-failure-notice")).toHaveTextContent(
+      /originals were kept/i,
+    );
+  });
+
+  it("does not show the partial-failure notice when partialFailure is false", () => {
+    mockPartialFailureToReturn = false;
+
+    render(<VariantForgePage />);
+
+    const textarea = screen.getByPlaceholderText(/paste your lyrics here/i);
+    fireEvent.change(textarea, { target: { value: "Some lyrics here" } });
+    fireEvent.click(screen.getByRole("button", { name: /forge variants/i }));
+
+    expect(screen.queryByTestId("partial-failure-notice")).not.toBeInTheDocument();
+  });
+
+  it("shows 'Originals kept' badge on individual failed variant cards", () => {
+    mockPartialFailureToReturn = true;
+    mockVariantsToReturn = [
+      {
+        flavorId: "metaphorical",
+        flavorName: "More Metaphorical",
+        lines: ["Under the silver moon"],
+        metrics: { syllableConsistency: 80, rhymeStrength: 75, thematicAlignment: 90 },
+        failed: true,
+      },
+      {
+        flavorId: "catchier",
+        flavorName: "Catchier Hook",
+        lines: ["Hook it to the sky"],
+        metrics: { syllableConsistency: 85, rhymeStrength: 90, thematicAlignment: 80 },
+      },
+    ];
+
+    render(<VariantForgePage />);
+
+    const textarea = screen.getByPlaceholderText(/paste your lyrics here/i);
+    fireEvent.change(textarea, { target: { value: "Some lyrics here" } });
+    fireEvent.click(screen.getByRole("button", { name: /forge variants/i }));
+
+    // The failed flavor shows "Originals kept" badge
+    expect(screen.getByTestId("flavor-failed-metaphorical")).toBeInTheDocument();
+    expect(screen.getByTestId("flavor-failed-metaphorical")).toHaveTextContent(/originals kept/i);
+
+    // The successful flavor does not show the badge
+    expect(screen.queryByTestId("flavor-failed-catchier")).not.toBeInTheDocument();
+  });
+
+  it("does not show 'Originals kept' badges when no variants failed", () => {
+    mockPartialFailureToReturn = false;
+    mockVariantsToReturn = THREE_VARIANTS;
+
+    render(<VariantForgePage />);
+
+    const textarea = screen.getByPlaceholderText(/paste your lyrics here/i);
+    fireEvent.change(textarea, { target: { value: "Some lyrics here" } });
+    fireEvent.click(screen.getByRole("button", { name: /forge variants/i }));
+
+    expect(screen.queryByText(/originals kept/i)).not.toBeInTheDocument();
   });
 });

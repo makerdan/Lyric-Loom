@@ -14,6 +14,7 @@ import {
   BookmarkPlus,
   RefreshCw,
   AlertCircle,
+  AlertTriangle,
   DownloadCloud,
   X,
   Microscope,
@@ -234,6 +235,7 @@ export function VariantForgePage() {
     const persisted = loadForgeState();
     return persisted?.hasGenerated ?? false;
   });
+  const [partialFailure, setPartialFailure] = useState(false);
 
   // Variant Forge dirty tracking — guard navigation when the user has either
   // edited the input lyrics away from what was loaded or already generated
@@ -261,6 +263,7 @@ export function VariantForgePage() {
     setVariants([]);
     setCheckedLines({});
     setHasGenerated(false);
+    setPartialFailure(false);
     inputBaselineRef.current = "";
   };
 
@@ -278,6 +281,7 @@ export function VariantForgePage() {
         setVariants(generated);
         setCheckedLines({});
         setHasGenerated(true);
+        setPartialFailure(data.partialFailure ?? false);
         announce(generated.length === 1 ? "1 variant ready" : `${generated.length} variants ready`);
       },
       onError: (err) => {
@@ -671,6 +675,22 @@ export function VariantForgePage() {
                   "Variant Cards"
                 )}
               </span>
+
+              {/* Partial-failure notice — shown when at least one flavor fell back to originals */}
+              {!isGenerating && partialFailure && (
+                <div
+                  role="status"
+                  data-testid="partial-failure-notice"
+                  className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300"
+                >
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    Some flavors couldn&apos;t be generated and the originals were kept. You can
+                    still cherry-pick from the successful variants.
+                  </span>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {isGenerating
                   ? Array.from({ length: 6 }, (_, i) => <SkeletonCard key={i} />)
@@ -689,12 +709,24 @@ export function VariantForgePage() {
                         >
                           {/* Card header */}
                           <div className="flex items-center justify-between gap-2">
-                            <Badge
-                              className={`text-xs font-medium px-2.5 py-0.5 border ${flavorColor}`}
-                              variant="outline"
-                            >
-                              {variant.flavorName}
-                            </Badge>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <Badge
+                                className={`text-xs font-medium px-2.5 py-0.5 border ${flavorColor}`}
+                                variant="outline"
+                              >
+                                {variant.flavorName}
+                              </Badge>
+                              {variant.failed && (
+                                <span
+                                  data-testid={`flavor-failed-${variant.flavorId}`}
+                                  className="flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-300"
+                                  title="AI generation failed for this flavor — originals shown"
+                                >
+                                  <AlertTriangle className="h-2.5 w-2.5" aria-hidden="true" />
+                                  Originals kept
+                                </span>
+                              )}
+                            </div>
                             <button
                               onClick={() => toggleSelectAll(variant.flavorId, variant.lines)}
                               className="text-[10px] font-medium text-muted-foreground hover:text-foreground transition-colors"

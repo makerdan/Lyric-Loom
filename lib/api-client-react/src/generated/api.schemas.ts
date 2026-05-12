@@ -710,6 +710,8 @@ export interface VariantCard {
   flavorName: string;
   lines: string[];
   metrics: VariantMetrics;
+  /** True when the AI call for this flavor failed and original lines were kept as a fallback */
+  failed?: boolean;
 }
 
 export interface VariantForgeRequest {
@@ -723,6 +725,8 @@ export interface VariantForgeRequest {
 
 export interface VariantForgeResponse {
   variants: VariantCard[];
+  /** True when at least one flavor failed to generate and its original lines were kept */
+  partialFailure?: boolean;
 }
 
 export interface SongBranch {
