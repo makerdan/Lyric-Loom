@@ -21,7 +21,8 @@
     "validate:ci": "pnpm run check:api-patch && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run audit",
     "validate:ci:api": "pnpm run check:api-patch && pnpm run format:check && pnpm run lint && pnpm run typecheck && vitest run --project api-server",
     "validate:ci:frontend": "pnpm run check:api-patch && pnpm run format:check && pnpm run lint && pnpm run typecheck && vitest run --project lyric-assistant",
-    "validate:ci:no-build": "pnpm run check:api-patch && pnpm run format:check && pnpm run lint && pnpm run typecheck && vitest run"
+    "validate:ci:no-build": "pnpm run check:api-patch && pnpm run format:check && pnpm run lint && pnpm run typecheck && vitest run",
+    "gen:static-groups": "pnpm --filter @workspace/scripts gen-static-groups"
   },
   "simple-git-hooks": {
     "pre-commit": "pnpm lint-staged && pnpm validate:commit"

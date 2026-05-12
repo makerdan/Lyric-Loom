@@ -29,18 +29,18 @@ export interface ModelSelectorProps {
 type StaticModel = { id: string; displayName: string };
 type ModelGroup = { key: string; label: string; models: StaticModel[] };
 
+// codegen:start
 const STATIC_GROUPS: ModelGroup[] = [
   {
-    key: "openai-reasoning",
-    label: "OpenAI — Reasoning",
+    key: "openai-gpt-4o",
+    label: "OpenAI — GPT-4o",
     models: [
-      { id: "o4-mini", displayName: "o4 Mini" },
-      { id: "o3", displayName: "o3" },
-      { id: "o3-mini", displayName: "o3 Mini" },
+      { id: "gpt-4o", displayName: "GPT-4o" },
+      { id: "gpt-4o-mini", displayName: "GPT-4o Mini" },
     ],
   },
   {
-    key: "openai-gpt41",
+    key: "openai-gpt-4-1",
     label: "OpenAI — GPT-4.1",
     models: [
       { id: "gpt-4.1", displayName: "GPT-4.1" },
@@ -49,11 +49,12 @@ const STATIC_GROUPS: ModelGroup[] = [
     ],
   },
   {
-    key: "openai-gpt4o",
-    label: "OpenAI — GPT-4o",
+    key: "openai-reasoning",
+    label: "OpenAI — Reasoning",
     models: [
-      { id: "gpt-4o", displayName: "GPT-4o" },
-      { id: "gpt-4o-mini", displayName: "GPT-4o Mini" },
+      { id: "o3", displayName: "o3" },
+      { id: "o3-mini", displayName: "o3 Mini" },
+      { id: "o4-mini", displayName: "o4 Mini" },
     ],
   },
   {
@@ -90,7 +91,7 @@ const STATIC_GROUPS: ModelGroup[] = [
     ],
   },
   {
-    key: "google",
+    key: "google-gemini",
     label: "Google Gemini",
     models: [
       { id: "gemini-2.5-pro", displayName: "Gemini 2.5 Pro (BYOK)" },
@@ -126,6 +127,7 @@ const STATIC_GROUPS: ModelGroup[] = [
     models: [{ id: "openrouter/auto", displayName: "OpenRouter Auto (BYOK)" }],
   },
 ];
+// codegen:end
 
 export const STATIC_DISPLAY_NAMES = new Map<string, string>(
   STATIC_GROUPS.flatMap((g) => g.models.map((m) => [m.id, m.displayName])),

@@ -6,9 +6,14 @@
  * from STATIC_GROUPS, users will see the raw model id (e.g. "gpt-5-turbo") in the
  * picker instead of a human-readable name until server data arrives.
  *
- * When this test fails: add the new model to the appropriate group in STATIC_GROUPS
- * inside artifacts/lyric-assistant/src/components/model-selector.tsx and use the
- * same displayName that appears in MODEL_CATALOG in lib/shared-config/src/index.ts.
+ * When this test fails: run the codegen script to regenerate STATIC_GROUPS:
+ *
+ *   pnpm gen:static-groups
+ *
+ * The script reads MODEL_CATALOG from @workspace/shared-config and rewrites the
+ * STATIC_GROUPS block in model-selector.tsx automatically. If the new model belongs
+ * to a new OpenAI sub-group, also update OPENAI_SUB_GROUP in
+ * scripts/src/gen-static-groups.ts before running the script.
  */
 
 import { describe, it, expect } from "vitest";

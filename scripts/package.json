@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "hello": "tsx ./src/hello.ts",
+    "gen-static-groups": "tsx ./src/gen-static-groups.ts",
     "register-prod-webhook": "tsx ./src/register-prod-webhook.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@workspace/shared-config": "workspace:*",
     "stripe": "20.0.0"
   },
   "devDependencies": {

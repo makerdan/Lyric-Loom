@@ -838,6 +838,9 @@ importers:
 
   scripts:
     dependencies:
+      '@workspace/shared-config':
+        specifier: workspace:*
+        version: link:../lib/shared-config
       stripe:
         specifier: 20.0.0
         version: 20.0.0(@types/node@25.3.5)
