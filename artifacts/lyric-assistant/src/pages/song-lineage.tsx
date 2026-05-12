@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+
 import { Link, useParams, useLocation } from "wouter";
 import {
   ArrowLeft,
@@ -36,7 +37,9 @@ import {
   useGetSettings,
   useGetSong,
   useUpdateSong,
+  useUpdateSettings,
   getGetSongQueryKey,
+  getGetSettingsQueryKey,
   getListSongsQueryKey,
   getListStarredSongsQueryKey,
   getListRecentSongsQueryKey,
@@ -128,6 +131,36 @@ export default function SongLineagePage() {
       setViewModeInitialised(true);
     }
   }, [settingsData, savedViewMode, viewModeInitialised]);
+
+  const updateSettingsMutation = useUpdateSettings();
+  const persistViewModeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleViewModeToggle = useCallback(() => {
+    const next: "snapshot" | "hierarchy" = viewMode === "snapshot" ? "hierarchy" : "snapshot";
+    setViewMode(next);
+    if (persistViewModeTimer.current != null) {
+      clearTimeout(persistViewModeTimer.current);
+    }
+    persistViewModeTimer.current = setTimeout(() => {
+      persistViewModeTimer.current = null;
+      updateSettingsMutation.mutate(
+        { data: { lineageViewMode: next } },
+        {
+          onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: getGetSettingsQueryKey() });
+          },
+        },
+      );
+    }, 600);
+  }, [viewMode, updateSettingsMutation, queryClient]);
+
+  useEffect(() => {
+    return () => {
+      if (persistViewModeTimer.current != null) {
+        clearTimeout(persistViewModeTimer.current);
+      }
+    };
+  }, []);
 
   const { data: song } = useGetSong(songId, {
     query: { queryKey: getGetSongQueryKey(songId), enabled: validId },
@@ -353,7 +386,7 @@ export default function SongLineagePage() {
                   variant={viewMode === "snapshot" ? "outline" : "secondary"}
                   size="sm"
                   className="h-8 w-8 p-0"
-                  onClick={() => setViewMode(viewMode === "snapshot" ? "hierarchy" : "snapshot")}
+                  onClick={handleViewModeToggle}
                   title={
                     viewMode === "snapshot" ? "Switch to text hierarchy" : "Switch to snapshot tree"
                   }
