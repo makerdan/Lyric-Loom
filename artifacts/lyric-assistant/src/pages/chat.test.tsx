@@ -544,6 +544,120 @@ describe("DebugTermsPanel — Refactor Style Description button", () => {
   });
 });
 
+describe("ChatPage — Undo Change snapshot lifecycle", () => {
+  const DONE_BASE = {
+    songTitle: "Test Song",
+    lyrics: "Some lyrics here",
+    keywordStyles: "pop rock",
+    styleDescription: "upbeat vibe",
+    excludeStyles: "",
+  };
+
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  afterEach(() => {
+    vi.mocked(streamChatMessage).mockReset();
+    vi.mocked(streamChatMessage).mockImplementation(async () => {});
+  });
+
+  const sendPrompt = async (text = "Write me a song") => {
+    fireEvent.change(screen.getByTestId("input-prompt"), { target: { value: text } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("button-send"));
+    });
+  };
+
+  it("shows the Undo button for each field the AI updated after a stream", async () => {
+    vi.mocked(streamChatMessage).mockImplementation(async (_body, callbacks) => {
+      callbacks.onDone?.({ ...DONE_BASE });
+    });
+
+    render(<ChatPage />);
+    await sendPrompt();
+
+    // All toggles default to true and the AI returned non-empty values different
+    // from the initial empty state, so every field gets an undo snapshot.
+    expect(screen.getByTestId("btn-undo-keywords")).toBeInTheDocument();
+    expect(screen.getByTestId("btn-undo-lyrics")).toBeInTheDocument();
+    expect(screen.getByTestId("btn-undo-description")).toBeInTheDocument();
+  });
+
+  it("keeps the Undo button visible after the user manually edits the field post-AI update", async () => {
+    vi.mocked(streamChatMessage).mockImplementation(async (_body, callbacks) => {
+      callbacks.onDone?.({ ...DONE_BASE });
+    });
+
+    render(<ChatPage />);
+    await sendPrompt();
+
+    expect(screen.getByTestId("btn-undo-keywords")).toBeInTheDocument();
+
+    // User manually edits the field — setOutput only updates outputs, never preChangeSnapshot
+    fireEvent.change(screen.getByTestId("input-keywords"), {
+      target: { value: "manually edited value" },
+    });
+
+    // Undo button must still be present — the pre-AI snapshot is still the undo target
+    expect(screen.getByTestId("btn-undo-keywords")).toBeInTheDocument();
+  });
+
+  it("clicking Undo restores the pre-AI value and removes only that field's Undo button", async () => {
+    vi.mocked(streamChatMessage).mockImplementation(async (_body, callbacks) => {
+      callbacks.onDone?.({ ...DONE_BASE });
+    });
+
+    render(<ChatPage />);
+    await sendPrompt();
+
+    // Page started with empty fields; the snapshot is ""
+    expect((screen.getByTestId("input-keywords") as HTMLTextAreaElement).value).toBe("pop rock");
+    expect(screen.getByTestId("btn-undo-lyrics")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("btn-undo-keywords"));
+
+    // Value restored to pre-AI empty string
+    expect((screen.getByTestId("input-keywords") as HTMLTextAreaElement).value).toBe("");
+    // This field's button is gone
+    expect(screen.queryByTestId("btn-undo-keywords")).not.toBeInTheDocument();
+    // Other fields' undo buttons are unaffected
+    expect(screen.getByTestId("btn-undo-lyrics")).toBeInTheDocument();
+  });
+
+  it("a second stream replaces the snapshot with the value present at the start of that stream", async () => {
+    // First stream: empty → "pop rock"
+    vi.mocked(streamChatMessage).mockImplementationOnce(async (_body, callbacks) => {
+      callbacks.onDone?.({ ...DONE_BASE, keywordStyles: "pop rock" });
+    });
+    // Second stream: "pop rock edited" → "jazz blues"
+    vi.mocked(streamChatMessage).mockImplementationOnce(async (_body, callbacks) => {
+      callbacks.onDone?.({ ...DONE_BASE, keywordStyles: "jazz blues" });
+    });
+
+    render(<ChatPage />);
+    await sendPrompt("First prompt");
+
+    // User manually edits the field between streams
+    act(() => {
+      fireEvent.change(screen.getByTestId("input-keywords"), {
+        target: { value: "pop rock edited" },
+      });
+    });
+
+    // Second stream — streamStartSnapshot should capture "pop rock edited"
+    await sendPrompt("Second prompt");
+
+    // Undo button present; clicking it should restore "pop rock edited" (not the original "")
+    expect(screen.getByTestId("btn-undo-keywords")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("btn-undo-keywords"));
+    expect((screen.getByTestId("input-keywords") as HTMLTextAreaElement).value).toBe(
+      "pop rock edited",
+    );
+    expect(screen.queryByTestId("btn-undo-keywords")).not.toBeInTheDocument();
+  });
+});
+
 describe("ChatPage — fallback-model notice", () => {
   const DONE_BASE = {
     songTitle: "Test Song",
