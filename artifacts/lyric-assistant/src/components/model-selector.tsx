@@ -81,9 +81,53 @@ const STATIC_GROUPS: ModelGroup[] = [
       { id: "Qwen3.5-Flash", displayName: "Qwen 3.5 Flash" },
     ],
   },
+  {
+    key: "anthropic",
+    label: "Anthropic",
+    models: [
+      { id: "claude-sonnet-4-5", displayName: "Claude Sonnet 4.5 (BYOK)" },
+      { id: "claude-opus-4", displayName: "Claude Opus 4 (BYOK)" },
+    ],
+  },
+  {
+    key: "google",
+    label: "Google Gemini",
+    models: [
+      { id: "gemini-2.5-pro", displayName: "Gemini 2.5 Pro (BYOK)" },
+      { id: "gemini-2.5-flash", displayName: "Gemini 2.5 Flash (BYOK)" },
+    ],
+  },
+  {
+    key: "xai",
+    label: "xAI",
+    models: [{ id: "grok-4", displayName: "Grok 4 (BYOK)" }],
+  },
+  {
+    key: "mistral",
+    label: "Mistral",
+    models: [{ id: "mistral-large-latest", displayName: "Mistral Large (BYOK)" }],
+  },
+  {
+    key: "deepseek",
+    label: "DeepSeek",
+    models: [
+      { id: "deepseek-chat", displayName: "DeepSeek V3 (BYOK)" },
+      { id: "deepseek-reasoner", displayName: "DeepSeek R1 (BYOK)" },
+    ],
+  },
+  {
+    key: "groq",
+    label: "Groq",
+    models: [{ id: "llama-3.3-70b-versatile", displayName: "Llama 3.3 70B on Groq (BYOK)" }],
+  },
+  {
+    key: "openrouter",
+    label: "OpenRouter",
+    models: [{ id: "openrouter/auto", displayName: "OpenRouter Auto (BYOK)" }],
+  },
 ];
 
-const STATIC_DISPLAY_NAMES = new Map<string, string>(
+export const STATIC_DISPLAY_NAMES = new Map<string, string>(
   STATIC_GROUPS.flatMap((g) => g.models.map((m) => [m.id, m.displayName])),
 );
 
