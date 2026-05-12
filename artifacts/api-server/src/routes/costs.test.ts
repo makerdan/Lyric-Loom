@@ -278,7 +278,7 @@ describe("GET /api/admin/costs — happy path", () => {
 });
 
 describe("GET /api/admin/costs — unknown model handling", () => {
-  it("sets estimatedCostUsd to null for unknown models and lists them in unknownModels", async () => {
+  it("sets estimatedCostUsd to null for unknown model rows; summary shows partial sum (0 when all unknown)", async () => {
     poolQuery
       // byDayModel — unknown model
       .mockResolvedValueOnce({
@@ -343,7 +343,9 @@ describe("GET /api/admin/costs — unknown model handling", () => {
     expect(modelRow.estimatedCostUsd).toBeNull();
     expect(modelRow.pricingKnown).toBe(false);
 
-    expect(res.body.summary.estimatedCostUsd).toBeNull();
+    // Summary now shows a partial sum of known-model costs.
+    // Since the only model here is unknown, the partial sum is 0 — not null.
+    expect(res.body.summary.estimatedCostUsd).toBe(0);
 
     const dayRow = res.body.byDay[0];
     expect(dayRow.estimatedCostUsd).toBeNull();

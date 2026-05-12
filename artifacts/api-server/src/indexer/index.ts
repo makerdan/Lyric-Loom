@@ -22,6 +22,7 @@
 import { createHash } from "node:crypto";
 import { pool } from "@workspace/db";
 import { openai, isRateLimitError, type OpenAI } from "@workspace/integrations-openai-ai-server";
+import { modelProvider } from "@workspace/shared-config";
 import { resolveSurfaces } from "../vocabulary/resolve";
 import {
   TAG_EXTRACTION_PROMPT_VERSION,
@@ -188,12 +189,21 @@ async function logCost(opts: {
   outputTokens: number;
   billedTo: "platform" | "byok";
 }): Promise<void> {
+  const provider = modelProvider(opts.model) ?? "openai";
   try {
     await pool.query(
       `INSERT INTO indexer_cost_log
          (song_id, call_type, provider, model, input_tokens, output_tokens, billed_to)
-       VALUES ($1, $2, 'openai', $3, $4, $5, $6)`,
-      [opts.songId, opts.callType, opts.model, opts.inputTokens, opts.outputTokens, opts.billedTo],
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        opts.songId,
+        opts.callType,
+        provider,
+        opts.model,
+        opts.inputTokens,
+        opts.outputTokens,
+        opts.billedTo,
+      ],
     );
   } catch (err) {
     logger.warn({ err, songId: opts.songId }, "indexer: failed to write cost log row");

@@ -21,7 +21,7 @@
  *     summary: {
  *       totalCalls, totalInputTokens, totalOutputTokens, totalTokens,
  *       platformCalls, byokCalls,
- *       estimatedCostUsd: number | null, // null when any model is unknown
+ *       estimatedCostUsd: number | null, // partial sum of known-model costs; null only when there are no calls at all
  *     },
  *     byDay: [{
  *       date, calls, inputTokens, outputTokens, totalTokens,
@@ -33,7 +33,7 @@
  *     }],
  *     byModel: [{
  *       model, provider, calls, inputTokens, outputTokens, totalTokens,
- *       estimatedCostUsd: number | null,  // null when model is not in the pricing table
+ *       estimatedCostUsd: number | null,  // null only when model is not in the pricing table
  *       pricingKnown: boolean,
  *     }],
  *     topSongs: [{ songId, calls, inputTokens, outputTokens, totalTokens }],
@@ -355,14 +355,13 @@ router.get("/admin/costs", requireAdmin, async (req, res) => {
       }
     }
 
-    let totalCostUsd: number | null = 0;
+    // Sum costs for all models with known pricing. Unknown models are listed
+    // in `unknownModels` so the UI can display a "(partial)" label — we no
+    // longer return null for the whole total when only some models are unknown.
+    let totalCostUsd: number = 0;
     for (const [model, { inT, outT }] of summaryModelMap) {
       const cost = computeCostUsd(model, inT, outT);
-      if (cost === null) {
-        totalCostUsd = null;
-        break;
-      }
-      totalCostUsd += cost;
+      if (cost !== null) totalCostUsd += cost;
     }
 
     res.json({

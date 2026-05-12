@@ -1031,7 +1031,9 @@ export default function AdminCostsPage() {
   // ── Dashboard ──────────────────────────────────────────────────────────────
   const { summary, byDay, byCallType, byModel, unknownModels } = data;
   const hasUnknown = unknownModels.length > 0;
-  const hasCostData = byDay.some((d) => d.estimatedCostUsd !== null);
+  // Cost data is available whenever there are calls with known-priced models.
+  const hasCostData =
+    summary.estimatedCostUsd !== null && (summary.estimatedCostUsd > 0 || summary.totalCalls === 0);
   const noData = summary.totalCalls === 0;
 
   return (
@@ -1104,7 +1106,7 @@ export default function AdminCostsPage() {
       {/* By call type */}
       <SectionCard
         title="By call type"
-        description="Sorted by total token volume. Est. cost (USD) is null when any model in the bucket has unknown pricing."
+        description="Sorted by total token volume. Cost is the partial sum across models with known pricing in each bucket."
       >
         <CallTypeTable rows={byCallType} />
       </SectionCard>
@@ -1112,7 +1114,7 @@ export default function AdminCostsPage() {
       {/* By model */}
       <SectionCard
         title="By model (top 20)"
-        description='Models with unknown pricing show a "no pricing" badge and are excluded from cost totals.'
+        description='All catalog models have known pricing. A "no pricing" badge appears only for unrecognised third-party model IDs.'
       >
         <ModelTable rows={byModel} unknownModels={unknownModels} />
       </SectionCard>
