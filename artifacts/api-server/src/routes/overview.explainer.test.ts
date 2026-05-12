@@ -330,14 +330,15 @@ describe("POST /api/overview/explainer (full)", () => {
     expect(mockUpdateSet).not.toHaveBeenCalled();
   });
 
-  it("returns 502 ai_parse_failed when the AI response is not valid JSON", async () => {
+  it("returns 502 with a plain-English error when the AI response is not valid JSON", async () => {
     mockCreate.mockResolvedValueOnce({
       choices: [{ message: { content: "this is not json at all" } }],
     });
     const res = await supertest(app).post("/api/overview/explainer").send(SAMPLE_BODY);
     expect(res.status).toBe(502);
-    expect(res.body).toMatchObject({ error: "ai_parse_failed" });
-    expect(typeof res.body.detail).toBe("string");
+    expect(res.body).toMatchObject({
+      error: "The AI returned an unreadable response. Please try again.",
+    });
     expect(mockUpdateSet).not.toHaveBeenCalled();
   });
 

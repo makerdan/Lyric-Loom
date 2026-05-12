@@ -205,7 +205,7 @@ describe("POST /api/rhymesmith", () => {
       expect(JSON.stringify(res.body)).not.toContain("connection refused");
     });
 
-    it("returns 502 ai_parse_failed when the AI responds with malformed JSON", async () => {
+    it("returns 502 with a plain-English error when the AI responds with malformed JSON", async () => {
       mockCreate.mockResolvedValueOnce({
         choices: [{ message: { content: "not valid json }{{{" } }],
       });
@@ -213,8 +213,9 @@ describe("POST /api/rhymesmith", () => {
       const res = await supertest(app).post("/api/rhymesmith").send(VALID_BODY);
 
       expect(res.status).toBe(502);
-      expect(res.body).toMatchObject({ error: "ai_parse_failed" });
-      expect(typeof res.body.detail).toBe("string");
+      expect(res.body).toMatchObject({
+        error: "The AI returned an unreadable response. Please try again.",
+      });
     });
   });
 });
