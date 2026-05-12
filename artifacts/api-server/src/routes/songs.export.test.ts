@@ -3,9 +3,12 @@
  *
  * Strategy: call the exported pure function directly with hand-crafted
  * song fixtures — no database connection or HTTP round-trip needed.
- * The two key behaviours under test:
+ * The key behaviours under test:
  *   1. sunoUrls are rendered as a list when present (txt and md formats).
  *   2. The section is omitted entirely when sunoUrls is null/empty.
+ *   3. The folder ZIP path (songToText(song, "md")) also renders sunoUrls —
+ *      since folders.ts now uses songToText rather than its own helper, the
+ *      md-format tests below double as coverage for the folder ZIP export.
  */
 
 import { describe, it, expect } from "vitest";

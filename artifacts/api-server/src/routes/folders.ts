@@ -7,6 +7,7 @@ import { validateBody, validateParams } from "../middleware/validate";
 import { requireAuth } from "../middleware/requireAuth";
 import { logger } from "../lib/logger";
 import archiver from "archiver";
+import { songToText } from "./songs";
 
 const router = Router();
 router.use(requireAuth);
@@ -405,7 +406,7 @@ router.get("/folders/:id/export", validateParams(IdParamsSchema), async (req, re
       const filename =
         (song.songTitle.split("\n")[0] || "untitled").replace(/[/\\?%*:|"<>]/g, "-").slice(0, 80) +
         ".md";
-      const content = songToMarkdown(song);
+      const content = songToText(song, "md");
       archive.append(content, { name: `${prefix}${filename}` });
     }
   }
@@ -448,17 +449,6 @@ function formatSong(song: typeof savedSongs.$inferSelect, branchCount = 0) {
     originalFolderId: song.originalFolderId,
     branchCount,
   };
-}
-
-export function songToMarkdown(song: typeof savedSongs.$inferSelect): string {
-  const urls = (song.sunoUrls ?? []).filter(Boolean);
-  const parts: string[] = [`# ${song.songTitle.split("\n")[0] || "Untitled"}`, ""];
-  if (song.keywordStyles) parts.push("## Keyword Styles", "", "```", song.keywordStyles, "```", "");
-  if (song.styleDescription) parts.push("## Style Description", "", song.styleDescription, "");
-  if (song.lyrics) parts.push("## Lyrics", "", song.lyrics, "");
-  if (song.notes) parts.push("## Notes", "", song.notes, "");
-  if (urls.length > 0) parts.push("## Suno Links", "", ...urls.map((u) => `- ${u}`), "");
-  return parts.join("\n");
 }
 
 export default router;
