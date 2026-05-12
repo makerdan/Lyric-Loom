@@ -302,8 +302,8 @@ router.post("/lyric-coach/apply", validateBody(ApplyBodySchema), async (req, res
  * ------------------------------------------------------------------ */
 
 const TemplateCreateSchema = z.object({
-  name: z.string().min(1).max(100),
-  content: z.string().min(1).max(500),
+  name: z.string().trim().min(1).max(100),
+  content: z.string().trim().min(1).max(500),
 });
 
 /** List all templates for the authenticated user, newest first. */
