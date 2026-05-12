@@ -1804,6 +1804,10 @@ export const GenerateVariantsResponse = zod.object({
     .describe(
       "True when at least one flavor failed to generate and its original lines were kept",
     ),
+  fallbackModel: zod
+    .string()
+    .optional()
+    .describe("Name of the fallback model used when the primary model was unavailable"),
 });
 
 /**

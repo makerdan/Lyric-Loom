@@ -729,6 +729,8 @@ export interface VariantForgeResponse {
   variants: VariantCard[];
   /** True when at least one flavor failed to generate and its original lines were kept */
   partialFailure?: boolean;
+  /** Name of the fallback model used when the primary model was unavailable */
+  fallbackModel?: string;
 }
 
 export interface SongBranch {

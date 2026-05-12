@@ -3419,6 +3419,9 @@ components:
         partialFailure:
           type: boolean
           description: True when at least one flavor failed to generate and its original lines were kept
+        fallbackModel:
+          type: string
+          description: Name of the fallback model used when the primary model was unavailable
       required:
         - variants
 
