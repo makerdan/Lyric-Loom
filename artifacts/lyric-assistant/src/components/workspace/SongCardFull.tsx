@@ -911,6 +911,12 @@ export function SongCardFull({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => {
+                    if (e.key === " ") {
+                      e.preventDefault();
+                      e.currentTarget.click();
+                    }
+                  }}
                   className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium leading-none hover:bg-primary/20 transition-colors"
                   title={`Open Suno link: ${urls[0]}`}
                   aria-label="Open Suno link in new tab"
@@ -944,9 +950,7 @@ export function SongCardFull({
                     onKeyDown={(e) => {
                       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
                       e.preventDefault();
-                      const links = Array.from(
-                        e.currentTarget.querySelectorAll<HTMLElement>("a"),
-                      );
+                      const links = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("a"));
                       const idx = links.indexOf(document.activeElement as HTMLElement);
                       if (e.key === "ArrowDown") {
                         links[(idx + 1) % links.length]?.focus();

@@ -13,9 +13,8 @@
  *     onKeyDown that routes ArrowDown/ArrowUp between <a> siblings; this is
  *     the code under test.
  */
-import { describe, it, expect } from "vitest";
-import { render, screen, act } from "@testing-library/react";
-import { fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, act, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 
 /* ------------------------------------------------------------------ */
@@ -30,9 +29,7 @@ function SunoPopoverLinks({ urls }: { urls: string[] }) {
       onKeyDown={(e) => {
         if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
         e.preventDefault();
-        const links = Array.from(
-          e.currentTarget.querySelectorAll<HTMLElement>("a"),
-        );
+        const links = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("a"));
         const idx = links.indexOf(document.activeElement as HTMLElement);
         if (e.key === "ArrowDown") {
           links[(idx + 1) % links.length]?.focus();
@@ -54,13 +51,20 @@ function SunoPopoverLinks({ urls }: { urls: string[] }) {
 /* Single-link badge structural assertion                               */
 /* ------------------------------------------------------------------ */
 
-function SingleSunoBadge({ url }: { url: string }) {
+function SingleSunoBadge({ url, onActivate }: { url: string; onActivate?: () => void }) {
   return (
     <a
       href={url}
       target="_blank"
       rel="noopener noreferrer"
       data-testid="single-badge"
+      onClick={onActivate}
+      onKeyDown={(e) => {
+        if (e.key === " ") {
+          e.preventDefault();
+          e.currentTarget.click();
+        }
+      }}
     >
       Suno
     </a>
@@ -81,6 +85,39 @@ describe("Suno badge — keyboard accessibility (task #768)", () => {
       // Native <a href> elements have tabIndex 0 by default
       expect(badge.tabIndex).toBe(0);
     });
+
+    it("Space key activates the badge (calls click, prevents scroll)", () => {
+      const onActivate = vi.fn();
+      render(<SingleSunoBadge url="https://suno.com/song/moon-river" onActivate={onActivate} />);
+      const badge = screen.getByTestId("single-badge");
+
+      act(() => badge.focus());
+
+      const spaceEvent = new KeyboardEvent("keydown", {
+        key: " ",
+        bubbles: true,
+        cancelable: true,
+      });
+      badge.dispatchEvent(spaceEvent);
+
+      expect(spaceEvent.defaultPrevented).toBe(true);
+      expect(onActivate).toHaveBeenCalledOnce();
+    });
+
+    it("non-Space keys do not preventDefault on the single-link badge", () => {
+      render(<SingleSunoBadge url="https://suno.com/song/moon-river" />);
+      const badge = screen.getByTestId("single-badge");
+
+      act(() => badge.focus());
+
+      const ev = new KeyboardEvent("keydown", {
+        key: "Tab",
+        bubbles: true,
+        cancelable: true,
+      });
+      badge.dispatchEvent(ev);
+      expect(ev.defaultPrevented).toBe(false);
+    });
   });
 
   describe("multi-link popover arrow-key navigation", () => {
@@ -92,10 +129,7 @@ describe("Suno badge — keyboard accessibility (task #768)", () => {
 
     it("ArrowDown moves focus to the next link", () => {
       render(<SunoPopoverLinks urls={URLS} />);
-      const [first, second] = [
-        screen.getByTestId("link-0"),
-        screen.getByTestId("link-1"),
-      ];
+      const [first, second] = [screen.getByTestId("link-0"), screen.getByTestId("link-1")];
 
       act(() => first.focus());
       expect(document.activeElement).toBe(first);
@@ -106,10 +140,7 @@ describe("Suno badge — keyboard accessibility (task #768)", () => {
 
     it("ArrowUp moves focus to the previous link", () => {
       render(<SunoPopoverLinks urls={URLS} />);
-      const [first, second] = [
-        screen.getByTestId("link-0"),
-        screen.getByTestId("link-1"),
-      ];
+      const [first, second] = [screen.getByTestId("link-0"), screen.getByTestId("link-1")];
 
       act(() => second.focus());
       fireEvent.keyDown(screen.getByTestId("link-list"), { key: "ArrowUp" });
