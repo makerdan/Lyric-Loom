@@ -10,9 +10,36 @@ const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
 
 const MOCK_TERMS = [
-  { id: 1, keyword: "blues", tier: 1, elementType: "Genre", subElement: null, score: 95, active: true, genreBoosted: false },
-  { id: 2, keyword: "acoustic", tier: 2, elementType: "Instrumentation", subElement: null, score: 80, active: false, genreBoosted: false },
-  { id: 3, keyword: "melancholic", tier: 2, elementType: "Mood", subElement: null, score: 75, active: false, genreBoosted: false },
+  {
+    id: 1,
+    keyword: "blues",
+    tier: 1,
+    elementType: "Genre",
+    subElement: null,
+    score: 95,
+    active: true,
+    genreBoosted: false,
+  },
+  {
+    id: 2,
+    keyword: "acoustic",
+    tier: 2,
+    elementType: "Instrumentation",
+    subElement: null,
+    score: 80,
+    active: false,
+    genreBoosted: false,
+  },
+  {
+    id: 3,
+    keyword: "melancholic",
+    tier: 2,
+    elementType: "Mood",
+    subElement: null,
+    score: 75,
+    active: false,
+    genreBoosted: false,
+  },
 ];
 
 /* ------------------------------------------------------------------ */
