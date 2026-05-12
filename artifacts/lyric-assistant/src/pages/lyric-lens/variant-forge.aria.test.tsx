@@ -218,9 +218,7 @@ describe("Variant Forge — partialFailure handling", () => {
     fireEvent.click(screen.getByRole("button", { name: /forge variants/i }));
 
     expect(screen.getByTestId("partial-failure-notice")).toBeInTheDocument();
-    expect(screen.getByTestId("partial-failure-notice")).toHaveTextContent(
-      /originals were kept/i,
-    );
+    expect(screen.getByTestId("partial-failure-notice")).toHaveTextContent(/originals were kept/i);
   });
 
   it("does not show the partial-failure notice when partialFailure is false", () => {
