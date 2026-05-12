@@ -977,11 +977,6 @@ describe("Task #401 — refund regression — quota refunded on every failure pa
         };
       }
 
-      beforeEach(() => {
-        // Reset resolveAiClient to return the capturing mock client.
-        // The makeQClient() is passed in per-test so we can inspect the args.
-      });
-
       it("passes prior history messages between system and user when quickAnswer=true and history is non-empty", async () => {
         const captured: { messages?: unknown[] } = {};
         const { resolveAiClient } = await import("../lib/byok-resolver.js");
