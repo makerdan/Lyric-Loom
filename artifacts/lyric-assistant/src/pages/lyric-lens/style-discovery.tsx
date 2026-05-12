@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useAnnouncer } from "@/hooks/use-announcer";
 import { usePersistedBookmarks } from "@/hooks/use-persisted-bookmarks";
 import {
   useListSongs,
@@ -397,6 +398,7 @@ export default function StyleDiscoveryPage() {
   const { mutate: updateSong } = useUpdateSong();
   const { toast } = useToast();
   const rateLimit = useRateLimit();
+  const { announce, liveRegionProps } = useAnnouncer();
 
   const queryClient = useQueryClient();
   const [selectedSongId, setSelectedSongId] = useState<number | null>(null);
@@ -507,7 +509,15 @@ export default function StyleDiscoveryPage() {
           await throwForAiResponse(resp, "Request failed");
         }
         const data = (await resp.json()) as { terms: ScoredTerm[] };
-        if (!cancelled) setSuggestions(data.terms ?? []);
+        if (!cancelled) {
+          const terms = data.terms ?? [];
+          setSuggestions(terms);
+          if (terms.length > 0) {
+            announce(
+              terms.length === 1 ? "1 suggestion ready" : `${terms.length} suggestions ready`,
+            );
+          }
+        }
       } catch (e) {
         if (cancelled) return;
         setSuggestions([]);
@@ -681,6 +691,7 @@ export default function StyleDiscoveryPage() {
 
   return (
     <div className="flex flex-col h-full overflow-hidden bg-background">
+      <div {...liveRegionProps} data-testid="style-discovery-live-region" />
       <div className="border-b border-border bg-card px-6 py-4 shrink-0">
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-3 min-w-0">

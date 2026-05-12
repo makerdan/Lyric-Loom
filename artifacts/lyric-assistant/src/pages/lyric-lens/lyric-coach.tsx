@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { useAnnouncer } from "@/hooks/use-announcer";
 import {
   useListSongs,
   useListRecentSongs,
@@ -451,6 +452,7 @@ export default function LyricCoachPage() {
   const { toast } = useToast();
   const rateLimit = useRateLimit();
   const queryClient = useQueryClient();
+  const { announce, liveRegionProps } = useAnnouncer();
 
   const [selectedSongId, setSelectedSongId] = useState<number | null>(null);
   const { data: selectedSong } = useGetSong(selectedSongId ?? 0, {
@@ -506,8 +508,9 @@ export default function LyricCoachPage() {
         if (!resp.ok) await throwForAiResponse(resp, "Analysis failed");
         const data = (await resp.json()) as { brackets: AnalyzedBracket[] };
         if (!cancelled) {
+          const brackets = data.brackets ?? [];
           setBracketStates(
-            (data.brackets ?? []).map((b) => ({
+            brackets.map((b) => ({
               ...b,
               localText: b.originalText,
               aiSuggested: null,
@@ -517,6 +520,11 @@ export default function LyricCoachPage() {
               isSavingOne: false,
             })),
           );
+          if (brackets.length > 0) {
+            announce(
+              brackets.length === 1 ? "1 bracket found" : `${brackets.length} brackets found`,
+            );
+          }
         }
       } catch (e) {
         if (cancelled) return;
@@ -818,6 +826,7 @@ export default function LyricCoachPage() {
 
   return (
     <div className="flex flex-col h-full overflow-hidden bg-background">
+      <div {...liveRegionProps} data-testid="lyric-coach-live-region" />
       <div className="border-b border-border bg-card px-6 py-4 shrink-0">
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-3 min-w-0">
