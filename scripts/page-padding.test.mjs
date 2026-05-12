@@ -27,18 +27,16 @@ const PAGES_DIR = resolve(__dirname, "../artifacts/lyric-assistant/src/pages");
  * panel, not the outermost scroll container (or a modal/dialog sub-region).
  */
 const ALLOWLIST = new Set([
-  "chat.tsx",          // multi-column split layout + dialog scroll regions
-  "lyric-lens.tsx",    // three-pane full-height layout
-  "rhymesmith.tsx",    // split-panel full-height layout
+  "chat.tsx", // multi-column split layout + dialog scroll regions
+  "lyric-lens.tsx", // three-pane full-height layout
+  "rhymesmith.tsx", // split-panel full-height layout
   "song-overview.tsx", // split-panel full-height layout
   "variant-forge.tsx", // split-panel full-height layout (if/when added)
   "style-discovery.tsx", // split-panel full-height layout (if/when added)
-  "song-lineage.tsx",  // full-height timeline layout (if/when added)
+  "song-lineage.tsx", // full-height timeline layout (if/when added)
 ]);
 
-const pageFiles = readdirSync(PAGES_DIR).filter(
-  (f) => f.endsWith(".tsx") && !f.includes(".test."),
-);
+const pageFiles = readdirSync(PAGES_DIR).filter((f) => f.endsWith(".tsx") && !f.includes(".test."));
 
 describe("Page bottom-padding guard", () => {
   it("all non-allowlisted pages with overflow-y-auto also carry pb-[50vh]", () => {

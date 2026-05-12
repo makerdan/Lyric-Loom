@@ -143,7 +143,10 @@ describe("usePersistedBookmarks", () => {
 
   describe("user isolation", () => {
     it("reads nothing from localStorage while the user is not yet identified", async () => {
-      localStorage.setItem(`${PREFIX}-some-other-user`, JSON.stringify([{ id: 1, keyword: "Pop" }]));
+      localStorage.setItem(
+        `${PREFIX}-some-other-user`,
+        JSON.stringify([{ id: 1, keyword: "Pop" }]),
+      );
 
       vi.mocked(useUser).mockReturnValue({
         user: null,
@@ -196,6 +199,43 @@ describe("usePersistedBookmarks", () => {
       const { result: resultB } = renderHook(() => usePersistedBookmarks<Bookmark>(PREFIX));
       await act(async () => {});
       expect(resultB.current[0]).toEqual([{ id: 2, keyword: "Jazz" }]);
+    });
+
+    it("does not clobber the new user's data when the user ID changes mid-session", async () => {
+      // User A has bookmarks saved in localStorage.
+      const USER_A_KEY = `${PREFIX}-user-switch-aaa`;
+      const USER_B_KEY = `${PREFIX}-user-switch-bbb`;
+
+      const userABookmarks: Bookmark[] = [{ id: 10, keyword: "Rock" }];
+      const userBBookmarks: Bookmark[] = [{ id: 20, keyword: "Soul" }];
+      localStorage.setItem(USER_A_KEY, JSON.stringify(userABookmarks));
+      localStorage.setItem(USER_B_KEY, JSON.stringify(userBBookmarks));
+
+      // Mount as user A.
+      vi.mocked(useUser).mockReturnValue({
+        user: { id: "user-switch-aaa" },
+        isLoaded: true,
+        isSignedIn: true,
+      } as ReturnType<typeof useUser>);
+
+      const { rerender } = renderHook(() => usePersistedBookmarks<Bookmark>(PREFIX));
+      await act(async () => {});
+
+      // Switch to user B within the same mounted hook instance.
+      vi.mocked(useUser).mockReturnValue({
+        user: { id: "user-switch-bbb" },
+        isLoaded: true,
+        isSignedIn: true,
+      } as ReturnType<typeof useUser>);
+
+      await act(async () => {
+        rerender();
+      });
+
+      // User B's localStorage slot must still contain user B's bookmarks —
+      // not user A's in-memory data that was active at the moment of the switch.
+      const storedB: Bookmark[] = JSON.parse(localStorage.getItem(USER_B_KEY)!);
+      expect(storedB).toEqual(userBBookmarks);
     });
   });
 });

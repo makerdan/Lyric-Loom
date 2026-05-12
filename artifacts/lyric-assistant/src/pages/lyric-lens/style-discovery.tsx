@@ -613,19 +613,25 @@ export default function StyleDiscoveryPage() {
     [selectedSong, pendingRemovals, commitRemovals, allSongs],
   );
 
-  const handleBookmark = useCallback((term: ScoredTerm) => {
-    setBookmarked((prev) => {
-      const exists = prev.some((b) => b.id === term.id);
-      if (exists) return prev.filter((b) => b.id !== term.id);
-      const next = [...prev, term];
-      if (next.length === 1) setSidebarOpen(true);
-      return next;
-    });
-  }, []);
+  const handleBookmark = useCallback(
+    (term: ScoredTerm) => {
+      setBookmarked((prev) => {
+        const exists = prev.some((b) => b.id === term.id);
+        if (exists) return prev.filter((b) => b.id !== term.id);
+        const next = [...prev, term];
+        if (next.length === 1) setSidebarOpen(true);
+        return next;
+      });
+    },
+    [setBookmarked],
+  );
 
-  const handleRemoveBookmark = useCallback((term: ScoredTerm) => {
-    setBookmarked((prev) => prev.filter((b) => b.id !== term.id));
-  }, []);
+  const handleRemoveBookmark = useCallback(
+    (term: ScoredTerm) => {
+      setBookmarked((prev) => prev.filter((b) => b.id !== term.id));
+    },
+    [setBookmarked],
+  );
 
   const handleCopyBookmarks = useCallback(() => {
     const text = bookmarked.map((b) => b.keyword).join(", ");
