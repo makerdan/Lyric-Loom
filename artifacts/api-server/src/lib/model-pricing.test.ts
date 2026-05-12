@@ -1,7 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { MODEL_CATALOG } from "@workspace/shared-config";
 import { LLM_MODEL, EMBEDDING_MODEL } from "../indexer/index";
-import { MODEL_PRICING, PRICING_LAST_VERIFIED, PRICING_STALENESS_DAYS, computeCostUsd } from "./model-pricing";
+import {
+  MODEL_PRICING,
+  PRICING_LAST_VERIFIED,
+  PRICING_STALENESS_DAYS,
+  computeCostUsd,
+} from "./model-pricing";
 
 describe("model-pricing", () => {
   it("computeCostUsd returns a number for known models", () => {
