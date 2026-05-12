@@ -1,6 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useAuth } from "@clerk/react";
-import { DollarSign, Loader2, ShieldAlert, AlertTriangle, TrendingUp } from "lucide-react";
+import {
+  DollarSign,
+  Loader2,
+  ShieldAlert,
+  AlertTriangle,
+  TrendingUp,
+  Bell,
+  CheckCircle,
+} from "lucide-react";
 
 // ── API types ──────────────────────────────────────────────────────────────
 
@@ -582,6 +590,235 @@ function SectionCard({
   );
 }
 
+// ── Cost Alert Settings ────────────────────────────────────────────────────
+
+interface AlertSettings {
+  multiplier: number;
+  recipient: string;
+  source: "db" | "env";
+}
+
+function CostAlertSettings({ getToken }: { getToken: () => Promise<string | null> }) {
+  const [settings, setSettings] = useState<AlertSettings | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveOk, setSaveOk] = useState(false);
+
+  const [draftMultiplier, setDraftMultiplier] = useState<string>("");
+  const [draftRecipient, setDraftRecipient] = useState<string>("");
+
+  const saveOkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const token = await getToken();
+        const res = await fetch("/api/admin/cost-alert-settings", {
+          credentials: "include",
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) {
+          setLoadError("Failed to load alert settings");
+          return;
+        }
+        const json = (await res.json()) as AlertSettings;
+        if (!cancelled) {
+          setSettings(json);
+          setDraftMultiplier(String(json.multiplier));
+          setDraftRecipient(json.recipient);
+        }
+      } catch {
+        if (!cancelled) setLoadError("Failed to load alert settings");
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [getToken]);
+
+  function validateDraft(): string | null {
+    const m = parseFloat(draftMultiplier);
+    if (!Number.isFinite(m) || m <= 0) return "Multiplier must be a positive number";
+    return null;
+  }
+
+  const draftError = validateDraft();
+  const draftDirty =
+    settings !== null &&
+    (draftMultiplier !== String(settings.multiplier) || draftRecipient !== settings.recipient);
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (draftError) return;
+    setSaving(true);
+    setSaveError(null);
+    setSaveOk(false);
+    try {
+      const token = await getToken();
+      const res = await fetch("/api/admin/cost-alert-settings", {
+        method: "PUT",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          multiplier: parseFloat(draftMultiplier),
+          recipient: draftRecipient,
+        }),
+      });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        setSaveError(json.error ?? "Failed to save settings");
+      } else {
+        const json = (await res.json()) as AlertSettings;
+        setSettings(json);
+        setDraftMultiplier(String(json.multiplier));
+        setDraftRecipient(json.recipient);
+        setSaveOk(true);
+        if (saveOkTimer.current) clearTimeout(saveOkTimer.current);
+        saveOkTimer.current = setTimeout(() => setSaveOk(false), 3000);
+      }
+    } catch {
+      setSaveError("Failed to save settings");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const inputStyle: React.CSSProperties = {
+    background: "hsl(240 10% 12%)",
+    border: "1px solid hsl(240 10% 20%)",
+    color: "hsl(0 0% 92%)",
+    borderRadius: 6,
+    padding: "6px 10px",
+    fontSize: 13,
+    outline: "none",
+    width: "100%",
+    boxSizing: "border-box",
+  };
+
+  return (
+    <div
+      className="rounded-lg p-4 flex flex-col gap-4"
+      style={{ background: "hsl(240 10% 9%)", border: "1px solid hsl(240 10% 16%)" }}
+    >
+      <div className="flex items-start gap-2.5">
+        <Bell size={15} style={{ color: "hsl(250 100% 70%)", marginTop: 2 }} />
+        <div>
+          <div className="text-sm font-semibold" style={{ color: "hsl(0 0% 92%)" }}>
+            Cost Alert Settings
+          </div>
+          <div className="text-xs mt-0.5" style={{ color: "hsl(240 5% 50%)" }}>
+            Alert when today&apos;s estimated spend exceeds the {7}-day rolling average by the
+            configured multiplier. Changes take effect on the next scheduled check.
+          </div>
+        </div>
+      </div>
+
+      {loadError && (
+        <div className="text-xs" style={{ color: "hsl(0 84% 60%)" }}>
+          {loadError}
+        </div>
+      )}
+
+      {settings === null && !loadError && (
+        <Loader2 size={16} className="animate-spin" style={{ color: "hsl(250 100% 65%)" }} />
+      )}
+
+      {settings !== null && (
+        <>
+          {settings.source === "env" && (
+            <div
+              className="text-xs px-3 py-2 rounded-md flex items-center gap-2"
+              style={{
+                background: "hsl(240 10% 12%)",
+                border: "1px solid hsl(240 10% 20%)",
+                color: "hsl(240 5% 55%)",
+              }}
+            >
+              <AlertTriangle size={12} style={{ color: "hsl(38 92% 60%)", flexShrink: 0 }} />
+              Using env var defaults — saving will persist values to the database and override them.
+            </div>
+          )}
+
+          <form className="flex flex-col gap-3" onSubmit={(e) => void handleSave(e)}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-medium" style={{ color: "hsl(240 5% 55%)" }}>
+                  Spike multiplier
+                </span>
+                <input
+                  type="number"
+                  min="0.1"
+                  step="0.1"
+                  value={draftMultiplier}
+                  onChange={(e) => setDraftMultiplier(e.target.value)}
+                  style={inputStyle}
+                  placeholder="e.g. 3"
+                />
+                <span className="text-[11px]" style={{ color: "hsl(240 5% 42%)" }}>
+                  Alert fires when today &gt; avg × multiplier
+                </span>
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-medium" style={{ color: "hsl(240 5% 55%)" }}>
+                  Alert recipient email
+                </span>
+                <input
+                  type="email"
+                  value={draftRecipient}
+                  onChange={(e) => setDraftRecipient(e.target.value)}
+                  style={inputStyle}
+                  placeholder="ops@example.com"
+                />
+                <span className="text-[11px]" style={{ color: "hsl(240 5% 42%)" }}>
+                  Leave blank to suppress email delivery
+                </span>
+              </label>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <button
+                type="submit"
+                disabled={saving || !!draftError || !draftDirty}
+                className="rounded-md px-4 py-1.5 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-opacity"
+                style={{ background: "hsl(250 100% 65%)", color: "hsl(240 10% 6%)" }}
+              >
+                {saving ? "Saving…" : "Save"}
+              </button>
+
+              {draftError && draftDirty && (
+                <span className="text-xs" style={{ color: "hsl(38 92% 60%)" }}>
+                  {draftError}
+                </span>
+              )}
+              {saveError && (
+                <span className="text-xs" style={{ color: "hsl(0 84% 60%)" }}>
+                  {saveError}
+                </span>
+              )}
+              {saveOk && (
+                <span
+                  className="text-xs flex items-center gap-1"
+                  style={{ color: "hsl(142 71% 55%)" }}
+                >
+                  <CheckCircle size={13} />
+                  Saved
+                </span>
+              )}
+            </div>
+          </form>
+        </>
+      )}
+    </div>
+  );
+}
+
 // ── Main page ──────────────────────────────────────────────────────────────
 
 export default function AdminCostsPage() {
@@ -879,6 +1116,9 @@ export default function AdminCostsPage() {
       >
         <ModelTable rows={byModel} unknownModels={unknownModels} />
       </SectionCard>
+
+      {/* Cost alert settings */}
+      <CostAlertSettings getToken={getToken} />
     </div>
   );
 }

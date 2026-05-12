@@ -25,6 +25,7 @@ import { startModelProbeScheduler } from "./lib/model-prober";
 import { startByokRevalidationScheduler } from "./lib/byok-revalidator";
 import { startAutosaveCleanupScheduler } from "./lib/autosave-cleanup-scheduler";
 import { startTagIndexerWorker } from "./indexer/worker";
+import { initSpikeSettings, startSpikeScanScheduler } from "./lib/spend-spike-alerter";
 const rawPort = process.env["PORT"];
 
 if (!rawPort) {
@@ -40,6 +41,9 @@ if (Number.isNaN(port) || port <= 0) {
 applyCustomMigrations()
   .then(() => {
     logger.info("Custom migrations applied (GIN FTS index on terms)");
+    return initSpikeSettings();
+  })
+  .then(() => {
     app.listen(port, (err) => {
       if (err) {
         logger.error({ err }, "Error listening on port");
@@ -50,9 +54,10 @@ applyCustomMigrations()
       startByokRevalidationScheduler();
       startAutosaveCleanupScheduler();
       startTagIndexerWorker();
+      startSpikeScanScheduler();
     });
   })
   .catch((err: unknown) => {
-    logger.error({ err }, "Failed to apply custom migrations");
+    logger.error({ err }, "Failed to apply custom migrations or spike-alerter init");
     process.exit(1);
   });
