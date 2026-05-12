@@ -148,6 +148,10 @@ export function BillingTab() {
     }
   }
 
+  // Amber banner: shown when any saved BYOK key has a validationError.
+  // Manually dismissible for the session; auto-clears when no broken keys remain.
+  const [bannerDismissed, setBannerDismissed] = useState(false);
+
   // Per-provider input + most-recent dry-run state, keyed by provider id.
   const [byokInputs, setByokInputs] = useState<Record<string, string>>({});
   const [validateState, setValidateState] = useState<
@@ -344,9 +348,43 @@ export function BillingTab() {
 
   const tier = data.tierConfig;
   const renewal = data.currentPeriodEnd ? new Date(data.currentPeriodEnd) : null;
+  const hasAnyBrokenKey = data.byok.some((k) => k.validationError);
 
   return (
     <div className="space-y-6">
+      {hasAnyBrokenKey && !bannerDismissed && (
+        <div
+          role="alert"
+          data-testid="byok-broken-banner"
+          className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-300"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span className="flex-1">
+            One of your API keys needs attention —{" "}
+            <a
+              href="#byok-keys"
+              className="underline underline-offset-2 hover:text-amber-200"
+              onClick={(e) => {
+                e.preventDefault();
+                document
+                  .getElementById("byok-keys")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+            >
+              scroll down to fix it
+            </a>
+            .
+          </span>
+          <button
+            type="button"
+            onClick={() => setBannerDismissed(true)}
+            aria-label="Dismiss API key warning"
+            className="shrink-0 text-amber-400/60 hover:text-amber-300 transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
       <Card className="bg-card border-t-2 border-t-primary/60">
         <CardHeader>
           <div className="flex items-start justify-between flex-wrap gap-3">
