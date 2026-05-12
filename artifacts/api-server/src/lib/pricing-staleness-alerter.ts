@@ -100,11 +100,23 @@ export async function checkPricingStaleness(
   const daysUntilStale = PRICING_STALENESS_DAYS - ageDays;
 
   if (ageDays < warnThresholdDays) {
-    return { ageDays, warnThresholdDays, daysUntilStale, warned: false, skippedReason: "not-in-window" };
+    return {
+      ageDays,
+      warnThresholdDays,
+      daysUntilStale,
+      warned: false,
+      skippedReason: "not-in-window",
+    };
   }
 
   if (_lastAlertedForVersion === PRICING_LAST_VERIFIED) {
-    return { ageDays, warnThresholdDays, daysUntilStale, warned: false, skippedReason: "already-alerted" };
+    return {
+      ageDays,
+      warnThresholdDays,
+      daysUntilStale,
+      warned: false,
+      skippedReason: "already-alerted",
+    };
   }
 
   const settings = await getSpikeSettings();
@@ -114,7 +126,13 @@ export async function checkPricingStaleness(
       { ageDays, warnThresholdDays, daysUntilStale, pricingLastVerified: PRICING_LAST_VERIFIED },
       "pricing-staleness-alerter: in warn window but no recipient configured",
     );
-    return { ageDays, warnThresholdDays, daysUntilStale, warned: false, skippedReason: "no-recipient" };
+    return {
+      ageDays,
+      warnThresholdDays,
+      daysUntilStale,
+      warned: false,
+      skippedReason: "no-recipient",
+    };
   }
 
   const subject = `[Action needed] AI pricing table expires in ${daysUntilStale} day${daysUntilStale === 1 ? "" : "s"}`;
@@ -158,10 +176,7 @@ export async function checkPricingStaleness(
 
 // ── Scheduler ─────────────────────────────────────────────────────────────
 
-function schedulePricingCheck(
-  delayMs: number,
-  check: () => Promise<PricingAlerterResult>,
-): void {
+function schedulePricingCheck(delayMs: number, check: () => Promise<PricingAlerterResult>): void {
   setTimeout(() => {
     check()
       .then((result) => {
