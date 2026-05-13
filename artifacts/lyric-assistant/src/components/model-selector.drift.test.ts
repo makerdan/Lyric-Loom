@@ -11,7 +11,7 @@
  *   pnpm gen:static-groups
  *
  * The script reads MODEL_CATALOG from @workspace/shared-config and rewrites the
- * STATIC_GROUPS block in model-selector.tsx automatically. If the new model belongs
+ * STATIC_GROUPS block in src/lib/static-model-data.ts automatically. If the new model belongs
  * to a new OpenAI sub-group, also update OPENAI_SUB_GROUP in
  * lib/shared-config/src/index.ts before running the script.
  */
