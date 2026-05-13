@@ -169,6 +169,120 @@ describe("ChatPage — New Chat confirmation", () => {
   });
 });
 
+/** Minimal valid outputs block — prevents OutputBox from receiving undefined value. */
+const EMPTY_OUTPUTS = {
+  songTitle: "",
+  keywordStyles: "",
+  lyrics: "",
+  styleDescription: "",
+  excludeStyles: "",
+};
+
+describe("ChatPage — New Chat clears Q&A interactions", () => {
+  afterEach(() => {
+    flags.autoSave = false;
+  });
+
+  it("removes Q&A answer-mode interactions from the chat display after New Chat is confirmed", () => {
+    // Pre-populate localStorage with a completed Q&A (answer-mode) interaction
+    // so it is restored synchronously during useState initialisation.
+    const qaInteraction = {
+      id: "qa-seed-1",
+      prompt: "What genre should I write in?",
+      model: "gpt-4o-mini",
+      status: "complete",
+      answerText: "Try indie pop — it works well for emotional hooks.",
+    };
+    localStorage.setItem(
+      AUTO_SAVE_KEY,
+      JSON.stringify({ outputs: EMPTY_OUTPUTS, interactions: [qaInteraction], savedAt: Date.now() }),
+    );
+    flags.autoSave = true;
+
+    render(<ChatPage />);
+
+    // The Q&A answer text should be visible in the chat
+    expect(screen.getByText(/try indie pop/i)).toBeInTheDocument();
+
+    // Trigger New Chat and confirm
+    fireEvent.click(screen.getByRole("button", { name: /new chat/i }));
+    fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
+
+    // Both the prompt and the answer should be gone
+    expect(screen.queryByText(/what genre should i write in/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/try indie pop/i)).not.toBeInTheDocument();
+
+    // The empty-state heading should appear
+    expect(screen.getByRole("heading", { name: /what are we writing today/i })).toBeInTheDocument();
+  });
+
+  it("sends an empty history to the AI on the first prompt after New Chat (no stale Q&A turns)", () => {
+    const qaInteraction = {
+      id: "qa-seed-2",
+      prompt: "What mood fits this song?",
+      model: "gpt-4o-mini",
+      status: "complete",
+      answerText: "Melancholic with a hopeful twist.",
+    };
+    localStorage.setItem(
+      AUTO_SAVE_KEY,
+      JSON.stringify({ outputs: EMPTY_OUTPUTS, interactions: [qaInteraction], savedAt: Date.now() }),
+    );
+    flags.autoSave = true;
+
+    render(<ChatPage />);
+
+    // Confirm Q&A is visible before clearing
+    expect(screen.getByText(/melancholic with a hopeful twist/i)).toBeInTheDocument();
+
+    // Do New Chat
+    fireEvent.click(screen.getByRole("button", { name: /new chat/i }));
+    fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
+
+    // Submit a new prompt
+    fireEvent.change(screen.getByTestId("input-prompt"), {
+      target: { value: "Write a verse about dawn" },
+    });
+    fireEvent.click(screen.getByTestId("button-send"));
+
+    // streamChatMessage must have been called with an empty history array —
+    // no Q&A context from the cleared session should leak through.
+    // It receives three args: payload, callbacks, options (signal/auth).
+    expect(streamChatMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ history: [] }),
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it("clears the interactions entry in localStorage when New Chat is confirmed", () => {
+    const qaInteraction = {
+      id: "qa-seed-3",
+      prompt: "Any tips for writing a bridge?",
+      model: "gpt-4o-mini",
+      status: "complete",
+      answerText: "Keep it short and contrast the chorus emotionally.",
+    };
+    localStorage.setItem(
+      AUTO_SAVE_KEY,
+      JSON.stringify({ outputs: EMPTY_OUTPUTS, interactions: [qaInteraction], savedAt: Date.now() }),
+    );
+    flags.autoSave = true;
+
+    render(<ChatPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: /new chat/i }));
+    fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
+
+    // The localStorage entry must now have an empty interactions array so a
+    // page reload within the autosave debounce window cannot restore stale Q&A.
+    const raw = localStorage.getItem(AUTO_SAVE_KEY);
+    expect(raw).not.toBeNull();
+    const parsed = JSON.parse(raw!) as { interactions?: unknown[] };
+    expect(parsed.interactions).toEqual([]);
+  });
+});
+
 describe("ChatPage — auto-save interval", () => {
   // AUTO_SAVE_KEY is imported from chat.tsx — it is a per-tab scoped key of
   // the form "lyric-loom-autosave-<tabId>" computed once at module load time.

@@ -2089,10 +2089,13 @@ export function ChatPage() {
       });
   }, [outputs, notes, interactions, debugTerms, debugPanelOpen, input, selectedModel]);
 
+  // Update the ref synchronously during render (not in an effect) so that
+  // flush-on-unmount always calls the latest doAutoSave closure — including
+  // immediately after setInteractions([]) triggers a re-render.  A useEffect
+  // would run post-paint, leaving a window where a fast navigation could flush
+  // stale Q&A turns from a cleared session.
   const doAutoSaveRef = useRef(doAutoSave);
-  useEffect(() => {
-    doAutoSaveRef.current = doAutoSave;
-  }, [doAutoSave]);
+  doAutoSaveRef.current = doAutoSave;
 
   // Debounced autosave: schedule a write ~2.5s after the most recent edit.
   // Gated on `hydrated` so we never PUT the initial default state before
@@ -3043,6 +3046,16 @@ export function ChatPage() {
     setDebugPanelOpen(false);
     hasScrolledRef.current = false;
     setShowNewChatConfirm(false);
+    // Cancel any pending debounced autosave and immediately remove the
+    // localStorage fallback so stale Q&A turns cannot be restored on the
+    // next page load before the debounce fires.
+    if (autosaveTimeoutRef.current) {
+      clearTimeout(autosaveTimeoutRef.current);
+      autosaveTimeoutRef.current = null;
+    }
+    try {
+      localStorage.removeItem(AUTO_SAVE_KEY);
+    } catch {}
   };
 
   const handleNewChat = () => {
@@ -3062,6 +3075,25 @@ export function ChatPage() {
     setSelectedTitleId(null);
     hasScrolledRef.current = false;
     setShowNewChatConfirm(false);
+    // Cancel any pending debounced autosave and immediately overwrite the
+    // interactions field in the localStorage fallback.  Without this, a page
+    // reload within the 2.5 s debounce window (or a fast navigation before the
+    // post-paint useEffect can refresh doAutoSaveRef) would restore Q&A turns
+    // from a previous session and include them in the history sent to the AI.
+    if (autosaveTimeoutRef.current) {
+      clearTimeout(autosaveTimeoutRef.current);
+      autosaveTimeoutRef.current = null;
+    }
+    try {
+      const raw = localStorage.getItem(AUTO_SAVE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        localStorage.setItem(
+          AUTO_SAVE_KEY,
+          JSON.stringify({ ...parsed, interactions: [], savedAt: Date.now() }),
+        );
+      }
+    } catch {}
   };
 
   return (
