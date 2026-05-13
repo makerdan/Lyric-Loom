@@ -342,8 +342,21 @@ describe("ChatPage — history length cap", () => {
       expect.anything(),
     );
 
-    const [payload] = (vi.mocked(streamChatMessage).mock.calls[0] as unknown) as [{ history: unknown[] }];
+    const [payload] = vi.mocked(streamChatMessage).mock.calls[0] as unknown as [
+      { history: Array<{ role: string; content: string }> },
+    ];
     expect(payload.history.length).toBe(MAX_HISTORY_MESSAGES);
+
+    // Oldest turns (interactions 0 and 1) must be absent — they were trimmed.
+    const firstKeptIdx = overCap - MAX_HISTORY_MESSAGES / 2; // = 2
+    expect(payload.history.some((m) => m.content === "Prompt 0")).toBe(false);
+    expect(payload.history.some((m) => m.content === "Prompt 1")).toBe(false);
+    // Newest turns must be present at the end.
+    expect(payload.history[0]).toEqual({ role: "user", content: `Prompt ${firstKeptIdx}` });
+    expect(payload.history[MAX_HISTORY_MESSAGES - 1]).toEqual({
+      role: "assistant",
+      content: `Answer ${overCap - 1}`,
+    });
   });
 
   it("does not truncate history when interaction count is below the cap", async () => {
@@ -376,7 +389,9 @@ describe("ChatPage — history length cap", () => {
     });
 
     expect(streamChatMessage).toHaveBeenCalledOnce();
-    const [payload] = (vi.mocked(streamChatMessage).mock.calls[0] as unknown) as [{ history: unknown[] }];
+    const [payload] = vi.mocked(streamChatMessage).mock.calls[0] as unknown as [
+      { history: unknown[] },
+    ];
     // All 7 turns (14 messages) should be present — nothing trimmed.
     expect(payload.history.length).toBe(underCap * 2);
   });
