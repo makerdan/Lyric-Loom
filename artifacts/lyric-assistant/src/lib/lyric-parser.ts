@@ -64,7 +64,14 @@ export function parseLyrics(raw: string): ParsedLyrics {
       continue;
     }
 
-    if (trimmed === "") continue;
+    if (trimmed === "") {
+      if (import.meta.env.DEV && currentSection !== null) {
+        console.warn(
+          `[lyric-parser] blank line inside section "${currentSection.label}" — stripped`,
+        );
+      }
+      continue;
+    }
 
     if (!currentSection) {
       sectionCounter++;
