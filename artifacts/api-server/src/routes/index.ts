@@ -31,6 +31,7 @@ import indexerRouter from "./indexer";
 import costsRouter from "./costs";
 import adminIndexerHealthRouter from "./admin-indexer-health";
 import adminAutosaveHealthRouter from "./admin-autosave-health";
+import adminOffenderCleanupHealthRouter from "./admin-offender-cleanup-health";
 import costAlertSettingsRouter from "./cost-alert-settings";
 import exportRouter from "./export";
 
@@ -76,6 +77,7 @@ router.use(indexerRouter);
 router.use(costsRouter);
 router.use(adminIndexerHealthRouter);
 router.use(adminAutosaveHealthRouter);
+router.use(adminOffenderCleanupHealthRouter);
 router.use(costAlertSettingsRouter);
 router.use(exportRouter);
 
