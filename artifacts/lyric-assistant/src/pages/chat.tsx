@@ -281,6 +281,11 @@ export const AUTO_SAVE_KEY = getTabAutoSaveKey();
 // MAX_HISTORY_MESSAGES in artifacts/api-server/src/routes/chat.ts.
 export const MAX_HISTORY_MESSAGES = 20;
 
+// Maximum number of completed interactions persisted to localStorage / server
+// on each autosave write.  Only affects the saved snapshot — in-memory state
+// is never trimmed so the user can keep scrolling through their session history.
+export const MAX_STORED_INTERACTIONS = 50;
+
 // One-time migration: if the tab-scoped key is empty and the shared legacy key
 // has data (e.g., written by Variant Forge as a "new tab" fallback, or left
 // over from before this change), adopt the shared data and clear the shared key
@@ -2055,10 +2060,15 @@ export function ChatPage() {
 
   const doAutoSave = useCallback(() => {
     const rev = ++autoSaveRevRef.current;
+    // Trim the stored snapshot to the most-recent MAX_STORED_INTERACTIONS so
+    // very long sessions don't bloat the serialised payload.  The live
+    // component state is intentionally left untouched so the user can keep
+    // scrolling through their full session history.
+    const storedInteractions = interactions.slice(-MAX_STORED_INTERACTIONS);
     const payload = {
       outputs,
       notes,
-      interactions,
+      interactions: storedInteractions,
       debugTerms,
       debugPanelOpen,
       input,

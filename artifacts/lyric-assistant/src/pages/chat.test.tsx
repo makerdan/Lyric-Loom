@@ -86,7 +86,7 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-import { ChatPage, AUTO_SAVE_KEY, MAX_HISTORY_MESSAGES } from "./chat";
+import { ChatPage, AUTO_SAVE_KEY, MAX_HISTORY_MESSAGES, MAX_STORED_INTERACTIONS } from "./chat";
 import { streamChatMessage } from "@/lib/stream-chat";
 import {
   getStudioAutosave,
@@ -615,6 +615,68 @@ describe("ChatPage — auto-save interval", () => {
       vi.advanceTimersByTime(DEBOUNCE_MS * 4);
     });
     expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(0);
+  });
+});
+
+describe("ChatPage — autosave interaction trim", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    flags.autoSave = false;
+  });
+
+  const DEBOUNCE_MS = 2500;
+
+  it("trims stored interactions to MAX_STORED_INTERACTIONS on each autosave write", async () => {
+    // Build MAX_STORED_INTERACTIONS + 5 seeded interactions in localStorage so
+    // ChatPage restores them into component state on mount.
+    const overLimit = MAX_STORED_INTERACTIONS + 5;
+    const seeded = Array.from({ length: overLimit }, (_, i) => ({
+      id: `ix-${i}`,
+      prompt: `Prompt ${i}`,
+      model: "gpt-4o-mini",
+      status: "complete",
+      answerText: `Answer ${i}`,
+    }));
+    localStorage.setItem(
+      AUTO_SAVE_KEY,
+      JSON.stringify({ outputs: EMPTY_OUTPUTS, interactions: seeded, savedAt: Date.now() - 1 }),
+    );
+    flags.autoSave = true;
+
+    render(<ChatPage />);
+    // Drain restore-on-mount so in-memory state has all overLimit interactions.
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Spy on localStorage writes AFTER mount so we only catch the autosave.
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+
+    // Trigger the debounced autosave.
+    act(() => {
+      vi.advanceTimersByTime(DEBOUNCE_MS);
+    });
+
+    // The autosave must have fired at least once.
+    const writes = setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY);
+    expect(writes.length).toBeGreaterThanOrEqual(1);
+
+    // The most-recent write's payload must contain at most MAX_STORED_INTERACTIONS
+    // interactions — the oldest ones must be trimmed away.
+    const lastWrite = writes[writes.length - 1];
+    const parsed = JSON.parse(lastWrite[1] as string) as {
+      interactions?: unknown[];
+    };
+    expect(parsed.interactions).toHaveLength(MAX_STORED_INTERACTIONS);
+    // Verify it keeps the MOST RECENT entries (the last N).
+    const savedIds = (parsed.interactions as { id: string }[]).map((ix) => ix.id);
+    expect(savedIds[0]).toBe(`ix-${overLimit - MAX_STORED_INTERACTIONS}`);
+    expect(savedIds[savedIds.length - 1]).toBe(`ix-${overLimit - 1}`);
   });
 });
 
