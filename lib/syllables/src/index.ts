@@ -16,6 +16,10 @@
  *      (e.g. reptile→repti → "e"+"i" = 2).
  *   5. Drop trailing silent endings: a non-l-vowel followed by "es", a
  *      bare "ed", or a non-l-vowel followed by "e".
+ *   5a. Drop the silent 'e' in a consonant + "-ely" suffix so that words
+ *      like "lonely" (lone+ly) and "lovely" (love+ly) are not
+ *      over-counted.  The guard [^aeiouy] ensures "freely" (free+ly) is
+ *      unaffected — its 'e' is preceded by another vowel, not a consonant.
  *   6. Collapse "-cious" → "ci" and "-tious" → "ti" so the suffix counts
  *      as a single syllable (precious→preci=2, cautious→cauti=2).
  *   7. Collapse "-eau" → "au" so the French-origin trigram counts as one
@@ -34,6 +38,11 @@ export function countSyllables(word: string): number {
     .replace(/ile$|yle$/, (m) => m[0])
     // Step 5: existing silent-e rules
     .replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "")
+    // Step 5a: silent 'e' in consonant + "-ely" suffix
+    // "lonely" (lone+ly) → "lonl​y", "lovely" (love+ly) → "lovly"
+    // Guard [^aeiouy] ensures "freely" (free+ly) is untouched — its 'e'
+    // is preceded by another vowel, not a consonant.
+    .replace(/([^aeiouy])ely$/, "$1ly")
     // Step 6: -cious / -tious suffixes are one syllable each
     .replace(/cious$/, "ci")
     .replace(/tious$/, "ti")
