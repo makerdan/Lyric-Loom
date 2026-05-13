@@ -1348,6 +1348,7 @@ function SendToSunoModal({
   }, [mode, vocalGender, weirdness, styleInfluence, audioInfluence]);
 
   const sunoStyle = keywordStyles.slice(0, SUNO_STYLE_LIMIT);
+  const sunoStyleDescription = styleDescription.slice(0, SUNO_STYLE_DESCRIPTION_LIMIT);
   const titleOverLimit = title.length > SUNO_TITLE_LIMIT;
   const styleOverLimit = keywordStyles.length > SUNO_STYLE_LIMIT;
   const styleDescriptionOverLimit = styleDescription.length > SUNO_STYLE_DESCRIPTION_LIMIT;
@@ -1409,10 +1410,11 @@ function SendToSunoModal({
 
           <SunoFieldRow
             label="Style (Description)"
-            value={styleDescription}
+            value={sunoStyleDescription}
             limitNote={`${SUNO_STYLE_DESCRIPTION_LIMIT} chars`}
             overLimit={styleDescriptionOverLimit}
-            overLimitMessage={`Suno may cap style descriptions at ${SUNO_STYLE_DESCRIPTION_LIMIT} characters — the text may be truncated.`}
+            sourceLength={styleDescription.length}
+            overLimitMessage={`Suno caps style descriptions at ${SUNO_STYLE_DESCRIPTION_LIMIT} characters — the copied text is already trimmed to fit.`}
           />
 
           <SunoFieldRow
