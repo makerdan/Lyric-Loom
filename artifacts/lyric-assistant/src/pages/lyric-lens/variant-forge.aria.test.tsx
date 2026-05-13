@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import type { VariantCard } from "@workspace/api-client-react";
 
@@ -23,6 +23,9 @@ let _capturedOnSuccess:
   | ((data: { variants: VariantCard[]; partialFailure?: boolean }) => void)
   | null = null;
 
+/** The onError callback captured from useGenerateVariants for quota-error tests. */
+let _capturedOnError: ((err: unknown) => void) | null = null;
+
 /** Set to true before rendering to simulate a partial-failure response. */
 let mockPartialFailureToReturn = false;
 
@@ -34,7 +37,9 @@ const mockMutate = vi.fn();
 
 vi.mock("wouter", () => ({
   useLocation: () => ["/lyric-lens/variant-forge", vi.fn()],
-  Link: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  Link: ({ href, children }: { href?: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
 }));
 
 vi.mock("@/hooks/use-toast", () => ({
@@ -68,6 +73,7 @@ vi.mock("@workspace/api-client-react", () => ({
     };
   }) => {
     _capturedOnSuccess = mutation.onSuccess;
+    _capturedOnError = mutation.onError;
     mockMutate.mockImplementation(() => {
       mutation.onSuccess({
         variants: mockVariantsToReturn,
@@ -276,5 +282,76 @@ describe("Variant Forge — partialFailure handling", () => {
     fireEvent.click(screen.getByRole("button", { name: /forge variants/i }));
 
     expect(screen.queryByText(/originals kept/i)).not.toBeInTheDocument();
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Quota-exceeded nudge (task #819)                                     */
+/* ------------------------------------------------------------------ */
+
+const QUOTA_402_BODY = {
+  code: "quota_exceeded" as const,
+  message: "Monthly variant_forge limit of 3 reached",
+  feature: "variant_forge",
+  limit: 3,
+  used: 3,
+};
+
+describe("Variant Forge — quota-exceeded nudge", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
+    _capturedOnError = null;
+    mockVariantsToReturn = THREE_VARIANTS;
+    mockPartialFailureToReturn = false;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows the quota nudge when onError receives a quota_exceeded error", () => {
+    render(<VariantForgePage />);
+
+    expect(_capturedOnError).not.toBeNull();
+    act(() => {
+      _capturedOnError!({ code: "quota_exceeded" as const, detail: QUOTA_402_BODY });
+    });
+
+    expect(screen.getByTestId("variant-forge-quota-nudge")).toBeInTheDocument();
+  });
+
+  it("quota nudge includes the limit count from the error detail", () => {
+    render(<VariantForgePage />);
+
+    act(() => {
+      _capturedOnError!({ code: "quota_exceeded" as const, detail: QUOTA_402_BODY });
+    });
+
+    expect(screen.getByTestId("variant-forge-quota-nudge")).toHaveTextContent("3");
+  });
+
+  it("quota nudge contains a /pricing link", () => {
+    render(<VariantForgePage />);
+
+    act(() => {
+      _capturedOnError!({ code: "quota_exceeded" as const, detail: QUOTA_402_BODY });
+    });
+
+    const link = screen.getByRole("link", { name: /pricing/i });
+    expect(link).toHaveAttribute("href", "/pricing");
+  });
+
+  it("dismissing the quota nudge hides it", () => {
+    render(<VariantForgePage />);
+
+    act(() => {
+      _capturedOnError!({ code: "quota_exceeded" as const, detail: QUOTA_402_BODY });
+    });
+    expect(screen.getByTestId("variant-forge-quota-nudge")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /dismiss quota limit notice/i }));
+    expect(screen.queryByTestId("variant-forge-quota-nudge")).not.toBeInTheDocument();
   });
 });

@@ -180,3 +180,69 @@ describe("Style Discovery — aria-live region", () => {
     expect(region.textContent).toBe("");
   });
 });
+
+/* ------------------------------------------------------------------ */
+/* Quota-exceeded nudge (task #819)                                     */
+/* ------------------------------------------------------------------ */
+
+const QUOTA_402_BODY = {
+  code: "quota_exceeded",
+  message: "Monthly style_discovery limit of 10 reached",
+  feature: "style_discovery",
+  limit: 10,
+  used: 10,
+};
+
+describe("Style Discovery — quota-exceeded nudge", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+    // /suggest returns 402
+    mockFetch.mockResolvedValue({
+      ok: false,
+      status: 402,
+      json: () => Promise.resolve(QUOTA_402_BODY),
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows the quota nudge banner when /suggest returns 402", async () => {
+    render(<StyleDiscoveryPage />);
+
+    const nudge = await screen.findByTestId("style-discovery-quota-nudge");
+    expect(nudge).toBeInTheDocument();
+  });
+
+  it("nudge includes the limit count from the 402 body", async () => {
+    render(<StyleDiscoveryPage />);
+
+    const nudge = await screen.findByTestId("style-discovery-quota-nudge");
+    expect(nudge).toHaveTextContent("10");
+  });
+
+  it("nudge contains a link to /pricing", async () => {
+    render(<StyleDiscoveryPage />);
+
+    await screen.findByTestId("style-discovery-quota-nudge");
+    const link = screen.getByRole("link", { name: /pricing/i });
+    expect(link).toHaveAttribute("href", "/pricing");
+  });
+
+  it("does not show a destructive toast when quota is exceeded", async () => {
+    const toastMock = vi.fn();
+    vi.doMock("@/hooks/use-toast", () => ({
+      useToast: () => ({ toast: toastMock }),
+    }));
+
+    render(<StyleDiscoveryPage />);
+
+    await screen.findByTestId("style-discovery-quota-nudge");
+    expect(toastMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ variant: "destructive" }),
+    );
+  });
+});

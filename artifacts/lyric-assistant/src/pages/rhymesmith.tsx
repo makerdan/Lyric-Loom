@@ -26,7 +26,13 @@ import {
 import { parseLyrics } from "@/lib/lyric-parser";
 import { analyzeSingability, type SingabilityIssue } from "@/lib/singability-engine";
 import { SingabilityPanel } from "@/components/singability-panel";
-import { isAiParseFailedError, throwForAiResponse } from "@/lib/ai-error";
+import {
+  isAiParseFailedError,
+  isQuotaExceededError,
+  throwForAiResponse,
+  type QuotaExceededDetail,
+} from "@/lib/ai-error";
+import { QuotaExceededBanner } from "@/components/quota-exceeded-banner";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 import { AiParseFailedBanner } from "@/components/ai-parse-failed-banner";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -339,6 +345,7 @@ export default function RhymeSmithPage() {
   const [aiResult, setAiResult] = useState<AiEnriched | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiParseFailed, setAiParseFailed] = useState(false);
+  const [aiQuotaExceeded, setAiQuotaExceeded] = useState<QuotaExceededDetail | null>(null);
   const lastAiRequestRef = useRef<{
     word: string;
     lineText: string;
@@ -377,6 +384,7 @@ export default function RhymeSmithPage() {
       setAiLoading(true);
       setAiResult(null);
       setAiParseFailed(false);
+      setAiQuotaExceeded(null);
       try {
         const token = await getToken();
         const resp = await fetch("/api/rhymesmith", {
@@ -414,6 +422,8 @@ export default function RhymeSmithPage() {
       } catch (err) {
         if (isAiParseFailedError(err)) {
           setAiParseFailed(true);
+        } else if (isQuotaExceededError(err)) {
+          setAiQuotaExceeded(err.detail);
         } else {
           const rate = rateLimit.tripFromError(err);
           if (rate) {
@@ -704,6 +714,14 @@ export default function RhymeSmithPage() {
 
           {selection && aiParseFailed && !aiLoading && (
             <AiParseFailedBanner onRetry={handleRetryAi} />
+          )}
+
+          {selection && aiQuotaExceeded && !aiLoading && (
+            <QuotaExceededBanner
+              detail={aiQuotaExceeded}
+              onDismiss={() => setAiQuotaExceeded(null)}
+              testId="rhymesmith-quota-nudge"
+            />
           )}
 
           <div className="relative flex-1 min-h-0 flex flex-col">

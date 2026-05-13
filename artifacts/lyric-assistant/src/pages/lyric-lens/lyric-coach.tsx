@@ -21,9 +21,8 @@ import {
   BookmarkPlus,
   BookOpen,
   Trash2,
-  AlertCircle,
-  ArrowRight,
 } from "lucide-react";
+import { QuotaExceededBanner } from "@/components/quota-exceeded-banner";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { throwForAiResponse, isQuotaExceededError } from "@/lib/ai-error";
@@ -539,10 +538,7 @@ export default function LyricCoachPage() {
   const [templates, setTemplates] = useState<BracketTemplate[]>([]);
   const [templateSidebarOpen, setTemplateSidebarOpen] = useState(false);
 
-  const [quotaExceededDetail, setQuotaExceededDetail] = useState<Pick<
-    QuotaExceededDetail,
-    "limit"
-  > | null>(null);
+  const [quotaExceededDetail, setQuotaExceededDetail] = useState<QuotaExceededDetail | null>(null);
 
   useEffect(() => {
     if (selectedSongId == null && recentSongs && recentSongs.length > 0) {
@@ -607,7 +603,7 @@ export default function LyricCoachPage() {
         if (cancelled) return;
         setBracketStates([]);
         if (isQuotaExceededError(e)) {
-          setQuotaExceededDetail({ limit: e.detail.limit });
+          setQuotaExceededDetail(e.detail);
         } else {
           const rate = rateLimit.tripFromError(e);
           if (rate) {
@@ -712,7 +708,7 @@ export default function LyricCoachPage() {
           ),
         );
         if (isQuotaExceededError(e)) {
-          setQuotaExceededDetail({ limit: e.detail.limit });
+          setQuotaExceededDetail(e.detail);
         } else {
           const rate = rateLimit.tripFromError(e);
           if (rate) {
@@ -1039,42 +1035,11 @@ export default function LyricCoachPage() {
           ) : (
             <div className="px-6 py-5 space-y-4">
               {quotaExceededDetail && (
-                <div
-                  role="alert"
-                  data-testid="lyric-coach-quota-nudge"
-                  className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3"
-                >
-                  <AlertCircle
-                    className="h-4 w-4 shrink-0 mt-0.5 text-amber-500 dark:text-amber-400"
-                    aria-hidden="true"
-                  />
-                  <div className="flex-1 space-y-1 min-w-0">
-                    <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
-                      Monthly rewrite limit reached
-                    </p>
-                    <p className="text-xs text-amber-700/80 dark:text-amber-400/80 leading-relaxed">
-                      {quotaExceededDetail.limit != null
-                        ? `You've used all ${quotaExceededDetail.limit} AI rewrites included in your plan this month.`
-                        : "You've used all AI rewrites included in your plan this month."}{" "}
-                      Upgrade to unlock more.
-                    </p>
-                    <Link
-                      href="/pricing"
-                      className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300 underline underline-offset-2 hover:text-amber-900 dark:hover:text-amber-200 transition-colors"
-                    >
-                      View pricing
-                      <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                    </Link>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setQuotaExceededDetail(null)}
-                    aria-label="Dismiss rewrite limit notice"
-                    className="shrink-0 text-amber-500/60 hover:text-amber-600 dark:hover:text-amber-300 transition-colors"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
+                <QuotaExceededBanner
+                  detail={quotaExceededDetail}
+                  onDismiss={() => setQuotaExceededDetail(null)}
+                  testId="lyric-coach-quota-nudge"
+                />
               )}
               {bracketStates.length > 0 && (
                 <p className="text-xs text-muted-foreground">

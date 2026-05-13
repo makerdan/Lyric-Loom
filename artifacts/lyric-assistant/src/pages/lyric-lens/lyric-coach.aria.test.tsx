@@ -304,7 +304,7 @@ describe("Lyric Coach — quota-exceeded nudge", () => {
 
     await screen.findByTestId("lyric-coach-quota-nudge");
 
-    fireEvent.click(screen.getByRole("button", { name: /dismiss rewrite limit notice/i }));
+    fireEvent.click(screen.getByRole("button", { name: /dismiss quota limit notice/i }));
 
     expect(screen.queryByTestId("lyric-coach-quota-nudge")).not.toBeInTheDocument();
     for (const btn of screen.getAllByRole("button", { name: /AI Rewrite/i })) {

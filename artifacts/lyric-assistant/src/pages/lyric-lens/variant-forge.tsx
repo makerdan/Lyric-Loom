@@ -24,6 +24,11 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 import {
+  isQuotaExceededError,
+  type QuotaExceededDetail,
+} from "@/lib/ai-error";
+import { QuotaExceededBanner } from "@/components/quota-exceeded-banner";
+import {
   useSaveSong,
   useGenerateVariants,
   useCreateBranch,
@@ -237,6 +242,7 @@ export function VariantForgePage() {
   });
   const [partialFailure, setPartialFailure] = useState(false);
   const [fallbackModel, setFallbackModel] = useState<string | null>(null);
+  const [quotaExceeded, setQuotaExceeded] = useState<QuotaExceededDetail | null>(null);
 
   // Variant Forge dirty tracking — guard navigation when the user has either
   // edited the input lyrics away from what was loaded or already generated
@@ -265,6 +271,7 @@ export function VariantForgePage() {
     setCheckedLines({});
     setHasGenerated(false);
     setPartialFailure(false);
+    setQuotaExceeded(null);
     inputBaselineRef.current = "";
   };
 
@@ -294,6 +301,8 @@ export function VariantForgePage() {
             description: `Too many AI requests — retry in ${rate.retryAfterSeconds}s.`,
             variant: "destructive",
           });
+        } else if (isQuotaExceededError(err)) {
+          setQuotaExceeded(err.detail);
         } else {
           toast({
             title: "Variant generation failed",
@@ -631,7 +640,15 @@ export function VariantForgePage() {
                     : "Forge Variants"}
             </Button>
 
-            {generateError && !isGenerating && (
+            {quotaExceeded && !isGenerating && (
+              <QuotaExceededBanner
+                detail={quotaExceeded}
+                onDismiss={() => setQuotaExceeded(null)}
+                testId="variant-forge-quota-nudge"
+              />
+            )}
+
+            {generateError && !isGenerating && !quotaExceeded && (
               <div className="flex items-center gap-2 text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span className="flex-1">

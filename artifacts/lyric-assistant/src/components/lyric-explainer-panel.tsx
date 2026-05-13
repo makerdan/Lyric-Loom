@@ -13,7 +13,12 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import type { ParsedLyrics } from "@/lib/lyric-parser";
 import { songFingerprint, sectionFingerprint } from "@/lib/explainer-fingerprints";
-import { throwForAiResponse } from "@/lib/ai-error";
+import {
+  isQuotaExceededError,
+  throwForAiResponse,
+  type QuotaExceededDetail,
+} from "@/lib/ai-error";
+import { QuotaExceededBanner } from "@/components/quota-exceeded-banner";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 
 export interface ExplainerSectionEntry {
@@ -75,6 +80,7 @@ export function LyricExplainerPanel({
 
   const [busy, setBusy] = useState<"all" | string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [quotaExceeded, setQuotaExceeded] = useState<QuotaExceededDetail | null>(null);
   const [openSections, setOpenSections] = useState<Set<string>>(() => new Set());
   // Per-section toggle for the third zoom level (line-by-line).
   const [openLines, setOpenLines] = useState<Set<string>>(() => new Set());
@@ -149,6 +155,9 @@ export function LyricExplainerPanel({
             description: message,
             variant: "destructive",
           });
+        } else if (isQuotaExceededError(e)) {
+          setQuotaExceeded(e.detail);
+          setErr(null);
         } else {
           const message = e instanceof Error ? e.message : "Unknown error";
           setErr(message);
@@ -251,7 +260,14 @@ export function LyricExplainerPanel({
             )}
             {rateLimit.isLimited ? `Retry in ${rateLimit.remaining}s` : "Generate explainer"}
           </Button>
-          {err && (
+          {quotaExceeded && (
+            <QuotaExceededBanner
+              detail={quotaExceeded}
+              onDismiss={() => setQuotaExceeded(null)}
+              testId="explainer-quota-nudge"
+            />
+          )}
+          {err && !quotaExceeded && (
             <div className="flex items-center gap-2 flex-wrap">
               <p className="text-xs text-destructive/80 flex-1">{err}</p>
               <Button

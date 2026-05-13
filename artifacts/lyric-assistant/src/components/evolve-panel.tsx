@@ -11,7 +11,13 @@ import {
   saveEvolveCache,
   clearEvolveCache,
 } from "@/lib/evolve-cache";
-import { isAiParseFailedError, throwForAiResponse } from "@/lib/ai-error";
+import {
+  isAiParseFailedError,
+  isQuotaExceededError,
+  throwForAiResponse,
+  type QuotaExceededDetail,
+} from "@/lib/ai-error";
+import { QuotaExceededBanner } from "@/components/quota-exceeded-banner";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 import { AiParseFailedBanner } from "@/components/ai-parse-failed-banner";
 import { useAnnouncer } from "@/hooks/use-announcer";
@@ -85,9 +91,11 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [parseFailed, setParseFailed] = useState(false);
+  const [quotaExceeded, setQuotaExceeded] = useState<QuotaExceededDetail | null>(null);
   const [deepLoading, setDeepLoading] = useState(false);
   const [deepError, setDeepError] = useState<string | null>(null);
   const [deepParseFailed, setDeepParseFailed] = useState(false);
+  const [deepQuotaExceeded, setDeepQuotaExceeded] = useState<QuotaExceededDetail | null>(null);
   const [selectedModel, setSelectedModel] = useState<EvolveModel>(defaultModel);
   const [hasUserSelectedModel, setHasUserSelectedModel] = useState(false);
   const [fading, setFading] = useState(false);
@@ -170,6 +178,9 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
           } else if (isAiParseFailedError(err)) {
             setParseFailed(true);
             setError(null);
+          } else if (isQuotaExceededError(err)) {
+            setQuotaExceeded(err.detail);
+            setError(null);
           } else {
             setError(err instanceof Error ? err.message : "Analysis failed. Please try again.");
           }
@@ -193,6 +204,7 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
     setSuggestions(null);
     setError(null);
     setParseFailed(false);
+    setQuotaExceeded(null);
     setRetryKey((k) => k + 1);
   }, [lyricsHash]);
 
@@ -201,6 +213,7 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
     setDeepLoading(true);
     setDeepError(null);
     setDeepParseFailed(false);
+    setDeepQuotaExceeded(null);
     setFading(true);
 
     await new Promise((r) => setTimeout(r, 280));
@@ -246,6 +259,8 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
         setDeepError(`Rate limited — retry in ${rate.retryAfterSeconds}s.`);
       } else if (isAiParseFailedError(err)) {
         setDeepParseFailed(true);
+      } else if (isQuotaExceededError(err)) {
+        setDeepQuotaExceeded(err.detail);
       } else {
         setDeepError(err instanceof Error ? err.message : "Deep pass failed. Please try again.");
       }
@@ -320,7 +335,15 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
           />
         )}
 
-        {error && !loading && !parseFailed && (
+        {quotaExceeded && !loading && !parseFailed && (
+          <QuotaExceededBanner
+            detail={quotaExceeded}
+            onDismiss={() => setQuotaExceeded(null)}
+            testId="evolve-quota-nudge"
+          />
+        )}
+
+        {error && !loading && !parseFailed && !quotaExceeded && (
           <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
             <div className="flex items-start gap-2">
               <span className="flex-1">{error}</span>
@@ -379,7 +402,14 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
               }}
             />
           )}
-          {deepError && !deepParseFailed && (
+          {deepQuotaExceeded && !deepParseFailed && (
+            <QuotaExceededBanner
+              detail={deepQuotaExceeded}
+              onDismiss={() => setDeepQuotaExceeded(null)}
+              testId="evolve-deep-quota-nudge"
+            />
+          )}
+          {deepError && !deepParseFailed && !deepQuotaExceeded && (
             <div className="flex items-center gap-2 text-xs text-destructive/80 bg-destructive/10 rounded px-2 py-1">
               <span className="flex-1">{deepError}</span>
               <button

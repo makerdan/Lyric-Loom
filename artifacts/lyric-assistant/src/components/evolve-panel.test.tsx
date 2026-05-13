@@ -315,3 +315,68 @@ describe("EvolvePanel — onClose", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+/* ------------------------------------------------------------------ */
+/* Quota-exceeded nudge (task #819)                                     */
+/* ------------------------------------------------------------------ */
+
+const QUOTA_402_BODY = {
+  code: "quota_exceeded",
+  message: "Monthly evolve limit of 5 reached",
+  feature: "evolve",
+  limit: 5,
+  used: 5,
+};
+
+describe("EvolvePanel — quota-exceeded nudge", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockLoadEvolveCache.mockReturnValue(null);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 402,
+        json: () => Promise.resolve(QUOTA_402_BODY),
+      }),
+    );
+  });
+
+  it("shows the quota nudge when /api/evolve returns 402", async () => {
+    render(<EvolvePanel {...BASE_PROPS} />);
+
+    const nudge = await screen.findByTestId("evolve-quota-nudge");
+    expect(nudge).toBeInTheDocument();
+  });
+
+  it("nudge includes the limit count", async () => {
+    render(<EvolvePanel {...BASE_PROPS} />);
+
+    const nudge = await screen.findByTestId("evolve-quota-nudge");
+    expect(nudge).toHaveTextContent("5");
+  });
+
+  it("nudge contains a link to /pricing", async () => {
+    render(<EvolvePanel {...BASE_PROPS} />);
+
+    await screen.findByTestId("evolve-quota-nudge");
+    const link = screen.getByRole("link", { name: /pricing/i });
+    expect(link).toHaveAttribute("href", "/pricing");
+  });
+
+  it("does not show a generic error message when quota is exceeded", async () => {
+    render(<EvolvePanel {...BASE_PROPS} />);
+
+    await screen.findByTestId("evolve-quota-nudge");
+    expect(screen.queryByText(/analysis failed/i)).not.toBeInTheDocument();
+  });
+
+  it("dismissing the quota nudge hides it", async () => {
+    render(<EvolvePanel {...BASE_PROPS} />);
+
+    await screen.findByTestId("evolve-quota-nudge");
+    fireEvent.click(screen.getByRole("button", { name: /dismiss quota limit notice/i }));
+
+    expect(screen.queryByTestId("evolve-quota-nudge")).not.toBeInTheDocument();
+  });
+});

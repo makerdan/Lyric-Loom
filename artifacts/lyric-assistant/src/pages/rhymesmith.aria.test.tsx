@@ -12,7 +12,9 @@ vi.mock("@clerk/react", () => ({
 
 vi.mock("wouter", () => ({
   useLocation: () => ["/lyric-lens/rhymesmith", vi.fn()],
-  Link: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  Link: ({ href, children }: { href?: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
 }));
 
 vi.mock("@/hooks/use-toast", () => ({
@@ -243,5 +245,73 @@ describe("RhymeSmith — aria-live region", () => {
 
     expect(region.textContent).toBe("Showing rhyme suggestions for moon");
     expect(region.textContent).not.toContain("rhyme ready");
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Quota-exceeded nudge (task #819)                                     */
+/* ------------------------------------------------------------------ */
+
+const QUOTA_402_BODY = {
+  code: "quota_exceeded",
+  message: "Monthly rhymesmith limit of 8 reached",
+  feature: "rhymesmith",
+  limit: 8,
+  used: 8,
+};
+
+describe("RhymeSmith — quota-exceeded nudge", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    mockGetToolkit.mockReturnValue(makeLocalResult());
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 402,
+        headers: { get: () => null },
+        json: () => Promise.resolve(QUOTA_402_BODY),
+      }),
+    );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows the quota nudge banner when /api/rhymes returns 402", async () => {
+    render(<RhymeSmithPage />);
+    selectWordAndDoubleClick("moon", "moon is bright tonight");
+
+    const nudge = await screen.findByTestId("rhymesmith-quota-nudge");
+    expect(nudge).toBeInTheDocument();
+  });
+
+  it("nudge includes the limit count from the 402 body", async () => {
+    render(<RhymeSmithPage />);
+    selectWordAndDoubleClick("moon", "moon is bright tonight");
+
+    const nudge = await screen.findByTestId("rhymesmith-quota-nudge");
+    expect(nudge).toHaveTextContent("8");
+  });
+
+  it("nudge contains a /pricing link", async () => {
+    render(<RhymeSmithPage />);
+    selectWordAndDoubleClick("moon", "moon is bright tonight");
+
+    await screen.findByTestId("rhymesmith-quota-nudge");
+    const link = screen.getByRole("link", { name: /pricing/i });
+    expect(link).toHaveAttribute("href", "/pricing");
+  });
+
+  it("dismissing the quota nudge hides it", async () => {
+    render(<RhymeSmithPage />);
+    selectWordAndDoubleClick("moon", "moon is bright tonight");
+
+    await screen.findByTestId("rhymesmith-quota-nudge");
+    fireEvent.click(screen.getByRole("button", { name: /dismiss quota limit notice/i }));
+
+    expect(screen.queryByTestId("rhymesmith-quota-nudge")).not.toBeInTheDocument();
   });
 });

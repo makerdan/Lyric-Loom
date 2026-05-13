@@ -25,7 +25,12 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { throwForAiResponse } from "@/lib/ai-error";
+import {
+  isQuotaExceededError,
+  throwForAiResponse,
+  type QuotaExceededDetail,
+} from "@/lib/ai-error";
+import { QuotaExceededBanner } from "@/components/quota-exceeded-banner";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 
 interface ScoredTerm {
@@ -411,6 +416,7 @@ export default function StyleDiscoveryPage() {
   });
   const [suggestions, setSuggestions] = useState<ScoredTerm[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [quotaExceeded, setQuotaExceeded] = useState<QuotaExceededDetail | null>(null);
   const [pendingRemovals, setPendingRemovals] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
   const [openSections, setOpenSections] = useState<Set<string>>(new Set());
@@ -531,6 +537,8 @@ export default function StyleDiscoveryPage() {
             description: `Too many AI requests — retry in ${rate.retryAfterSeconds}s.`,
             variant: "destructive",
           });
+        } else if (isQuotaExceededError(e)) {
+          setQuotaExceeded(e.detail);
         } else {
           toast({
             title: "Couldn't load suggestions",
@@ -621,6 +629,7 @@ export default function StyleDiscoveryPage() {
       if (Number.isFinite(n) && allSongs.some((s) => s.id === n)) {
         setSelectedSongId(n);
         setSuggestions([]);
+        setQuotaExceeded(null);
       }
     },
     [selectedSong, pendingRemovals, commitRemovals, allSongs],
@@ -810,6 +819,14 @@ export default function StyleDiscoveryPage() {
             </div>
 
             <div className="px-6 py-5 space-y-8">
+              {quotaExceeded && !isLoading && (
+                <QuotaExceededBanner
+                  detail={quotaExceeded}
+                  onDismiss={() => setQuotaExceeded(null)}
+                  testId="style-discovery-quota-nudge"
+                />
+              )}
+
               <section>
                 <div className="flex items-center gap-2 mb-3">
                   <h2 className="text-sm font-semibold text-foreground">Top Picks</h2>
