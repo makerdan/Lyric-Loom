@@ -76,6 +76,12 @@ function writeDismissedProviders(userId: string, ids: string[]) {
   }
 }
 
+function removeDismissedProvider(userId: string, provider: string) {
+  const existing = readDismissedProviders(userId);
+  const updated = existing.filter((id) => id !== provider);
+  writeDismissedProviders(userId, updated);
+}
+
 export function BillingTab() {
   const { user } = useUser();
   const userId = user?.id ?? null;
@@ -304,6 +310,9 @@ export function BillingTab() {
     setBusy(`byok-${provider}`);
     try {
       await deleteByokKey(provider as ByokProvider);
+      // Clear any stale dismissal so the banner re-shows if the key
+      // later becomes broken again (e.g. user adds a new invalid key).
+      if (userId) removeDismissedProvider(userId, provider);
       await reload();
       toast({ title: "Key removed" });
     } catch (err) {
@@ -322,6 +331,9 @@ export function BillingTab() {
     try {
       const result = await revalidateStoredByokKey(provider);
       if (result.valid) {
+        // Key is now healthy — clear the stale dismissal so the banner will
+        // re-appear if the key becomes broken again in the future.
+        if (userId) removeDismissedProvider(userId, provider);
         toast({ title: "Key is valid", description: "Your key passed re-validation." });
       } else {
         toast({
