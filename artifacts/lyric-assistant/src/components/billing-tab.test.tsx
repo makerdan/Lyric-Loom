@@ -323,9 +323,7 @@ describe("BillingTab — clear stale dismissal on delete or re-validation", () =
 
     // Find and click the Remove button for openai
     await waitFor(() => {
-      expect(
-        screen.getByRole("button", { name: /remove openai key/i }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /remove openai key/i })).toBeInTheDocument();
     });
     fireEvent.click(screen.getByRole("button", { name: /remove openai key/i }));
 
@@ -344,9 +342,7 @@ describe("BillingTab — clear stale dismissal on delete or re-validation", () =
       .mockResolvedValueOnce(
         makeBillingData({ byok: [makeByokEntry("openai", "Invalid API key")] }),
       )
-      .mockResolvedValue(
-        makeBillingData({ byok: [makeByokEntry("openai", "Invalid API key")] }),
-      );
+      .mockResolvedValue(makeBillingData({ byok: [makeByokEntry("openai", "Invalid API key")] }));
 
     render(<BillingTab />);
 
@@ -385,6 +381,38 @@ describe("BillingTab — clear stale dismissal on delete or re-validation", () =
 
     const stored = JSON.parse(localStorage.getItem(DISMISSAL_KEY) ?? "[]") as string[];
     expect(stored).not.toContain("openai");
+  });
+
+  it("banner re-shows after successful re-validation + same provider becomes broken again", async () => {
+    // Pre-seed: openai was previously dismissed
+    localStorage.setItem(DISMISSAL_KEY, JSON.stringify(["openai"]));
+    mockRevalidateStoredByokKey.mockResolvedValue({ valid: true });
+    // After re-test: first reload shows the key healthy, then a second fetch
+    // simulates the key breaking again (e.g. rotated credential)
+    mockFetchBillingMe
+      .mockResolvedValueOnce(
+        makeBillingData({ byok: [makeByokEntry("openai", "Invalid API key")] }),
+      )
+      .mockResolvedValueOnce(makeBillingData({ byok: [makeByokEntry("openai", null)] }))
+      .mockResolvedValue(
+        makeBillingData({ byok: [makeByokEntry("openai", "Unauthorized")] }),
+      );
+
+    const { rerender } = render(<BillingTab />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /re-test openai key/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /re-test openai key/i }));
+
+    await waitFor(() => expect(mockRevalidateStoredByokKey).toHaveBeenCalled());
+
+    // Dismissal was cleared → simulate the provider breaking again by remounting
+    rerender(<BillingTab key="broken-again" />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("byok-broken-banner")).toBeInTheDocument();
+    });
   });
 
   it("does NOT remove the provider from localStorage when re-validation fails", async () => {
