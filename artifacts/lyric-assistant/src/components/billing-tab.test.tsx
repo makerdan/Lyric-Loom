@@ -394,9 +394,7 @@ describe("BillingTab — clear stale dismissal on delete or re-validation", () =
         makeBillingData({ byok: [makeByokEntry("openai", "Invalid API key")] }),
       )
       .mockResolvedValueOnce(makeBillingData({ byok: [makeByokEntry("openai", null)] }))
-      .mockResolvedValue(
-        makeBillingData({ byok: [makeByokEntry("openai", "Unauthorized")] }),
-      );
+      .mockResolvedValue(makeBillingData({ byok: [makeByokEntry("openai", "Unauthorized")] }));
 
     const { rerender } = render(<BillingTab />);
 
