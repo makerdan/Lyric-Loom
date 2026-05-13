@@ -86,7 +86,7 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-import { ChatPage, AUTO_SAVE_KEY } from "./chat";
+import { ChatPage, AUTO_SAVE_KEY, MAX_HISTORY_MESSAGES } from "./chat";
 import { streamChatMessage } from "@/lib/stream-chat";
 
 describe("ChatPage — empty-state guards", () => {
@@ -293,6 +293,92 @@ describe("ChatPage — New Chat clears Q&A interactions", () => {
     expect(raw).not.toBeNull();
     const parsed = JSON.parse(raw!) as { interactions?: unknown[] };
     expect(parsed.interactions).toEqual([]);
+  });
+});
+
+describe("ChatPage — history length cap", () => {
+  afterEach(() => {
+    flags.autoSave = false;
+  });
+
+  it("trims history to MAX_HISTORY_MESSAGES when interactions exceed the cap", async () => {
+    // 12 interactions → 24 raw messages → must be sliced to 20.
+    const overCap = MAX_HISTORY_MESSAGES / 2 + 2;
+    const interactions = Array.from({ length: overCap }, (_, i) => ({
+      id: `ix-${i}`,
+      prompt: `Prompt ${i}`,
+      model: "gpt-4o-mini",
+      status: "complete",
+      answerText: `Answer ${i}`,
+    }));
+    localStorage.setItem(
+      AUTO_SAVE_KEY,
+      JSON.stringify({ outputs: EMPTY_OUTPUTS, interactions, savedAt: Date.now() }),
+    );
+    flags.autoSave = true;
+
+    render(<ChatPage />);
+    // Drain the two-hop async restore (getStudioAutosave → putStudioAutosave →
+    // setHydrated) so the component is fully settled before we interact.
+    await act(async () => {});
+
+    // Clear call history for this assertion only, without disturbing other mocks.
+    vi.mocked(streamChatMessage).mockClear();
+
+    // Wrap change + click in async act so the microtask from the
+    // `await Promise.all([])` inside submitPrompt is flushed before
+    // we assert on streamChatMessage.
+    await act(async () => {
+      fireEvent.change(screen.getByTestId("input-prompt"), {
+        target: { value: "New message after long history" },
+      });
+      fireEvent.click(screen.getByTestId("button-send"));
+    });
+
+    expect(streamChatMessage).toHaveBeenCalledOnce();
+    expect(streamChatMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ history: expect.arrayContaining([expect.anything()]) }),
+      expect.anything(),
+      expect.anything(),
+    );
+
+    const [payload] = (vi.mocked(streamChatMessage).mock.calls[0] as unknown) as [{ history: unknown[] }];
+    expect(payload.history.length).toBe(MAX_HISTORY_MESSAGES);
+  });
+
+  it("does not truncate history when interaction count is below the cap", async () => {
+    // 7 interactions → 14 raw messages, well under the 20-message cap.
+    const underCap = 7;
+    const interactions = Array.from({ length: underCap }, (_, i) => ({
+      id: `ix-${i}`,
+      prompt: `Prompt ${i}`,
+      model: "gpt-4o-mini",
+      status: "complete",
+      answerText: `Answer ${i}`,
+    }));
+    localStorage.setItem(
+      AUTO_SAVE_KEY,
+      JSON.stringify({ outputs: EMPTY_OUTPUTS, interactions, savedAt: Date.now() }),
+    );
+    flags.autoSave = true;
+
+    render(<ChatPage />);
+    // Drain the two-hop async restore before interacting.
+    await act(async () => {});
+
+    vi.mocked(streamChatMessage).mockClear();
+
+    await act(async () => {
+      fireEvent.change(screen.getByTestId("input-prompt"), {
+        target: { value: "Message under the cap" },
+      });
+      fireEvent.click(screen.getByTestId("button-send"));
+    });
+
+    expect(streamChatMessage).toHaveBeenCalledOnce();
+    const [payload] = (vi.mocked(streamChatMessage).mock.calls[0] as unknown) as [{ history: unknown[] }];
+    // All 7 turns (14 messages) should be present — nothing trimmed.
+    expect(payload.history.length).toBe(underCap * 2);
   });
 });
 

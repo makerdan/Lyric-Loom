@@ -27,6 +27,12 @@ import { resolveAiClient } from "../lib/byok-resolver";
 /** Fast model used for conversational question answers. */
 const QUESTION_FAST_MODEL = "gpt-4.1-nano";
 
+// Maximum number of history messages forwarded to the AI (user + assistant
+// pairs).  Acts as a server-side safety net in addition to the identical cap
+// applied by the frontend before sending.  Must stay in sync with
+// MAX_HISTORY_MESSAGES in artifacts/lyric-assistant/src/pages/chat.tsx.
+const MAX_HISTORY_MESSAGES = 20;
+
 /** System prompt for question-answer mode — intentionally lightweight. */
 const QUESTION_SYSTEM_PROMPT =
   "You are a helpful music creation assistant for Lyric Loom. Answer the user's question directly and concisely. Focus on practical, actionable advice about songwriting, lyrics, musical style, song structure, or Suno. Keep answers under 300 words.";
@@ -323,7 +329,7 @@ router.post(
             max_completion_tokens: 600,
             messages: [
               { role: "system", content: QUESTION_SYSTEM_PROMPT },
-              ...body.history,
+              ...body.history.slice(-MAX_HISTORY_MESSAGES),
               { role: "user", content: body.message },
             ],
             stream: true,

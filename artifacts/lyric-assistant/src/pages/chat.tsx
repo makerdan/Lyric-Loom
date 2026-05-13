@@ -276,6 +276,11 @@ function getTabAutoSaveKey(): string {
 
 export const AUTO_SAVE_KEY = getTabAutoSaveKey();
 
+// Maximum number of messages (user + assistant pairs) included in the history
+// sent to the AI.  10 turns × 2 messages = 20.  Must stay in sync with
+// MAX_HISTORY_MESSAGES in artifacts/api-server/src/routes/chat.ts.
+export const MAX_HISTORY_MESSAGES = 20;
+
 // One-time migration: if the tab-scoped key is empty and the shared legacy key
 // has data (e.g., written by Variant Forge as a "new tab" fallback, or left
 // over from before this change), adopt the shared data and clear the shared key
@@ -2433,7 +2438,11 @@ export function ChatPage() {
             content: `Title: ${snap.songTitle}\n\nLyrics: ${snap.lyrics}\n\nKeywords: ${snap.keywordStyles}\n\nStyle: ${snap.styleDescription}`,
           },
         ];
-      });
+      })
+      // Keep only the most recent turns so we never exceed the model's context
+      // window.  Slicing from the end preserves full turn pairs (user+assistant)
+      // because flatMap always emits an even number of messages.
+      .slice(-MAX_HISTORY_MESSAGES);
 
     let encodedAttachments: ChatAttachment[];
     try {
