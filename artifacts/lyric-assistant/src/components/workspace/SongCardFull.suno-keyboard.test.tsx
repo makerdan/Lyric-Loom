@@ -59,6 +59,7 @@ function SingleSunoBadge({ url, onActivate }: { url: string; onActivate?: () => 
       rel="noopener noreferrer"
       data-testid="single-badge"
       onClick={onActivate}
+      className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium leading-none hover:bg-primary/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       onKeyDown={(e) => {
         if (e.key === " ") {
           e.preventDefault();
@@ -67,6 +68,30 @@ function SingleSunoBadge({ url, onActivate }: { url: string; onActivate?: () => 
       }}
     >
       Suno
+    </a>
+  );
+}
+
+function MultiSunoBadge({ count }: { count: number }) {
+  return (
+    <button
+      data-testid="multi-badge"
+      className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium leading-none hover:bg-primary/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      aria-label={`${count} Suno links`}
+    >
+      Suno {count}
+    </button>
+  );
+}
+
+function PopoverSunoLink({ url }: { url: string }) {
+  return (
+    <a
+      href={url}
+      data-testid="popover-link"
+      className="flex items-center gap-1.5 px-1 py-1 rounded text-xs text-primary hover:bg-primary/10 transition-colors truncate focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+    >
+      {url}
     </a>
   );
 }
@@ -194,5 +219,37 @@ describe("Suno badge — keyboard accessibility (task #768)", () => {
       list.dispatchEvent(ev);
       expect(ev.defaultPrevented).toBe(true);
     });
+  });
+});
+
+describe("Suno badge — focus-visible ring (task #808)", () => {
+  it("single-link badge carries focus-visible:ring-2 and focus-visible:ring-primary classes", () => {
+    render(<SingleSunoBadge url="https://suno.com/song/test" />);
+    const badge = screen.getByTestId("single-badge");
+    expect(badge.className).toContain("focus-visible:ring-2");
+    expect(badge.className).toContain("focus-visible:ring-primary");
+    expect(badge.className).toContain("focus-visible:outline-none");
+  });
+
+  it("multi-link trigger button carries focus-visible:ring-2 and focus-visible:ring-primary classes", () => {
+    render(<MultiSunoBadge count={3} />);
+    const badge = screen.getByTestId("multi-badge");
+    expect(badge.className).toContain("focus-visible:ring-2");
+    expect(badge.className).toContain("focus-visible:ring-primary");
+    expect(badge.className).toContain("focus-visible:outline-none");
+  });
+
+  it("popover link row carries focus-visible:ring-1 and focus-visible:ring-ring classes", () => {
+    render(<PopoverSunoLink url="https://suno.com/song/test" />);
+    const link = screen.getByTestId("popover-link");
+    expect(link.className).toContain("focus-visible:ring-1");
+    expect(link.className).toContain("focus-visible:ring-ring");
+    expect(link.className).toContain("focus-visible:outline-none");
+  });
+
+  it("single-link badge does not gain a ring on plain hover (no focus-ring on hover class)", () => {
+    render(<SingleSunoBadge url="https://suno.com/song/test" />);
+    const badge = screen.getByTestId("single-badge");
+    expect(badge.className).not.toContain("hover:ring");
   });
 });

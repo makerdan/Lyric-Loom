@@ -917,7 +917,7 @@ export function SongCardFull({
                       e.currentTarget.click();
                     }
                   }}
-                  className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium leading-none hover:bg-primary/20 transition-colors"
+                  className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium leading-none hover:bg-primary/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   title={`Open Suno link: ${urls[0]}`}
                   aria-label="Open Suno link in new tab"
                 >
@@ -931,7 +931,7 @@ export function SongCardFull({
                 <PopoverTrigger asChild>
                   <button
                     onClick={(e) => e.stopPropagation()}
-                    className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium leading-none hover:bg-primary/20 transition-colors"
+                    className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium leading-none hover:bg-primary/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     aria-label={`${urls.length} Suno links`}
                     title={`${urls.length} Suno links`}
                   >
@@ -966,7 +966,7 @@ export function SongCardFull({
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
-                        className="flex items-center gap-1.5 px-1 py-1 rounded text-xs text-primary hover:bg-primary/10 transition-colors truncate"
+                        className="flex items-center gap-1.5 px-1 py-1 rounded text-xs text-primary hover:bg-primary/10 transition-colors truncate focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                         title={url}
                       >
                         <ExternalLink className="h-3 w-3 shrink-0" />
