@@ -195,7 +195,11 @@ describe("ChatPage — New Chat clears Q&A interactions", () => {
     };
     localStorage.setItem(
       AUTO_SAVE_KEY,
-      JSON.stringify({ outputs: EMPTY_OUTPUTS, interactions: [qaInteraction], savedAt: Date.now() }),
+      JSON.stringify({
+        outputs: EMPTY_OUTPUTS,
+        interactions: [qaInteraction],
+        savedAt: Date.now(),
+      }),
     );
     flags.autoSave = true;
 
@@ -226,7 +230,11 @@ describe("ChatPage — New Chat clears Q&A interactions", () => {
     };
     localStorage.setItem(
       AUTO_SAVE_KEY,
-      JSON.stringify({ outputs: EMPTY_OUTPUTS, interactions: [qaInteraction], savedAt: Date.now() }),
+      JSON.stringify({
+        outputs: EMPTY_OUTPUTS,
+        interactions: [qaInteraction],
+        savedAt: Date.now(),
+      }),
     );
     flags.autoSave = true;
 
@@ -245,9 +253,10 @@ describe("ChatPage — New Chat clears Q&A interactions", () => {
     });
     fireEvent.click(screen.getByTestId("button-send"));
 
-    // streamChatMessage must have been called with an empty history array —
-    // no Q&A context from the cleared session should leak through.
+    // streamChatMessage must have been called once with an empty history
+    // array — no Q&A context from the cleared session should leak through.
     // It receives three args: payload, callbacks, options (signal/auth).
+    expect(streamChatMessage).toHaveBeenCalledOnce();
     expect(streamChatMessage).toHaveBeenCalledWith(
       expect.objectContaining({ history: [] }),
       expect.anything(),
@@ -265,7 +274,11 @@ describe("ChatPage — New Chat clears Q&A interactions", () => {
     };
     localStorage.setItem(
       AUTO_SAVE_KEY,
-      JSON.stringify({ outputs: EMPTY_OUTPUTS, interactions: [qaInteraction], savedAt: Date.now() }),
+      JSON.stringify({
+        outputs: EMPTY_OUTPUTS,
+        interactions: [qaInteraction],
+        savedAt: Date.now(),
+      }),
     );
     flags.autoSave = true;
 

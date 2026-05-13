@@ -428,9 +428,7 @@ describe("PATCH /api/lyric-coach/templates/:id", () => {
   it("calls db.update when a valid id and name are provided", async () => {
     mockUpdateReturning.mockResolvedValueOnce([{ ...TEMPLATE_1, name: "Updated" }]);
 
-    await supertest(app)
-      .patch("/api/lyric-coach/templates/1")
-      .send({ name: "Updated" });
+    await supertest(app).patch("/api/lyric-coach/templates/1").send({ name: "Updated" });
 
     const { db } = await import("@workspace/db");
     expect(vi.mocked(db.update)).toHaveBeenCalled();

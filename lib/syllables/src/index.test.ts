@@ -162,12 +162,12 @@ describe("countSyllables", () => {
     // gh / k / gn / mb clusters are silent — the heuristic handles these
     // naturally because only vowel groups are counted.
     expect(countSyllables("knight")).toBe(1); // kni → i
-    expect(countSyllables("kneel")).toBe(1);  // kneel → ee
-    expect(countSyllables("know")).toBe(1);   // know → o
-    expect(countSyllables("gnome")).toBe(1);  // gnom(e stripped) → o
-    expect(countSyllables("lamb")).toBe(1);   // a
-    expect(countSyllables("comb")).toBe(1);   // o
-    expect(countSyllables("climb")).toBe(1);  // i
+    expect(countSyllables("kneel")).toBe(1); // kneel → ee
+    expect(countSyllables("know")).toBe(1); // know → o
+    expect(countSyllables("gnome")).toBe(1); // gnom(e stripped) → o
+    expect(countSyllables("lamb")).toBe(1); // a
+    expect(countSyllables("comb")).toBe(1); // o
+    expect(countSyllables("climb")).toBe(1); // i
     expect(countSyllables("wraith")).toBe(1); // ai
   });
 
@@ -176,29 +176,29 @@ describe("countSyllables", () => {
   it("counts contractions correctly — apostrophe is stripped before counting", () => {
     // Non-letter characters (apostrophes) are removed in step 1, so
     // contractions behave like their stripped forms.
-    expect(countSyllables("don't")).toBe(1);  // dont → o
-    expect(countSyllables("I'll")).toBe(1);   // ill  → i
-    expect(countSyllables("can't")).toBe(1);  // cant → a
-    expect(countSyllables("won't")).toBe(1);  // wont → o
-    expect(countSyllables("ain't")).toBe(1);  // aint → ai
-    expect(countSyllables("I'm")).toBe(1);    // im   → short-word floor
+    expect(countSyllables("don't")).toBe(1); // dont → o
+    expect(countSyllables("I'll")).toBe(1); // ill  → i
+    expect(countSyllables("can't")).toBe(1); // cant → a
+    expect(countSyllables("won't")).toBe(1); // wont → o
+    expect(countSyllables("ain't")).toBe(1); // aint → ai
+    expect(countSyllables("I'm")).toBe(1); // im   → short-word floor
   });
 
   /* C: Common -tion / -sion words ----------------------------------- */
 
   it("counts two-syllable -tion / -sion words correctly", () => {
-    expect(countSyllables("motion")).toBe(2);  // o + io
+    expect(countSyllables("motion")).toBe(2); // o + io
     expect(countSyllables("passion")).toBe(2); // a + io
-    expect(countSyllables("vision")).toBe(2);  // i + io
+    expect(countSyllables("vision")).toBe(2); // i + io
   });
 
   it("counts three-syllable -tion / -sion words correctly", () => {
-    expect(countSyllables("devotion")).toBe(3);   // e + o + io
-    expect(countSyllables("emotion")).toBe(3);    // e + o + io
-    expect(countSyllables("attention")).toBe(3);  // a + e + io
+    expect(countSyllables("devotion")).toBe(3); // e + o + io
+    expect(countSyllables("emotion")).toBe(3); // e + o + io
+    expect(countSyllables("attention")).toBe(3); // a + e + io
     expect(countSyllables("reflection")).toBe(3); // e + e + io
     expect(countSyllables("connection")).toBe(3); // o + e + io
-    expect(countSyllables("confusion")).toBe(3);  // o + u + io
+    expect(countSyllables("confusion")).toBe(3); // o + u + io
   });
 
   /* D: -ely suffix (step-5a fix) ------------------------------------ */
@@ -210,12 +210,12 @@ describe("countSyllables", () => {
   /* Guard [^aeiouy] leaves "freely" (free+ly) untouched.             */
 
   it("counts -ely suffix words correctly after step-5a fix", () => {
-    expect(countSyllables("lonely")).toBe(2);  // lone+ly  → lonl​y → o+y
-    expect(countSyllables("lovely")).toBe(2);  // love+ly  → lovly → o+y
+    expect(countSyllables("lonely")).toBe(2); // lone+ly  → lonl​y → o+y
+    expect(countSyllables("lovely")).toBe(2); // love+ly  → lovly → o+y
     expect(countSyllables("closely")).toBe(2); // close+ly → closly → o+y
-    expect(countSyllables("wisely")).toBe(2);  // wise+ly  → wisl​y → i+y
-    expect(countSyllables("timely")).toBe(2);  // time+ly  → timly → i+y
-    expect(countSyllables("likely")).toBe(2);  // like+ly  → likly → i+y
+    expect(countSyllables("wisely")).toBe(2); // wise+ly  → wisl​y → i+y
+    expect(countSyllables("timely")).toBe(2); // time+ly  → timly → i+y
+    expect(countSyllables("likely")).toBe(2); // like+ly  → likly → i+y
   });
 
   it("does NOT apply step-5a to 'freely' — its 'e' is vowel-preceded", () => {
@@ -225,39 +225,39 @@ describe("countSyllables", () => {
   });
 
   it("step-5a correctly handles longer -ely words", () => {
-    expect(countSyllables("completely")).toBe(3);  // com-plete-ly
-    expect(countSyllables("absolutely")).toBe(4);  // ab-so-lute-ly
-    expect(countSyllables("definitely")).toBe(4);  // def-i-nite-ly
+    expect(countSyllables("completely")).toBe(3); // com-plete-ly
+    expect(countSyllables("absolutely")).toBe(4); // ab-so-lute-ly
+    expect(countSyllables("definitely")).toBe(4); // def-i-nite-ly
   });
 
   /* E: Additional common lyric vocabulary --------------------------- */
 
   it("counts single-syllable common lyric words correctly", () => {
     expect(countSyllables("breathe")).toBe(1); // breat(he stripped) → ea
-    expect(countSyllables("ache")).toBe(1);    // ac(he stripped) → short-floor
-    expect(countSyllables("grace")).toBe(1);   // gr(ace stripped) → short-floor
-    expect(countSyllables("stone")).toBe(1);   // sto(ne stripped) → o
-    expect(countSyllables("scream")).toBe(1);  // ea
+    expect(countSyllables("ache")).toBe(1); // ac(he stripped) → short-floor
+    expect(countSyllables("grace")).toBe(1); // gr(ace stripped) → short-floor
+    expect(countSyllables("stone")).toBe(1); // sto(ne stripped) → o
+    expect(countSyllables("scream")).toBe(1); // ea
   });
 
   it("counts two-syllable common lyric words correctly", () => {
     expect(countSyllables("silence")).toBe(2); // silen(ce stripped) → i+e
-    expect(countSyllables("fallen")).toBe(2);  // a+e
-    expect(countSyllables("heaven")).toBe(2);  // ea+e
-    expect(countSyllables("alive")).toBe(2);   // ali(ve stripped) → a+i
-    expect(countSyllables("divine")).toBe(2);  // divi(ne stripped) → i+i
+    expect(countSyllables("fallen")).toBe(2); // a+e
+    expect(countSyllables("heaven")).toBe(2); // ea+e
+    expect(countSyllables("alive")).toBe(2); // ali(ve stripped) → a+i
+    expect(countSyllables("divine")).toBe(2); // divi(ne stripped) → i+i
     expect(countSyllables("forgive")).toBe(2); // forgi(ve stripped) → o+i
-    expect(countSyllables("wonder")).toBe(2);  // o+e
+    expect(countSyllables("wonder")).toBe(2); // o+e
     expect(countSyllables("thunder")).toBe(2); // u+e
     expect(countSyllables("believe")).toBe(2); // belie(ve stripped) → e+ie
     expect(countSyllables("survive")).toBe(2); // survi(ve stripped) → u+i
   });
 
   it("counts three-syllable common lyric words correctly", () => {
-    expect(countSyllables("memory")).toBe(3);  // e+o+y
-    expect(countSyllables("melody")).toBe(3);  // e+o+y
+    expect(countSyllables("memory")).toBe(3); // e+o+y
+    expect(countSyllables("melody")).toBe(3); // e+o+y
     expect(countSyllables("victory")).toBe(3); // i+o+y
-    expect(countSyllables("agony")).toBe(3);   // a+o+y
+    expect(countSyllables("agony")).toBe(3); // a+o+y
   });
 
   /* F: Known heuristic limits (acceptable approximations) ----------- */
@@ -286,8 +286,8 @@ describe("countSyllables", () => {
     // These are uncommon enough in flow-analysis that the approximation
     // is acceptable; a lookup table would be the right long-term fix.
     expect(countSyllables("cliche")).toBe(1); // known under-count
-    expect(countSyllables("naive")).toBe(1);  // known under-count
-    expect(countSyllables("cafe")).toBe(1);   // known under-count
+    expect(countSyllables("naive")).toBe(1); // known under-count
+    expect(countSyllables("cafe")).toBe(1); // known under-count
   });
 });
 

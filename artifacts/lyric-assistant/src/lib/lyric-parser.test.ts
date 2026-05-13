@@ -7,14 +7,9 @@ import { parseLyrics } from "./lyric-parser";
 
 describe("parseLyrics — blank lines are never included in section.lines", () => {
   it("blank separator lines between sections do not appear in section.lines", () => {
-    const raw = [
-      "[Verse 1]",
-      "Hello world",
-      "Another line",
-      "",
-      "[Chorus]",
-      "Sing it loud",
-    ].join("\n");
+    const raw = ["[Verse 1]", "Hello world", "Another line", "", "[Chorus]", "Sing it loud"].join(
+      "\n",
+    );
 
     const parsed = parseLyrics(raw);
 
@@ -57,6 +52,7 @@ describe("parseLyrics — blank lines are never included in section.lines", () =
   });
 });
 
+/* eslint-disable no-console */
 describe("parseLyrics — dev-mode warnings for blank lines inside sections", () => {
   beforeEach(() => {
     vi.spyOn(console, "warn").mockImplementation(() => {});

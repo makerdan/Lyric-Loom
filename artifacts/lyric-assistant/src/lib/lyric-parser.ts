@@ -66,6 +66,7 @@ export function parseLyrics(raw: string): ParsedLyrics {
 
     if (trimmed === "") {
       if (import.meta.env.DEV && currentSection !== null) {
+        // eslint-disable-next-line no-console
         console.warn(
           `[lyric-parser] blank line inside section "${currentSection.label}" — stripped`,
         );
