@@ -336,7 +336,7 @@ describe("GET /api/admin/costs — unknown model handling", () => {
     const res = await supertest(app).get("/api/admin/costs?from=2026-05-08&to=2026-05-08");
     expect(res.status).toBe(200);
 
-    expect(res.body.unknownModels).toEqual(["gpt-99-turbo"]);
+    expect(res.body.unknownModels).toEqual([{ model: "gpt-99-turbo", calls: 1 }]);
 
     const modelRow = res.body.byModel[0];
     expect(modelRow.model).toBe("gpt-99-turbo");

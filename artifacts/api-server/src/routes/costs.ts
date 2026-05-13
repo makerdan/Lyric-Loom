@@ -214,6 +214,9 @@ router.get("/admin/costs", requireAdmin, async (req, res) => {
     // ── Collect unknown models ─────────────────────────────────────────────
     // Any model that appears in the log but is not in the pricing table.
     const unknownModels = new Set<string>();
+    // Track total AI call count per unknown model (summed from byDayModelResult
+    // which has no LIMIT, so every model is represented regardless of rank).
+    const unknownModelCalls = new Map<string, number>();
 
     // ── Build byModel ──────────────────────────────────────────────────────
     const byModel = byModelResult.rows.map((r) => {
@@ -247,7 +250,13 @@ router.get("/admin/costs", requireAdmin, async (req, res) => {
       const inT = parseInt(r.input_tokens ?? "0", 10) || 0;
       const outT = parseInt(r.output_tokens ?? "0", 10) || 0;
       const rowCost = computeCostUsd(r.model, inT, outT);
-      if (rowCost === null) unknownModels.add(r.model);
+      if (rowCost === null) {
+        unknownModels.add(r.model);
+        unknownModelCalls.set(
+          r.model,
+          (unknownModelCalls.get(r.model) ?? 0) + (parseInt(r.calls, 10) || 0),
+        );
+      }
 
       const existing = dayMap.get(r.day);
       if (existing) {
@@ -369,7 +378,9 @@ router.get("/admin/costs", requireAdmin, async (req, res) => {
       from: fromStr,
       to: toStr,
       clamped: range.clamped,
-      unknownModels: [...unknownModels].sort(),
+      unknownModels: [...unknownModels]
+        .sort()
+        .map((model) => ({ model, calls: unknownModelCalls.get(model) ?? 0 })),
       summary: {
         totalCalls: parseInt(s?.total_calls ?? "0", 10) || 0,
         totalInputTokens: totalIn,

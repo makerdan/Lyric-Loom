@@ -51,12 +51,17 @@ interface ByModelRow {
   pricingKnown: boolean;
 }
 
+interface UnknownModelEntry {
+  model: string;
+  calls: number;
+}
+
 interface CostData {
   windowDays: number;
   from: string;
   to: string;
   clamped: boolean;
-  unknownModels: string[];
+  unknownModels: UnknownModelEntry[];
   summary: CostSummary;
   byDay: ByDayRow[];
   byCallType: ByCallTypeRow[];
@@ -347,11 +352,15 @@ function DayCostChart({ data, hasCostData }: DayCostChartProps) {
 
 // ── Unknown models warning banner ──────────────────────────────────────────
 
-function UnknownModelsBanner({ models }: { models: string[] }) {
+function UnknownModelsBanner({ models }: { models: UnknownModelEntry[] }) {
+  const [expanded, setExpanded] = useState(false);
   if (models.length === 0) return null;
+
+  const totalCalls = models.reduce((sum, m) => sum + m.calls, 0);
+
   return (
     <div
-      className="flex items-start gap-2.5 rounded-lg px-4 py-3 text-sm"
+      className="rounded-lg px-4 py-3 text-sm"
       style={{
         background: "hsl(38 92% 50% / 0.08)",
         border: "1px solid hsl(38 92% 50% / 0.35)",
@@ -359,13 +368,51 @@ function UnknownModelsBanner({ models }: { models: string[] }) {
       }}
       role="alert"
     >
-      <AlertTriangle size={15} className="mt-0.5 shrink-0" />
-      <div>
-        <span className="font-semibold">
-          Pricing unknown for {models.length} model{models.length > 1 ? "s" : ""}.
-        </span>{" "}
-        Dollar costs marked "—" are excluded from totals.{" "}
-        <span className="font-mono text-xs">{models.join(", ")}</span>
+      <div className="flex items-start gap-2.5">
+        <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+        <div className="flex-1 min-w-0">
+          <button
+            type="button"
+            className="text-left w-full"
+            onClick={() => setExpanded((v) => !v)}
+            aria-expanded={expanded}
+          >
+            <span className="font-semibold">
+              {models.length} model{models.length > 1 ? "s" : ""} with unrecognized pricing
+            </span>
+            {totalCalls > 0 && (
+              <>
+                {" · "}
+                {totalCalls.toLocaleString()} call{totalCalls !== 1 ? "s" : ""} uncosted
+              </>
+            )}
+            {" — totals may be understated. "}
+            <span
+              className="underline underline-offset-2 text-xs"
+              style={{ color: "hsl(38 92% 55%)" }}
+            >
+              {expanded ? "hide details" : "show details"}
+            </span>
+          </button>
+
+          {expanded && (
+            <ul className="mt-2 space-y-1" data-testid="unknown-models-detail">
+              {models.map(({ model, calls }) => (
+                <li key={model} className="flex items-center gap-2 text-xs">
+                  <code
+                    className="font-mono px-1 py-0.5 rounded"
+                    style={{ background: "hsl(38 92% 50% / 0.12)" }}
+                  >
+                    {model}
+                  </code>
+                  <span style={{ color: "hsl(38 92% 50%)" }}>
+                    {calls.toLocaleString()} call{calls !== 1 ? "s" : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -477,7 +524,13 @@ function CallTypeTable({ rows }: { rows: ByCallTypeRow[] }) {
   );
 }
 
-function ModelTable({ rows, unknownModels }: { rows: ByModelRow[]; unknownModels: string[] }) {
+function ModelTable({
+  rows,
+  unknownModels,
+}: {
+  rows: ByModelRow[];
+  unknownModels: UnknownModelEntry[];
+}) {
   if (rows.length === 0) {
     return (
       <p className="text-sm text-center py-4" style={{ color: "hsl(240 5% 45%)" }}>
@@ -486,7 +539,7 @@ function ModelTable({ rows, unknownModels }: { rows: ByModelRow[]; unknownModels
     );
   }
 
-  const unknownSet = new Set(unknownModels);
+  const unknownSet = new Set(unknownModels.map((m) => m.model));
 
   return (
     <div className="overflow-x-auto">
