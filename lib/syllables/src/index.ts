@@ -1,8 +1,31 @@
 /**
+ * Exception map for accent-stripped borrowed words whose plain-ASCII forms
+ * trip the silent-e rule and would otherwise be under-counted.
+ *
+ * Keys are already lowercased and non-letter-stripped (matching the output of
+ * step 1 in countSyllables) so no further normalisation is needed at call time.
+ */
+const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
+  // French-origin words — accent marks removed in step 1 cause under-counting
+  cafe: 2,       // ca-fé
+  cliche: 2,     // cli-ché
+  naive: 2,      // na-ïve
+  resume: 3,     // ré-su-mé
+  fiancee: 3,    // fi-an-cée
+  puree: 2,      // pu-rée
+  soiree: 2,     // soi-rée
+  entree: 2,     // en-trée
+  matinee: 3,    // mat-i-née
+  negligee: 3,   // neg-li-gée
+};
+
+/**
  * Canonical syllable counter shared across the frontend (rhyme engine,
  * flow analyzer, Studio counters) and the backend (variant metrics).
  *
  * Algorithm:
+ *   0. Exception map — known accent-stripped borrowed words are returned
+ *      immediately with their correct count.
  *   1. Lowercase + strip non-letters.
  *   2. Words of length <= 2 count as 1 syllable.
  *   3. Strip a leading 'y' that is immediately followed by another vowel.
@@ -36,6 +59,11 @@ export function countSyllables(word: string): number {
   word = word.toLowerCase().replace(/[^a-z]/g, "");
   if (!word) return 0;
   if (word.length <= 2) return 1;
+
+  // Step 0: exception map — accent-stripped borrowed words
+  if (Object.prototype.hasOwnProperty.call(SYLLABLE_EXCEPTIONS, word)) {
+    return SYLLABLE_EXCEPTIONS[word];
+  }
 
   const cleaned = word
     // Step 3: leading 'y' before a vowel = consonant; strip it

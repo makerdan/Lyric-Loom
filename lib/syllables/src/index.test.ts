@@ -287,18 +287,20 @@ describe("countSyllables", () => {
     expect(countSyllables("insole")).toBe(2); //  in-sole  → insol  → i+o
   });
 
-  it("documents known approximation: accent-stripped borrowed words (algorithm: 1, true: 2)", () => {
-    // Accent marks are stripped in step 1 (non-letter removal).  The
-    // resulting plain-ASCII forms fall under the silent-e rule and lose
-    // their final syllable:
-    //   cliché  → cliche  → clic  (silent-e strip) → 1  (true: 2)
-    //   naïve   → naive   → nai   (silent-e strip) → 1  (true: 2)
-    //   café    → cafe    → ca    (silent-e strip) → 1  (true: 2)
-    // These are uncommon enough in flow-analysis that the approximation
-    // is acceptable; a lookup table would be the right long-term fix.
-    expect(countSyllables("cliche")).toBe(1); // known under-count
-    expect(countSyllables("naive")).toBe(1); // known under-count
-    expect(countSyllables("cafe")).toBe(1); // known under-count
+  it("counts accent-stripped borrowed words correctly via exception map (step-0 fix)", () => {
+    // Accent marks are stripped in step 1 (non-letter removal), which
+    // would cause the heuristic to under-count.  The SYLLABLE_EXCEPTIONS
+    // map intercepts these words after step 1 and returns the correct count.
+    expect(countSyllables("cliche")).toBe(2);   // cli-ché
+    expect(countSyllables("naive")).toBe(2);    // na-ïve
+    expect(countSyllables("cafe")).toBe(2);     // ca-fé
+    expect(countSyllables("resume")).toBe(3);   // ré-su-mé
+    expect(countSyllables("fiancee")).toBe(3);  // fi-an-cée
+    expect(countSyllables("puree")).toBe(2);    // pu-rée
+    expect(countSyllables("soiree")).toBe(2);   // soi-rée
+    expect(countSyllables("entree")).toBe(2);   // en-trée
+    expect(countSyllables("matinee")).toBe(3);  // mat-i-née
+    expect(countSyllables("negligee")).toBe(3); // neg-li-gée
   });
 });
 
