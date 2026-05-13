@@ -372,38 +372,18 @@ describe("analyzeFlow — isConsistent threshold", () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* analyzeFlow — empty / whitespace-only line filtering                 */
+/* analyzeFlow — blank-line contract                                    */
+/*                                                                      */
+/* lyric-parser is the authoritative blank-line guard: it strips them   */
+/* and warns in DEV. The analyser operates on section.lines directly    */
+/* and trusts that invariant. The tests below confirm the behaviour      */
+/* when a zero-syllable line is present (edge-case / belt-and-braces).  */
 /* ------------------------------------------------------------------ */
 
-describe("analyzeFlow — empty and whitespace-only line filtering", () => {
-  it("does not let an empty line affect avgSyllables of non-empty lines", () => {
-    const texts = ["run fast now", "fly into the light", "walk with grace"];
-    const lines = texts.map((t, i) => makeLine(`l${i}`, t, i));
-    const emptyLine = makeLine("empty", "", 3);
-    const sec = makeSection("s1", "Verse 1", "verse", [...lines, emptyLine]);
-    const song = makeSong(sec);
-    const data = analyzeFlow(song).get("s1")!;
-
-    const expectedSyllables = texts.map(lineSyllables);
-    const expectedAvg = +mean(expectedSyllables).toFixed(1);
-    expect(data.avgSyllables).toBe(expectedAvg);
-  });
-
-  it("does not let a whitespace-only line affect avgSyllables of non-empty lines", () => {
-    const texts = ["run fast now", "fly into the light", "walk with grace"];
-    const lines = texts.map((t, i) => makeLine(`l${i}`, t, i));
-    const spaceLine = makeLine("space", "   \t  ", 3);
-    const sec = makeSection("s1", "Verse 1", "verse", [...lines, spaceLine]);
-    const song = makeSong(sec);
-    const data = analyzeFlow(song).get("s1")!;
-
-    const expectedSyllables = texts.map(lineSyllables);
-    const expectedVariance = +stdDev(expectedSyllables).toFixed(1);
-    expect(data.variance).toBe(expectedVariance);
-  });
-
-  it("does not add an empty line to outlierLineIds", () => {
-    // A 0-syllable empty line would appear as a massive outlier without filtering
+describe("analyzeFlow — blank-line contract", () => {
+  it("does not flag a zero-syllable line as an outlier among similarly short lines", () => {
+    // A 0-syllable line among 2-syllable peers: |0 - avg| stays within the
+    // max(sd×1.3, 2) threshold because the floor of 2 absorbs the deviation.
     const texts = ["run fast", "fly high", "walk slow", "stay near"];
     const lines = texts.map((t, i) => makeLine(`l${i}`, t, i));
     const emptyLine = makeLine("empty-separator", "", 4);
@@ -414,7 +394,7 @@ describe("analyzeFlow — empty and whitespace-only line filtering", () => {
     expect(data.outlierLineIds.has("empty-separator")).toBe(false);
   });
 
-  it("does not add a whitespace-only line to outlierLineIds", () => {
+  it("does not flag a whitespace-only line as an outlier among similarly short lines", () => {
     const texts = ["run fast", "fly high", "walk slow", "stay near"];
     const lines = texts.map((t, i) => makeLine(`l${i}`, t, i));
     const spaceLine = makeLine("ws-separator", "   ", 4);
@@ -423,33 +403,6 @@ describe("analyzeFlow — empty and whitespace-only line filtering", () => {
     const data = analyzeFlow(song).get("s1")!;
 
     expect(data.outlierLineIds.has("ws-separator")).toBe(false);
-  });
-
-  it("outlierLineIds for non-empty lines is identical with or without a blank separator", () => {
-    const texts = [
-      "go",
-      "run now fast",
-      "she walks with ease",
-      "extraordinary sophisticated multidimensional representation journey",
-      "sky",
-    ];
-    const lineIds = ["l1", "l2", "l3", "l4", "l5"];
-    const linesWithout = texts.map((t, i) => makeLine(lineIds[i]!, t, i));
-    const secWithout = makeSection("s-noblank", "Verse", "verse", linesWithout);
-
-    const linesWithBlank = [
-      ...texts.map((t, i) => makeLine(lineIds[i]!, t, i)),
-      makeLine("blank", "", 5),
-    ];
-    const secWithBlank = makeSection("s-blank", "Verse", "verse", linesWithBlank);
-
-    const result = analyzeFlow(makeSong(secWithout, secWithBlank));
-    const without = result.get("s-noblank")!;
-    const withBlank = result.get("s-blank")!;
-
-    expect(withBlank.avgSyllables).toBe(without.avgSyllables);
-    expect(withBlank.variance).toBe(without.variance);
-    expect(withBlank.outlierLineIds).toEqual(without.outlierLineIds);
   });
 
   it("a section that is entirely blank lines produces avgSyllables = 0 and no outliers", () => {
