@@ -29,10 +29,10 @@ function renderWithTooltip(ui: React.ReactElement) {
 }
 
 /** Extract the refetchInterval callback captured by the mock. */
-function capturedRefetchInterval(): ((query: { state: { data: unknown } }) => number) {
+function capturedRefetchInterval(): (query: { state: { data: unknown } }) => number {
   const [opts] = (mockUseGetIndexerStatus as Mock).mock.calls[0] ?? [{}];
-  return (opts as { query: { refetchInterval: (q: { state: { data: unknown } }) => number } })
-    .query.refetchInterval;
+  return (opts as { query: { refetchInterval: (q: { state: { data: unknown } }) => number } }).query
+    .refetchInterval;
 }
 
 describe("IndexerProgressIndicator", () => {
