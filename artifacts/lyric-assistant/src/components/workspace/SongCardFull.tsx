@@ -21,6 +21,7 @@ import {
   GitMerge,
   AlertTriangle,
   Lightbulb,
+  BookmarkCheck,
 } from "lucide-react";
 import { SongTypeIcon } from "@/components/SongTypeIcon";
 import { Button } from "@/components/ui/button";
@@ -78,6 +79,13 @@ import { MergeSongDialog } from "./MergeSongDialog";
 import { SunoLinksEditor } from "./SunoLinksEditor";
 
 import { setStudioLoadPayload } from "@/lib/studio-handoff";
+import { usePersistedBookmarks } from "@/hooks/use-persisted-bookmarks";
+
+interface BookmarkedStyleTerm {
+  id: number;
+  keyword: string;
+  elementType: string | null;
+}
 
 const LENS_LOAD_KEY = "lyric-loom-lens-load";
 const RHYMESMITH_LOAD_KEY = "lyric-loom-rhymesmith-load";
@@ -163,6 +171,23 @@ function SongEditorForm({
   const [fields, setFields] = useState<SongFormFields>(initial);
   const set = (key: keyof SongFormFields) => (val: string) =>
     setFields((prev) => ({ ...prev, [key]: val }));
+
+  const [styleBookmarks] = usePersistedBookmarks<BookmarkedStyleTerm>(
+    "lyric-loom-style-bookmarks",
+    "/api/settings/bookmarks",
+  );
+
+  const appendBookmark = useCallback((keyword: string) => {
+    setFields((prev) => {
+      const existing = prev.keywordStyles.trim();
+      const parts = existing
+        .split(",")
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+      if (parts.includes(keyword.toLowerCase())) return prev;
+      return { ...prev, keywordStyles: existing ? `${existing}, ${keyword}` : keyword };
+    });
+  }, []);
 
   const firstTitleLine = fields.songTitle.split("\n")[0]?.trim().toLowerCase() ?? "";
   const debouncedTitleLine = useDebounce(firstTitleLine, 350);
@@ -252,6 +277,27 @@ function SongEditorForm({
         minHeight="min-h-[60px]"
         placeholder="lo-fi, hip-hop, chill, melancholic…"
       />
+      {styleBookmarks.length > 0 && (
+        <div className="space-y-1.5">
+          <p className="text-xs font-mono uppercase tracking-wider text-foreground/60 flex items-center gap-1.5">
+            <BookmarkCheck className="w-3 h-3" />
+            Bookmarks
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {styleBookmarks.map((bm) => (
+              <button
+                key={bm.id}
+                type="button"
+                onClick={() => appendBookmark(bm.keyword)}
+                title={`Add "${bm.keyword}" to keyword styles`}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border border-primary/25 bg-primary/10 text-primary hover:bg-primary/20 transition-colors cursor-pointer"
+              >
+                {bm.keyword}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <FormField
         label="Style (Description)"
         value={fields.styleDescription}
