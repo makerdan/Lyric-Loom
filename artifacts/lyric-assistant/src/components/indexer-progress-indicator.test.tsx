@@ -11,7 +11,7 @@
  * accessible label, since the sidebar footer uses it in collapsed mode.
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { render, screen } from "@testing-library/react";
 
 const mockUseGetIndexerStatus = vi.fn();
@@ -26,6 +26,13 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 function renderWithTooltip(ui: React.ReactElement) {
   return render(<TooltipProvider>{ui}</TooltipProvider>);
+}
+
+/** Extract the refetchInterval callback captured by the mock. */
+function capturedRefetchInterval(): ((query: { state: { data: unknown } }) => number) {
+  const [opts] = (mockUseGetIndexerStatus as Mock).mock.calls[0] ?? [{}];
+  return (opts as { query: { refetchInterval: (q: { state: { data: unknown } }) => number } })
+    .query.refetchInterval;
 }
 
 describe("IndexerProgressIndicator", () => {
@@ -91,5 +98,54 @@ describe("IndexerProgressIndicator", () => {
     expect(widget).toHaveAttribute("aria-label", expect.stringContaining("30"));
     expect(widget).toHaveAttribute("aria-label", expect.stringContaining("40"));
     expect(widget).toHaveAttribute("aria-label", expect.stringContaining("75%"));
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Adaptive poll interval                                               */
+/* ------------------------------------------------------------------ */
+
+describe("IndexerProgressIndicator — adaptive poll interval", () => {
+  beforeEach(() => {
+    mockUseGetIndexerStatus.mockReset();
+  });
+
+  function makeQuery(data: unknown) {
+    return { state: { data } };
+  }
+
+  it("uses RUNNING_POLL_MS (2000) when running is true", () => {
+    mockUseGetIndexerStatus.mockReturnValue({ data: { stale: 10, total: 100, running: true } });
+    renderWithTooltip(<IndexerProgressIndicator />);
+    const interval = capturedRefetchInterval();
+    expect(interval(makeQuery({ stale: 10, total: 100, running: true }))).toBe(2000);
+  });
+
+  it("uses RUNNING_POLL_MS (2000) even when stale is 0 but running is true", () => {
+    mockUseGetIndexerStatus.mockReturnValue({ data: { stale: 0, total: 100, running: true } });
+    renderWithTooltip(<IndexerProgressIndicator />);
+    const interval = capturedRefetchInterval();
+    expect(interval(makeQuery({ stale: 0, total: 100, running: true }))).toBe(2000);
+  });
+
+  it("uses STALE_POLL_MS (5000) when stale > 0 but running is false", () => {
+    mockUseGetIndexerStatus.mockReturnValue({ data: { stale: 5, total: 100, running: false } });
+    renderWithTooltip(<IndexerProgressIndicator />);
+    const interval = capturedRefetchInterval();
+    expect(interval(makeQuery({ stale: 5, total: 100, running: false }))).toBe(5000);
+  });
+
+  it("uses IDLE_POLL_MS (30000) when stale is 0 and running is false", () => {
+    mockUseGetIndexerStatus.mockReturnValue({ data: { stale: 0, total: 100, running: false } });
+    renderWithTooltip(<IndexerProgressIndicator />);
+    const interval = capturedRefetchInterval();
+    expect(interval(makeQuery({ stale: 0, total: 100, running: false }))).toBe(30000);
+  });
+
+  it("uses IDLE_POLL_MS (30000) when no data has loaded yet", () => {
+    mockUseGetIndexerStatus.mockReturnValue({ data: undefined });
+    renderWithTooltip(<IndexerProgressIndicator />);
+    const interval = capturedRefetchInterval();
+    expect(interval(makeQuery(undefined))).toBe(30000);
   });
 });

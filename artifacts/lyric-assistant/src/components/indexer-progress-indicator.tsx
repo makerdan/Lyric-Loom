@@ -5,8 +5,9 @@
  * embedding indexer's progress while it catches up on stale songs.
  *
  * Behaviour:
- *   - Polls GET /api/indexer/status every 5s while there are stale songs
- *     (or a worker pass is currently running).
+ *   - Polls GET /api/indexer/status every 2s while a worker pass is actively
+ *     running, every 5s when only stale songs remain (pass not yet started),
+ *     and falls back to a 30s heartbeat when fully idle.
  *   - Stops polling once the library is fully indexed and the worker is
  *     idle — the component then renders nothing, so it costs zero pixels
  *     and zero requests in the steady state.
@@ -23,7 +24,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { computeEta, pushSample, type IndexerSample } from "@/lib/indexer-eta";
 
-const ACTIVE_POLL_MS = 5000;
+/** Poll interval while a worker pass is actively running. */
+const RUNNING_POLL_MS = 2000;
+/** Poll interval when stale songs exist but no pass is running yet. */
+const STALE_POLL_MS = 5000;
+/** Slow heartbeat when the library is fully up-to-date. */
 const IDLE_POLL_MS = 30000;
 
 interface IndexerProgressIndicatorProps {
@@ -54,7 +59,8 @@ export function IndexerProgressIndicator({ collapsed = false }: IndexerProgressI
       // picks up a freshly-saved stale song without a page reload.
       refetchInterval: (query) => {
         const last = query.state.data;
-        if (last && (last.stale > 0 || last.running)) return ACTIVE_POLL_MS;
+        if (last?.running) return RUNNING_POLL_MS;
+        if (last && last.stale > 0) return STALE_POLL_MS;
         return IDLE_POLL_MS;
       },
       refetchIntervalInBackground: false,
