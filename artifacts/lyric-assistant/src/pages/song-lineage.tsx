@@ -49,6 +49,10 @@ import {
 } from "@workspace/api-client-react";
 import { LineageTextTree } from "@/components/LineageTextTree";
 import { MergeSongDialog } from "@/components/workspace/MergeSongDialog";
+import {
+  ContextMenu,
+  type ContextMenuEntry,
+} from "@/components/workspace/ContextMenu";
 import { useQueryClient } from "@tanstack/react-query";
 import { setStudioLoadPayload } from "@/lib/studio-handoff";
 
@@ -472,6 +476,7 @@ export default function SongLineagePage() {
                 currentSnapshotId={currentSnapshotId}
                 selectedId={selectedSnapshot?.id ?? null}
                 onSelect={handleSelect}
+                onMerge={() => setMergeDialogOpen(true)}
                 svgWidth={svgWidth}
                 svgHeight={svgHeight}
                 slotX={slotX}
@@ -584,6 +589,7 @@ interface LineageCanvasProps {
   currentSnapshotId: number | null;
   selectedId: number | null;
   onSelect: (snap: SongLineageNode) => void;
+  onMerge: () => void;
   svgWidth: number;
   svgHeight: number;
   slotX: (n: number) => number;
@@ -631,6 +637,7 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
     currentSnapshotId,
     selectedId,
     onSelect,
+    onMerge,
     svgWidth,
     svgHeight,
     slotX,
@@ -646,6 +653,17 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
   // The lazy initializer restores the last stored position for this song.
   const [xform, setXform] = useState<XformState>(() => readStoredXform(songId));
   const xformRef = useRef(xform);
+
+  const [nodeCtxMenu, setNodeCtxMenu] = useState<{ x: number; y: number } | null>(null);
+  const nodeCtxMenuItems: ContextMenuEntry[] = [
+    {
+      label: "Merge into another song\u2026",
+      icon: <GitMerge className="w-4 h-4" />,
+      onClick: () => {
+        onMerge();
+      },
+    },
+  ];
 
   // writeXform updates the ref + the DOM transform without touching React state.
   const writeXform = useCallback((next: XformState) => {
@@ -887,6 +905,15 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
         </div>
       )}
 
+      {/* Node context menu */}
+      {nodeCtxMenu && (
+        <ContextMenu
+          position={nodeCtxMenu}
+          items={nodeCtxMenuItems}
+          onClose={() => setNodeCtxMenu(null)}
+        />
+      )}
+
       <div
         ref={contentRef}
         style={{
@@ -989,6 +1016,11 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
                   onClick={() => {
                     if (hasDragged.current) return;
                     onSelect(snap);
+                  }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setNodeCtxMenu({ x: e.clientX, y: e.clientY });
                   }}
                   role="button"
                   aria-label={`Snapshot ${snap.label}`}
