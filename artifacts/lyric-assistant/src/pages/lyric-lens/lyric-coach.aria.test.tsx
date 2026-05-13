@@ -312,3 +312,63 @@ describe("Lyric Coach — quota-exceeded nudge", () => {
     }
   });
 });
+
+/* ------------------------------------------------------------------ */
+/* Analyze-path 402 quota nudge (task #818)                            */
+/* ------------------------------------------------------------------ */
+
+describe("Lyric Coach — quota nudge on analyze-path 402", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+    // analyze itself returns 402 — no brackets ever load
+    mockFetch.mockImplementation((url: string) => {
+      if (String(url).includes("/analyze")) {
+        return Promise.resolve({
+          ok: false,
+          status: 402,
+          json: () => Promise.resolve(QUOTA_402_BODY),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ templates: [] }),
+      });
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows the amber quota nudge when /analyze itself returns 402", async () => {
+    render(<LyricCoachPage />);
+
+    const nudge = await screen.findByTestId("lyric-coach-quota-nudge");
+    expect(nudge).toBeInTheDocument();
+  });
+
+  it("nudge includes the limit count from the analyze 402 body", async () => {
+    render(<LyricCoachPage />);
+
+    const nudge = await screen.findByTestId("lyric-coach-quota-nudge");
+    expect(nudge).toHaveTextContent("5 AI rewrites");
+  });
+
+  it("nudge contains a link to /pricing when analyze returns 402", async () => {
+    render(<LyricCoachPage />);
+
+    await screen.findByTestId("lyric-coach-quota-nudge");
+    const link = screen.getByRole("link", { name: /pricing/i });
+    expect(link).toHaveAttribute("href", "/pricing");
+  });
+
+  it("does not show the generic 'No bracket instructions found' message when 402 quota exceeded", async () => {
+    render(<LyricCoachPage />);
+
+    await screen.findByTestId("lyric-coach-quota-nudge");
+    expect(screen.queryByText(/no bracket instructions found/i)).not.toBeInTheDocument();
+  });
+});

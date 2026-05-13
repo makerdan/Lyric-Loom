@@ -925,7 +925,13 @@ export default function LyricCoachPage() {
   );
 
   const modifiedCount = bracketStates.filter((b) => b.isModified).length;
-  const showEmpty = !isLoadingAnalysis && bracketStates.length === 0 && selectedSong != null;
+  // showEmpty is suppressed when quotaExceededDetail is set: the quota nudge
+  // must be visible even when bracketStates is empty (analyze 402 on mount).
+  const showEmpty =
+    !isLoadingAnalysis &&
+    bracketStates.length === 0 &&
+    selectedSong != null &&
+    !quotaExceededDetail;
 
   return (
     <div className="flex flex-col h-full overflow-hidden bg-background">
@@ -1070,10 +1076,12 @@ export default function LyricCoachPage() {
                   </button>
                 </div>
               )}
-              <p className="text-xs text-muted-foreground">
-                {bracketStates.length} bracket{bracketStates.length !== 1 ? "s" : ""} found — click
-                chips to append terms, or use AI Rewrite to get a full suggestion.
-              </p>
+              {bracketStates.length > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {bracketStates.length} bracket{bracketStates.length !== 1 ? "s" : ""} found —
+                  click chips to append terms, or use AI Rewrite to get a full suggestion.
+                </p>
+              )}
               {bracketStates.map((state) => (
                 <BracketCard
                   key={state.bracketIndex}
