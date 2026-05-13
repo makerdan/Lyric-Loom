@@ -267,13 +267,24 @@ describe("countSyllables", () => {
   /* These tests pin the CURRENT output so regressions are still       */
   /* caught; comments document the true count and the known deviation. */
 
-  it("documents known approximation: 'whole' (algorithm: 2, true: 1)", () => {
-    // "whole" → o+e = 2 vowel groups, but the word is 1 syllable.
-    // The silent-e rule requires [^laeiouy] before the final 'e'; here
-    // 'l' (in [laeiouy]) precedes 'e', so the rule never fires.
-    // Acceptable heuristic limit — fixing it would require a special-case
-    // "ole$" rule that breaks "console" and "cajole".
-    expect(countSyllables("whole")).toBe(2); // known over-count
+  it("counts single-syllable consonant + -ole words correctly (step-5b fix)", () => {
+    // Step 5b: /([^aeiouy])ole$/ → "$1ol" strips the silent 'e' so these
+    // common 1-syllable words are no longer over-counted.
+    expect(countSyllables("whole")).toBe(1); // wh+ole → whol → o
+    expect(countSyllables("role")).toBe(1); //  r+ole  → rol  → o
+    expect(countSyllables("sole")).toBe(1); //  s+ole  → sol  → o
+    expect(countSyllables("hole")).toBe(1); //  h+ole  → hol  → o
+    expect(countSyllables("pole")).toBe(1); //  p+ole  → pol  → o
+    expect(countSyllables("mole")).toBe(1); //  m+ole  → mol  → o
+    expect(countSyllables("stole")).toBe(1); // st+ole → stol → o
+    expect(countSyllables("dole")).toBe(1); //  d+ole  → dol  → o
+  });
+
+  it("step-5b does not affect multi-syllable -ole words (console, cajole)", () => {
+    // The earlier vowel groups are still counted after the 'e' is stripped.
+    expect(countSyllables("console")).toBe(2); // con-sole  → consol → o+o
+    expect(countSyllables("cajole")).toBe(2); //  ca-jole  → cajol  → a+o
+    expect(countSyllables("insole")).toBe(2); //  in-sole  → insol  → i+o
   });
 
   it("documents known approximation: accent-stripped borrowed words (algorithm: 1, true: 2)", () => {

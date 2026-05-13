@@ -20,6 +20,12 @@
  *      like "lonely" (lone+ly) and "lovely" (love+ly) are not
  *      over-counted.  The guard [^aeiouy] ensures "freely" (free+ly) is
  *      unaffected — its 'e' is preceded by another vowel, not a consonant.
+ *   5b. Drop the silent 'e' in consonant + "-ole" endings so that
+ *      "whole", "role", "sole", "hole", "pole" count as 1 syllable.
+ *      The guard [^aeiouy] before "ole" ensures multi-syllable words like
+ *      "console" (con-sole) and "cajole" (ca-jole) are unaffected — their
+ *      preceding consonant triggers the strip of just the trailing 'e',
+ *      but the earlier vowels still produce the correct group count.
  *   6. Collapse "-cious" → "ci" and "-tious" → "ti" so the suffix counts
  *      as a single syllable (precious→preci=2, cautious→cauti=2).
  *   7. Collapse "-eau" → "au" so the French-origin trigram counts as one
@@ -43,6 +49,10 @@ export function countSyllables(word: string): number {
     // Guard [^aeiouy] ensures "freely" (free+ly) is untouched — its 'e'
     // is preceded by another vowel, not a consonant.
     .replace(/([^aeiouy])ely$/, "$1ly")
+    // Step 5b: silent 'e' in consonant + "-ole" ending
+    // "whole"→"whol", "role"→"rol", "sole"→"sol" (all 1 syllable)
+    // "console"→"consol" (o+o=2), "cajole"→"cajol" (a+o=2) still correct
+    .replace(/([^aeiouy])ole$/, "$1ol")
     // Step 6: -cious / -tious suffixes are one syllable each
     .replace(/cious$/, "ci")
     .replace(/tious$/, "ti")
