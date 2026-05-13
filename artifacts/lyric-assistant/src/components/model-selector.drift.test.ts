@@ -18,14 +18,14 @@
 
 import { describe, it, expect } from "vitest";
 import { MODEL_CATALOG } from "@workspace/shared-config";
-import { STATIC_DISPLAY_NAMES } from "./model-selector";
+import { STATIC_DISPLAY_NAMES } from "@/lib/static-model-data";
 
 describe("STATIC_GROUPS drift guard", () => {
   it("every MODEL_CATALOG entry has a display name in STATIC_GROUPS", () => {
     const missing = MODEL_CATALOG.filter((m) => !STATIC_DISPLAY_NAMES.has(m.id));
     expect(
       missing,
-      `Models in MODEL_CATALOG missing from STATIC_GROUPS:\n  ${missing.map((m) => `${m.id} (${m.displayName})`).join("\n  ")}\n\nFix: add each missing model to the appropriate group in model-selector.tsx.`,
+      `Models in MODEL_CATALOG missing from STATIC_GROUPS:\n  ${missing.map((m) => `${m.id} (${m.displayName})`).join("\n  ")}\n\nFix: add each missing model to the appropriate group in src/lib/static-model-data.ts.`,
     ).toHaveLength(0);
   });
 
@@ -37,7 +37,7 @@ describe("STATIC_GROUPS drift guard", () => {
     }
     expect(
       stale,
-      `STATIC_GROUPS has entries not in MODEL_CATALOG (stale):\n  ${stale.join("\n  ")}\n\nFix: remove stale entries from STATIC_GROUPS in model-selector.tsx.`,
+      `STATIC_GROUPS has entries not in MODEL_CATALOG (stale):\n  ${stale.join("\n  ")}\n\nFix: remove stale entries from STATIC_GROUPS in src/lib/static-model-data.ts.`,
     ).toHaveLength(0);
   });
 
@@ -51,7 +51,7 @@ describe("STATIC_GROUPS drift guard", () => {
     }
     expect(
       mismatched,
-      `Display name mismatches between MODEL_CATALOG and STATIC_GROUPS:\n  ${mismatched.join("\n  ")}\n\nFix: align displayName values in STATIC_GROUPS with MODEL_CATALOG.`,
+      `Display name mismatches between MODEL_CATALOG and STATIC_GROUPS:\n  ${mismatched.join("\n  ")}\n\nFix: align displayName values in STATIC_GROUPS with MODEL_CATALOG (src/lib/static-model-data.ts).`,
     ).toHaveLength(0);
   });
 });

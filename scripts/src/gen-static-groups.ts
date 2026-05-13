@@ -1,12 +1,12 @@
 #!/usr/bin/env tsx
 /**
- * Codegen: regenerates the STATIC_GROUPS constant inside model-selector.tsx
+ * Codegen: regenerates the STATIC_GROUPS constant inside static-model-data.ts
  * from MODEL_CATALOG in @workspace/shared-config.
  *
  * Whenever a model is added to (or removed from) MODEL_CATALOG, run:
  *   pnpm gen:static-groups
  *
- * The script splices content between the codegen markers in model-selector.tsx:
+ * The script splices content between the codegen markers in static-model-data.ts:
  *   // codegen:start
  *   ...generated block...
  *   // codegen:end
@@ -98,13 +98,10 @@ lines.push("];");
 const generated = lines.join("\n");
 
 // ---------------------------------------------------------------------------
-// Splice into model-selector.tsx between the codegen markers.
+// Splice into static-model-data.ts between the codegen markers.
 // ---------------------------------------------------------------------------
 
-const TARGET = resolve(
-  __dirname,
-  "../../artifacts/lyric-assistant/src/components/model-selector.tsx",
-);
+const TARGET = resolve(__dirname, "../../artifacts/lyric-assistant/src/lib/static-model-data.ts");
 
 const START_MARKER = "// codegen:start";
 const END_MARKER = "// codegen:end";
@@ -128,5 +125,5 @@ const updated = `${before}\n${generated}\n${after}`;
 writeFileSync(TARGET, updated, "utf-8");
 
 console.log(
-  `✓  STATIC_GROUPS regenerated: ${groupOrder.length} groups, ${MODEL_CATALOG.length} models → model-selector.tsx`,
+  `✓  STATIC_GROUPS regenerated: ${groupOrder.length} groups, ${MODEL_CATALOG.length} models → static-model-data.ts`,
 );
