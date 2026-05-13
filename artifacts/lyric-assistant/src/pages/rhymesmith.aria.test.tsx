@@ -91,6 +91,17 @@ function makeLocalResult(overrides?: {
   };
 }
 
+/* AI result with all-empty buckets and no synonyms: total = 0 */
+const MOCK_AI_RESULT_EMPTY = {
+  enrichedSuggestions: {
+    perfect: [],
+    slant: [],
+    multisyllabic: [],
+    internal: [],
+  },
+  sampleLines: {} as Record<string, string>,
+};
+
 /* AI result with no AI-exclusive synonyms: total = local count only */
 const MOCK_AI_RESULT_SINGLE = {
   enrichedSuggestions: {
@@ -117,7 +128,7 @@ const MOCK_AI_RESULT_MULTI = {
   sampleLines: { moon: "Under the silver moon" },
 };
 
-function makeRhymeSmithFetch(data = MOCK_AI_RESULT_SINGLE) {
+function makeRhymeSmithFetch(data: unknown = MOCK_AI_RESULT_SINGLE) {
   return vi.fn().mockResolvedValue({
     ok: true,
     headers: { get: () => null },
@@ -224,6 +235,27 @@ describe("RhymeSmith — aria-live region", () => {
     selectWordAndDoubleClick("moon", "moon is bright tonight");
 
     expect(region.textContent).toBe("Showing rhyme suggestions for moon");
+  });
+
+  it("announces 'No rhymes found' immediately when all buckets and synonyms are empty", async () => {
+    // Local result has no rhymes; AI returns all-empty buckets — total = 0.
+    mockGetToolkit.mockReturnValue(makeLocalResult({ perfect: [] }));
+    const fetchMock = makeRhymeSmithFetch(MOCK_AI_RESULT_EMPTY);
+    vi.stubGlobal("fetch", fetchMock);
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<RhymeSmithPage />);
+
+    const region = screen.getByTestId("rhymesmith-live-region");
+
+    selectWordAndDoubleClick("moon", "moon is bright tonight");
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    // announceImmediate bypasses the debounce — no timer advance needed.
+    expect(region.textContent).toBe("No rhymes found");
   });
 
   it("count announcement does not appear before the 500 ms debounce window closes", async () => {

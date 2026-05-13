@@ -416,7 +416,11 @@ export default function RhymeSmithPage() {
             result.internal.length +
             (data.enrichedSuggestions.rhymingSynonyms?.length ?? 0) +
             (data.enrichedSuggestions.plainSynonyms?.length ?? 0);
-          announce(total === 1 ? "1 rhyme ready" : `${total} rhymes ready`);
+          if (total === 0) {
+            announceImmediate("No rhymes found");
+          } else {
+            announce(total === 1 ? "1 rhyme ready" : `${total} rhymes ready`);
+          }
         } else {
           await throwForAiResponse(resp, "AI request failed");
         }
@@ -441,7 +445,7 @@ export default function RhymeSmithPage() {
         setAiLoading(false);
       }
     },
-    [getToken, songTitle, styleKeywords, rateLimit, toast, announce],
+    [getToken, songTitle, styleKeywords, rateLimit, toast, announce, announceImmediate],
   );
 
   const handleRetryAi = useCallback(() => {
