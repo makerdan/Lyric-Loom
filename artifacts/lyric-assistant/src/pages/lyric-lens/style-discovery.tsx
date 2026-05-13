@@ -25,11 +25,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import {
-  isQuotaExceededError,
-  throwForAiResponse,
-  type QuotaExceededDetail,
-} from "@/lib/ai-error";
+import { isQuotaExceededError, extractQuotaExceededDetail, throwForAiResponse, type QuotaExceededDetail } from "@/lib/ai-error";
 import { QuotaExceededBanner } from "@/components/quota-exceeded-banner";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 
@@ -538,7 +534,7 @@ export default function StyleDiscoveryPage() {
             variant: "destructive",
           });
         } else if (isQuotaExceededError(e)) {
-          setQuotaExceeded(e.detail);
+          setQuotaExceeded(extractQuotaExceededDetail(e));
         } else {
           toast({
             title: "Couldn't load suggestions",

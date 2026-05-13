@@ -13,11 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import type { ParsedLyrics } from "@/lib/lyric-parser";
 import { songFingerprint, sectionFingerprint } from "@/lib/explainer-fingerprints";
-import {
-  isQuotaExceededError,
-  throwForAiResponse,
-  type QuotaExceededDetail,
-} from "@/lib/ai-error";
+import { isQuotaExceededError, extractQuotaExceededDetail, throwForAiResponse, type QuotaExceededDetail } from "@/lib/ai-error";
 import { QuotaExceededBanner } from "@/components/quota-exceeded-banner";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 
@@ -156,7 +152,7 @@ export function LyricExplainerPanel({
             variant: "destructive",
           });
         } else if (isQuotaExceededError(e)) {
-          setQuotaExceeded(e.detail);
+          setQuotaExceeded(extractQuotaExceededDetail(e));
           setErr(null);
         } else {
           const message = e instanceof Error ? e.message : "Unknown error";
@@ -526,7 +522,14 @@ export function LyricExplainerPanel({
         Show line-by-line on Lyric Lens
       </Button>
 
-      {err && (
+      {quotaExceeded && (
+        <QuotaExceededBanner
+          detail={quotaExceeded}
+          onDismiss={() => setQuotaExceeded(null)}
+          testId="explainer-quota-nudge"
+        />
+      )}
+      {err && !quotaExceeded && (
         <div className="flex items-center gap-2 flex-wrap">
           <p className="text-xs text-destructive/80 flex-1">{err}</p>
           <Button

@@ -14,6 +14,7 @@ import {
 import {
   isAiParseFailedError,
   isQuotaExceededError,
+  extractQuotaExceededDetail,
   throwForAiResponse,
   type QuotaExceededDetail,
 } from "@/lib/ai-error";
@@ -179,7 +180,7 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
             setParseFailed(true);
             setError(null);
           } else if (isQuotaExceededError(err)) {
-            setQuotaExceeded(err.detail);
+            setQuotaExceeded(extractQuotaExceededDetail(err));
             setError(null);
           } else {
             setError(err instanceof Error ? err.message : "Analysis failed. Please try again.");
@@ -260,7 +261,7 @@ export function EvolvePanel({ lyrics, metadata, onClose }: EvolvePanelProps) {
       } else if (isAiParseFailedError(err)) {
         setDeepParseFailed(true);
       } else if (isQuotaExceededError(err)) {
-        setDeepQuotaExceeded(err.detail);
+        setDeepQuotaExceeded(extractQuotaExceededDetail(err));
       } else {
         setDeepError(err instanceof Error ? err.message : "Deep pass failed. Please try again.");
       }

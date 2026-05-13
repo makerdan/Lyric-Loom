@@ -241,8 +241,6 @@ describe("Style Discovery — quota-exceeded nudge", () => {
     render(<StyleDiscoveryPage />);
 
     await screen.findByTestId("style-discovery-quota-nudge");
-    expect(toastMock).not.toHaveBeenCalledWith(
-      expect.objectContaining({ variant: "destructive" }),
-    );
+    expect(toastMock).not.toHaveBeenCalled();
   });
 });

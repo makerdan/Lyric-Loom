@@ -23,10 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useRateLimit } from "@/contexts/RateLimitContext";
-import {
-  isQuotaExceededError,
-  type QuotaExceededDetail,
-} from "@/lib/ai-error";
+import { isQuotaExceededError, extractQuotaExceededDetail, type QuotaExceededDetail } from "@/lib/ai-error";
 import { QuotaExceededBanner } from "@/components/quota-exceeded-banner";
 import {
   useSaveSong,
@@ -302,7 +299,7 @@ export function VariantForgePage() {
             variant: "destructive",
           });
         } else if (isQuotaExceededError(err)) {
-          setQuotaExceeded(err.detail);
+          setQuotaExceeded(extractQuotaExceededDetail(err));
         } else {
           toast({
             title: "Variant generation failed",

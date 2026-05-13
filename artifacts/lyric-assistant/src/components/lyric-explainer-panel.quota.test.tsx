@@ -39,9 +39,11 @@ const MOCK_PARSED: ParsedLyrics = {
     {
       id: "s1",
       label: "Verse 1",
-      lines: [{ id: "l1", text: "Under the silver moon" }],
+      type: "verse",
+      lines: [{ id: "l1", text: "Under the silver moon", lineIndex: 0 }],
     },
   ],
+  totalLines: 1,
 };
 
 const BASE_PROPS = {

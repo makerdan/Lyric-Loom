@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Link } from "wouter";
 import { useAnnouncer } from "@/hooks/use-announcer";
 import {
   useListSongs,
@@ -25,7 +24,7 @@ import {
 import { QuotaExceededBanner } from "@/components/quota-exceeded-banner";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { throwForAiResponse, isQuotaExceededError } from "@/lib/ai-error";
+import { throwForAiResponse, isQuotaExceededError, extractQuotaExceededDetail } from "@/lib/ai-error";
 import type { QuotaExceededDetail } from "@/lib/ai-error";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 
@@ -603,7 +602,7 @@ export default function LyricCoachPage() {
         if (cancelled) return;
         setBracketStates([]);
         if (isQuotaExceededError(e)) {
-          setQuotaExceededDetail(e.detail);
+          setQuotaExceededDetail(extractQuotaExceededDetail(e));
         } else {
           const rate = rateLimit.tripFromError(e);
           if (rate) {
@@ -708,7 +707,7 @@ export default function LyricCoachPage() {
           ),
         );
         if (isQuotaExceededError(e)) {
-          setQuotaExceededDetail(e.detail);
+          setQuotaExceededDetail(extractQuotaExceededDetail(e));
         } else {
           const rate = rateLimit.tripFromError(e);
           if (rate) {

@@ -58,14 +58,48 @@ export class QuotaExceededError extends Error {
   }
 }
 
-export function isQuotaExceededError(err: unknown): err is QuotaExceededError {
-  return (
-    err instanceof QuotaExceededError ||
-    (typeof err === "object" &&
-      err !== null &&
-      "code" in err &&
-      (err as { code?: unknown }).code === "quota_exceeded")
-  );
+export function isQuotaExceededError(err: unknown): boolean {
+  if (err instanceof QuotaExceededError) return true;
+  if (typeof err !== "object" || err === null) return false;
+  const e = err as { code?: unknown; status?: unknown; data?: { code?: unknown } | null };
+  if (e.code === "quota_exceeded") return true;
+  if (
+    e.status === 402 &&
+    e.data != null &&
+    typeof e.data === "object" &&
+    (e.data as { code?: unknown }).code === "quota_exceeded"
+  )
+    return true;
+  return false;
+}
+
+/**
+ * Extract `QuotaExceededDetail` from any error that passes `isQuotaExceededError`.
+ * Handles both `QuotaExceededError` instances (`.detail`) and `ApiError` shapes
+ * from the generated client (`status: 402, data: { code, message, limit, ... }`).
+ * Returns null when the error is not a quota error or detail cannot be parsed.
+ */
+export function extractQuotaExceededDetail(err: unknown): QuotaExceededDetail | null {
+  if (err instanceof QuotaExceededError) return err.detail;
+  if (typeof err !== "object" || err === null) return null;
+  const e = err as { code?: unknown; detail?: unknown; status?: unknown; data?: unknown };
+  if (e.code === "quota_exceeded" && e.detail != null && typeof e.detail === "object") {
+    return e.detail as QuotaExceededDetail;
+  }
+  if (e.status === 402 && e.data != null && typeof e.data === "object") {
+    const body = e.data as Record<string, unknown>;
+    if (body.code === "quota_exceeded") {
+      return {
+        code: "quota_exceeded",
+        message: typeof body.message === "string" ? body.message : "Monthly limit reached",
+        feature: typeof body.feature === "string" ? body.feature : undefined,
+        counter: typeof body.counter === "string" ? body.counter : undefined,
+        limit: typeof body.limit === "number" ? body.limit : undefined,
+        used: typeof body.used === "number" ? body.used : undefined,
+      };
+    }
+  }
+  return null;
 }
 
 // ── throwForAiResponse ────────────────────────────────────────────────────

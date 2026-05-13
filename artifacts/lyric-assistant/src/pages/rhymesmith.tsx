@@ -29,6 +29,7 @@ import { SingabilityPanel } from "@/components/singability-panel";
 import {
   isAiParseFailedError,
   isQuotaExceededError,
+  extractQuotaExceededDetail,
   throwForAiResponse,
   type QuotaExceededDetail,
 } from "@/lib/ai-error";
@@ -423,7 +424,7 @@ export default function RhymeSmithPage() {
         if (isAiParseFailedError(err)) {
           setAiParseFailed(true);
         } else if (isQuotaExceededError(err)) {
-          setAiQuotaExceeded(err.detail);
+          setAiQuotaExceeded(extractQuotaExceededDetail(err));
         } else {
           const rate = rateLimit.tripFromError(err);
           if (rate) {
