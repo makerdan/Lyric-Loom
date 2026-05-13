@@ -13,6 +13,7 @@
  *        - BYOK revalidator    — daily re-test of stored user API keys
  *        - Autosave cleanup    — daily purge of orphaned studio_autosave rows
  *        - Offender cleanup    — daily purge of inert injection_offenders rows
+ *        - Hits cleanup        — hourly purge of stale injection_hits rows
  *        - Pass log cleanup    — daily trim of old indexer_pass_log rows (30-day window)
  *        - Tag indexer worker  — indexes lyrics for semantic search
  *        - Pricing staleness alerter — warns before CI-fail staleness deadline
@@ -28,6 +29,7 @@ import { startModelProbeScheduler } from "./lib/model-prober";
 import { startByokRevalidationScheduler } from "./lib/byok-revalidator";
 import { startAutosaveCleanupScheduler } from "./lib/autosave-cleanup-scheduler";
 import { startOffenderCleanupScheduler } from "./lib/injection-offender-cleanup-scheduler";
+import { startHitsCleanupScheduler } from "./lib/injection-hits-cleanup-scheduler";
 import { startPassLogCleanupScheduler } from "./lib/indexer-pass-log-cleanup-scheduler";
 import { startTagIndexerWorker } from "./indexer/worker";
 import { initSpikeSettings, startSpikeScanScheduler } from "./lib/spend-spike-alerter";
@@ -60,6 +62,7 @@ applyCustomMigrations()
       startByokRevalidationScheduler();
       startAutosaveCleanupScheduler();
       startOffenderCleanupScheduler();
+      startHitsCleanupScheduler();
       startPassLogCleanupScheduler();
       startTagIndexerWorker();
       startSpikeScanScheduler();
