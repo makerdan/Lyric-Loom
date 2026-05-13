@@ -3065,6 +3065,12 @@ export function ChatPage() {
     try {
       localStorage.removeItem(AUTO_SAVE_KEY);
     } catch {}
+    // Also immediately delete the server-side autosave so a page reload within
+    // the debounce window doesn't fetch the old (pre-clear) server copy and
+    // restore it on top of the now-empty local state.
+    if (prefs.autoSave) {
+      void deleteStudioAutosave().catch(() => {});
+    }
   };
 
   const handleNewChat = () => {
@@ -3084,25 +3090,37 @@ export function ChatPage() {
     setSelectedTitleId(null);
     hasScrolledRef.current = false;
     setShowNewChatConfirm(false);
-    // Cancel any pending debounced autosave and immediately overwrite the
-    // interactions field in the localStorage fallback.  Without this, a page
-    // reload within the 2.5 s debounce window (or a fast navigation before the
-    // post-paint useEffect can refresh doAutoSaveRef) would restore Q&A turns
-    // from a previous session and include them in the history sent to the AI.
+    // Cancel any pending debounced autosave and immediately write the cleared
+    // state to localStorage.  We always write — not just when a local entry
+    // exists — so that a page reload within the 2.5 s window doesn't find an
+    // empty localStorage, treat the server copy as newer (savedAt=0 < any real
+    // updatedAt), and restore stale Q&A turns.
     if (autosaveTimeoutRef.current) {
       clearTimeout(autosaveTimeoutRef.current);
       autosaveTimeoutRef.current = null;
     }
+    const savedAt = Date.now();
+    const clearedPayload = {
+      outputs,
+      notes,
+      interactions: [],
+      debugTerms: [],
+      debugPanelOpen: false,
+      input,
+      selectedModel,
+      savedAt,
+    };
     try {
-      const raw = localStorage.getItem(AUTO_SAVE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Record<string, unknown>;
-        localStorage.setItem(
-          AUTO_SAVE_KEY,
-          JSON.stringify({ ...parsed, interactions: [], savedAt: Date.now() }),
-        );
-      }
+      localStorage.setItem(AUTO_SAVE_KEY, JSON.stringify(clearedPayload));
     } catch {}
+    // Also immediately push the cleared state to the server so the server copy
+    // is purged before the debounce would have fired.  Without this, if the
+    // previous autosave succeeded and cleared localStorage, a reload within the
+    // debounce window fetches the server copy (still carrying old Q&A) and
+    // finds it newer than the now-empty localStorage, restoring the stale turns.
+    if (prefs.autoSave) {
+      void putStudioAutosave({ payload: clearedPayload }).catch(() => {});
+    }
   };
 
   return (

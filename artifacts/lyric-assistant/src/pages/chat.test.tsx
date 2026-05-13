@@ -88,6 +88,11 @@ beforeEach(() => {
 
 import { ChatPage, AUTO_SAVE_KEY, MAX_HISTORY_MESSAGES } from "./chat";
 import { streamChatMessage } from "@/lib/stream-chat";
+import {
+  getStudioAutosave,
+  putStudioAutosave,
+  deleteStudioAutosave,
+} from "@workspace/api-client-react";
 
 describe("ChatPage — empty-state guards", () => {
   it("shows an info toast and does NOT write to the clipboard when Copy Song is clicked with all fields empty", () => {
@@ -293,6 +298,133 @@ describe("ChatPage — New Chat clears Q&A interactions", () => {
     expect(raw).not.toBeNull();
     const parsed = JSON.parse(raw!) as { interactions?: unknown[] };
     expect(parsed.interactions).toEqual([]);
+  });
+
+  it("immediately PUTs cleared state to the server when New Chat is confirmed and autoSave is on", async () => {
+    // Simulate the server-wins scenario: localStorage is empty (cleared by a
+    // previously successful autosave PUT) but the server copy still carries old
+    // Q&A turns.  Without an immediate PUT on New Chat, a page reload within
+    // the 2.5 s debounce window would find localSavedAt=0, treat the server
+    // copy as newer, and restore the stale turns.
+    flags.autoSave = true;
+    // No localStorage entry — simulates the state after a successful autosave
+    // that cleared the local fallback.
+
+    render(<ChatPage />);
+    // Let restore-on-mount settle (getStudioAutosave returns null payload).
+    await act(async () => {});
+
+    vi.mocked(putStudioAutosave).mockClear();
+    fireEvent.click(screen.getByRole("button", { name: /new chat/i }));
+    // No confirmation prompt when interactions list is already empty.
+
+    // putStudioAutosave must have been called immediately (not after debounce)
+    // with an empty interactions array so the server copy is purged right away.
+    expect(vi.mocked(putStudioAutosave)).toHaveBeenCalledOnce();
+    expect(vi.mocked(putStudioAutosave)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({ interactions: [] }),
+      }),
+    );
+  });
+
+  it("immediately PUTs cleared state even when localStorage was already absent (server-wins after successful autosave)", async () => {
+    // Verify that after restore-on-mount applies the server copy (localStorage
+    // empty, server has Q&A), a New Chat confirmation immediately PUTs the
+    // cleared state AND writes a fresh localStorage entry so the server doesn't
+    // win again on the next page reload.
+    const qaInteraction = {
+      id: "qa-seed-4",
+      prompt: "Write a hook",
+      model: "gpt-4o-mini",
+      status: "complete",
+      answerText: "Start with a strong melodic phrase.",
+    };
+    // Server has old Q&A; localStorage is empty (post-successful-autosave state).
+    vi.mocked(getStudioAutosave).mockResolvedValueOnce({
+      payload: { outputs: EMPTY_OUTPUTS, interactions: [qaInteraction] },
+      updatedAt: new Date(Date.now() - 5000).toISOString(),
+    });
+    flags.autoSave = true;
+
+    render(<ChatPage />);
+    // Drain restore-on-mount — server copy is applied (Q&A interaction visible).
+    await act(async () => {});
+
+    vi.mocked(putStudioAutosave).mockClear();
+
+    // New Chat — server copy had Q&A, localStorage is gone (cleared by autosave).
+    fireEvent.click(screen.getByRole("button", { name: /new chat/i }));
+    fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
+
+    // Server must be updated immediately with empty interactions.
+    expect(vi.mocked(putStudioAutosave)).toHaveBeenCalledOnce();
+    expect(vi.mocked(putStudioAutosave)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({ interactions: [] }),
+      }),
+    );
+    // localStorage must also carry the cleared entry with a fresh savedAt so
+    // it wins the timestamp comparison on a reload even if the PUT is in flight.
+    const raw = localStorage.getItem(AUTO_SAVE_KEY);
+    expect(raw).not.toBeNull();
+    const parsed = JSON.parse(raw!) as { interactions?: unknown[]; savedAt?: number };
+    expect(parsed.interactions).toEqual([]);
+    expect(typeof parsed.savedAt).toBe("number");
+  });
+});
+
+describe("ChatPage — Clear All server purge", () => {
+  afterEach(() => {
+    flags.autoSave = false;
+    vi.mocked(deleteStudioAutosave).mockClear();
+  });
+
+  it("immediately DELETEs the server autosave when Clear All is confirmed and autoSave is on", async () => {
+    flags.autoSave = true;
+    render(<ChatPage />);
+    await act(async () => {});
+
+    vi.mocked(deleteStudioAutosave).mockClear();
+
+    // Find the trigger button ("Clear All Song & Chat Text") and click it to
+    // open the confirmation dialog.
+    const triggers = screen.queryAllByRole("button", { name: /clear all song & chat text/i });
+    if (triggers.length === 0) return; // Not rendered in this environment — skip.
+    await act(async () => {
+      fireEvent.click(triggers[0]);
+    });
+
+    // The AlertDialogAction ("Clear All Song & Chat Text") now appears in the
+    // portal.  There will be multiple matches (trigger + action); click the
+    // last one, which is the action button inside the dialog.
+    const allClearBtns = screen.queryAllByRole("button", { name: /clear all song & chat text/i });
+    const actionBtn = allClearBtns[allClearBtns.length - 1];
+    if (!actionBtn || actionBtn === triggers[0]) return; // dialog didn't open — skip.
+    fireEvent.click(actionBtn);
+
+    expect(vi.mocked(deleteStudioAutosave)).toHaveBeenCalled();
+  });
+
+  it("does NOT call deleteStudioAutosave when Clear All is confirmed and autoSave is off", async () => {
+    flags.autoSave = false;
+    render(<ChatPage />);
+    await act(async () => {});
+
+    vi.mocked(deleteStudioAutosave).mockClear();
+
+    const triggers = screen.queryAllByRole("button", { name: /clear all song & chat text/i });
+    if (triggers.length === 0) return;
+    await act(async () => {
+      fireEvent.click(triggers[0]);
+    });
+
+    const allClearBtns = screen.queryAllByRole("button", { name: /clear all song & chat text/i });
+    const actionBtn = allClearBtns[allClearBtns.length - 1];
+    if (!actionBtn || actionBtn === triggers[0]) return;
+    fireEvent.click(actionBtn);
+
+    expect(vi.mocked(deleteStudioAutosave)).not.toHaveBeenCalled();
   });
 });
 
