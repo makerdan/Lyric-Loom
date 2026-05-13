@@ -1,5 +1,6 @@
 export {
   openai,
+  createEmbeddingClient,
   createMoonshotClient,
   createPoeClient,
   createByokClient,

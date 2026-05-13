@@ -21,7 +21,12 @@
 
 import { createHash } from "node:crypto";
 import { pool } from "@workspace/db";
-import { openai, isRateLimitError, type OpenAI } from "@workspace/integrations-openai-ai-server";
+import {
+  openai,
+  createEmbeddingClient,
+  isRateLimitError,
+  type OpenAI,
+} from "@workspace/integrations-openai-ai-server";
 import { modelProvider } from "@workspace/shared-config";
 import { resolveSurfaces } from "../vocabulary/resolve";
 import {
@@ -35,6 +40,12 @@ import { computeCostUsd } from "../lib/model-pricing";
 export const INDEXER_VERSION = 4;
 export const EMBEDDING_VERSION = 1;
 export const EMBEDDING_MODEL = "text-embedding-3-small";
+
+// Dedicated OpenAI client for embedding calls — hits api.openai.com directly
+// using OPENAI_EMBEDDING_API_KEY so it bypasses the Replit-proxied client which
+// does not support POST /embeddings. null when the key is absent; all embedding
+// code paths check this before proceeding and degrade gracefully.
+const embeddingClient = createEmbeddingClient();
 
 const MAX_TAGS = 10;
 export const LLM_MODEL = "gpt-4o-mini";
@@ -230,7 +241,7 @@ async function callEmbeddingsOnce(inputs: string[]): Promise<{
   embeddings: number[][];
   usage: OpenAI.CreateEmbeddingResponse["usage"];
 }> {
-  const createPromise = openai.embeddings.create({
+  const createPromise = embeddingClient!.embeddings.create({
     model: EMBEDDING_MODEL,
     input: inputs,
     encoding_format: "float",
@@ -304,7 +315,7 @@ async function callEmbeddings(inputs: string[]): Promise<{
 export async function findStaleSongs(limit: number): Promise<number[]> {
   const hasVector = await pgvectorAvailable();
 
-  if (hasVector && !isEmbeddingApiCurrentlyUnavailable()) {
+  if (hasVector && !isEmbeddingApiCurrentlyUnavailable() && embeddingClient !== null) {
     const res = await pool.query<{ id: number }>(
       `SELECT id FROM saved_songs
         WHERE is_deleted = false
@@ -394,7 +405,7 @@ export async function indexSong(
   let lyricHash: string | null = null;
   let styleHash: string | null = null;
 
-  if (hasVector && !isEmbeddingApiCurrentlyUnavailable()) {
+  if (hasVector && !isEmbeddingApiCurrentlyUnavailable() && embeddingClient !== null) {
     const lyricCorpus = buildLyricCorpus(song);
     const styleCorpus = buildStyleCorpus(song);
     lyricHash = computeHash(lyricCorpus);
@@ -538,10 +549,12 @@ export async function batchIndexSongs(
     const lyricChanged =
       hasVector &&
       !isEmbeddingApiCurrentlyUnavailable() &&
+      embeddingClient !== null &&
       (song.indexed_lyric_hash !== lyricHash || storedVersion < EMBEDDING_VERSION);
     const styleChanged =
       hasVector &&
       !isEmbeddingApiCurrentlyUnavailable() &&
+      embeddingClient !== null &&
       (song.indexed_style_hash !== styleHash || storedVersion < EMBEDDING_VERSION);
 
     // Write tags immediately — this decrements the stale count song-by-song
@@ -868,7 +881,7 @@ function parseTagsFromLlmResponse(raw: string): string[] {
 export async function countStaleSongs(): Promise<number> {
   const hasVector = await pgvectorAvailable();
 
-  if (hasVector && !isEmbeddingApiCurrentlyUnavailable()) {
+  if (hasVector && !isEmbeddingApiCurrentlyUnavailable() && embeddingClient !== null) {
     const res = await pool.query<{ count: string }>(
       `SELECT COUNT(*)::bigint AS count FROM saved_songs
         WHERE is_deleted = false

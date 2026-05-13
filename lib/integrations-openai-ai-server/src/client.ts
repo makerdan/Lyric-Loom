@@ -17,6 +17,20 @@ export const openai = new OpenAI({
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
 });
 
+export function createEmbeddingClient(): OpenAI | null {
+  if (!process.env.OPENAI_EMBEDDING_API_KEY) {
+    console.warn(
+      "[integrations-openai-ai-server] OPENAI_EMBEDDING_API_KEY is not set; " +
+        "semantic search will degrade gracefully to tag-only mode.",
+    );
+    return null;
+  }
+  return new OpenAI({
+    apiKey: process.env.OPENAI_EMBEDDING_API_KEY,
+    baseURL: "https://api.openai.com/v1",
+  });
+}
+
 export function createMoonshotClient(): OpenAI {
   if (!process.env.MOONSHOT_API_KEY) {
     throw new Error("MOONSHOT_API_KEY must be set to use Kimi models.");

@@ -25,8 +25,8 @@ const { mockChatCreate, mockEmbeddingsCreate } = vi.hoisted(() => ({
 vi.mock("@workspace/integrations-openai-ai-server", () => ({
   openai: {
     chat: { completions: { create: mockChatCreate } },
-    embeddings: { create: mockEmbeddingsCreate },
   },
+  createEmbeddingClient: () => ({ embeddings: { create: mockEmbeddingsCreate } }),
   isRateLimitError: (err: unknown) => {
     const msg = err instanceof Error ? err.message : String(err);
     return (

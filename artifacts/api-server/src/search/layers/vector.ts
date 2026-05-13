@@ -17,8 +17,10 @@
  */
 
 import { pool } from "@workspace/db";
-import { openai } from "@workspace/integrations-openai-ai-server";
+import { createEmbeddingClient } from "@workspace/integrations-openai-ai-server";
 import { EMBEDDING_MODEL } from "../../indexer/index";
+
+const embeddingClient = createEmbeddingClient();
 
 export interface VectorRow {
   songId: number;
@@ -33,9 +35,10 @@ const EMBED_TIMEOUT_MS = 15_000;
  * Returns null if the call fails or times out.
  */
 async function embedQuery(text: string): Promise<number[] | null> {
+  if (!embeddingClient) return null;
   try {
     const resp = await Promise.race([
-      openai.embeddings.create({
+      embeddingClient.embeddings.create({
         model: EMBEDDING_MODEL,
         input: text,
         encoding_format: "float",
