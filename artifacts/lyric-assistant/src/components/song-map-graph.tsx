@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, useCallback, useEffect } from "react";
-import { List, Merge, RotateCcw, Shuffle, ZoomIn, ZoomOut } from "lucide-react";
+import { List, Merge, RotateCcw, Shuffle, X, ZoomIn, ZoomOut } from "lucide-react";
 import type { ParsedLyrics, LyricLine, LyricSection, SectionType } from "@/lib/lyric-parser";
 import { MergeSongDialog } from "@/components/workspace/MergeSongDialog";
 import { buildConnectionsAll } from "@/lib/deconstructor";
@@ -41,6 +41,8 @@ const PADDING = 40;
 const MIN_SCALE = 0.3;
 const MAX_SCALE = 4;
 const DRAG_THRESHOLD = 4;
+
+const SONG_MAP_HINT_KEY = "lyric-loom-song-map-node-hint-dismissed";
 
 /* ------------------------------------------------------------------ */
 /* Deterministic hash helper                                           */
@@ -198,6 +200,21 @@ export function SongMapGraph({
 
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [mergeOpen, setMergeOpen] = useState(false);
+
+  const [hintDismissed, setHintDismissed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SONG_MAP_HINT_KEY) === "1";
+    } catch {
+      return true;
+    }
+  });
+
+  const dismissHint = useCallback(() => {
+    setHintDismissed(true);
+    try {
+      localStorage.setItem(SONG_MAP_HINT_KEY, "1");
+    } catch {}
+  }, []);
 
   const [layoutSeed, setLayoutSeed] = useState(0);
 
@@ -666,6 +683,7 @@ export function SongMapGraph({
         </button>
       </div>
 
+      <div className="relative">
       <svg
         ref={svgRef}
         viewBox={`0 0 ${SIM_W} ${SIM_H}`}
@@ -860,6 +878,25 @@ export function SongMapGraph({
             })()}
         </g>
       </svg>
+
+      {/* Right-click discoverability hint */}
+      {songId != null && !hintDismissed && (
+        <div
+          className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 rounded-full border border-border bg-card/90 px-3 py-1.5 text-[11px] text-muted-foreground shadow-sm backdrop-blur-sm"
+          role="status"
+          data-testid="song-map-hint"
+        >
+          <span>Right-click a node (or long-press on touch) for options</span>
+          <button
+            onClick={dismissHint}
+            aria-label="Dismiss hint"
+            className="ml-0.5 rounded-full p-0.5 hover:bg-muted hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            <X className="w-3 h-3" />
+          </button>
+        </div>
+      )}
+      </div>
 
       {/* Accessible list view */}
       {showList && (
