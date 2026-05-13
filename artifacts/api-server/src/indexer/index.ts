@@ -179,12 +179,23 @@ interface SongRow {
 
 // ── Corpus & hash helpers ─────────────────────────────────────────────────
 
+// Placeholder strings used when a song has no lyric or style content.
+// OpenAI rejects empty-string inputs with a 400 error, so we substitute a
+// short sentinel that is still semantically neutral.  The hash of the
+// placeholder is stored in indexed_lyric_hash / indexed_style_hash so that
+// the song is not considered stale on the next indexer pass, and will be
+// re-embedded automatically as soon as the user adds real content.
+const LYRIC_CORPUS_PLACEHOLDER = "[no lyrics]";
+const STYLE_CORPUS_PLACEHOLDER = "[no style]";
+
 function buildLyricCorpus(song: Pick<SongRow, "song_title" | "lyrics">): string {
-  return `${song.song_title}\n\n${song.lyrics}`.trim();
+  const text = `${song.song_title}\n\n${song.lyrics}`.trim();
+  return text.length > 0 ? text : LYRIC_CORPUS_PLACEHOLDER;
 }
 
 function buildStyleCorpus(song: Pick<SongRow, "keyword_styles" | "style_description">): string {
-  return `${song.keyword_styles}\n\n${song.style_description}`.trim();
+  const text = `${song.keyword_styles}\n\n${song.style_description}`.trim();
+  return text.length > 0 ? text : STYLE_CORPUS_PLACEHOLDER;
 }
 
 function computeHash(text: string): string {
