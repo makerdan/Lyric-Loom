@@ -80,6 +80,7 @@ beforeEach(() => {
   mockSaveMutate.mockClear();
   mockSendMutate.mockClear();
   mockClipboardWriteText.mockClear();
+  vi.mocked(streamChatMessage).mockClear();
   flags.sendIsPending = false;
   flags.autoSave = false;
   sessionStorage.clear();
@@ -95,8 +96,9 @@ import {
 } from "@workspace/api-client-react";
 
 describe("ChatPage — empty-state guards", () => {
-  it("shows an info toast and does NOT write to the clipboard when Copy Song is clicked with all fields empty", () => {
+  it("shows an info toast and does NOT write to the clipboard when Copy Song is clicked with all fields empty", async () => {
     render(<ChatPage />);
+    await act(async () => {});
 
     fireEvent.click(screen.getByRole("button", { name: /copy song/i }));
 
@@ -109,8 +111,9 @@ describe("ChatPage — empty-state guards", () => {
     expect(mockClipboardWriteText).not.toHaveBeenCalled();
   });
 
-  it("shows an info toast and does NOT call the save API when Save Song is clicked with all fields empty", () => {
+  it("shows an info toast and does NOT call the save API when Save Song is clicked with all fields empty", async () => {
     render(<ChatPage />);
+    await act(async () => {});
 
     fireEvent.click(screen.getByRole("button", { name: /save song/i }));
 
@@ -125,9 +128,10 @@ describe("ChatPage — empty-state guards", () => {
 });
 
 describe("ChatPage — generation lock-out (isPending)", () => {
-  it("disables New Chat, Copy Song, and every output-box Copy/Clear button while generation is pending", () => {
+  it("disables New Chat, Copy Song, and every output-box Copy/Clear button while generation is pending", async () => {
     flags.sendIsPending = true;
     render(<ChatPage />);
+    await act(async () => {});
 
     expect(screen.getByRole("button", { name: /new chat/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: /copy song/i })).toBeDisabled();
@@ -148,12 +152,15 @@ describe("ChatPage — generation lock-out (isPending)", () => {
 });
 
 describe("ChatPage — New Chat confirmation", () => {
-  it("shows inline confirmation when interactions exist, and only clears history on Confirm", () => {
+  it("shows inline confirmation when interactions exist, and only clears history on Confirm", async () => {
     render(<ChatPage />);
+    await act(async () => {});
 
     const promptInput = screen.getByTestId("input-prompt");
     fireEvent.change(promptInput, { target: { value: "Write me a song" } });
-    fireEvent.click(screen.getByTestId("button-send"));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("button-send"));
+    });
 
     fireEvent.click(screen.getByRole("button", { name: /new chat/i }));
 
@@ -188,7 +195,7 @@ describe("ChatPage — New Chat clears Q&A interactions", () => {
     flags.autoSave = false;
   });
 
-  it("removes Q&A answer-mode interactions from the chat display after New Chat is confirmed", () => {
+  it("removes Q&A answer-mode interactions from the chat display after New Chat is confirmed", async () => {
     // Pre-populate localStorage with a completed Q&A (answer-mode) interaction
     // so it is restored synchronously during useState initialisation.
     const qaInteraction = {
@@ -209,6 +216,7 @@ describe("ChatPage — New Chat clears Q&A interactions", () => {
     flags.autoSave = true;
 
     render(<ChatPage />);
+    await act(async () => {});
 
     // The Q&A answer text should be visible in the chat
     expect(screen.getByText(/try indie pop/i)).toBeInTheDocument();
@@ -225,7 +233,7 @@ describe("ChatPage — New Chat clears Q&A interactions", () => {
     expect(screen.getByRole("heading", { name: /what are we writing today/i })).toBeInTheDocument();
   });
 
-  it("sends an empty history to the AI on the first prompt after New Chat (no stale Q&A turns)", () => {
+  it("sends an empty history to the AI on the first prompt after New Chat (no stale Q&A turns)", async () => {
     const qaInteraction = {
       id: "qa-seed-2",
       prompt: "What mood fits this song?",
@@ -244,6 +252,7 @@ describe("ChatPage — New Chat clears Q&A interactions", () => {
     flags.autoSave = true;
 
     render(<ChatPage />);
+    await act(async () => {});
 
     // Confirm Q&A is visible before clearing
     expect(screen.getByText(/melancholic with a hopeful twist/i)).toBeInTheDocument();
@@ -257,6 +266,7 @@ describe("ChatPage — New Chat clears Q&A interactions", () => {
       target: { value: "Write a verse about dawn" },
     });
     fireEvent.click(screen.getByTestId("button-send"));
+    await act(async () => {}); // flush async state updates from the send
 
     // streamChatMessage must have been called once with an empty history
     // array — no Q&A context from the cleared session should leak through.
@@ -269,7 +279,7 @@ describe("ChatPage — New Chat clears Q&A interactions", () => {
     );
   });
 
-  it("clears the interactions entry in localStorage when New Chat is confirmed", () => {
+  it("clears the interactions entry in localStorage when New Chat is confirmed", async () => {
     const qaInteraction = {
       id: "qa-seed-3",
       prompt: "Any tips for writing a bridge?",
@@ -288,6 +298,7 @@ describe("ChatPage — New Chat clears Q&A interactions", () => {
     flags.autoSave = true;
 
     render(<ChatPage />);
+    await act(async () => {});
 
     fireEvent.click(screen.getByRole("button", { name: /new chat/i }));
     fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
@@ -564,7 +575,7 @@ describe("ChatPage — auto-save interval", () => {
       await Promise.resolve();
     });
 
-    act(() => {
+    await act(async () => {
       vi.advanceTimersByTime(DEBOUNCE_MS);
     });
     expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(1);
@@ -572,7 +583,7 @@ describe("ChatPage — auto-save interval", () => {
     // Editing a tracked Studio field reschedules the debounce window —
     // another write should land after another DEBOUNCE_MS.
     fireEvent.change(screen.getByTestId("input-notes"), { target: { value: "edit" } });
-    act(() => {
+    await act(async () => {
       vi.advanceTimersByTime(DEBOUNCE_MS);
     });
     expect(
@@ -580,13 +591,13 @@ describe("ChatPage — auto-save interval", () => {
     ).toBeGreaterThanOrEqual(2);
   });
 
-  it("does not write to localStorage when autoSave is off", () => {
+  it("does not write to localStorage when autoSave is off", async () => {
     // flags.autoSave remains false (set by outer beforeEach)
     const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
 
     render(<ChatPage />);
 
-    act(() => {
+    await act(async () => {
       vi.advanceTimersByTime(60_000);
     });
     expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(0);
@@ -603,7 +614,7 @@ describe("ChatPage — auto-save interval", () => {
       await Promise.resolve();
     });
 
-    act(() => {
+    await act(async () => {
       vi.advanceTimersByTime(DEBOUNCE_MS);
     });
     expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(1);
@@ -611,7 +622,7 @@ describe("ChatPage — auto-save interval", () => {
     unmount();
     setItemSpy.mockClear(); // only count calls that happen after unmount
 
-    act(() => {
+    await act(async () => {
       vi.advanceTimersByTime(DEBOUNCE_MS * 4);
     });
     expect(setItemSpy.mock.calls.filter(([k]) => k === AUTO_SAVE_KEY)).toHaveLength(0);
@@ -658,7 +669,7 @@ describe("ChatPage — autosave interaction trim", () => {
     const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
 
     // Trigger the debounced autosave.
-    act(() => {
+    await act(async () => {
       vi.advanceTimersByTime(DEBOUNCE_MS);
     });
 
@@ -832,8 +843,9 @@ describe("OutputBox — aria-live announcements", () => {
     vi.useRealTimers();
   });
 
-  it("renders an aria-live=polite region for each output box", () => {
+  it("renders an aria-live=polite region for each output box", async () => {
     render(<ChatPage />);
+    await act(async () => {});
 
     for (const testId of [
       "live-region-keywords",
@@ -907,17 +919,19 @@ describe("DebugTermsPanel — Refactor Style Description button", () => {
     vi.unstubAllGlobals();
   });
 
-  it("does not render the button when no keyword chips are matched (usedCount === 0)", () => {
+  it("does not render the button when no keyword chips are matched (usedCount === 0)", async () => {
     loadWithDebugTerms("", [sampleTerm]);
     render(<ChatPage />);
+    await act(async () => {});
     openDebugPanel();
 
     expect(screen.queryByTestId("btn-refactor-style")).not.toBeInTheDocument();
   });
 
-  it("renders the button when at least one chip is matched (usedCount > 0)", () => {
+  it("renders the button when at least one chip is matched (usedCount > 0)", async () => {
     loadWithDebugTerms("pop", [sampleTerm]);
     render(<ChatPage />);
+    await act(async () => {});
     openDebugPanel();
 
     expect(screen.getByTestId("btn-refactor-style")).toBeInTheDocument();
@@ -1061,7 +1075,7 @@ describe("ChatPage — Undo Change snapshot lifecycle", () => {
     await sendPrompt("First prompt");
 
     // User manually edits the field between streams
-    act(() => {
+    await act(async () => {
       fireEvent.change(screen.getByTestId("input-keywords"), {
         target: { value: "pop rock edited" },
       });
