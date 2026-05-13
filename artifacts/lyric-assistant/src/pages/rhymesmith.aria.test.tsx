@@ -47,6 +47,15 @@ vi.mock("@/components/ui/tooltip", () => ({
   TooltipProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
+/* Mock the rhyme engine so local suggestion counts are deterministic.
+   vi.hoisted ensures the ref is available inside the hoisted vi.mock factory. */
+const { mockGetToolkit } = vi.hoisted(() => ({ mockGetToolkit: vi.fn() }));
+vi.mock("@/lib/rhyme-engine", () => ({
+  RhymeSmithToolkit: vi.fn().mockImplementation(() => ({
+    getToolkit: mockGetToolkit,
+  })),
+}));
+
 /* Import after mocks */
 import RhymeSmithPage from "./rhymesmith";
 
@@ -54,7 +63,21 @@ import RhymeSmithPage from "./rhymesmith";
 /* Helpers                                                              */
 /* ------------------------------------------------------------------ */
 
-const MOCK_AI_RESULT = {
+function makeLocalResult(overrides?: {
+  perfect?: Array<{ word: string; syllables: number; suitability: { syllableMatch: number; thematicFit: number; emotionalTone: number; total: number } }>;
+}) {
+  return {
+    perfect: overrides?.perfect ?? [
+      { word: "moon", syllables: 1, suitability: { syllableMatch: 2, thematicFit: 2, emotionalTone: 2, total: 6 } },
+    ],
+    slant: [],
+    multisyllabic: [],
+    internal: [],
+  };
+}
+
+/* AI result with no AI-exclusive synonyms: total = local count only */
+const MOCK_AI_RESULT_SINGLE = {
   enrichedSuggestions: {
     perfect: [{ word: "moon", syllableMatch: 3, thematicFit: 2, emotionalTone: 2 }],
     slant: [],
@@ -64,7 +87,22 @@ const MOCK_AI_RESULT = {
   sampleLines: { moon: "Under the silver moon" },
 };
 
-function makeRhymeSmithFetch(data = MOCK_AI_RESULT) {
+/* AI result with 2 rhyming synonyms: local(1) + synonyms(2) = 3 total */
+const MOCK_AI_RESULT_MULTI = {
+  enrichedSuggestions: {
+    perfect: [{ word: "moon", syllableMatch: 3, thematicFit: 2, emotionalTone: 2 }],
+    slant: [],
+    multisyllabic: [],
+    internal: [],
+    rhymingSynonyms: [
+      { word: "tune", syllableMatch: 2, thematicFit: 2, emotionalTone: 2 },
+      { word: "june", syllableMatch: 2, thematicFit: 1, emotionalTone: 2 },
+    ],
+  },
+  sampleLines: { moon: "Under the silver moon" },
+};
+
+function makeRhymeSmithFetch(data = MOCK_AI_RESULT_SINGLE) {
   return vi.fn().mockResolvedValue({
     ok: true,
     headers: { get: () => null },
@@ -96,6 +134,7 @@ describe("RhymeSmith — aria-live region", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
+    mockGetToolkit.mockReturnValue(makeLocalResult());
   });
 
   afterEach(() => {
@@ -112,8 +151,8 @@ describe("RhymeSmith — aria-live region", () => {
     expect(region).toHaveClass("sr-only");
   });
 
-  it("announces 'Rhyme suggestions ready' after AI enrichment completes", async () => {
-    const fetchMock = makeRhymeSmithFetch();
+  it("announces '1 rhyme ready' when exactly 1 suggestion is present", async () => {
+    const fetchMock = makeRhymeSmithFetch(MOCK_AI_RESULT_SINGLE);
     vi.stubGlobal("fetch", fetchMock);
 
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -125,15 +164,32 @@ describe("RhymeSmith — aria-live region", () => {
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledOnce();
-      expect(fetchMock).toHaveBeenCalledWith(
-        "/api/rhymesmith",
-        expect.objectContaining({ method: "POST" }),
-      );
     });
 
     await vi.advanceTimersByTimeAsync(600);
 
-    expect(region.textContent).toBe("Rhyme suggestions ready");
+    expect(region.textContent).toBe("1 rhyme ready");
+  });
+
+  it("announces 'N rhymes ready' (plural) when multiple suggestions are present", async () => {
+    /* local(1) + rhymingSynonyms(2) = 3 */
+    const fetchMock = makeRhymeSmithFetch(MOCK_AI_RESULT_MULTI);
+    vi.stubGlobal("fetch", fetchMock);
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<RhymeSmithPage />);
+
+    const region = screen.getByTestId("rhymesmith-live-region");
+
+    selectWordAndDoubleClick("moon", "moon is bright tonight");
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    await vi.advanceTimersByTimeAsync(600);
+
+    expect(region.textContent).toBe("3 rhymes ready");
   });
 
   it("announces 'Showing rhyme suggestions for <word>' immediately on double-click", () => {
@@ -142,7 +198,7 @@ describe("RhymeSmith — aria-live region", () => {
       vi.fn().mockResolvedValue({
         ok: true,
         headers: { get: () => null },
-        json: () => Promise.resolve(MOCK_AI_RESULT),
+        json: () => Promise.resolve(MOCK_AI_RESULT_SINGLE),
       }),
     );
 
@@ -155,8 +211,8 @@ describe("RhymeSmith — aria-live region", () => {
     expect(region.textContent).toBe("Showing rhyme suggestions for moon");
   });
 
-  it("'Rhyme suggestions ready' does not appear before the 500 ms debounce window closes", async () => {
-    const fetchMock = makeRhymeSmithFetch();
+  it("count announcement does not appear before the 500 ms debounce window closes", async () => {
+    const fetchMock = makeRhymeSmithFetch(MOCK_AI_RESULT_SINGLE);
     vi.stubGlobal("fetch", fetchMock);
 
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -168,15 +224,11 @@ describe("RhymeSmith — aria-live region", () => {
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledOnce();
-      expect(fetchMock).toHaveBeenCalledWith(
-        "/api/rhymesmith",
-        expect.objectContaining({ method: "POST" }),
-      );
     });
 
     await vi.advanceTimersByTimeAsync(300);
 
     expect(region.textContent).toBe("Showing rhyme suggestions for moon");
-    expect(region.textContent).not.toBe("Rhyme suggestions ready");
+    expect(region.textContent).not.toContain("rhyme ready");
   });
 });

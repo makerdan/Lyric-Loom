@@ -400,7 +400,14 @@ export default function RhymeSmithPage() {
         if (resp.ok) {
           const data = (await resp.json()) as AiEnriched;
           setAiResult(data);
-          announce("Rhyme suggestions ready");
+          const total =
+            result.perfect.length +
+            result.slant.length +
+            result.multisyllabic.length +
+            result.internal.length +
+            (data.enrichedSuggestions.rhymingSynonyms?.length ?? 0) +
+            (data.enrichedSuggestions.plainSynonyms?.length ?? 0);
+          announce(total === 1 ? "1 rhyme ready" : `${total} rhymes ready`);
         } else {
           await throwForAiResponse(resp, "AI request failed");
         }
