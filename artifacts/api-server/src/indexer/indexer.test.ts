@@ -500,10 +500,9 @@ describeDb("batchIndexSongs — per-song tag writes", () => {
       search_tags: string[] | null;
       last_indexed_at: Date | null;
       embedding_version: number | null;
-    }>(
-      `SELECT search_tags, last_indexed_at, embedding_version FROM saved_songs WHERE id = $1`,
-      [songId],
-    );
+    }>(`SELECT search_tags, last_indexed_at, embedding_version FROM saved_songs WHERE id = $1`, [
+      songId,
+    ]);
     const row = result[0]!;
     expect(row.last_indexed_at).not.toBeNull();
     expect(row.search_tags).not.toBeNull();

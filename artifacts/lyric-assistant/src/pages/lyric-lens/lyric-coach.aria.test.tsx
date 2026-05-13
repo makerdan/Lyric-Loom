@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 import "@testing-library/jest-dom";
 
 /* ------------------------------------------------------------------ */
@@ -159,5 +159,132 @@ describe("Lyric Coach — aria-live region", () => {
     await vi.advanceTimersByTimeAsync(300);
 
     expect(region.textContent).toBe("");
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Quota-exceeded nudge                                                 */
+/* ------------------------------------------------------------------ */
+
+const QUOTA_402_BODY = {
+  code: "quota_exceeded",
+  message: "Monthly lyric_coach limit of 5 reached",
+  feature: "lyric_coach",
+  limit: 5,
+  used: 5,
+};
+
+describe("Lyric Coach — quota-exceeded nudge", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+    mockFetch.mockImplementation((url: string) => {
+      if (String(url).includes("/analyze")) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ brackets: MOCK_BRACKETS }),
+        });
+      }
+      if (String(url).includes("/rewrite-bracket")) {
+        return Promise.resolve({
+          ok: false,
+          status: 402,
+          json: () => Promise.resolve(QUOTA_402_BODY),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ templates: [] }),
+      });
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows the inline quota nudge when AI Rewrite returns 402 quota_exceeded", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+
+    render(<LyricCoachPage />);
+    await vi.advanceTimersByTimeAsync(600);
+
+    const [firstRewriteBtn] = screen.getAllByRole("button", { name: /AI Rewrite/i });
+    await act(async () => {
+      fireEvent.click(firstRewriteBtn);
+    });
+
+    const nudge = await screen.findByTestId("lyric-coach-quota-nudge");
+    expect(nudge).toBeInTheDocument();
+  });
+
+  it("quota nudge includes the limit count from the 402 body", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+
+    render(<LyricCoachPage />);
+    await vi.advanceTimersByTimeAsync(600);
+
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: /AI Rewrite/i })[0]);
+    });
+
+    const nudge = await screen.findByTestId("lyric-coach-quota-nudge");
+    expect(nudge).toHaveTextContent("5 AI rewrites");
+  });
+
+  it("quota nudge contains a link to /pricing", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+
+    render(<LyricCoachPage />);
+    await vi.advanceTimersByTimeAsync(600);
+
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: /AI Rewrite/i })[0]);
+    });
+
+    await screen.findByTestId("lyric-coach-quota-nudge");
+
+    const pricingLink = screen.getByRole("link", { name: /pricing/i });
+    expect(pricingLink).toHaveAttribute("href", "/pricing");
+  });
+
+  it("AI Rewrite buttons are disabled while the quota nudge is visible", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+
+    render(<LyricCoachPage />);
+    await vi.advanceTimersByTimeAsync(600);
+
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: /AI Rewrite/i })[0]);
+    });
+
+    await screen.findByTestId("lyric-coach-quota-nudge");
+
+    for (const btn of screen.getAllByRole("button", { name: /AI Rewrite/i })) {
+      expect(btn).toBeDisabled();
+    }
+  });
+
+  it("dismissing the nudge hides it and re-enables AI Rewrite buttons", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+
+    render(<LyricCoachPage />);
+    await vi.advanceTimersByTimeAsync(600);
+
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: /AI Rewrite/i })[0]);
+    });
+
+    await screen.findByTestId("lyric-coach-quota-nudge");
+
+    fireEvent.click(screen.getByRole("button", { name: /dismiss rewrite limit notice/i }));
+
+    expect(screen.queryByTestId("lyric-coach-quota-nudge")).not.toBeInTheDocument();
+    for (const btn of screen.getAllByRole("button", { name: /AI Rewrite/i })) {
+      expect(btn).not.toBeDisabled();
+    }
   });
 });

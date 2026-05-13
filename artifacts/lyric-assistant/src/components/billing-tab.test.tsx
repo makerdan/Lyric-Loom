@@ -229,8 +229,7 @@ describe("BillingTab — banner auto-dismiss on data reload", () => {
 
 describe("BillingTab — banner dismissal persistence", () => {
   const DISMISSAL_KEY = "byok-banner-dismissed:user-test-123";
-  const brokenData = () =>
-    makeBillingData({ byok: [makeByokEntry("openai", "Invalid API key")] });
+  const brokenData = () => makeBillingData({ byok: [makeByokEntry("openai", "Invalid API key")] });
 
   it("banner is hidden on remount when the same provider was previously dismissed", async () => {
     // Pre-seed localStorage as if the user had already dismissed on a prior visit

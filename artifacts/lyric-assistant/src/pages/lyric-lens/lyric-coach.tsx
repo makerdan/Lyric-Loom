@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { Link } from "wouter";
 import { useAnnouncer } from "@/hooks/use-announcer";
 import {
   useListSongs,
@@ -20,10 +21,13 @@ import {
   BookmarkPlus,
   BookOpen,
   Trash2,
+  AlertCircle,
+  ArrowRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { throwForAiResponse } from "@/lib/ai-error";
+import { throwForAiResponse, isQuotaExceededError } from "@/lib/ai-error";
+import type { QuotaExceededDetail } from "@/lib/ai-error";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 
 interface ScoredTerm {
@@ -138,6 +142,7 @@ function SaveTemplateForm({
 
 function BracketCard({
   state,
+  quotaExceeded,
   onTextChange,
   onAppendTerm,
   onAIRewrite,
@@ -147,6 +152,7 @@ function BracketCard({
   onSaveTemplate,
 }: {
   state: BracketState;
+  quotaExceeded?: boolean;
   onTextChange: (bracketIndex: number, text: string) => void;
   onAppendTerm: (bracketIndex: number, term: string) => void;
   onAIRewrite: (bracket: BracketState) => void;
@@ -272,7 +278,10 @@ function BracketCard({
         <div className="flex items-center justify-between pt-0.5">
           <button
             onClick={() => onAIRewrite(state)}
-            disabled={state.isLoadingAI}
+            disabled={state.isLoadingAI || quotaExceeded}
+            title={
+              quotaExceeded ? "Monthly rewrite limit reached — upgrade to get more" : undefined
+            }
             className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {state.isLoadingAI ? (
@@ -470,6 +479,11 @@ export default function LyricCoachPage() {
   const [templates, setTemplates] = useState<BracketTemplate[]>([]);
   const [templateSidebarOpen, setTemplateSidebarOpen] = useState(false);
 
+  const [quotaExceededDetail, setQuotaExceededDetail] = useState<Pick<
+    QuotaExceededDetail,
+    "limit"
+  > | null>(null);
+
   useEffect(() => {
     if (selectedSongId == null && recentSongs && recentSongs.length > 0) {
       setSelectedSongId(recentSongs[0].id);
@@ -479,6 +493,7 @@ export default function LyricCoachPage() {
   useEffect(() => {
     if (selectedSongId != null) {
       setBracketStates([]);
+      setQuotaExceededDetail(null);
       setFetchKey((k) => k + 1);
     }
   }, [selectedSongId]);
@@ -529,19 +544,23 @@ export default function LyricCoachPage() {
       } catch (e) {
         if (cancelled) return;
         setBracketStates([]);
-        const rate = rateLimit.tripFromError(e);
-        if (rate) {
-          toast({
-            title: "Rate limited",
-            description: `Too many AI requests — retry in ${rate.retryAfterSeconds}s.`,
-            variant: "destructive",
-          });
+        if (isQuotaExceededError(e)) {
+          setQuotaExceededDetail({ limit: e.detail.limit });
         } else {
-          toast({
-            title: "Couldn't analyze brackets",
-            description: "Something went wrong fetching bracket suggestions.",
-            variant: "destructive",
-          });
+          const rate = rateLimit.tripFromError(e);
+          if (rate) {
+            toast({
+              title: "Rate limited",
+              description: `Too many AI requests — retry in ${rate.retryAfterSeconds}s.`,
+              variant: "destructive",
+            });
+          } else {
+            toast({
+              title: "Couldn't analyze brackets",
+              description: "Something went wrong fetching bracket suggestions.",
+              variant: "destructive",
+            });
+          }
         }
       } finally {
         if (!cancelled) setIsLoadingAnalysis(false);
@@ -630,19 +649,23 @@ export default function LyricCoachPage() {
             b.bracketIndex === bracket.bracketIndex ? { ...b, isLoadingAI: false } : b,
           ),
         );
-        const rate = rateLimit.tripFromError(e);
-        if (rate) {
-          toast({
-            title: "Rate limited",
-            description: `Too many AI requests — retry in ${rate.retryAfterSeconds}s.`,
-            variant: "destructive",
-          });
+        if (isQuotaExceededError(e)) {
+          setQuotaExceededDetail({ limit: e.detail.limit });
         } else {
-          toast({
-            title: "Rewrite failed",
-            description: "Couldn't generate a rewrite. Please try again.",
-            variant: "destructive",
-          });
+          const rate = rateLimit.tripFromError(e);
+          if (rate) {
+            toast({
+              title: "Rate limited",
+              description: `Too many AI requests — retry in ${rate.retryAfterSeconds}s.`,
+              variant: "destructive",
+            });
+          } else {
+            toast({
+              title: "Rewrite failed",
+              description: "Couldn't generate a rewrite. Please try again.",
+              variant: "destructive",
+            });
+          }
         }
       }
     },
@@ -929,6 +952,44 @@ export default function LyricCoachPage() {
             </div>
           ) : (
             <div className="px-6 py-5 space-y-4">
+              {quotaExceededDetail && (
+                <div
+                  role="alert"
+                  data-testid="lyric-coach-quota-nudge"
+                  className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3"
+                >
+                  <AlertCircle
+                    className="h-4 w-4 shrink-0 mt-0.5 text-amber-500 dark:text-amber-400"
+                    aria-hidden="true"
+                  />
+                  <div className="flex-1 space-y-1 min-w-0">
+                    <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
+                      Monthly rewrite limit reached
+                    </p>
+                    <p className="text-xs text-amber-700/80 dark:text-amber-400/80 leading-relaxed">
+                      {quotaExceededDetail.limit != null
+                        ? `You've used all ${quotaExceededDetail.limit} AI rewrites included in your plan this month.`
+                        : "You've used all AI rewrites included in your plan this month."}{" "}
+                      Upgrade to unlock more.
+                    </p>
+                    <Link
+                      href="/pricing"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300 underline underline-offset-2 hover:text-amber-900 dark:hover:text-amber-200 transition-colors"
+                    >
+                      View pricing
+                      <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                    </Link>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setQuotaExceededDetail(null)}
+                    aria-label="Dismiss rewrite limit notice"
+                    className="shrink-0 text-amber-500/60 hover:text-amber-600 dark:hover:text-amber-300 transition-colors"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
               <p className="text-xs text-muted-foreground">
                 {bracketStates.length} bracket{bracketStates.length !== 1 ? "s" : ""} found — click
                 chips to append terms, or use AI Rewrite to get a full suggestion.
@@ -937,6 +998,7 @@ export default function LyricCoachPage() {
                 <BracketCard
                   key={state.bracketIndex}
                   state={state}
+                  quotaExceeded={quotaExceededDetail !== null}
                   onTextChange={handleTextChange}
                   onAppendTerm={handleAppendTerm}
                   onAIRewrite={handleAIRewrite}
