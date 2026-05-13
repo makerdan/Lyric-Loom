@@ -47,7 +47,7 @@ export const noViWaitForInComponentTests = {
         "and silently allows React state updates to happen outside act(), producing " +
         "warnings that accumulate across the test suite. " +
         "Use waitFor from @testing-library/react instead: " +
-        "import { waitFor } from \"@testing-library/react\";",
+        'import { waitFor } from "@testing-library/react";',
     },
     schema: [],
   },
