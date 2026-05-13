@@ -129,9 +129,7 @@ describe("Song Lineage canvas node context menu", () => {
       fireEvent.click(menuItem);
     });
 
-    expect(
-      await screen.findByRole("heading", { name: /merge into another song/i }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: /merge into another song/i })).toBeTruthy();
   });
 
   it("closes the context menu when Escape is pressed", async () => {

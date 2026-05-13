@@ -49,10 +49,7 @@ import {
 } from "@workspace/api-client-react";
 import { LineageTextTree } from "@/components/LineageTextTree";
 import { MergeSongDialog } from "@/components/workspace/MergeSongDialog";
-import {
-  ContextMenu,
-  type ContextMenuEntry,
-} from "@/components/workspace/ContextMenu";
+import { ContextMenu, type ContextMenuEntry } from "@/components/workspace/ContextMenu";
 import { useQueryClient } from "@tanstack/react-query";
 import { setStudioLoadPayload } from "@/lib/studio-handoff";
 
