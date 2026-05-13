@@ -1357,6 +1357,7 @@ function SendToSunoModal({
     );
   }, [mode, vocalGender, weirdness, styleInfluence, audioInfluence]);
 
+  const sunoTitle = title.slice(0, SUNO_TITLE_LIMIT);
   const sunoStyle = keywordStyles.slice(0, SUNO_STYLE_LIMIT);
   const sunoStyleDescription = styleDescription.slice(0, SUNO_STYLE_DESCRIPTION_LIMIT);
   const titleOverLimit = title.length > SUNO_TITLE_LIMIT;
@@ -1412,10 +1413,11 @@ function SendToSunoModal({
         <div className="px-6 py-5 flex flex-col gap-5">
           <SunoFieldRow
             label="Song Title"
-            value={title}
+            value={sunoTitle}
             limitNote={`${SUNO_TITLE_LIMIT} chars`}
             overLimit={titleOverLimit}
-            overLimitMessage={`Suno caps song titles at ${SUNO_TITLE_LIMIT} characters — the title may be truncated.`}
+            sourceLength={title.length}
+            overLimitMessage={`Suno caps song titles at ${SUNO_TITLE_LIMIT} characters — the copied text is already trimmed to fit.`}
           />
 
           <SunoFieldRow
