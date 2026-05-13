@@ -684,218 +684,218 @@ export function SongMapGraph({
       </div>
 
       <div className="relative">
-      <svg
-        ref={svgRef}
-        viewBox={`0 0 ${SIM_W} ${SIM_H}`}
-        className="w-full"
-        style={{
-          maxHeight: "500px",
-          cursor: isDragging ? "grabbing" : "grab",
-          touchAction: "none",
-        }}
-        aria-label="Song connection map"
-        role="img"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onMouseLeave={() => {
-          setHoveredId(null);
-          setTooltip(null);
-          onNodeLeave();
-        }}
-      >
-        <g transform={transformStr}>
-          {/* Edges */}
-          <g>
-            {edges.map((edge, i) => {
-              const src = nodeMap.get(edge.sourceId);
-              const tgt = nodeMap.get(edge.targetId);
-              if (!src || !tgt) return null;
-              const isActive = activeId === edge.sourceId || activeId === edge.targetId;
-              const isSelected =
-                selectedLineId === edge.sourceId || selectedLineId === edge.targetId;
-              const opacity = activeId
-                ? isActive
-                  ? 0.85
-                  : 0.18
-                : selectedLineId
-                  ? isSelected
-                    ? 0.7
-                    : 0.2
-                  : 0.25;
-              return (
-                <line
-                  key={i}
-                  x1={src.x}
-                  y1={src.y}
-                  x2={tgt.x}
-                  y2={tgt.y}
-                  stroke={EDGE_STROKE[edge.type] ?? "#888"}
-                  strokeWidth={isActive ? 2.5 : 1.5}
-                  strokeOpacity={opacity}
-                  strokeLinecap="round"
-                />
-              );
-            })}
-          </g>
-
-          {/* Nodes */}
-          <g>
-            {nodes.map((node) => {
-              const isHovered = hoveredId === node.lineId;
-              const isClicked = clickedId === node.lineId;
-              const isSelected = selectedLineId === node.lineId;
-              const isHighlighted = highlightedLineId === node.lineId;
-              const isConnected = activeEdgeLineIds.has(node.lineId);
-              const color = SECTION_NODE_FILL[node.sectionType] ?? "#888";
-              const isActiveNode = isHovered || (!hoveredId && isClicked);
-              const dimmed = activeId && !isActiveNode && !isConnected;
-              return (
-                <g
-                  key={node.lineId}
-                  data-node="true"
-                  transform={`translate(${node.x},${node.y})`}
-                  style={{ cursor: "pointer" }}
-                  onMouseEnter={() => handleMouseEnter(node)}
-                  onMouseLeave={handleMouseLeave}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (!lastGestureMovedRef.current) {
-                      handleClick(node);
-                    }
-                  }}
-                  onContextMenu={(e) => {
-                    if (!songId) return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    const container = containerRef.current;
-                    if (!container) return;
-                    const rect = container.getBoundingClientRect();
-                    setContextMenu({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-                  }}
-                  role="button"
-                  aria-label={`${node.sectionLabel}: ${node.text}`}
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      handleClick(node);
-                    }
-                    if (e.key === "ContextMenu" && songId) {
-                      e.preventDefault();
-                      setContextMenu({ x: 0, y: 0 });
-                    }
-                  }}
-                  onFocus={() => handleMouseEnter(node)}
-                  onBlur={handleMouseLeave}
-                >
-                  {/* Outer ring for selected/highlighted */}
-                  {(isSelected || isHighlighted) && (
-                    <circle
-                      r={NODE_R + 5}
-                      fill="none"
-                      stroke={isSelected ? color : "#fbbf24"}
-                      strokeWidth={2}
-                      strokeOpacity={0.7}
-                    />
-                  )}
-                  <circle
-                    r={NODE_R}
-                    fill={color}
-                    fillOpacity={dimmed ? 0.2 : isActiveNode ? 1 : isConnected ? 0.9 : 0.75}
-                    stroke={isActiveNode || isSelected ? "#fff" : color}
-                    strokeWidth={isActiveNode || isSelected ? 2 : 1}
-                    style={{ transition: "fill-opacity 0.15s, r 0.1s" }}
-                  />
-                </g>
-              );
-            })}
-          </g>
-
-          {/* Tooltip */}
-          {tooltip &&
-            (() => {
-              const maxW = 220;
-              const padX = 10;
-              const padY = 6;
-              const lineH = 14;
-              const words = tooltip.text.split(" ");
-              const lines: string[] = [];
-              let cur = "";
-              for (const w of words) {
-                const test = cur ? `${cur} ${w}` : w;
-                if (test.length > 28 && cur) {
-                  lines.push(cur);
-                  cur = w;
-                } else {
-                  cur = test;
-                }
-              }
-              if (cur) lines.push(cur);
-              const bh = padY * 2 + lineH * (lines.length + 1) + 4;
-              const bw = Math.min(maxW, Math.max(140, tooltip.text.length * 5.5));
-              let tx = tooltip.x + 14;
-              let ty = tooltip.y - bh / 2;
-              if (tx + bw > SIM_W - 10) tx = tooltip.x - bw - 14;
-              if (ty < 4) ty = 4;
-              if (ty + bh > SIM_H - 4) ty = SIM_H - bh - 4;
-              return (
-                <g pointerEvents="none">
-                  <rect
-                    x={tx}
-                    y={ty}
-                    width={bw}
-                    height={bh}
-                    rx={6}
-                    fill="#1e1e2e"
-                    stroke="#3f3f5f"
-                    strokeWidth={1}
-                    opacity={0.97}
-                  />
-                  <text
-                    x={tx + padX}
-                    y={ty + padY + lineH - 2}
-                    fontSize={10}
-                    fontWeight="600"
-                    fill="#a5b4fc"
-                  >
-                    {tooltip.section}
-                  </text>
-                  {lines.map((l, i) => (
-                    <text
-                      key={i}
-                      x={tx + padX}
-                      y={ty + padY + lineH * (i + 2)}
-                      fontSize={10}
-                      fill="#e2e8f0"
-                    >
-                      {l}
-                    </text>
-                  ))}
-                </g>
-              );
-            })()}
-        </g>
-      </svg>
-
-      {/* Right-click discoverability hint */}
-      {songId != null && !hintDismissed && (
-        <div
-          className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 rounded-full border border-border bg-card/90 px-3 py-1.5 text-[11px] text-muted-foreground shadow-sm backdrop-blur-sm"
-          role="status"
-          data-testid="song-map-hint"
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${SIM_W} ${SIM_H}`}
+          className="w-full"
+          style={{
+            maxHeight: "500px",
+            cursor: isDragging ? "grabbing" : "grab",
+            touchAction: "none",
+          }}
+          aria-label="Song connection map"
+          role="img"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onMouseLeave={() => {
+            setHoveredId(null);
+            setTooltip(null);
+            onNodeLeave();
+          }}
         >
-          <span>Right-click a node (or long-press on touch) for options</span>
-          <button
-            onClick={dismissHint}
-            aria-label="Dismiss hint"
-            className="ml-0.5 rounded-full p-0.5 hover:bg-muted hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          <g transform={transformStr}>
+            {/* Edges */}
+            <g>
+              {edges.map((edge, i) => {
+                const src = nodeMap.get(edge.sourceId);
+                const tgt = nodeMap.get(edge.targetId);
+                if (!src || !tgt) return null;
+                const isActive = activeId === edge.sourceId || activeId === edge.targetId;
+                const isSelected =
+                  selectedLineId === edge.sourceId || selectedLineId === edge.targetId;
+                const opacity = activeId
+                  ? isActive
+                    ? 0.85
+                    : 0.18
+                  : selectedLineId
+                    ? isSelected
+                      ? 0.7
+                      : 0.2
+                    : 0.25;
+                return (
+                  <line
+                    key={i}
+                    x1={src.x}
+                    y1={src.y}
+                    x2={tgt.x}
+                    y2={tgt.y}
+                    stroke={EDGE_STROKE[edge.type] ?? "#888"}
+                    strokeWidth={isActive ? 2.5 : 1.5}
+                    strokeOpacity={opacity}
+                    strokeLinecap="round"
+                  />
+                );
+              })}
+            </g>
+
+            {/* Nodes */}
+            <g>
+              {nodes.map((node) => {
+                const isHovered = hoveredId === node.lineId;
+                const isClicked = clickedId === node.lineId;
+                const isSelected = selectedLineId === node.lineId;
+                const isHighlighted = highlightedLineId === node.lineId;
+                const isConnected = activeEdgeLineIds.has(node.lineId);
+                const color = SECTION_NODE_FILL[node.sectionType] ?? "#888";
+                const isActiveNode = isHovered || (!hoveredId && isClicked);
+                const dimmed = activeId && !isActiveNode && !isConnected;
+                return (
+                  <g
+                    key={node.lineId}
+                    data-node="true"
+                    transform={`translate(${node.x},${node.y})`}
+                    style={{ cursor: "pointer" }}
+                    onMouseEnter={() => handleMouseEnter(node)}
+                    onMouseLeave={handleMouseLeave}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!lastGestureMovedRef.current) {
+                        handleClick(node);
+                      }
+                    }}
+                    onContextMenu={(e) => {
+                      if (!songId) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const container = containerRef.current;
+                      if (!container) return;
+                      const rect = container.getBoundingClientRect();
+                      setContextMenu({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+                    }}
+                    role="button"
+                    aria-label={`${node.sectionLabel}: ${node.text}`}
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleClick(node);
+                      }
+                      if (e.key === "ContextMenu" && songId) {
+                        e.preventDefault();
+                        setContextMenu({ x: 0, y: 0 });
+                      }
+                    }}
+                    onFocus={() => handleMouseEnter(node)}
+                    onBlur={handleMouseLeave}
+                  >
+                    {/* Outer ring for selected/highlighted */}
+                    {(isSelected || isHighlighted) && (
+                      <circle
+                        r={NODE_R + 5}
+                        fill="none"
+                        stroke={isSelected ? color : "#fbbf24"}
+                        strokeWidth={2}
+                        strokeOpacity={0.7}
+                      />
+                    )}
+                    <circle
+                      r={NODE_R}
+                      fill={color}
+                      fillOpacity={dimmed ? 0.2 : isActiveNode ? 1 : isConnected ? 0.9 : 0.75}
+                      stroke={isActiveNode || isSelected ? "#fff" : color}
+                      strokeWidth={isActiveNode || isSelected ? 2 : 1}
+                      style={{ transition: "fill-opacity 0.15s, r 0.1s" }}
+                    />
+                  </g>
+                );
+              })}
+            </g>
+
+            {/* Tooltip */}
+            {tooltip &&
+              (() => {
+                const maxW = 220;
+                const padX = 10;
+                const padY = 6;
+                const lineH = 14;
+                const words = tooltip.text.split(" ");
+                const lines: string[] = [];
+                let cur = "";
+                for (const w of words) {
+                  const test = cur ? `${cur} ${w}` : w;
+                  if (test.length > 28 && cur) {
+                    lines.push(cur);
+                    cur = w;
+                  } else {
+                    cur = test;
+                  }
+                }
+                if (cur) lines.push(cur);
+                const bh = padY * 2 + lineH * (lines.length + 1) + 4;
+                const bw = Math.min(maxW, Math.max(140, tooltip.text.length * 5.5));
+                let tx = tooltip.x + 14;
+                let ty = tooltip.y - bh / 2;
+                if (tx + bw > SIM_W - 10) tx = tooltip.x - bw - 14;
+                if (ty < 4) ty = 4;
+                if (ty + bh > SIM_H - 4) ty = SIM_H - bh - 4;
+                return (
+                  <g pointerEvents="none">
+                    <rect
+                      x={tx}
+                      y={ty}
+                      width={bw}
+                      height={bh}
+                      rx={6}
+                      fill="#1e1e2e"
+                      stroke="#3f3f5f"
+                      strokeWidth={1}
+                      opacity={0.97}
+                    />
+                    <text
+                      x={tx + padX}
+                      y={ty + padY + lineH - 2}
+                      fontSize={10}
+                      fontWeight="600"
+                      fill="#a5b4fc"
+                    >
+                      {tooltip.section}
+                    </text>
+                    {lines.map((l, i) => (
+                      <text
+                        key={i}
+                        x={tx + padX}
+                        y={ty + padY + lineH * (i + 2)}
+                        fontSize={10}
+                        fill="#e2e8f0"
+                      >
+                        {l}
+                      </text>
+                    ))}
+                  </g>
+                );
+              })()}
+          </g>
+        </svg>
+
+        {/* Right-click discoverability hint */}
+        {songId != null && !hintDismissed && (
+          <div
+            className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 rounded-full border border-border bg-card/90 px-3 py-1.5 text-[11px] text-muted-foreground shadow-sm backdrop-blur-sm"
+            role="status"
+            data-testid="song-map-hint"
           >
-            <X className="w-3 h-3" />
-          </button>
-        </div>
-      )}
+            <span>Right-click a node (or long-press on touch) for options</span>
+            <button
+              onClick={dismissHint}
+              aria-label="Dismiss hint"
+              className="ml-0.5 rounded-full p-0.5 hover:bg-muted hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Accessible list view */}
