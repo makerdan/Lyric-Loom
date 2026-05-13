@@ -17,7 +17,7 @@
  * Response shape:
  *   {
  *     windowDays, from, to, clamped,
- *     unknownModels: string[],          // models not in the pricing table
+ *     unknownModels: { model: string, calls: number }[], // models not in the pricing table, with total call count
  *     summary: {
  *       totalCalls, totalInputTokens, totalOutputTokens, totalTokens,
  *       platformCalls, byokCalls,
