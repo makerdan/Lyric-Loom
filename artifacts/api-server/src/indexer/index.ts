@@ -544,6 +544,21 @@ export async function batchIndexSongs(
       !isEmbeddingApiCurrentlyUnavailable() &&
       (song.indexed_style_hash !== styleHash || storedVersion < EMBEDDING_VERSION);
 
+    // Write tags immediately — this decrements the stale count song-by-song
+    // so the progress indicator counts upward rather than staying stuck until
+    // the entire batch completes.  The embedding follow-up (step 3b below)
+    // will add the vector columns once the single batch API call returns.
+    await writeSongUpdate({
+      songId: song.id,
+      allTags,
+      tagPromptVersion,
+      newLyricEmbedding: null,
+      newStyleEmbedding: null,
+      lyricHash: null,
+      styleHash: null,
+      hasVector,
+    });
+
     batchResults.push({
       song,
       allTags,
@@ -625,11 +640,17 @@ export async function batchIndexSongs(
     }
   }
 
-  // ── 4. Apply updates ──────────────────────────────────────────────
+  // ── 3b. Per-song embedding follow-up ──────────────────────────────
+  // Tags were already written per-song in step 2.  Here we apply the
+  // vector columns for each song that received a new embedding above.
+  // Songs without any new embeddings (pgvector unavailable, embedding
+  // API unavailable, or corpus unchanged) are skipped — their tags are
+  // already persisted and no embedding_version should be set.
   for (let i = 0; i < batchResults.length; i++) {
     const r = batchResults[i]!;
     const newLyricEmb = newLyricEmbeddings.get(i) ?? null;
     const newStyleEmb = newStyleEmbeddings.get(i) ?? null;
+    if (newLyricEmb === null && newStyleEmb === null) continue;
 
     await writeSongUpdate({
       songId: r.song.id,

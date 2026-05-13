@@ -58,6 +58,7 @@ import {
   _resetEmbeddingApiAvailable,
   findStaleSongs,
   indexSong,
+  batchIndexSongs,
 } from "./index.js";
 import { pool } from "@workspace/db";
 
@@ -422,6 +423,111 @@ describeDb("indexSong — LLM fallback path", () => {
     // tag_prompt_version is 0 — the song must still appear in the next pass.
     const stale = await findStaleSongs(10_000);
     expect(stale).toContain(songId);
+  });
+});
+
+// ── 4b. batchIndexSongs — per-song write behaviour ───────────────────────
+//
+// Verifies that tags are written to each song immediately during the
+// tag-extraction loop (step 2) so the stale count decrements song-by-song,
+// and that songs without embeddings do not have embedding_version set.
+
+const TEST_USER_BATCH = "indexer-test-batch-user";
+
+describeDb("batchIndexSongs — per-song tag writes", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // Default: valid embedding responses so embedding path completes cleanly.
+    mockEmbeddingsCreate.mockResolvedValue({
+      data: [
+        { index: 0, embedding: new Array(1536).fill(0.1) },
+        { index: 1, embedding: new Array(1536).fill(0.2) },
+        { index: 2, embedding: new Array(1536).fill(0.3) },
+        { index: 3, embedding: new Array(1536).fill(0.4) },
+      ],
+      usage: { prompt_tokens: 40, total_tokens: 40 },
+    });
+  });
+
+  it("writes search_tags and stamps last_indexed_at for every song in the batch", async () => {
+    const ids: number[] = [];
+    for (let n = 0; n < 3; n++) {
+      const { rows } = await pool.query<{ id: number }>(
+        `INSERT INTO saved_songs
+           (user_id, song_title, lyrics, keyword_styles, style_description, notes, exclude_styles)
+         VALUES ($1, $2, 'verse', 'pop, folk', '', '', '')
+         RETURNING id`,
+        [TEST_USER_BATCH, `Batch Song ${n}`],
+      );
+      ids.push(rows[0]!.id);
+      allTestSongIds.push(rows[0]!.id);
+    }
+
+    await batchIndexSongs(ids);
+
+    for (const id of ids) {
+      const { rows } = await pool.query<{
+        search_tags: string[] | null;
+        last_indexed_at: Date | null;
+      }>(`SELECT search_tags, last_indexed_at FROM saved_songs WHERE id = $1`, [id]);
+      expect(rows[0]!.last_indexed_at).not.toBeNull();
+      expect(rows[0]!.search_tags).not.toBeNull();
+      expect((rows[0]!.search_tags as string[]).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("does not set embedding_version when pgvector is unavailable (tag-only path)", async () => {
+    // Insert a song that would otherwise need an embedding update.
+    const { rows } = await pool.query<{ id: number }>(
+      `INSERT INTO saved_songs
+         (user_id, song_title, lyrics, keyword_styles, style_description, notes, exclude_styles)
+       VALUES ($1, 'Tag-Only Batch Song', 'verse two', 'rock', '', '', '')
+       RETURNING id`,
+      [TEST_USER_BATCH],
+    );
+    const songId = rows[0]!.id;
+    allTestSongIds.push(songId);
+
+    // Simulate embedding API unavailable so only tags are written.
+    mockEmbeddingsCreate.mockRejectedValue(
+      new Error("400 Endpoint: 'POST /embeddings' is not supported."),
+    );
+    _resetEmbeddingApiAvailable(); // ensure clean state
+
+    await batchIndexSongs([songId]);
+
+    const { rows: result } = await pool.query<{
+      search_tags: string[] | null;
+      last_indexed_at: Date | null;
+      embedding_version: number | null;
+    }>(
+      `SELECT search_tags, last_indexed_at, embedding_version FROM saved_songs WHERE id = $1`,
+      [songId],
+    );
+    const row = result[0]!;
+    expect(row.last_indexed_at).not.toBeNull();
+    expect(row.search_tags).not.toBeNull();
+    // embedding_version must NOT be set — the embedding-only follow-up write
+    // must be skipped when no embeddings were produced.
+    expect(row.embedding_version).toBeNull();
+  });
+
+  it("songs do not re-appear as stale after a successful batch index pass", async () => {
+    const { rows } = await pool.query<{ id: number }>(
+      `INSERT INTO saved_songs
+         (user_id, song_title, lyrics, keyword_styles, style_description, notes, exclude_styles)
+       VALUES ($1, 'Batch No-Stale Song', 'verse three', 'jazz', '', '', '')
+       RETURNING id`,
+      [TEST_USER_BATCH],
+    );
+    const songId = rows[0]!.id;
+    allTestSongIds.push(songId);
+
+    await batchIndexSongs([songId]);
+
+    // The song must not re-appear in the next findStaleSongs poll.
+    const stale = await findStaleSongs(10_000);
+    expect(stale).not.toContain(songId);
   });
 });
 
