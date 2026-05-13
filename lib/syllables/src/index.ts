@@ -7,16 +7,16 @@
  */
 const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   // French-origin words — accent marks removed in step 1 cause under-counting
-  cafe: 2,       // ca-fé
-  cliche: 2,     // cli-ché
-  naive: 2,      // na-ïve
-  resume: 3,     // ré-su-mé
-  fiancee: 3,    // fi-an-cée
-  puree: 2,      // pu-rée
-  soiree: 2,     // soi-rée
-  entree: 2,     // en-trée
-  matinee: 3,    // mat-i-née
-  negligee: 3,   // neg-li-gée
+  cafe: 2, // ca-fé
+  cliche: 2, // cli-ché
+  naive: 2, // na-ïve
+  resume: 3, // ré-su-mé
+  fiancee: 3, // fi-an-cée
+  puree: 2, // pu-rée
+  soiree: 2, // soi-rée
+  entree: 2, // en-trée
+  matinee: 3, // mat-i-née
+  negligee: 3, // neg-li-gée
 };
 
 /**

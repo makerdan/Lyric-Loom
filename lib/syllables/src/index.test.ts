@@ -291,15 +291,15 @@ describe("countSyllables", () => {
     // Accent marks are stripped in step 1 (non-letter removal), which
     // would cause the heuristic to under-count.  The SYLLABLE_EXCEPTIONS
     // map intercepts these words after step 1 and returns the correct count.
-    expect(countSyllables("cliche")).toBe(2);   // cli-ché
-    expect(countSyllables("naive")).toBe(2);    // na-ïve
-    expect(countSyllables("cafe")).toBe(2);     // ca-fé
-    expect(countSyllables("resume")).toBe(3);   // ré-su-mé
-    expect(countSyllables("fiancee")).toBe(3);  // fi-an-cée
-    expect(countSyllables("puree")).toBe(2);    // pu-rée
-    expect(countSyllables("soiree")).toBe(2);   // soi-rée
-    expect(countSyllables("entree")).toBe(2);   // en-trée
-    expect(countSyllables("matinee")).toBe(3);  // mat-i-née
+    expect(countSyllables("cliche")).toBe(2); // cli-ché
+    expect(countSyllables("naive")).toBe(2); // na-ïve
+    expect(countSyllables("cafe")).toBe(2); // ca-fé
+    expect(countSyllables("resume")).toBe(3); // ré-su-mé
+    expect(countSyllables("fiancee")).toBe(3); // fi-an-cée
+    expect(countSyllables("puree")).toBe(2); // pu-rée
+    expect(countSyllables("soiree")).toBe(2); // soi-rée
+    expect(countSyllables("entree")).toBe(2); // en-trée
+    expect(countSyllables("matinee")).toBe(3); // mat-i-née
     expect(countSyllables("negligee")).toBe(3); // neg-li-gée
   });
 });
