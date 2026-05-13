@@ -13,6 +13,7 @@ vi.mock("@/hooks/use-toast", () => ({
 
 vi.mock("@clerk/react", () => ({
   useAuth: () => ({ getToken: vi.fn().mockResolvedValue("test-token") }),
+  useUser: () => ({ user: { id: "user-test-123" } }),
 }));
 
 vi.mock("@/contexts/RateLimitContext", () => ({
@@ -92,6 +93,7 @@ function makeByokEntry(
 beforeEach(() => {
   vi.clearAllMocks();
   window.location.hash = "";
+  localStorage.clear();
 });
 
 /* ------------------------------------------------------------------ */
@@ -217,6 +219,78 @@ describe("BillingTab — banner auto-dismiss on data reload", () => {
 
     await waitFor(() => {
       expect(screen.queryByTestId("byok-broken-banner")).not.toBeInTheDocument();
+    });
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Dismissal persistence (localStorage)                                */
+/* ------------------------------------------------------------------ */
+
+describe("BillingTab — banner dismissal persistence", () => {
+  const DISMISSAL_KEY = "byok-banner-dismissed:user-test-123";
+  const brokenData = () =>
+    makeBillingData({ byok: [makeByokEntry("openai", "Invalid API key")] });
+
+  it("banner is hidden on remount when the same provider was previously dismissed", async () => {
+    // Pre-seed localStorage as if the user had already dismissed on a prior visit
+    localStorage.setItem(DISMISSAL_KEY, JSON.stringify(["openai"]));
+    mockFetchBillingMe.mockResolvedValue(brokenData());
+
+    render(<BillingTab />);
+
+    // After data loads the banner should stay hidden
+    await waitFor(() => {
+      expect(screen.queryByTestId("byok-broken-banner")).not.toBeInTheDocument();
+    });
+  });
+
+  it("writes the broken provider IDs to localStorage when the user dismisses the banner", async () => {
+    mockFetchBillingMe.mockResolvedValue(brokenData());
+
+    render(<BillingTab />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("byok-broken-banner")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /dismiss api key warning/i }));
+
+    expect(screen.queryByTestId("byok-broken-banner")).not.toBeInTheDocument();
+    const stored = JSON.parse(localStorage.getItem(DISMISSAL_KEY) ?? "[]") as string[];
+    expect(stored).toContain("openai");
+  });
+
+  it("banner re-shows when a new provider becomes broken that was not in the dismissed set", async () => {
+    // openai was already dismissed
+    localStorage.setItem(DISMISSAL_KEY, JSON.stringify(["openai"]));
+    // Now anthropic is also broken
+    mockFetchBillingMe.mockResolvedValue(
+      makeBillingData({
+        byok: [
+          makeByokEntry("openai", "Invalid API key"),
+          makeByokEntry("anthropic", "Rate limit exceeded"),
+        ],
+      }),
+    );
+
+    render(<BillingTab />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("byok-broken-banner")).toBeInTheDocument();
+    });
+  });
+
+  it("dismissal for one userId does not suppress the banner for a different userId", async () => {
+    // Seed a dismissal for a different user
+    localStorage.setItem("byok-banner-dismissed:other-user-456", JSON.stringify(["openai"]));
+    mockFetchBillingMe.mockResolvedValue(brokenData());
+
+    render(<BillingTab />);
+
+    // Our user (user-test-123) has never dismissed → banner should appear
+    await waitFor(() => {
+      expect(screen.getByTestId("byok-broken-banner")).toBeInTheDocument();
     });
   });
 });

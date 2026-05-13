@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
+import { useUser } from "@clerk/react";
 import { Link } from "wouter";
 import {
   Loader2,
@@ -55,7 +56,30 @@ const ADDON_PACKS = [
   { id: "cover_art_pack", label: "Cover Art Pack — +25 images", price: 5 },
 ];
 
+function byokDismissalKey(userId: string) {
+  return `byok-banner-dismissed:${userId}`;
+}
+
+function readDismissedProviders(userId: string): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(byokDismissalKey(userId)) ?? "[]") as string[];
+  } catch {
+    return [];
+  }
+}
+
+function writeDismissedProviders(userId: string, ids: string[]) {
+  try {
+    localStorage.setItem(byokDismissalKey(userId), JSON.stringify(ids));
+  } catch {
+    /* storage unavailable — silently degrade to in-session only */
+  }
+}
+
 export function BillingTab() {
+  const { user } = useUser();
+  const userId = user?.id ?? null;
+
   const { toast } = useToast();
   const [data, setData] = useState<BillingMe | null>(null);
   const [loading, setLoading] = useState(true);
@@ -150,8 +174,35 @@ export function BillingTab() {
   }
 
   // Amber banner: shown when any saved BYOK key has a validationError.
-  // Manually dismissible for the session; auto-clears when no broken keys remain.
+  // Manually dismissible; dismissal is persisted to localStorage (keyed by
+  // userId + broken provider set) so it survives page reloads.
+  // Re-shows automatically when a provider that wasn't in the dismissed set
+  // becomes broken.
   const [bannerDismissed, setBannerDismissed] = useState(false);
+
+  // Sync bannerDismissed with localStorage whenever data or userId changes.
+  useEffect(() => {
+    if (!data || !userId) return;
+    const brokenIds = data.byok.filter((k) => k.validationError).map((k) => k.provider);
+    if (brokenIds.length === 0) return; // banner won't show anyway
+    const stored = readDismissedProviders(userId);
+    if (brokenIds.every((id) => stored.includes(id))) {
+      setBannerDismissed(true);
+    } else {
+      // A provider not in the dismissed set is now broken — re-show the banner.
+      setBannerDismissed(false);
+    }
+  }, [data, userId]);
+
+  function dismissBanner() {
+    if (userId && data) {
+      const brokenIds = data.byok.filter((k) => k.validationError).map((k) => k.provider);
+      const existing = readDismissedProviders(userId);
+      const merged = Array.from(new Set([...existing, ...brokenIds]));
+      writeDismissedProviders(userId, merged);
+    }
+    setBannerDismissed(true);
+  }
 
   // Per-provider input + most-recent dry-run state, keyed by provider id.
   const [byokInputs, setByokInputs] = useState<Record<string, string>>({});
@@ -378,7 +429,7 @@ export function BillingTab() {
           </span>
           <button
             type="button"
-            onClick={() => setBannerDismissed(true)}
+            onClick={dismissBanner}
             aria-label="Dismiss API key warning"
             className="shrink-0 text-amber-400/60 hover:text-amber-300 transition-colors"
           >
