@@ -9,11 +9,12 @@
  *      first request is guaranteed to see a fully-up-to-date schema.
  *   3. Start listening on PORT.
  *   4. Launch background schedulers after the server is accepting traffic:
- *        - Model probe   — periodic health-checks of AI provider endpoints
- *        - BYOK revalidator — daily re-test of stored user API keys
- *        - Autosave cleanup — daily purge of orphaned studio_autosave rows
- *        - Offender cleanup — daily purge of inert injection_offenders rows
- *        - Tag indexer worker — indexes lyrics for semantic search
+ *        - Model probe         — periodic health-checks of AI provider endpoints
+ *        - BYOK revalidator    — daily re-test of stored user API keys
+ *        - Autosave cleanup    — daily purge of orphaned studio_autosave rows
+ *        - Offender cleanup    — daily purge of inert injection_offenders rows
+ *        - Pass log cleanup    — daily trim of old indexer_pass_log rows (30-day window)
+ *        - Tag indexer worker  — indexes lyrics for semantic search
  *        - Pricing staleness alerter — warns before CI-fail staleness deadline
  *
  * The schedulers are all fire-and-forget (they catch and log their own errors)
@@ -27,6 +28,7 @@ import { startModelProbeScheduler } from "./lib/model-prober";
 import { startByokRevalidationScheduler } from "./lib/byok-revalidator";
 import { startAutosaveCleanupScheduler } from "./lib/autosave-cleanup-scheduler";
 import { startOffenderCleanupScheduler } from "./lib/injection-offender-cleanup-scheduler";
+import { startPassLogCleanupScheduler } from "./lib/indexer-pass-log-cleanup-scheduler";
 import { startTagIndexerWorker } from "./indexer/worker";
 import { initSpikeSettings, startSpikeScanScheduler } from "./lib/spend-spike-alerter";
 import { startPricingStalenessScheduler } from "./lib/pricing-staleness-alerter";
@@ -58,6 +60,7 @@ applyCustomMigrations()
       startByokRevalidationScheduler();
       startAutosaveCleanupScheduler();
       startOffenderCleanupScheduler();
+      startPassLogCleanupScheduler();
       startTagIndexerWorker();
       startSpikeScanScheduler();
       startPricingStalenessScheduler();
