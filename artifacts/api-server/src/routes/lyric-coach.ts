@@ -306,6 +306,10 @@ const TemplateCreateSchema = z.object({
   content: z.string().trim().min(1).max(500),
 });
 
+const TemplateRenameSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+});
+
 /** List all templates for the authenticated user, newest first. */
 router.get("/lyric-coach/templates", async (req, res) => {
   const rows = await db
@@ -353,5 +357,38 @@ router.delete("/lyric-coach/templates/:id", async (req, res) => {
 
   res.json({ success: true });
 });
+
+/** Rename one of the authenticated user's templates. */
+router.patch(
+  "/lyric-coach/templates/:id",
+  validateBody(TemplateRenameSchema),
+  async (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isFinite(id) || id <= 0) {
+      res.status(400).json({ error: "Invalid template ID" });
+      return;
+    }
+
+    const { name } = req.body as z.infer<typeof TemplateRenameSchema>;
+
+    try {
+      const [updated] = await db
+        .update(bracketTemplates)
+        .set({ name: name.trim() })
+        .where(and(eq(bracketTemplates.id, id), eq(bracketTemplates.userId, req.userId)))
+        .returning();
+
+      if (!updated) {
+        res.status(404).json({ error: "Template not found" });
+        return;
+      }
+
+      res.json({ template: updated });
+    } catch (err) {
+      logger.error({ err }, "lyric-coach: failed to rename template");
+      res.status(500).json({ error: "Failed to rename template" });
+    }
+  },
+);
 
 export default router;

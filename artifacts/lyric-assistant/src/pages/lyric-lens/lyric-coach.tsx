@@ -337,20 +337,54 @@ function TemplateSidebar({
   brackets,
   onApply,
   onDelete,
+  onRename,
   onClose,
 }: {
   templates: BracketTemplate[];
   brackets: BracketState[];
   onApply: (bracketIndex: number, content: string) => void;
   onDelete: (id: number) => void;
+  onRename: (id: number, name: string) => Promise<void>;
   onClose: () => void;
 }) {
   const [applyTarget, setApplyTarget] = useState<Record<number, string>>({});
+  const [renamingId, setRenamingId] = useState<number | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [isRenaming, setIsRenaming] = useState(false);
 
   const getTarget = (templateId: number) => {
     if (applyTarget[templateId] !== undefined) return applyTarget[templateId];
     if (brackets.length === 1) return String(brackets[0].bracketIndex);
     return "";
+  };
+
+  const startRename = (tmpl: BracketTemplate) => {
+    setRenamingId(tmpl.id);
+    setRenameValue(tmpl.name);
+  };
+
+  const commitRename = async (id: number) => {
+    const trimmed = renameValue.trim();
+    if (!trimmed) {
+      setRenamingId(null);
+      return;
+    }
+    setIsRenaming(true);
+    try {
+      await onRename(id, trimmed);
+    } finally {
+      setIsRenaming(false);
+      setRenamingId(null);
+    }
+  };
+
+  const handleRenameKeyDown = (e: React.KeyboardEvent, id: number) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      void commitRename(id);
+    } else if (e.key === "Escape") {
+      setRenamingId(null);
+    }
   };
 
   return (
@@ -386,22 +420,48 @@ function TemplateSidebar({
           <div className="py-1 space-y-0">
             {templates.map((tmpl) => {
               const target = getTarget(tmpl.id);
+              const isEditingThis = renamingId === tmpl.id;
               return (
                 <div
                   key={tmpl.id}
                   className="px-3 py-2.5 border-b border-border/50 last:border-b-0"
                 >
                   <div className="flex items-start justify-between gap-1 mb-1.5">
-                    <span className="text-xs font-medium text-foreground leading-tight flex-1 min-w-0 break-words">
-                      {tmpl.name}
-                    </span>
-                    <button
-                      onClick={() => onDelete(tmpl.id)}
-                      title="Delete template"
-                      className="p-0.5 rounded text-muted-foreground hover:text-destructive transition-colors shrink-0 mt-0.5"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
+                    {isEditingThis ? (
+                      <input
+                        autoFocus
+                        value={renameValue}
+                        onChange={(e) => setRenameValue(e.target.value)}
+                        onBlur={() => void commitRename(tmpl.id)}
+                        onKeyDown={(e) => handleRenameKeyDown(e, tmpl.id)}
+                        disabled={isRenaming}
+                        maxLength={100}
+                        className="flex-1 min-w-0 rounded border border-primary/40 bg-background text-xs px-1.5 py-0.5 text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
+                        aria-label="Rename template"
+                      />
+                    ) : (
+                      <span className="text-xs font-medium text-foreground leading-tight flex-1 min-w-0 break-words">
+                        {tmpl.name}
+                      </span>
+                    )}
+                    <div className="flex items-center gap-0.5 shrink-0 mt-0.5">
+                      {!isEditingThis && (
+                        <button
+                          onClick={() => startRename(tmpl)}
+                          title="Rename template"
+                          className="p-0.5 rounded text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </button>
+                      )}
+                      <button
+                        onClick={() => onDelete(tmpl.id)}
+                        title="Delete template"
+                        className="p-0.5 rounded text-muted-foreground hover:text-destructive transition-colors"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
                   </div>
 
                   <p className="text-[10px] text-muted-foreground font-mono leading-snug mb-2 line-clamp-2">
@@ -833,6 +893,24 @@ export default function LyricCoachPage() {
     [toast],
   );
 
+  const handleRenameTemplate = useCallback(
+    async (id: number, name: string) => {
+      const resp = await fetch(`/api/lyric-coach/templates/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      if (!resp.ok) {
+        toast({ title: "Failed to rename template", variant: "destructive" });
+        return;
+      }
+      const data = (await resp.json()) as { template: BracketTemplate };
+      setTemplates((prev) => prev.map((t) => (t.id === id ? data.template : t)));
+      toast({ title: "Template renamed", description: `Renamed to "${name}".` });
+    },
+    [toast],
+  );
+
   const handleApplyTemplate = useCallback(
     (bracketIndex: number, content: string) => {
       handleTextChange(bracketIndex, content);
@@ -1018,6 +1096,7 @@ export default function LyricCoachPage() {
             brackets={bracketStates}
             onApply={handleApplyTemplate}
             onDelete={handleDeleteTemplate}
+            onRename={handleRenameTemplate}
             onClose={() => setTemplateSidebarOpen(false)}
           />
         )}

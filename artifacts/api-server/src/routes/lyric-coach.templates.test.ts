@@ -83,6 +83,7 @@ vi.mock("drizzle-orm", () => ({
 const mockSelectWhere = vi.fn();
 const mockInsertReturning = vi.fn();
 const mockDeleteWhere = vi.fn();
+const mockUpdateReturning = vi.fn();
 
 vi.mock("@workspace/db", () => ({
   db: {
@@ -101,6 +102,13 @@ vi.mock("@workspace/db", () => ({
     })),
     delete: vi.fn(() => ({
       where: (...args: unknown[]) => mockDeleteWhere(...args),
+    })),
+    update: vi.fn(() => ({
+      set: vi.fn(() => ({
+        where: vi.fn(() => ({
+          returning: (...args: unknown[]) => mockUpdateReturning(...args),
+        })),
+      })),
     })),
     // For existing lyric-coach routes that do select().from().where() without orderBy:
   },
@@ -344,5 +352,87 @@ describe("DELETE /api/lyric-coach/templates/:id", () => {
 
     // The delete must have been called (not short-circuited by an invalid id).
     expect(mockDeleteWhere).toHaveBeenCalled();
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* PATCH /api/lyric-coach/templates/:id                               */
+/* ------------------------------------------------------------------ */
+
+describe("PATCH /api/lyric-coach/templates/:id", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(requireAuth).mockImplementation(
+      (req: express.Request, _res: express.Response, next: express.NextFunction) => {
+        (req as express.Request & { userId: string }).userId = "test-user-tmpl";
+        next();
+      },
+    );
+  });
+
+  it("returns 200 with the updated template on success", async () => {
+    const renamed = { ...TEMPLATE_1, name: "New Name" };
+    mockUpdateReturning.mockResolvedValueOnce([renamed]);
+
+    const res = await supertest(app)
+      .patch("/api/lyric-coach/templates/1")
+      .send({ name: "New Name" });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty("template");
+    expect(res.body.template).toMatchObject({ id: 1, name: "New Name" });
+  });
+
+  it("returns 404 when the template does not belong to the user", async () => {
+    mockUpdateReturning.mockResolvedValueOnce([]);
+
+    const res = await supertest(app)
+      .patch("/api/lyric-coach/templates/99")
+      .send({ name: "Any Name" });
+
+    expect(res.status).toBe(404);
+    expect(res.body).toHaveProperty("error");
+  });
+
+  it("returns 400 when the id parameter is not a valid integer", async () => {
+    const res = await supertest(app)
+      .patch("/api/lyric-coach/templates/abc")
+      .send({ name: "Any Name" });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty("error");
+  });
+
+  it("does not call the DB when the id is invalid", async () => {
+    await supertest(app)
+      .patch("/api/lyric-coach/templates/not-a-number")
+      .send({ name: "Any Name" });
+
+    const { db } = await import("@workspace/db");
+    expect(vi.mocked(db.update)).not.toHaveBeenCalled();
+  });
+
+  it("validates that name must not be empty (schema check)", async () => {
+    const { z } = await import("zod");
+    const schema = z.object({ name: z.string().trim().min(1).max(100) });
+    expect(schema.safeParse({ name: "   " }).success).toBe(false);
+    expect(schema.safeParse({ name: "" }).success).toBe(false);
+  });
+
+  it("validates that a valid name passes the schema", async () => {
+    const { z } = await import("zod");
+    const schema = z.object({ name: z.string().trim().min(1).max(100) });
+    expect(schema.safeParse({ name: "Renamed Template" }).success).toBe(true);
+  });
+
+  it("calls db.update when a valid id and name are provided", async () => {
+    mockUpdateReturning.mockResolvedValueOnce([{ ...TEMPLATE_1, name: "Updated" }]);
+
+    await supertest(app)
+      .patch("/api/lyric-coach/templates/1")
+      .send({ name: "Updated" });
+
+    const { db } = await import("@workspace/db");
+    expect(vi.mocked(db.update)).toHaveBeenCalled();
   });
 });
