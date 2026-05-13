@@ -3,7 +3,6 @@ import { useLocation } from "wouter";
 import {
   ChevronDown,
   ChevronRight,
-  Music2,
   Pencil,
   Loader2,
   X,
@@ -23,6 +22,7 @@ import {
   AlertTriangle,
   Lightbulb,
 } from "lucide-react";
+import { SongTypeIcon } from "@/components/SongTypeIcon";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ExternalLink } from "lucide-react";
@@ -873,11 +873,7 @@ export function SongCardFull({
           ) : (
             <ChevronRight className="w-4 h-4 text-foreground shrink-0" />
           )}
-          {song.isIdea ? (
-            <Lightbulb className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0" />
-          ) : (
-            <Music2 className="w-4 h-4 text-primary shrink-0" />
-          )}
+          <SongTypeIcon isIdea={song.isIdea} className="w-4 h-4" />
           <span className="font-bold text-sm truncate">{previewTitle}</span>
           {song.branchCount > 1 && (
             <span
