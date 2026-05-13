@@ -54,6 +54,9 @@ export const userSettings = pgTable(
 
     // Keyboard Shortcuts — JSON blob of per-action binding overrides
     shortcutOverrides: text("shortcut_overrides"),
+
+    // Bookmarked style terms — JSON blob of ScoredTerm objects
+    bookmarkedStyles: text("bookmarked_styles"),
   },
   (t) => [unique("user_settings_user_id_unique").on(t.userId)],
 );

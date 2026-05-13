@@ -419,6 +419,7 @@ export default function StyleDiscoveryPage() {
   const [legendOpen, setLegendOpen] = useState(false);
   const [bookmarked, setBookmarked] = usePersistedBookmarks<ScoredTerm>(
     "lyric-loom-style-bookmarks",
+    "/api/settings/bookmarks",
   );
   const [sidebarOpen, setSidebarOpen] = useState(false);
 

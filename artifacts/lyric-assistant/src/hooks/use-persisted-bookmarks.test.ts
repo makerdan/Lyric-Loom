@@ -2,6 +2,31 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { usePersistedBookmarks } from "./use-persisted-bookmarks";
 
+// ---------------------------------------------------------------------------
+// fetch stub helpers — used only inside the "server sync" describe block
+// ---------------------------------------------------------------------------
+function makeFetchOk(bookmarks: unknown[]) {
+  return vi.fn(() =>
+    Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve({ bookmarks }),
+    } as Response),
+  );
+}
+
+function makeFetchError(status = 500) {
+  return vi.fn(() =>
+    Promise.resolve({
+      ok: false,
+      status,
+    } as Response),
+  );
+}
+
+function makeFetchNetworkError() {
+  return vi.fn(() => Promise.reject(new Error("Network error")));
+}
+
 const USER_ID = "user-abc123";
 const PREFIX = "test-bookmarks";
 const STORAGE_KEY = `${PREFIX}-${USER_ID}`;
@@ -237,5 +262,198 @@ describe("usePersistedBookmarks", () => {
       const storedB: Bookmark[] = JSON.parse(localStorage.getItem(USER_B_KEY)!);
       expect(storedB).toEqual(userBBookmarks);
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Server-sync behaviour (serverEndpoint provided)
+// ---------------------------------------------------------------------------
+const SERVER_ENDPOINT = "/api/settings/bookmarks";
+const SERVER_PREFIX = "server-sync-bookmarks";
+const SERVER_KEY = `${SERVER_PREFIX}-${USER_ID}`;
+
+describe("usePersistedBookmarks — server sync", () => {
+  let originalFetch: typeof globalThis.fetch;
+
+  beforeEach(() => {
+    localStorage.clear();
+    originalFetch = globalThis.fetch;
+    vi.mocked(useUser).mockReturnValue({
+      user: { id: USER_ID },
+      isLoaded: true,
+      isSignedIn: true,
+    } as ReturnType<typeof useUser>);
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    vi.mocked(useUser).mockReset();
+    vi.mocked(useUser).mockReturnValue({
+      user: { id: USER_ID },
+      isLoaded: true,
+      isSignedIn: true,
+    } as ReturnType<typeof useUser>);
+  });
+
+  it("replaces localStorage data with server data on a successful GET", async () => {
+    const localData: Bookmark[] = [{ id: 1, keyword: "Pop" }];
+    const serverData: Bookmark[] = [{ id: 2, keyword: "Jazz" }];
+
+    localStorage.setItem(SERVER_KEY, JSON.stringify(localData));
+    globalThis.fetch = makeFetchOk(serverData) as unknown as typeof fetch;
+
+    const { result } = renderHook(() =>
+      usePersistedBookmarks<Bookmark>(SERVER_PREFIX, SERVER_ENDPOINT),
+    );
+    await act(async () => {});
+
+    expect(result.current[0]).toEqual(serverData);
+    expect(JSON.parse(localStorage.getItem(SERVER_KEY)!)).toEqual(serverData);
+  });
+
+  it("preserves localStorage data when the server returns a non-OK status", async () => {
+    const localData: Bookmark[] = [{ id: 5, keyword: "Blues" }];
+    localStorage.setItem(SERVER_KEY, JSON.stringify(localData));
+    globalThis.fetch = makeFetchError(500) as unknown as typeof fetch;
+
+    const { result } = renderHook(() =>
+      usePersistedBookmarks<Bookmark>(SERVER_PREFIX, SERVER_ENDPOINT),
+    );
+    await act(async () => {});
+
+    // State must still reflect the local cache — not wiped to []
+    expect(result.current[0]).toEqual(localData);
+    expect(JSON.parse(localStorage.getItem(SERVER_KEY)!)).toEqual(localData);
+  });
+
+  it("preserves localStorage data when the server fetch rejects (network error)", async () => {
+    const localData: Bookmark[] = [{ id: 7, keyword: "Soul" }];
+    localStorage.setItem(SERVER_KEY, JSON.stringify(localData));
+    globalThis.fetch = makeFetchNetworkError() as unknown as typeof fetch;
+
+    const { result } = renderHook(() =>
+      usePersistedBookmarks<Bookmark>(SERVER_PREFIX, SERVER_ENDPOINT),
+    );
+    await act(async () => {});
+
+    expect(result.current[0]).toEqual(localData);
+    expect(JSON.parse(localStorage.getItem(SERVER_KEY)!)).toEqual(localData);
+  });
+
+  it("sends a PUT to the server after the user changes bookmarks post-sync", async () => {
+    vi.useFakeTimers();
+
+    const serverData: Bookmark[] = [{ id: 1, keyword: "Pop" }];
+    const putMock = vi.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({}) } as Response),
+    );
+
+    // First call (GET) returns server data; subsequent calls (PUT) use putMock.
+    let callCount = 0;
+    globalThis.fetch = vi.fn((url: string, opts?: RequestInit) => {
+      callCount++;
+      if (callCount === 1) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ bookmarks: serverData }),
+        } as Response);
+      }
+      return putMock(url, opts);
+    }) as unknown as typeof fetch;
+
+    const { result } = renderHook(() =>
+      usePersistedBookmarks<Bookmark>(SERVER_PREFIX, SERVER_ENDPOINT),
+    );
+
+    // Let the GET resolve (fake timers: run micro-tasks manually)
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Add a bookmark after server GET resolves
+    await act(async () => {
+      result.current[1]((prev) => [...prev, { id: 2, keyword: "Jazz" }]);
+    });
+
+    // Advance past the 800ms debounce and flush the resulting fetch
+    await act(async () => {
+      vi.advanceTimersByTime(900);
+      await Promise.resolve();
+    });
+
+    vi.useRealTimers();
+
+    expect(putMock).toHaveBeenCalled();
+    const [[, opts]] = putMock.mock.calls as [[string, RequestInit]];
+    const body = JSON.parse(opts.body as string) as { bookmarks: Bookmark[] };
+    expect(body.bookmarks).toContainEqual({ id: 2, keyword: "Jazz" });
+  });
+
+  it("sends a PUT when the user clears all bookmarks after a GET failure", async () => {
+    vi.useFakeTimers();
+
+    const localData: Bookmark[] = [{ id: 9, keyword: "Funk" }];
+    localStorage.setItem(SERVER_KEY, JSON.stringify(localData));
+
+    const putMock = vi.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({}) } as Response),
+    );
+
+    // First call fails (500), any subsequent call is the PUT.
+    let callCount = 0;
+    globalThis.fetch = vi.fn((url: string, opts?: RequestInit) => {
+      callCount++;
+      if (callCount === 1) {
+        return Promise.resolve({ ok: false, status: 500 } as Response);
+      }
+      return putMock(url, opts);
+    }) as unknown as typeof fetch;
+
+    const { result } = renderHook(() =>
+      usePersistedBookmarks<Bookmark>(SERVER_PREFIX, SERVER_ENDPOINT),
+    );
+
+    // Let the GET fail and the catch handler run.
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Clear all bookmarks — results in [] which previously matched the wrong baseline.
+    await act(async () => {
+      result.current[1]([]);
+    });
+
+    // Advance past the debounce.
+    await act(async () => {
+      vi.advanceTimersByTime(900);
+      await Promise.resolve();
+    });
+
+    vi.useRealTimers();
+
+    expect(putMock).toHaveBeenCalled();
+    const [[, opts]] = putMock.mock.calls as [[string, RequestInit]];
+    const body = JSON.parse(opts.body as string) as { bookmarks: Bookmark[] };
+    expect(body.bookmarks).toEqual([]);
+  });
+
+  it("does not send a PUT when server data replaces localStorage data on mount", async () => {
+    const localData: Bookmark[] = [{ id: 1, keyword: "Pop" }];
+    const serverData: Bookmark[] = [{ id: 2, keyword: "Jazz" }];
+    localStorage.setItem(SERVER_KEY, JSON.stringify(localData));
+
+    const fetchMock = makeFetchOk(serverData);
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderHook(() => usePersistedBookmarks<Bookmark>(SERVER_PREFIX, SERVER_ENDPOINT));
+    await act(async () => {});
+
+    // Only the initial GET should have fired; no PUT back to the server
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [[url, opts]] = fetchMock.mock.calls as [[string, RequestInit | undefined]];
+    expect(url).toBe(SERVER_ENDPOINT);
+    expect(opts?.method).toBeUndefined(); // GET (no method)
   });
 });

@@ -226,6 +226,59 @@ router.patch("/settings", validateBody(UpdateSettingsBodySchema), async (req, re
 });
 
 /* ------------------------------------------------------------------ */
+/* Bookmarked style terms                                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * GET /settings/bookmarks — returns the user's saved bookmark array.
+ * The array is stored as a JSON blob in user_settings.bookmarked_styles.
+ * Returns an empty array when no row or no data exists yet.
+ */
+router.get("/settings/bookmarks", async (req, res) => {
+  const [row] = await db
+    .select({ bookmarkedStyles: userSettings.bookmarkedStyles })
+    .from(userSettings)
+    .where(eq(userSettings.userId, req.userId))
+    .limit(1);
+
+  let bookmarks: unknown[] = [];
+  if (row?.bookmarkedStyles) {
+    try {
+      const parsed: unknown = JSON.parse(row.bookmarkedStyles);
+      if (Array.isArray(parsed)) bookmarks = parsed;
+    } catch {
+      // Corrupted data — return empty rather than erroring.
+    }
+  }
+
+  res.json({ bookmarks });
+});
+
+const PutBookmarksSchema = z.object({
+  bookmarks: z.array(z.record(z.string(), z.unknown())).max(500),
+});
+
+/**
+ * PUT /settings/bookmarks — replaces the user's bookmark array atomically.
+ * Accepts up to 500 bookmark objects. Uses an upsert so the endpoint works
+ * even before the user's settings row has been created.
+ */
+router.put("/settings/bookmarks", validateBody(PutBookmarksSchema), async (req, res) => {
+  const { bookmarks } = req.body as z.infer<typeof PutBookmarksSchema>;
+  const serialized = JSON.stringify(bookmarks);
+
+  await db
+    .insert(userSettings)
+    .values({ userId: req.userId, bookmarkedStyles: serialized })
+    .onConflictDoUpdate({
+      target: userSettings.userId,
+      set: { bookmarkedStyles: serialized, updatedAt: new Date() },
+    });
+
+  res.json({ bookmarks });
+});
+
+/* ------------------------------------------------------------------ */
 /* BYOK helpers (Task #355)                                            */
 /* ------------------------------------------------------------------ */
 

@@ -8408,4 +8408,18 @@ export async function applyCustomMigrations(): Promise<void> {
     CREATE INDEX IF NOT EXISTS bracket_templates_user_id_idx
       ON bracket_templates (user_id)
   `);
+
+  await db.execute(sql`
+    DO $stage15$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'user_settings' AND column_name = 'bookmarked_styles'
+      ) THEN
+        ALTER TABLE user_settings
+          ADD COLUMN bookmarked_styles text;
+      END IF;
+    END;
+    $stage15$
+  `);
 }
