@@ -64,11 +64,24 @@ import RhymeSmithPage from "./rhymesmith";
 /* ------------------------------------------------------------------ */
 
 function makeLocalResult(overrides?: {
-  perfect?: Array<{ word: string; syllables: number; suitability: { syllableMatch: number; thematicFit: number; emotionalTone: number; total: number } }>;
+  perfect?: Array<{
+    word: string;
+    syllables: number;
+    suitability: {
+      syllableMatch: number;
+      thematicFit: number;
+      emotionalTone: number;
+      total: number;
+    };
+  }>;
 }) {
   return {
     perfect: overrides?.perfect ?? [
-      { word: "moon", syllables: 1, suitability: { syllableMatch: 2, thematicFit: 2, emotionalTone: 2, total: 6 } },
+      {
+        word: "moon",
+        syllables: 1,
+        suitability: { syllableMatch: 2, thematicFit: 2, emotionalTone: 2, total: 6 },
+      },
     ],
     slant: [],
     multisyllabic: [],
