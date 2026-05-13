@@ -23,7 +23,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useRateLimit } from "@/contexts/RateLimitContext";
-import { isQuotaExceededError, extractQuotaExceededDetail, type QuotaExceededDetail } from "@/lib/ai-error";
+import {
+  isQuotaExceededError,
+  extractQuotaExceededDetail,
+  type QuotaExceededDetail,
+} from "@/lib/ai-error";
 import { QuotaExceededBanner } from "@/components/quota-exceeded-banner";
 import {
   useSaveSong,
@@ -361,6 +365,7 @@ export function VariantForgePage() {
       toast({ title: "Please paste or load lyrics first", variant: "destructive" });
       return;
     }
+    setQuotaExceeded(null);
     const lines = inputText.split("\n");
     const flavorIds = [...selectedFlavorIds];
     generateVariants({ data: { lines, flavorIds } });

@@ -25,7 +25,12 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { isQuotaExceededError, extractQuotaExceededDetail, throwForAiResponse, type QuotaExceededDetail } from "@/lib/ai-error";
+import {
+  isQuotaExceededError,
+  extractQuotaExceededDetail,
+  throwForAiResponse,
+  type QuotaExceededDetail,
+} from "@/lib/ai-error";
 import { QuotaExceededBanner } from "@/components/quota-exceeded-banner";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 
@@ -496,6 +501,7 @@ export default function StyleDiscoveryPage() {
     if (!selectedSong) return;
     let cancelled = false;
     setIsLoading(true);
+    setQuotaExceeded(null);
 
     (async () => {
       try {

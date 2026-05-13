@@ -13,7 +13,12 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import type { ParsedLyrics } from "@/lib/lyric-parser";
 import { songFingerprint, sectionFingerprint } from "@/lib/explainer-fingerprints";
-import { isQuotaExceededError, extractQuotaExceededDetail, throwForAiResponse, type QuotaExceededDetail } from "@/lib/ai-error";
+import {
+  isQuotaExceededError,
+  extractQuotaExceededDetail,
+  throwForAiResponse,
+  type QuotaExceededDetail,
+} from "@/lib/ai-error";
 import { QuotaExceededBanner } from "@/components/quota-exceeded-banner";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 
@@ -113,6 +118,7 @@ export function LyricExplainerPanel({
         return null;
       }
       setErr(null);
+      setQuotaExceeded(null);
       setBusy(mode === "full" ? "all" : mode.sectionId);
       try {
         const token = await getToken();

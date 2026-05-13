@@ -24,7 +24,11 @@ import {
 import { QuotaExceededBanner } from "@/components/quota-exceeded-banner";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { throwForAiResponse, isQuotaExceededError, extractQuotaExceededDetail } from "@/lib/ai-error";
+import {
+  throwForAiResponse,
+  isQuotaExceededError,
+  extractQuotaExceededDetail,
+} from "@/lib/ai-error";
 import type { QuotaExceededDetail } from "@/lib/ai-error";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 
