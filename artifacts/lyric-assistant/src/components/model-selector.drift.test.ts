@@ -13,7 +13,7 @@
  * The script reads MODEL_CATALOG from @workspace/shared-config and rewrites the
  * STATIC_GROUPS block in model-selector.tsx automatically. If the new model belongs
  * to a new OpenAI sub-group, also update OPENAI_SUB_GROUP in
- * scripts/src/gen-static-groups.ts before running the script.
+ * lib/shared-config/src/index.ts before running the script.
  */
 
 import { describe, it, expect } from "vitest";

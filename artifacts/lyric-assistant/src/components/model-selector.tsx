@@ -2,7 +2,7 @@ import { useMemo, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Lock, KeyRound } from "lucide-react";
-import { MODEL_INDEX } from "@workspace/shared-config";
+import { MODEL_INDEX, OPENAI_SUB_GROUP } from "@workspace/shared-config";
 import {
   Select,
   SelectContent,
@@ -146,17 +146,6 @@ export function getModelDisplayName(id: string): string {
 /* Server-data group builder                                            */
 /* ------------------------------------------------------------------ */
 
-const OPENAI_GROUP: Record<string, string> = {
-  "o4-mini": "OpenAI — Reasoning",
-  o3: "OpenAI — Reasoning",
-  "o3-mini": "OpenAI — Reasoning",
-  "gpt-4.1": "OpenAI — GPT-4.1",
-  "gpt-4.1-mini": "OpenAI — GPT-4.1",
-  "gpt-4.1-nano": "OpenAI — GPT-4.1",
-  "gpt-4o": "OpenAI — GPT-4o",
-  "gpt-4o-mini": "OpenAI — GPT-4o",
-};
-
 const PROVIDER_LABEL: Record<string, string> = {
   moonshot: "Moonshot",
   poe: "Poe",
@@ -170,7 +159,7 @@ const PROVIDER_LABEL: Record<string, string> = {
 };
 
 function groupLabel(m: AvailableModel): string {
-  if (m.provider === "openai") return OPENAI_GROUP[m.id] ?? "OpenAI";
+  if (m.provider === "openai") return OPENAI_SUB_GROUP[m.id] ?? "OpenAI";
   return PROVIDER_LABEL[m.provider] ?? m.provider;
 }
 

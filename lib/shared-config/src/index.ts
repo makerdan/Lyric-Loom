@@ -148,6 +148,22 @@ export const MODEL_CATALOG: readonly ModelEntry[] = [
   },
 ];
 
+/**
+ * Maps each OpenAI model ID to the sub-group label used in the model picker.
+ * Exported so the codegen script and the runtime group-builder both read from
+ * the same object and can never drift apart.
+ */
+export const OPENAI_SUB_GROUP: Readonly<Record<string, string>> = {
+  "o4-mini": "OpenAI \u2014 Reasoning",
+  o3: "OpenAI \u2014 Reasoning",
+  "o3-mini": "OpenAI \u2014 Reasoning",
+  "gpt-4.1": "OpenAI \u2014 GPT-4.1",
+  "gpt-4.1-mini": "OpenAI \u2014 GPT-4.1",
+  "gpt-4.1-nano": "OpenAI \u2014 GPT-4.1",
+  "gpt-4o": "OpenAI \u2014 GPT-4o",
+  "gpt-4o-mini": "OpenAI \u2014 GPT-4o",
+};
+
 /** Indexed lookup: model ID → catalog entry. */
 export const MODEL_INDEX: ReadonlyMap<string, ModelEntry> = new Map(
   MODEL_CATALOG.map((m) => [m.id, m]),

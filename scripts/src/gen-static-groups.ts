@@ -18,25 +18,14 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MODEL_CATALOG, type ModelProvider } from "@workspace/shared-config";
+import { MODEL_CATALOG, OPENAI_SUB_GROUP, type ModelProvider } from "@workspace/shared-config";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 // ---------------------------------------------------------------------------
-// Group-label logic — mirrors OPENAI_GROUP / PROVIDER_LABEL in model-selector
-// so the generated fallback matches the runtime server-driven groups exactly.
+// Group-label logic — uses the shared OPENAI_SUB_GROUP from @workspace/shared-config
+// so this script and the runtime model-selector.tsx always stay in sync.
 // ---------------------------------------------------------------------------
-
-const OPENAI_SUB_GROUP: Record<string, string> = {
-  "o4-mini": "OpenAI \u2014 Reasoning",
-  o3: "OpenAI \u2014 Reasoning",
-  "o3-mini": "OpenAI \u2014 Reasoning",
-  "gpt-4.1": "OpenAI \u2014 GPT-4.1",
-  "gpt-4.1-mini": "OpenAI \u2014 GPT-4.1",
-  "gpt-4.1-nano": "OpenAI \u2014 GPT-4.1",
-  "gpt-4o": "OpenAI \u2014 GPT-4o",
-  "gpt-4o-mini": "OpenAI \u2014 GPT-4o",
-};
 
 const PROVIDER_LABEL: Record<ModelProvider, string> = {
   openai: "OpenAI",
