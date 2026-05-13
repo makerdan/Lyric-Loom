@@ -17,6 +17,13 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   entree: 2, // en-trée
   matinee: 3, // mat-i-née
   negligee: 3, // neg-li-gée
+  // Leading-y words where the algorithm under-counts.  After the y-onset is
+  // stripped in step 3, only one vowel group remains, giving base=1.  In
+  // song/lyric contexts singers stretch "year" → "yee-r" and "youth" →
+  // "yoo-th", making the phonemic count 2.
+  year: 2, // yee-r
+  years: 2, // yee-rz
+  youth: 2, // yoo-th
 };
 
 /**
@@ -29,10 +36,10 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
  *   1. Lowercase + strip non-letters.
  *   2. Words of length <= 2 count as 1 syllable.
  *   3. Strip a leading 'y' that is immediately followed by another vowel.
- *      In that position 'y' is a consonant, not a vowel (year→ear=1,
- *      yearn→earn=1, yet→et=1, you→ou=1, yeah→eah=1).  A leading 'y'
- *      NOT followed by a vowel (yell, gym) is kept so it contributes its
- *      vowel count normally.
+ *      In that position 'y' is a consonant onset, not a vowel.  A leading
+ *      'y' NOT followed by a vowel (yell, gym) is kept so it contributes
+ *      its vowel count normally.  Words like "year"/"youth" where the
+ *      heuristic under-counts are corrected via the exception map (step 0).
  *   4. Drop trailing silent -ile / -yle endings (smile→smi, style→sty).
  *      Multi-syllable words ending in -ile keep their count correctly
  *      because the remaining vowels still produce the right group count

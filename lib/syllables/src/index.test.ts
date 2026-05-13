@@ -111,13 +111,16 @@ describe("countSyllables", () => {
     // A leading 'y' immediately followed by another vowel is a consonant in
     // English — it is stripped before counting vowel groups so these common
     // lyric words are no longer over-counted.
-    expect(countSyllables("year")).toBe(1); // y+ear → ear (1 group)
+    // "year" and "youth" are special-cased in the exception map (2 syllables
+    // in songwriting, where singers stretch "year" to "yee-r").
+    expect(countSyllables("year")).toBe(2); // exception map: yee-r = 2
+    expect(countSyllables("years")).toBe(2); // exception map: yee-rz = 2
     expect(countSyllables("yearn")).toBe(1); // y+earn → earn (1 group)
     expect(countSyllables("yet")).toBe(1); // y+et → et (1 group)
     expect(countSyllables("yes")).toBe(1); // y+es → es → silent-es strip → floor 1
     expect(countSyllables("you")).toBe(1); // y+ou → ou (1 group)
     expect(countSyllables("your")).toBe(1); // y+our → our (1 group)
-    expect(countSyllables("youth")).toBe(1); // y+outh → outh (1 group)
+    expect(countSyllables("youth")).toBe(2); // exception map: yoo-th = 2
     expect(countSyllables("yeah")).toBe(1); // y+eah → eah (1 group)
     expect(countSyllables("yard")).toBe(1); // y+ard → ard (1 group)
   });
