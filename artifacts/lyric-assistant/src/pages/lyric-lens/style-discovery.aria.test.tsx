@@ -152,6 +152,22 @@ describe("Style Discovery — aria-live region", () => {
     expect(region.textContent).toBe("1 suggestion ready");
   });
 
+  it("announces 'No suggestions found' immediately when the API returns an empty terms array", async () => {
+    vi.useFakeTimers();
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ terms: [] }),
+    });
+
+    render(<StyleDiscoveryPage />);
+
+    const region = screen.getByTestId("style-discovery-live-region");
+
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(region.textContent).toBe("No suggestions found");
+  });
+
   it("does not announce before the 500 ms debounce window closes", async () => {
     vi.useFakeTimers();
 

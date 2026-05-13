@@ -398,7 +398,7 @@ export default function StyleDiscoveryPage() {
   const { mutate: updateSong } = useUpdateSong();
   const { toast } = useToast();
   const rateLimit = useRateLimit();
-  const { announce, liveRegionProps } = useAnnouncer();
+  const { announce, announceImmediate, liveRegionProps } = useAnnouncer();
 
   const queryClient = useQueryClient();
   const [selectedSongId, setSelectedSongId] = useState<number | null>(null);
@@ -516,6 +516,8 @@ export default function StyleDiscoveryPage() {
             announce(
               terms.length === 1 ? "1 suggestion ready" : `${terms.length} suggestions ready`,
             );
+          } else {
+            announceImmediate("No suggestions found");
           }
         }
       } catch (e) {

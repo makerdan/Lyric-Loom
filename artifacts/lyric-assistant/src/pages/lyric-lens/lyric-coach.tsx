@@ -521,7 +521,7 @@ export default function LyricCoachPage() {
   const { toast } = useToast();
   const rateLimit = useRateLimit();
   const queryClient = useQueryClient();
-  const { announce, liveRegionProps } = useAnnouncer();
+  const { announce, announceImmediate, liveRegionProps } = useAnnouncer();
 
   const [selectedSongId, setSelectedSongId] = useState<number | null>(null);
   const { data: selectedSong } = useGetSong(selectedSongId ?? 0, {
@@ -599,6 +599,8 @@ export default function LyricCoachPage() {
             announce(
               brackets.length === 1 ? "1 bracket found" : `${brackets.length} brackets found`,
             );
+          } else {
+            announceImmediate("No brackets found");
           }
         }
       } catch (e) {

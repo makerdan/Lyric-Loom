@@ -149,6 +149,30 @@ describe("Lyric Coach — aria-live region", () => {
     expect(region.textContent).toBe("1 bracket found");
   });
 
+  it("announces 'No brackets found' immediately when the API returns an empty brackets array", async () => {
+    vi.useFakeTimers();
+    mockFetch.mockImplementation((url: string) => {
+      if (String(url).includes("/analyze")) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ brackets: [] }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ templates: [] }),
+      });
+    });
+
+    render(<LyricCoachPage />);
+
+    const region = screen.getByTestId("lyric-coach-live-region");
+
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(region.textContent).toBe("No brackets found");
+  });
+
   it("does not announce before the 500 ms debounce window closes", async () => {
     vi.useFakeTimers();
 
