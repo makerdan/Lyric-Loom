@@ -1149,6 +1149,7 @@ const LYRICS_CHAR_LIMIT = 5000;
 const LYRICS_OVER_LIMIT_DESCRIPTION =
   "Your lyrics exceed the limit. They may be truncated or rejected when pasted into Suno.";
 
+const SUNO_TITLE_LIMIT = 80;
 const SUNO_STYLE_LIMIT = 1000;
 const SUNO_STYLE_DESCRIPTION_LIMIT = 1000;
 
@@ -1347,6 +1348,7 @@ function SendToSunoModal({
   }, [mode, vocalGender, weirdness, styleInfluence, audioInfluence]);
 
   const sunoStyle = keywordStyles.slice(0, SUNO_STYLE_LIMIT);
+  const titleOverLimit = title.length > SUNO_TITLE_LIMIT;
   const styleOverLimit = keywordStyles.length > SUNO_STYLE_LIMIT;
   const styleDescriptionOverLimit = styleDescription.length > SUNO_STYLE_DESCRIPTION_LIMIT;
   const lyricsOverLimit = lyrics.length > lyricsCharLimit;
@@ -1397,7 +1399,13 @@ function SendToSunoModal({
 
         {/* Song fields */}
         <div className="px-6 py-5 flex flex-col gap-5">
-          <SunoFieldRow label="Song Title" value={title} />
+          <SunoFieldRow
+            label="Song Title"
+            value={title}
+            limitNote={`${SUNO_TITLE_LIMIT} chars`}
+            overLimit={titleOverLimit}
+            overLimitMessage={`Suno caps song titles at ${SUNO_TITLE_LIMIT} characters — the title may be truncated.`}
+          />
 
           <SunoFieldRow
             label="Style (Description)"
