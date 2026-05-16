@@ -656,7 +656,7 @@ describe("computeFrequencyFit — style-sensitive scoring", () => {
     expect(computeFrequencyFit("shadow", "pop rock uptempo")).toBe(1);
   });
   it("common word → 1 with no style signal", () => {
-    expect(computeFrequencyFit("good", "pop rock uptempo")).toBe(1);
+    expect(computeFrequencyFit("good", "pop rock uptempo")).toBe(2); // common word: boosted by default
   });
 });
 

@@ -31,7 +31,7 @@ import {
 } from "@/lib/ai-error";
 import type { QuotaExceededDetail } from "@/lib/ai-error";
 import { useRateLimit } from "@/contexts/RateLimitContext";
-import { getPhonemeKey } from "@/lib/rhyme-engine";
+import { getPhonemeKey } from "@/lib/rhyme-phoneme-utils";
 
 /**
  * Derives a letter-pattern rhyme scheme (e.g. "ABAB") from a block of lyric
