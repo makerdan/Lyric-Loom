@@ -16,6 +16,7 @@ interface LineageTextTreeProps {
   currentSnapshotId: number | null;
   selectedId: number | null;
   onSelect: (snap: SongLineageNode) => void;
+  onContextMenu?: (snap: SongLineageNode, x: number, y: number) => void;
 }
 
 function shortTime(iso: string): string {
@@ -44,6 +45,7 @@ export function LineageTextTree({
   currentSnapshotId,
   selectedId,
   onSelect,
+  onContextMenu,
 }: LineageTextTreeProps) {
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
 
@@ -122,6 +124,11 @@ export function LineageTextTree({
                               : "hover:bg-muted/30 border-l-2 border-transparent",
                         ].join(" ")}
                         onClick={() => onSelect(snap)}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          onContextMenu?.(snap, e.clientX, e.clientY);
+                        }}
                         aria-label={`Snapshot ${snap.label}`}
                       >
                         <Sparkles

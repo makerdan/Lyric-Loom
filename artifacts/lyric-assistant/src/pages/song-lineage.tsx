@@ -119,6 +119,12 @@ export default function SongLineagePage() {
   const [restoring, setRestoring] = useState(false);
   const [mergeDialogOpen, setMergeDialogOpen] = useState(false);
 
+  const [textTreeCtxMenu, setTextTreeCtxMenu] = useState<{
+    x: number;
+    y: number;
+    snap: SongLineageNode;
+  } | null>(null);
+
   const canvasRef = useRef<CanvasHandle | null>(null);
 
   const { data: settingsData } = useGetSettings();
@@ -526,6 +532,7 @@ export default function SongLineagePage() {
                 currentSnapshotId={currentSnapshotId}
                 selectedId={selectedSnapshot?.id ?? null}
                 onSelect={handleSelect}
+                onContextMenu={(snap, x, y) => setTextTreeCtxMenu({ x, y, snap })}
               />
             ) : (
               <LineageCanvas
@@ -638,6 +645,36 @@ export default function SongLineagePage() {
         open={mergeDialogOpen}
         onOpenChange={setMergeDialogOpen}
       />
+      {textTreeCtxMenu && (
+        <ContextMenu
+          position={{ x: textTreeCtxMenu.x, y: textTreeCtxMenu.y }}
+          items={[
+            {
+              label: "Select",
+              icon: <Camera className="w-4 h-4" />,
+              onClick: () => handleSelect(textTreeCtxMenu.snap),
+            },
+            {
+              label: "Open in Studio",
+              icon: <Music2 className="w-4 h-4" />,
+              onClick: () => handleContextMenuOpenInStudio(textTreeCtxMenu.snap),
+            },
+            {
+              label: "Restore this snapshot",
+              icon: <RotateCcw className="w-4 h-4" />,
+              onClick: () => handleContextMenuRestore(textTreeCtxMenu.snap),
+              disabled: textTreeCtxMenu.snap.id === currentSnapshotId,
+            },
+            { separator: true },
+            {
+              label: "Merge into another song\u2026",
+              icon: <GitMerge className="w-4 h-4" />,
+              onClick: () => setMergeDialogOpen(true),
+            },
+          ]}
+          onClose={() => setTextTreeCtxMenu(null)}
+        />
+      )}
     </>
   );
 }
