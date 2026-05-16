@@ -12,17 +12,21 @@ import {
   Loader2,
   Sparkles,
   Info,
+  Clock,
 } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
+import { type RhymeToolkitResult, type RhymeSuggestion } from "@/lib/rhyme-engine";
 import {
-  RhymeSmithToolkit,
-  type RhymeToolkitResult,
-  type RhymeSuggestion,
-} from "@/lib/rhyme-engine";
+  loadRhymeCache,
+  saveRhymeCache,
+  RHYME_CACHE_MISS,
+  type RhymeCachePayload,
+} from "@/lib/rhyme-cache";
+import { useRhymeWorker } from "@/hooks/use-rhyme-worker";
 import { parseLyrics } from "@/lib/lyric-parser";
 import { analyzeSingability, type SingabilityIssue } from "@/lib/singability-engine";
 import { SingabilityPanel } from "@/components/singability-panel";
@@ -48,48 +52,6 @@ interface LoadedSong {
   styleDescription?: string;
 }
 
-interface AiEnriched {
-  enrichedSuggestions: {
-    perfect?: Array<{
-      word: string;
-      syllableMatch: number;
-      thematicFit: number;
-      emotionalTone: number;
-    }>;
-    slant?: Array<{
-      word: string;
-      syllableMatch: number;
-      thematicFit: number;
-      emotionalTone: number;
-    }>;
-    multisyllabic?: Array<{
-      word: string;
-      syllableMatch: number;
-      thematicFit: number;
-      emotionalTone: number;
-    }>;
-    internal?: Array<{
-      word: string;
-      syllableMatch: number;
-      thematicFit: number;
-      emotionalTone: number;
-    }>;
-    rhymingSynonyms?: Array<{
-      word: string;
-      syllableMatch: number;
-      thematicFit: number;
-      emotionalTone: number;
-    }>;
-    plainSynonyms?: Array<{
-      word: string;
-      syllableMatch: number;
-      thematicFit: number;
-      emotionalTone: number;
-    }>;
-  };
-  sampleLines: Record<string, string>;
-}
-
 interface WordSelection {
   word: string;
   lineText: string;
@@ -98,8 +60,6 @@ interface WordSelection {
   lineStart: number;
   lineEnd: number;
 }
-
-const toolkit = new RhymeSmithToolkit();
 
 function SuitabilityDots({
   suitability,
@@ -336,6 +296,7 @@ export default function RhymeSmithPage() {
   const { toast } = useToast();
   const rateLimit = useRateLimit();
   const { announce, announceImmediate, liveRegionProps } = useAnnouncer();
+  const { compute } = useRhymeWorker();
 
   const [lyrics, setLyrics] = useState("");
   const [songTitle, setSongTitle] = useState<string | undefined>();
@@ -343,7 +304,9 @@ export default function RhymeSmithPage() {
   const [history, setHistory] = useState<string[]>([]);
   const [selection, setSelection] = useState<WordSelection | null>(null);
   const [localResult, setLocalResult] = useState<RhymeToolkitResult | null>(null);
-  const [aiResult, setAiResult] = useState<AiEnriched | null>(null);
+  const [localLoading, setLocalLoading] = useState(false);
+  const [aiResult, setAiResult] = useState<RhymeCachePayload | null>(null);
+  const [aiFromCache, setAiFromCache] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiParseFailed, setAiParseFailed] = useState(false);
   const [aiQuotaExceeded, setAiQuotaExceeded] = useState<QuotaExceededDetail | null>(null);
@@ -381,9 +344,30 @@ export default function RhymeSmithPage() {
 
   const fireAiEnrichment = useCallback(
     async (word: string, lineText: string, result: RhymeToolkitResult) => {
+      // Cache hit — serve instantly, no network call
+      const cached = loadRhymeCache(word, styleKeywords);
+      if (cached !== RHYME_CACHE_MISS) {
+        setAiResult(cached.payload);
+        setAiFromCache(true);
+        const total =
+          result.perfect.length +
+          result.slant.length +
+          result.multisyllabic.length +
+          result.internal.length +
+          (cached.payload.enrichedSuggestions.rhymingSynonyms?.length ?? 0) +
+          (cached.payload.enrichedSuggestions.plainSynonyms?.length ?? 0);
+        if (total === 0) {
+          announceImmediate("No rhymes found");
+        } else {
+          announce(total === 1 ? "1 rhyme ready" : `${total} rhymes ready`);
+        }
+        return;
+      }
+
       lastAiRequestRef.current = { word, lineText, result };
       setAiLoading(true);
       setAiResult(null);
+      setAiFromCache(false);
       setAiParseFailed(false);
       setAiQuotaExceeded(null);
       try {
@@ -409,8 +393,9 @@ export default function RhymeSmithPage() {
           }),
         });
         if (resp.ok) {
-          const data = (await resp.json()) as AiEnriched;
+          const data = (await resp.json()) as RhymeCachePayload;
           setAiResult(data);
+          saveRhymeCache(word, styleKeywords, data);
           const total =
             result.perfect.length +
             result.slant.length +
@@ -457,7 +442,7 @@ export default function RhymeSmithPage() {
   }, [fireAiEnrichment]);
 
   const handleDoubleClick = useCallback(
-    (e: React.MouseEvent<HTMLTextAreaElement>) => {
+    async (e: React.MouseEvent<HTMLTextAreaElement>) => {
       const textarea = e.currentTarget;
       const selStart = textarea.selectionStart;
       const selEnd = textarea.selectionEnd;
@@ -474,13 +459,17 @@ export default function RhymeSmithPage() {
 
       setSelection({ word, lineText, selStart, selEnd, lineStart, lineEnd });
       setAiResult(null);
+      setAiFromCache(false);
+      setLocalResult(null);
+      setLocalLoading(true);
       announceImmediate(`Showing rhyme suggestions for ${word}`);
 
-      const result = toolkit.getToolkit(lineText, word, styleKeywords);
+      const result = await compute(word, lineText, styleKeywords);
       setLocalResult(result);
+      setLocalLoading(false);
       void fireAiEnrichment(word, lineText, result);
     },
-    [lyrics, styleKeywords, fireAiEnrichment, announceImmediate],
+    [lyrics, styleKeywords, fireAiEnrichment, announceImmediate, compute],
   );
 
   const handleReplace = useCallback(
@@ -706,16 +695,31 @@ export default function RhymeSmithPage() {
             <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-xs">
               <span className="text-muted-foreground">Analysing:</span>
               <span className="font-bold text-amber-400">"{selection.word}"</span>
+              {localLoading && !aiLoading && (
+                <span className="flex items-center gap-1 ml-auto text-muted-foreground/60">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  Computing…
+                </span>
+              )}
               {aiLoading && (
                 <span className="flex items-center gap-1 ml-auto text-muted-foreground/60">
                   <Loader2 className="w-3 h-3 animate-spin" />
                   AI enriching…
                 </span>
               )}
-              {!aiLoading && aiResult && (
+              {!localLoading && !aiLoading && aiResult && !aiFromCache && (
                 <span className="flex items-center gap-1 ml-auto text-teal-400/80">
                   <Sparkles className="w-3 h-3" />
                   AI enriched
+                </span>
+              )}
+              {!localLoading && !aiLoading && aiResult && aiFromCache && (
+                <span
+                  className="flex items-center gap-1 ml-auto text-amber-400/60"
+                  title="Results served from local cache — no AI call was made"
+                >
+                  <Clock className="w-3 h-3" />
+                  Cached
                 </span>
               )}
             </div>
@@ -895,7 +899,7 @@ export default function RhymeSmithPage() {
                       onReplace={handleReplace}
                       onInsert={handleInsert}
                       onCopy={handleCopy}
-                      loading={false}
+                      loading={localLoading}
                       emptyLabel="No perfect rhymes found for this word."
                       targetSyllables={localResult?.targetSyllables}
                     />
@@ -908,7 +912,7 @@ export default function RhymeSmithPage() {
                       onReplace={handleReplace}
                       onInsert={handleInsert}
                       onCopy={handleCopy}
-                      loading={false}
+                      loading={localLoading}
                       emptyLabel="No slant rhymes found for this word."
                       targetSyllables={localResult?.targetSyllables}
                     />
@@ -921,7 +925,7 @@ export default function RhymeSmithPage() {
                       onReplace={handleReplace}
                       onInsert={handleInsert}
                       onCopy={handleCopy}
-                      loading={false}
+                      loading={localLoading}
                       emptyLabel="No multisyllabic rhymes detected for this word."
                       targetSyllables={localResult?.targetSyllables}
                     />
@@ -934,7 +938,7 @@ export default function RhymeSmithPage() {
                       onReplace={handleReplace}
                       onInsert={handleInsert}
                       onCopy={handleCopy}
-                      loading={false}
+                      loading={localLoading}
                       emptyLabel="No internal rhyme candidates found in this line."
                       targetSyllables={localResult?.targetSyllables}
                     />
@@ -947,7 +951,7 @@ export default function RhymeSmithPage() {
                       onReplace={handleReplace}
                       onInsert={handleInsert}
                       onCopy={handleCopy}
-                      loading={false}
+                      loading={localLoading}
                       emptyLabel="No assonance matches found for this word."
                       targetSyllables={localResult?.targetSyllables}
                     />
@@ -960,7 +964,7 @@ export default function RhymeSmithPage() {
                       onReplace={handleReplace}
                       onInsert={handleInsert}
                       onCopy={handleCopy}
-                      loading={false}
+                      loading={localLoading}
                       emptyLabel="No consonance matches found for this word."
                       targetSyllables={localResult?.targetSyllables}
                     />

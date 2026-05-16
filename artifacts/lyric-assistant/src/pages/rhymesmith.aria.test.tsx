@@ -162,6 +162,7 @@ describe("RhymeSmith — aria-live region", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
+    localStorage.clear();
     mockGetToolkit.mockReturnValue(makeLocalResult());
   });
 
@@ -298,6 +299,7 @@ describe("RhymeSmith — quota-exceeded nudge", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
+    localStorage.clear();
     mockGetToolkit.mockReturnValue(makeLocalResult());
     vi.stubGlobal(
       "fetch",

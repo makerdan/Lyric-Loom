@@ -123,6 +123,13 @@ export default defineConfig({
       strict: true,
     },
   },
+  worker: {
+    // Web Workers inlined via `new Worker(new URL(..., import.meta.url))` must
+    // be bundled as ES modules when the build uses manualChunks (code-splitting).
+    // Vite defaults to "iife" for workers, which Rollup rejects with
+    // "Invalid value 'iife' for option worker.format" in that scenario.
+    format: "es",
+  },
   preview: {
     port,
     host: "0.0.0.0",
