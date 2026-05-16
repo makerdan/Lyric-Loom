@@ -426,6 +426,7 @@ export default function StyleDiscoveryPage() {
   const [openSections, setOpenSections] = useState<Set<string>>(new Set([TOP_PICKS_KEY]));
   const [tierFilters, setTierFilters] = useState<Record<string, string>>({});
   const [fetchKey, setFetchKey] = useState(0);
+  const [hasFailed, setHasFailed] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
   const [bookmarked, setBookmarked] = usePersistedBookmarks<ScoredTerm>(
     "lyric-loom-style-bookmarks",
@@ -505,51 +506,71 @@ export default function StyleDiscoveryPage() {
     let cancelled = false;
     setIsLoading(true);
     setQuotaExceeded(null);
+    setHasFailed(false);
+
+    const RETRY_DELAYS_MS = [1_000, 2_000];
 
     (async () => {
       try {
-        const resp = await fetch("/api/style-discovery/suggest", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            songId: selectedSong.id,
-            keywordStyles: selectedSong.keywordStyles,
-            lyrics: selectedSong.lyrics,
-          }),
-        });
-        if (!resp.ok) {
-          await throwForAiResponse(resp, "Request failed");
-        }
-        const data = (await resp.json()) as { terms: ScoredTerm[] };
-        if (!cancelled) {
-          const terms = data.terms ?? [];
-          setSuggestions(terms);
-          if (terms.length > 0) {
-            announce(
-              terms.length === 1 ? "1 suggestion ready" : `${terms.length} suggestions ready`,
-            );
-          } else {
-            announceImmediate("No suggestions found");
+        let lastError: unknown;
+        let succeeded = false;
+
+        for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+          if (cancelled) return;
+          let nonRetryable = false;
+          try {
+            const resp = await fetch("/api/style-discovery/suggest", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                songId: selectedSong.id,
+                keywordStyles: selectedSong.keywordStyles,
+                lyrics: selectedSong.lyrics,
+              }),
+            });
+            if (!resp.ok) {
+              // 4xx errors (quota, rate-limit, auth) are not transient — don't retry
+              nonRetryable = resp.status >= 400 && resp.status < 500;
+              await throwForAiResponse(resp, "Request failed");
+            }
+            const data = (await resp.json()) as { terms: ScoredTerm[] };
+            if (!cancelled) {
+              const terms = data.terms ?? [];
+              setSuggestions(terms);
+              if (terms.length > 0) {
+                announce(
+                  terms.length === 1 ? "1 suggestion ready" : `${terms.length} suggestions ready`,
+                );
+              } else {
+                announceImmediate("No suggestions found");
+              }
+              succeeded = true;
+            }
+            break;
+          } catch (e) {
+            lastError = e;
+            if (nonRetryable || cancelled) break;
+            if (attempt < RETRY_DELAYS_MS.length) {
+              await new Promise<void>((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
+            }
           }
         }
-      } catch (e) {
-        if (cancelled) return;
-        setSuggestions([]);
-        const rate = rateLimit.tripFromError(e);
-        if (rate) {
-          toast({
-            title: "Rate limited",
-            description: `Too many AI requests — retry in ${rate.retryAfterSeconds}s.`,
-            variant: "destructive",
-          });
-        } else if (isQuotaExceededError(e)) {
-          setQuotaExceeded(extractQuotaExceededDetail(e));
-        } else {
-          toast({
-            title: "Couldn't load suggestions",
-            description: "Something went wrong fetching style suggestions. Please try again.",
-            variant: "destructive",
-          });
+
+        if (!succeeded && lastError !== undefined && !cancelled) {
+          setSuggestions([]);
+          const rate = rateLimit.tripFromError(lastError);
+          if (rate) {
+            toast({
+              title: "Rate limited",
+              description: `Too many AI requests — retry in ${rate.retryAfterSeconds}s.`,
+              variant: "destructive",
+            });
+          } else if (isQuotaExceededError(lastError)) {
+            setQuotaExceeded(extractQuotaExceededDetail(lastError));
+          } else {
+            // Show inline Try Again UI instead of a dismissable toast
+            setHasFailed(true);
+          }
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -832,144 +853,168 @@ export default function StyleDiscoveryPage() {
                 />
               )}
 
-              <div className="border border-border rounded-lg overflow-hidden">
-                <button
-                  onClick={() => toggleSection(TOP_PICKS_KEY)}
-                  className="w-full flex items-center gap-2 px-4 py-3 bg-card hover:bg-muted/50 transition-colors text-left"
-                >
-                  {openSections.has(TOP_PICKS_KEY) ? (
-                    <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
-                  ) : (
-                    <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
-                  )}
-                  <span className="text-sm font-medium">Top Picks</span>
-                  {topPicks.length > 0 && (
-                    <span className="text-xs text-muted-foreground">({topPicks.length})</span>
-                  )}
-                  <span className="text-xs text-muted-foreground">
-                    — matched to your song's style and lyrics
-                  </span>
-                </button>
+              {hasFailed && !isLoading ? (
+                <div className="flex flex-col items-center justify-center py-12 gap-3 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    Couldn&apos;t load suggestions. Check your connection and try again.
+                  </p>
+                  <button
+                    onClick={() => {
+                      setHasFailed(false);
+                      setFetchKey((k) => k + 1);
+                    }}
+                    className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+                  >
+                    Try Again
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="border border-border rounded-lg overflow-hidden">
+                    <button
+                      onClick={() => toggleSection(TOP_PICKS_KEY)}
+                      className="w-full flex items-center gap-2 px-4 py-3 bg-card hover:bg-muted/50 transition-colors text-left"
+                    >
+                      {openSections.has(TOP_PICKS_KEY) ? (
+                        <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                      )}
+                      <span className="text-sm font-medium">Top Picks</span>
+                      {topPicks.length > 0 && (
+                        <span className="text-xs text-muted-foreground">({topPicks.length})</span>
+                      )}
+                      <span className="text-xs text-muted-foreground">
+                        — matched to your song's style and lyrics
+                      </span>
+                    </button>
 
-                {openSections.has(TOP_PICKS_KEY) && (
-                  <div className="px-4 py-3 bg-background border-t border-border">
-                    {isLoading ? (
-                      <SkeletonChips count={12} />
-                    ) : topPicks.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">
-                        {search
-                          ? "No terms match your search."
-                          : "No song selected or no matches found."}
-                      </p>
-                    ) : (
-                      <div className="flex flex-wrap gap-2">
-                        {topPicks.map((term) => (
-                          <div key={term.id} className="relative">
-                            {term.genreBoosted && !term.active && (
-                              <span className="absolute -top-1 -right-1 z-10 text-[9px] font-bold text-primary bg-primary/10 rounded-full px-1 leading-tight border border-primary/20 whitespace-nowrap">
-                                ✦ genre
-                              </span>
-                            )}
-                            <TermChip
-                              term={term}
-                              pendingRemoval={pendingRemovals.has(term.keyword.toLowerCase())}
-                              onAdd={() => handleAddTerm(term)}
-                              onToggleRemoval={() => handleToggleRemoval(term.keyword)}
-                              onBookmark={!term.active ? () => handleBookmark(term) : undefined}
-                              isBookmarked={bookmarked.some((b) => b.id === term.id)}
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <section>
-                <h2 className="text-sm font-semibold text-foreground mb-4">Browse by Type</h2>
-
-                <div className="space-y-3">
-                  {groupedByType.map(({ type, terms: typeTerms }) => {
-                    const isOpen = openSections.has(type);
-                    const tierFilter = tierFilters[type] ?? "all";
-                    const visibleTerms =
-                      tierFilter === "all"
-                        ? typeTerms
-                        : typeTerms.filter((t) => t.tier === Number(tierFilter));
-
-                    return (
-                      <div key={type} className="border border-border rounded-lg overflow-hidden">
-                        <button
-                          onClick={() => toggleSection(type)}
-                          className="w-full flex items-center justify-between px-4 py-3 bg-card hover:bg-muted/50 transition-colors text-left"
-                        >
-                          <div className="flex items-center gap-2">
-                            {isOpen ? (
-                              <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                            ) : (
-                              <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                            )}
-                            <span className="text-sm font-medium">{type}</span>
-                            <span className="text-xs text-muted-foreground">
-                              ({typeTerms.length})
-                            </span>
-                          </div>
-
-                          {isOpen && (
-                            <select
-                              value={tierFilter}
-                              onChange={(e) => {
-                                e.stopPropagation();
-                                setTierFilters((prev) => ({ ...prev, [type]: e.target.value }));
-                              }}
-                              onClick={(e) => e.stopPropagation()}
-                              className="rounded border border-border bg-background text-xs px-2 py-1 text-muted-foreground focus:outline-none"
-                            >
-                              <option value="all">All Tiers</option>
-                              {[1, 2, 3, 4].map((t) => (
-                                <option key={t} value={String(t)}>
-                                  T{t} — {TIER_LABELS[t]}
-                                </option>
-                              ))}
-                            </select>
-                          )}
-                        </button>
-
-                        {isOpen && (
-                          <div className="px-4 py-3 bg-background border-t border-border">
-                            {isLoading ? (
-                              <SkeletonChips count={8} />
-                            ) : visibleTerms.length === 0 ? (
-                              <p className="text-xs text-muted-foreground italic">
-                                {typeTerms.length === 0
-                                  ? "No terms in this category"
-                                  : "No terms match the selected tier"}
-                              </p>
-                            ) : (
-                              <div className="flex flex-wrap gap-2">
-                                {visibleTerms.map((term) => (
-                                  <TermChip
-                                    key={term.id}
-                                    term={term}
-                                    pendingRemoval={pendingRemovals.has(term.keyword.toLowerCase())}
-                                    onAdd={() => handleAddTerm(term)}
-                                    onToggleRemoval={() => handleToggleRemoval(term.keyword)}
-                                    onBookmark={
-                                      !term.active ? () => handleBookmark(term) : undefined
-                                    }
-                                    isBookmarked={bookmarked.some((b) => b.id === term.id)}
-                                  />
-                                ))}
+                    {openSections.has(TOP_PICKS_KEY) && (
+                      <div className="px-4 py-3 bg-background border-t border-border">
+                        {isLoading ? (
+                          <SkeletonChips count={12} />
+                        ) : topPicks.length === 0 ? (
+                          <p className="text-sm text-muted-foreground">
+                            {search
+                              ? "No terms match your search."
+                              : "No song selected or no matches found."}
+                          </p>
+                        ) : (
+                          <div className="flex flex-wrap gap-2">
+                            {topPicks.map((term) => (
+                              <div key={term.id} className="relative">
+                                {term.genreBoosted && !term.active && (
+                                  <span className="absolute -top-1 -right-1 z-10 text-[9px] font-bold text-primary bg-primary/10 rounded-full px-1 leading-tight border border-primary/20 whitespace-nowrap">
+                                    ✦ genre
+                                  </span>
+                                )}
+                                <TermChip
+                                  term={term}
+                                  pendingRemoval={pendingRemovals.has(term.keyword.toLowerCase())}
+                                  onAdd={() => handleAddTerm(term)}
+                                  onToggleRemoval={() => handleToggleRemoval(term.keyword)}
+                                  onBookmark={!term.active ? () => handleBookmark(term) : undefined}
+                                  isBookmarked={bookmarked.some((b) => b.id === term.id)}
+                                />
                               </div>
-                            )}
+                            ))}
                           </div>
                         )}
                       </div>
-                    );
-                  })}
-                </div>
-              </section>
+                    )}
+                  </div>
+
+                  <section>
+                    <h2 className="text-sm font-semibold text-foreground mb-4">Browse by Type</h2>
+
+                    <div className="space-y-3">
+                      {groupedByType.map(({ type, terms: typeTerms }) => {
+                        const isOpen = openSections.has(type);
+                        const tierFilter = tierFilters[type] ?? "all";
+                        const visibleTerms =
+                          tierFilter === "all"
+                            ? typeTerms
+                            : typeTerms.filter((t) => t.tier === Number(tierFilter));
+
+                        return (
+                          <div
+                            key={type}
+                            className="border border-border rounded-lg overflow-hidden"
+                          >
+                            <button
+                              onClick={() => toggleSection(type)}
+                              className="w-full flex items-center justify-between px-4 py-3 bg-card hover:bg-muted/50 transition-colors text-left"
+                            >
+                              <div className="flex items-center gap-2">
+                                {isOpen ? (
+                                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                                ) : (
+                                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                                )}
+                                <span className="text-sm font-medium">{type}</span>
+                                <span className="text-xs text-muted-foreground">
+                                  ({typeTerms.length})
+                                </span>
+                              </div>
+
+                              {isOpen && (
+                                <select
+                                  value={tierFilter}
+                                  onChange={(e) => {
+                                    e.stopPropagation();
+                                    setTierFilters((prev) => ({ ...prev, [type]: e.target.value }));
+                                  }}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="rounded border border-border bg-background text-xs px-2 py-1 text-muted-foreground focus:outline-none"
+                                >
+                                  <option value="all">All Tiers</option>
+                                  {[1, 2, 3, 4].map((t) => (
+                                    <option key={t} value={String(t)}>
+                                      T{t} — {TIER_LABELS[t]}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                            </button>
+
+                            {isOpen && (
+                              <div className="px-4 py-3 bg-background border-t border-border">
+                                {isLoading ? (
+                                  <SkeletonChips count={8} />
+                                ) : visibleTerms.length === 0 ? (
+                                  <p className="text-xs text-muted-foreground italic">
+                                    {typeTerms.length === 0
+                                      ? "No terms in this category"
+                                      : "No terms match the selected tier"}
+                                  </p>
+                                ) : (
+                                  <div className="flex flex-wrap gap-2">
+                                    {visibleTerms.map((term) => (
+                                      <TermChip
+                                        key={term.id}
+                                        term={term}
+                                        pendingRemoval={pendingRemovals.has(
+                                          term.keyword.toLowerCase(),
+                                        )}
+                                        onAdd={() => handleAddTerm(term)}
+                                        onToggleRemoval={() => handleToggleRemoval(term.keyword)}
+                                        onBookmark={
+                                          !term.active ? () => handleBookmark(term) : undefined
+                                        }
+                                        isBookmarked={bookmarked.some((b) => b.id === term.id)}
+                                      />
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                </>
+              )}
             </div>
           </div>
         )}
