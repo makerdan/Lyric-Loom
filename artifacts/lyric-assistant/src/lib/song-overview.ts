@@ -1,6 +1,7 @@
 import { lineSyllables } from "./flow-analyzer";
 import { analyzeSingability } from "./singability-engine";
 import type { ParsedLyrics, LyricSection, SectionType } from "./lyric-parser";
+import { getPhonemeKey } from "@workspace/rhyme-data";
 
 export type NarrativeRole =
   | "Setup"
@@ -168,6 +169,11 @@ function endRhymeKey(lineText: string): string {
   const words = lineText.trim().split(/\s+/);
   const last = (words[words.length - 1] ?? "").replace(/[^a-z]/gi, "").toLowerCase();
   if (last.length < 2) return "";
+  // Prefer the phoneme-based key for accurate cross-spelling detection
+  // (e.g. "break" and "steak" share a key; "enough" and "stuff" share a key).
+  const phonemeKey = getPhonemeKey(last);
+  if (phonemeKey) return phonemeKey;
+  // Fallback: spelling-based vowel-onward extraction
   const match = last.match(/[aeiouy].*/);
   return match ? match[0] : last.slice(-2);
 }

@@ -88,6 +88,8 @@ function makeLocalResult(overrides?: {
     slant: [],
     multisyllabic: [],
     internal: [],
+    assonance: [],
+    consonance: [],
   };
 }
 

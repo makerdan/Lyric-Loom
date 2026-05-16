@@ -44,6 +44,8 @@ const RhymesmithBodySchema = z.object({
       slant: z.array(z.string()).optional(),
       multisyllabic: z.array(z.string()).optional(),
       internal: z.array(z.string()).optional(),
+      assonance: z.array(z.string()).optional(),
+      consonance: z.array(z.string()).optional(),
     })
     .optional(),
 });
@@ -82,6 +84,8 @@ router.post(
     const slantList = (localSuggestions?.slant ?? []).slice(0, 10).join(", ");
     const multiList = (localSuggestions?.multisyllabic ?? []).slice(0, 8).join(", ");
     const internalList = (localSuggestions?.internal ?? []).slice(0, 8).join(", ");
+    const assonanceList = (localSuggestions?.assonance ?? []).slice(0, 8).join(", ");
+    const consonanceList = (localSuggestions?.consonance ?? []).slice(0, 8).join(", ");
 
     const systemPrompt = `You are an expert lyricist and lexicographer specializing in songwriting rhyme schemes. Your task is to enrich rhyme suggestions for a target word within a specific line and song context.
 
@@ -92,6 +96,8 @@ Return a valid JSON object with EXACTLY this structure:
     "slant": [{"word": "...", "syllableMatch": 0-3, "thematicFit": 0-3, "emotionalTone": 0-3}],
     "multisyllabic": [{"word": "...", "syllableMatch": 0-3, "thematicFit": 0-3, "emotionalTone": 0-3}],
     "internal": [{"word": "...", "syllableMatch": 0-3, "thematicFit": 0-3, "emotionalTone": 0-3}],
+    "assonance": [{"word": "...", "syllableMatch": 0-3, "thematicFit": 0-3, "emotionalTone": 0-3}],
+    "consonance": [{"word": "...", "syllableMatch": 0-3, "thematicFit": 0-3, "emotionalTone": 0-3}],
     "rhymingSynonyms": [{"word": "...", "syllableMatch": 0-3, "thematicFit": 0-3, "emotionalTone": 0-3}],
     "plainSynonyms": [{"word": "...", "syllableMatch": 0-3, "thematicFit": 0-3, "emotionalTone": 0-3}]
   },
@@ -106,6 +112,8 @@ Scoring guide (0-3):
 - thematicFit: 3=strongly fits the song's style/theme, 2=neutral, 1=poor fit
 - emotionalTone: 3=matches the emotional mood of the line, 2=neutral, 1=clashes
 
+For assonance: re-score the provided assonance candidates (shared vowel sound, different consonants) by thematic and emotional fit.
+For consonance: re-score the provided consonance candidates (shared final consonant, different vowels) by thematic and emotional fit.
 For rhymingSynonyms: provide 6-8 words that BOTH rhyme with the target word AND carry similar meaning.
 For plainSynonyms: provide 6-8 alternative words with similar meaning (no rhyme required).
 For sampleLines: generate one creative sample lyric line for each of the top 4 perfect rhymes and top 3 slant rhymes (total ~7 lines). Each line should:
@@ -124,6 +132,8 @@ Local perfect rhymes to re-score: ${perfList || "none"}
 Local slant rhymes to re-score: ${slantList || "none"}
 Local multisyllabic rhymes to re-score: ${multiList || "none"}
 Local internal rhymes to re-score: ${internalList || "none"}
+Local assonance candidates to re-score: ${assonanceList || "none"}
+Local consonance candidates to re-score: ${consonanceList || "none"}
 
 Please enrich these suggestions and provide rhymingSynonyms, plainSynonyms, and sampleLines.`;
 

@@ -1,5 +1,6 @@
 import { lineSyllables } from "./flow-analyzer";
 import type { LyricLine, LyricSection, ParsedLyrics } from "./lyric-parser";
+import { getPhonemeKey } from "@workspace/rhyme-data";
 
 export interface ConnectionLink {
   type: "rhyme" | "echo" | "motif" | "theme" | "structure";
@@ -79,8 +80,12 @@ function getLastWord(line: string): string {
 }
 
 function getEndSound(word: string): string {
-  word = word.toLowerCase().replace(/[^a-z]/g, "");
-  if (!word) return "";
+  const w = word.toLowerCase().replace(/[^a-z]/g, "");
+  if (!w) return "";
+  // Prefer phoneme key — handles cross-spelling rhymes (break/steak, enough/stuff)
+  const phonemeKey = getPhonemeKey(w);
+  if (phonemeKey) return phonemeKey;
+  // Fallback: suffix heuristic kept for words absent from the phoneme index
   const endings: Record<string, string> = {
     ight: "AIT",
     ain: "AIN",
@@ -94,18 +99,15 @@ function getEndSound(word: string): string {
     est: "EST",
     ove: "OV",
     ound: "OUND",
-    ight2: "AIT",
-    ight3: "AIT",
     ong: "ONG",
     ide: "ID",
     ine: "IN",
-    ight4: "AIT",
   };
   for (let l = 5; l >= 2; l--) {
-    const e = word.slice(-l);
+    const e = w.slice(-l);
     if (endings[e]) return endings[e];
   }
-  return word.slice(-3).toUpperCase();
+  return w.slice(-3).toUpperCase();
 }
 
 /** Count how many keyword tokens from a pattern appear across both lines (global scan). */

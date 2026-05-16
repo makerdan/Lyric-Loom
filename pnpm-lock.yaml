@@ -480,6 +480,9 @@ importers:
       '@workspace/api-client-react':
         specifier: workspace:*
         version: link:../../lib/api-client-react
+      '@workspace/rhyme-data':
+        specifier: workspace:*
+        version: link:../../lib/rhyme-data
       '@workspace/shared-config':
         specifier: workspace:*
         version: link:../../lib/shared-config
@@ -831,6 +834,8 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 25.3.5
+
+  lib/rhyme-data: {}
 
   lib/shared-config: {}
 

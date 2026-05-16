@@ -403,6 +403,8 @@ export default function RhymeSmithPage() {
               slant: result.slant.map((s) => s.word),
               multisyllabic: result.multisyllabic.map((s) => s.word),
               internal: result.internal.map((s) => s.word),
+              assonance: result.assonance.map((s) => s.word),
+              consonance: result.consonance.map((s) => s.word),
             },
           }),
         });
@@ -572,6 +574,8 @@ export default function RhymeSmithPage() {
       slant: {},
       multisyllabic: {},
       internal: {},
+      assonance: {},
+      consonance: {},
       rhymingSynonyms: {},
       plainSynonyms: {},
     };
@@ -846,6 +850,22 @@ export default function RhymeSmithPage() {
                       </span>
                     )}
                   </TabsTrigger>
+                  {localResult && (localResult.assonance?.length ?? 0) > 0 && (
+                    <TabsTrigger value="assonance" className="text-[11px] px-2.5 h-7">
+                      Assonance
+                      <span className="ml-1 text-[9px] text-muted-foreground/60">
+                        ({localResult.assonance.length})
+                      </span>
+                    </TabsTrigger>
+                  )}
+                  {localResult && (localResult.consonance?.length ?? 0) > 0 && (
+                    <TabsTrigger value="consonance" className="text-[11px] px-2.5 h-7">
+                      Consonance
+                      <span className="ml-1 text-[9px] text-muted-foreground/60">
+                        ({localResult.consonance.length})
+                      </span>
+                    </TabsTrigger>
+                  )}
                   <TabsTrigger value="rsynonyms" className="text-[11px] px-2.5 h-7">
                     Rhyme+Syn.
                     {rhymingSynonyms.length > 0 && (
@@ -916,6 +936,32 @@ export default function RhymeSmithPage() {
                       onCopy={handleCopy}
                       loading={false}
                       emptyLabel="No internal rhyme candidates found in this line."
+                      targetSyllables={localResult?.targetSyllables}
+                    />
+                  </TabsContent>
+                  <TabsContent value="assonance" className="mt-0 h-full">
+                    <CategoryGrid
+                      suggestions={localResult?.assonance ?? []}
+                      aiOverrideMap={aiOverrideMaps.assonance}
+                      sampleLines={sampleLines}
+                      onReplace={handleReplace}
+                      onInsert={handleInsert}
+                      onCopy={handleCopy}
+                      loading={false}
+                      emptyLabel="No assonance matches found for this word."
+                      targetSyllables={localResult?.targetSyllables}
+                    />
+                  </TabsContent>
+                  <TabsContent value="consonance" className="mt-0 h-full">
+                    <CategoryGrid
+                      suggestions={localResult?.consonance ?? []}
+                      aiOverrideMap={aiOverrideMaps.consonance}
+                      sampleLines={sampleLines}
+                      onReplace={handleReplace}
+                      onInsert={handleInsert}
+                      onCopy={handleCopy}
+                      loading={false}
+                      emptyLabel="No consonance matches found for this word."
                       targetSyllables={localResult?.targetSyllables}
                     />
                   </TabsContent>

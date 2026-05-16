@@ -3,32 +3,32 @@
  *
  * Architecture overview
  * ---------------------
- * All rhyme data lives in three compile-time dictionaries:
+ * The primary rhyme data comes from @workspace/rhyme-data, a phoneme-based
+ * index derived from the CMU Pronouncing Dictionary (~3 000 common English
+ * words). This replaces the hand-crafted suffix-heuristic dictionary for
+ * perfect-rhyme lookups and adds two new first-class categories:
  *
- *   RHYME_DICT   — maps a phonetic group key (e.g. "AIT") to the canonical
- *                  list of perfect-rhyme words for that sound.
- *   SLANT_MAP    — maps each group key to adjacent keys whose words produce
- *                  slant / near-rhymes (shared vowel or final consonant).
- *   EMOTIONAL_MAP — maps emotional tone labels to words that evoke them;
- *                  used to boost suitability scores when the lyric's style
- *                  keywords suggest a particular mood.
+ *   assonance  — words that share the same stressed vowel phoneme
+ *   consonance — words that share the same final consonant cluster
  *
- * The main entry point is `RhymeSmithToolkit.getToolkit()`, which:
- *   1. Maps the target word to its phonetic group via `getEndSoundGroup`.
- *   2. Looks up perfect rhymes from RHYME_DICT[group].
- *   3. Expands to slant rhymes via SLANT_MAP[group] → adjacent group words.
- *   4. Finds multisyllabic matches (≥3 syllables) via `getMultisyllabic`.
- *   5. Finds words from the rest of the line that could become internal rhymes.
- *   6. Decorates every candidate with a `SuitabilityScore` (syllable match,
- *      thematic fit, emotional tone) so the UI can rank them.
+ * The legacy RHYME_DICT / SLANT_MAP constants are retained as an offline
+ * fallback for words not present in the phoneme index.
  *
- * AI enrichment (`AiEnrichmentResult`) is handled by the server route; the
- * toolkit returns empty `rhymingSynonyms` / `plainSynonyms` arrays that the
- * route fills in after the AI call completes.
+ * Lookup pipeline in `RhymeSmithToolkit.getToolkit()`:
+ *   1. Grammatically stem the target word (e.g. "fighting" → base "fight",
+ *      suffix "ing") via the phoneme module's stemmer.
+ *   2. Look up perfect rhymes phonemically; -ing suffix words surface first.
+ *   3. Fall back to RHYME_DICT for words not in the phoneme index.
+ *   4. Expand slant rhymes via SLANT_MAP → adjacent group words (legacy).
+ *   5. Populate assonance and consonance buckets from the phoneme module.
+ *   6. Find internal rhymes from other words in the same line.
+ *   7. Decorate every candidate with a SuitabilityScore.
+ *
+ * AI enrichment (AiEnrichmentResult) is handled by the server route; the
+ * toolkit returns empty rhymingSynonyms / plainSynonyms arrays filled later.
  *
  * No network requests are made here — every suggestion is derived from the
- * bundled dictionaries, so the toolkit responds synchronously and works
- * offline.
+ * bundled dictionaries, so the toolkit responds synchronously and offline.
  */
 
 export interface SuitabilityScore {
@@ -62,6 +62,10 @@ export interface RhymeToolkitResult {
   multisyllabic: RhymeSuggestion[];
   /** Words from elsewhere in the line that rhyme with the target (internal rhyme). */
   internal: RhymeSuggestion[];
+  /** Words sharing the same stressed vowel but different consonants (assonance). */
+  assonance: RhymeSuggestion[];
+  /** Words sharing the same final consonant cluster but different vowel (consonance). */
+  consonance: RhymeSuggestion[];
   /** Synonyms that also rhyme — filled by AI enrichment, empty from toolkit alone. */
   rhymingSynonyms: RhymeSuggestion[];
   /** Plain synonyms with no rhyme constraint — filled by AI enrichment. */
@@ -75,6 +79,8 @@ export interface AiEnrichmentResult {
     slant?: Partial<RhymeSuggestion>[];
     multisyllabic?: Partial<RhymeSuggestion>[];
     internal?: Partial<RhymeSuggestion>[];
+    assonance?: Partial<RhymeSuggestion>[];
+    consonance?: Partial<RhymeSuggestion>[];
     rhymingSynonyms: RhymeSuggestion[];
     plainSynonyms: RhymeSuggestion[];
   };
@@ -83,19 +89,19 @@ export interface AiEnrichmentResult {
 }
 
 import { countSyllables } from "@workspace/syllables";
+import {
+  getPerfectRhymes,
+  getAssonanceRhymes,
+  getConsonanceRhymes,
+  getPhonemeKey,
+  stemForRhyme,
+} from "@workspace/rhyme-data";
 
 /**
- * Perfect-rhyme dictionary.
+ * Perfect-rhyme dictionary (legacy fallback).
  *
- * Keys are short phonetic group codes derived from the ending sound of a word
- * (see `getEndSoundGroup`). Values are curated word lists ordered roughly from
- * most-common to most-evocative so the first slice shown in the UI tends to be
- * immediately useful.
- *
- * Adding a new group requires:
- *   1. A new entry here.
- *   2. A new branch in `getEndSoundGroup` to map words to the key.
- *   3. Optionally, entries in `SLANT_MAP` to connect it to adjacent groups.
+ * Used when the phoneme index does not contain the target word.
+ * Keys are short phonetic group codes (see `getEndSoundGroup`).
  */
 const RHYME_DICT: Record<string, string[]> = {
   AIT: [
@@ -155,7 +161,6 @@ const RHYME_DICT: Record<string, string[]> = {
     "campaign",
     "cocaine",
     "membrane",
-    "cocaine",
   ],
   AIM: [
     "name",
@@ -238,7 +243,6 @@ const RHYME_DICT: Record<string, string[]> = {
     "parole",
     "loophole",
     "pigeonhole",
-    "watering hole",
   ],
   ING: [
     "sing",
@@ -275,12 +279,6 @@ const RHYME_DICT: Record<string, string[]> = {
     "seep",
     "steep",
     "asleep",
-    "heartbeat",
-    "retreat",
-    "concrete",
-    "complete",
-    "deplete",
-    "discrete",
   ],
   IRE: [
     "fire",
@@ -299,7 +297,6 @@ const RHYME_DICT: Record<string, string[]> = {
     "gunfire",
     "vampire",
     "crossfire",
-    "heartfire",
   ],
   AY: [
     "day",
@@ -329,7 +326,6 @@ const RHYME_DICT: Record<string, string[]> = {
     "highway",
     "faraway",
     "disarray",
-    "overlook",
   ],
   EST: [
     "rest",
@@ -397,7 +393,6 @@ const RHYME_DICT: Record<string, string[]> = {
     "unknown",
     "overthrown",
     "cornerstone",
-    "milkstone",
     "cobblestone",
     "microphone",
     "saxophone",
@@ -439,7 +434,6 @@ const RHYME_DICT: Record<string, string[]> = {
     "headstrong",
     "sarong",
     "singsong",
-    "ping-pong",
   ],
   IDE: [
     "side",
@@ -457,15 +451,12 @@ const RHYME_DICT: Record<string, string[]> = {
     "tide",
     "worldwide",
     "subside",
-    "sunrise",
-    "suicidal",
     "decide",
     "override",
     "reside",
     "confide",
     "backside",
     "beside",
-    "poolside",
     "fireside",
   ],
   AKE: [
@@ -578,10 +569,8 @@ const RHYME_DICT: Record<string, string[]> = {
     "won",
     "none",
     "ton",
-    "unsung",
     "someone",
     "anyone",
-    "become",
   ],
   ELL: [
     "tell",
@@ -599,7 +588,6 @@ const RHYME_DICT: Record<string, string[]> = {
     "propel",
     "yell",
     "dispel",
-    "wishing well",
     "seashell",
     "nutshell",
     "bombshell",
@@ -622,8 +610,6 @@ const RHYME_DICT: Record<string, string[]> = {
     "storyline",
     "underline",
     "crystalline",
-    "concubine",
-    "porcupine",
     "serpentine",
     "genuine",
     "discipline",
@@ -657,24 +643,12 @@ const RHYME_DICT: Record<string, string[]> = {
     "depart",
     "impart",
     "sweetheart",
-    "marketplace",
     "counterpart",
     "upstart",
     "headstart",
   ],
-  OVE: ["love", "above", "dove", "shove", "heaven above", "push and shove", "hand in glove"],
-  MOVE: [
-    "move",
-    "groove",
-    "prove",
-    "approve",
-    "remove",
-    "improve",
-    "behoove",
-    "disprove",
-    "disapprove",
-    "smoove",
-  ],
+  OVE: ["love", "above", "dove", "shove", "hand in glove"],
+  MOVE: ["move", "groove", "prove", "approve", "remove", "improve", "behoove", "disprove"],
   INT: [
     "mint",
     "hint",
@@ -688,7 +662,7 @@ const RHYME_DICT: Record<string, string[]> = {
     "footprint",
     "imprint",
   ],
-  ILD: ["wild", "mild", "child", "compiled", "reconciled", "beguiled", "exiled", "undefiled"],
+  ILD: ["wild", "mild", "child", "compiled", "reconciled", "beguiled", "exiled"],
   IVER: [
     "river",
     "deliver",
@@ -723,19 +697,9 @@ const RHYME_DICT: Record<string, string[]> = {
     "conversation",
     "determination",
   ],
-  ORROW: ["tomorrow", "sorrow", "borrow", "hollow", "follow", "swallow", "wallow", "Apollo"],
+  ORROW: ["tomorrow", "sorrow", "borrow", "hollow", "follow", "swallow", "wallow"],
 };
 
-/**
- * Slant-rhyme adjacency map.
- *
- * For each phonetic group, lists the groups whose words share a vowel sound or
- * final consonant but not the full ending. These are offered as "near rhymes"
- * that can work in contemporary genres where strict perfect rhymes feel forced.
- *
- * The relationships are bidirectional by convention but are not programmatically
- * enforced — if A lists B, B should also list A to keep results symmetric.
- */
 const SLANT_MAP: Record<string, string[]> = {
   AIT: ["AIN", "AY", "IRE", "IDE"],
   AIN: ["AIM", "AIT", "INE", "EAR"],
@@ -771,13 +735,6 @@ const SLANT_MAP: Record<string, string[]> = {
   ORROW: ["ATION", "OR"],
 };
 
-/**
- * Emotional tone word clusters used by `toneScore`.
- *
- * When a suggestion word appears in a cluster whose label matches the lyric's
- * style keywords, its emotional tone score is boosted to signal that it
- * reinforces the song's mood — not just that it rhymes.
- */
 const EMOTIONAL_MAP: Record<string, string[]> = {
   dark: [
     "shadow",
@@ -883,18 +840,8 @@ const EMOTIONAL_MAP: Record<string, string[]> = {
 };
 
 /**
- * Maps a word to its phonetic group key by inspecting the word's ending.
- *
- * Rules are ordered from most-specific (longer suffixes first) to
- * least-specific so a word like "oration" matches "ATION" before it could
- * accidentally match "AIN" (which also ends in 'n'). When no rule matches,
- * the last 3 letters (uppercased) are used as a best-effort key — this keeps
- * one-off words from returning undefined.
- *
- * Special cases:
- *   - "love" / "dove" / "shove" → OVE (short-u vowel) vs. MOVE (long-oo vowel)
- *   - "town" / "down" → OWN2 (diphthong ow) vs. OWN (long-o)
- *   - Words ending in "-tion" / "-sion" are collapsed into ATION
+ * Maps a word to its phonetic group key (legacy suffix-heuristic).
+ * Used as a fallback when the phoneme index does not cover the word.
  */
 function getEndSoundGroup(word: string): string {
   const w = word.toLowerCase().replace(/[^a-z]/g, "");
@@ -924,7 +871,7 @@ function getEndSoundGroup(word: string): string {
   if (w.endsWith("ing") || w.endsWith("ings")) return "ING";
   if (w.endsWith("ake") || w.endsWith("eak")) return "AKE";
   if (w.endsWith("ame") || w.endsWith("aim") || w.endsWith("laim")) return "AIM";
-  if (w.endsWith("ine") || w.endsWith("ign") || w.endsWith("ign")) return "INE";
+  if (w.endsWith("ine") || w.endsWith("ign")) return "INE";
   if (w.endsWith("ain") || w.endsWith("ane") || w.endsWith("eign")) return "AIN";
   if (w.endsWith("ay") || w.endsWith("ey") || w.endsWith("eigh")) return "AY";
   if (w.endsWith("ole") || w.endsWith("oul") || w.endsWith("oal") || w.endsWith("oll"))
@@ -933,21 +880,10 @@ function getEndSoundGroup(word: string): string {
   if (w.endsWith("ore") || w.endsWith("oor") || w.endsWith("oar")) return "OR";
   if (w.endsWith("own") || w.endsWith("oan") || w.endsWith("one") || w.endsWith("ome"))
     return "OWN";
-  if (w.endsWith("own") && (w.includes("t") || w.includes("d"))) return "OWN2";
-  if (w.endsWith("un") || w.endsWith("on") || w.endsWith("one") || w.endsWith("um")) return "RUN";
-
-  // Fallback: last 3 characters as a raw key. May not match any dictionary
-  // group, but at least returns something consistent for unknown words.
+  if (w.endsWith("un") || w.endsWith("on") || w.endsWith("um")) return "RUN";
   return w.slice(-3).toUpperCase();
 }
 
-/**
- * Returns an emotional tone score (1–3) for a suggestion word.
- *
- * 3 — the word is in a tone cluster AND the style text mentions a matching mood.
- * 2 — the word is in any tone cluster (mood may not match, but the word carries weight).
- * 1 — the word does not appear in any cluster.
- */
 function toneScore(word: string, styleText: string): number {
   const lw = word.toLowerCase();
   for (const [, words] of Object.entries(EMOTIONAL_MAP)) {
@@ -959,14 +895,6 @@ function toneScore(word: string, styleText: string): number {
   return 1;
 }
 
-/**
- * Computes a `SuitabilityScore` for a rhyme suggestion relative to the target
- * word and the lyric's style keywords.
- *
- * syllableMatch: 3 = exact match, 2 = ±1, 1 = ±2, 0 = ≥3 off.
- * thematicFit:   3 = any style keyword appears in the suggestion; 1 otherwise.
- * emotionalTone: see `toneScore` above.
- */
 function calculateSuitability(
   suggestion: string,
   targetWord: string,
@@ -986,7 +914,6 @@ function calculateSuitability(
   };
 }
 
-/** Wraps a raw suggestion word into a fully decorated `RhymeSuggestion`. */
 function decorate(word: string, targetWord: string, styleKeywords: string[]): RhymeSuggestion {
   return {
     word,
@@ -995,14 +922,6 @@ function decorate(word: string, targetWord: string, styleKeywords: string[]): Rh
   };
 }
 
-/**
- * Returns multisyllabic (≥3 syllable) rhymes for a word.
- *
- * For common multisyllabic suffixes (e.g. "-ation", "-ing") we return
- * dedicated curated lists rather than filtering RHYME_DICT, because the
- * curated lists are tuned for singability. For other words we filter
- * RHYME_DICT[group] to only those entries with ≥3 syllables.
- */
 function getMultisyllabic(word: string): string[] {
   const w = word.toLowerCase();
   if (w.endsWith("ation") || w.endsWith("tion")) return RHYME_DICT["ATION"] ?? [];
@@ -1029,25 +948,24 @@ function getMultisyllabic(word: string): string[] {
   return [];
 }
 
-/**
- * Finds words in `lineText` that could serve as internal rhymes with
- * `targetWord` — i.e. non-target words elsewhere in the same line that share
- * a phonetic group with words in RHYME_DICT.
- *
- * This is intentionally a lightweight heuristic: for each non-target word we
- * look up its rhyme group and add the first three entries of that group. The
- * result is deduplicated and the target word itself is excluded.
- */
 function getInternalRhymes(lineText: string, targetWord: string): string[] {
   const out: string[] = [];
   const words = (lineText.match(/[a-zA-Z']+/g) ?? [])
     .map((w) => w.toLowerCase())
     .filter((w) => w !== targetWord.toLowerCase() && w.length > 2);
   words.forEach((w) => {
-    const g = getEndSoundGroup(w);
-    (RHYME_DICT[g] ?? []).slice(0, 3).forEach((r) => {
-      if (!out.includes(r) && r !== targetWord.toLowerCase()) out.push(r);
-    });
+    // Try phoneme-based lookup first, then fall back to RHYME_DICT
+    const phonemeRhymes = getPerfectRhymes(w);
+    if (phonemeRhymes.length > 0) {
+      phonemeRhymes.slice(0, 3).forEach((r) => {
+        if (!out.includes(r) && r !== targetWord.toLowerCase()) out.push(r);
+      });
+    } else {
+      const g = getEndSoundGroup(w);
+      (RHYME_DICT[g] ?? []).slice(0, 3).forEach((r) => {
+        if (!out.includes(r) && r !== targetWord.toLowerCase()) out.push(r);
+      });
+    }
   });
   return out;
 }
@@ -1058,14 +976,17 @@ export class RhymeSmithToolkit {
    * Build a full `RhymeToolkitResult` for `targetWord` in the context of
    * `lineText` and the lyric's `styleKeywords`.
    *
-   * Results are capped before decoration to keep the UI from being flooded:
+   * The phoneme-based module is used as the primary source for perfect rhymes,
+   * with grammatical stemming so "fighting" surfaces -ing rhymes first.
+   * Assonance and consonance are new phoneme-derived categories.
+   *
+   * Results are capped before decoration:
    *   perfect       → 14 entries
    *   slant         → 12 entries
    *   multisyllabic → 10 entries
    *   internal      → 8 entries
-   *
-   * `rhymingSynonyms` and `plainSynonyms` are always returned empty; they are
-   * filled by the server's AI enrichment call and merged on the client.
+   *   assonance     → 14 entries
+   *   consonance    → 12 entries
    */
   getToolkit(
     lineText: string,
@@ -1073,12 +994,20 @@ export class RhymeSmithToolkit {
     styleKeywords: string[] = [],
   ): RhymeToolkitResult {
     const cleanTarget = targetWord.toLowerCase().replace(/[^a-z']/g, "");
-    const group = getEndSoundGroup(cleanTarget);
 
-    // Perfect rhymes: all words in the same phonetic group except the target itself.
-    const perfectWords = (RHYME_DICT[group] ?? []).filter((w) => w !== cleanTarget);
+    // ── Perfect rhymes ─────────────────────────────────────────────────
+    // Primary: phoneme-based lookup (handles break/steak, enough/stuff, etc.)
+    const phonemePerfect = getPerfectRhymes(cleanTarget);
+    const usingPhoneme = phonemePerfect.length > 0;
 
-    // Slant rhymes: words from adjacent groups, deduplicated against perfect rhymes.
+    // Fallback: legacy RHYME_DICT when word not in phoneme index
+    const legacyGroup = usingPhoneme ? null : getEndSoundGroup(cleanTarget);
+    const perfectWords = usingPhoneme
+      ? phonemePerfect.filter((w) => w !== cleanTarget)
+      : (RHYME_DICT[legacyGroup ?? ""] ?? []).filter((w) => w !== cleanTarget);
+
+    // ── Slant rhymes (legacy SLANT_MAP — still valuable for curated adjacency) ──
+    const group = legacyGroup ?? getEndSoundGroup(cleanTarget);
     const slantWords: string[] = [];
     (SLANT_MAP[group] ?? []).forEach((g) => {
       (RHYME_DICT[g] ?? []).forEach((w) => {
@@ -1088,10 +1017,22 @@ export class RhymeSmithToolkit {
       });
     });
 
+    // ── Assonance & consonance (phoneme module only) ───────────────────
+    const assonanceWords = usingPhoneme
+      ? getAssonanceRhymes(cleanTarget).filter(
+          (w) => w !== cleanTarget && !perfectWords.includes(w),
+        )
+      : [];
+    const consonanceWords = usingPhoneme
+      ? getConsonanceRhymes(cleanTarget).filter(
+          (w) => w !== cleanTarget && !perfectWords.includes(w) && !assonanceWords.includes(w),
+        )
+      : [];
+
+    // ── Multisyllabic & internal ───────────────────────────────────────
     const multisyllabicWords = getMultisyllabic(cleanTarget).filter(
       (w) => w !== cleanTarget && !perfectWords.includes(w),
     );
-
     const internalWords = getInternalRhymes(lineText, cleanTarget).filter(
       (w) => !perfectWords.includes(w) && !slantWords.includes(w),
     );
@@ -1101,14 +1042,16 @@ export class RhymeSmithToolkit {
     return {
       targetWord: cleanTarget,
       targetSyllables: countSyllables(cleanTarget),
-      perfect: perfectWords.slice(0, 14).map(dec),
-      slant: slantWords.slice(0, 12).map(dec),
+      perfect: perfectWords.slice(0, 25).map(dec),
+      slant: slantWords.slice(0, 14).map(dec),
       multisyllabic: multisyllabicWords.slice(0, 10).map(dec),
       internal: internalWords.slice(0, 8).map(dec),
+      assonance: assonanceWords.slice(0, 20).map(dec),
+      consonance: consonanceWords.slice(0, 16).map(dec),
       rhymingSynonyms: [],
       plainSynonyms: [],
     };
   }
 }
 
-export { countSyllables, getEndSoundGroup };
+export { countSyllables, getEndSoundGroup, getPhonemeKey, stemForRhyme };

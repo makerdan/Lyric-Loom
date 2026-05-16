@@ -35,6 +35,7 @@
 
 import { lineSyllables } from "./flow-analyzer";
 import type { ParsedLyrics } from "./lyric-parser";
+import { getPhonemeKey } from "@workspace/rhyme-data";
 
 export type IssueType =
   | "cluster"
@@ -97,14 +98,19 @@ function stdDev(arr: number[]): number {
 }
 
 /**
- * Extracts the vowel-anchored rhyme key from the last word of a line.
- * e.g. "delight" → "ight", "rain" → "ain".
- * Keys shorter than 2 characters are excluded from rhyme matching because
- * single-character vowels produce too many false positives.
+ * Extracts the end-rhyme key from the last word of a line.
+ *
+ * Prefers the phoneme-based key from @workspace/rhyme-data which correctly
+ * groups words with deceptive spelling (e.g. "break" / "steak" → "EYK").
+ * Falls back to a vowel-anchored spelling heuristic for words not in the index.
+ * Keys shorter than 2 characters are excluded (too broad to be meaningful).
  */
 function endRhymeKey(line: string): string {
   const words = line.trim().split(/\s+/);
   const last = (words[words.length - 1] ?? "").replace(/[^a-z]/gi, "").toLowerCase();
+  if (!last) return "";
+  const phonemeKey = getPhonemeKey(last);
+  if (phonemeKey) return phonemeKey;
   const match = last.match(/[aeiouy].*/);
   return match ? match[0] : last.slice(-2);
 }

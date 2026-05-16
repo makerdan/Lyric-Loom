@@ -49,6 +49,7 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "@workspace/api-client-react": "workspace:*",
+    "@workspace/rhyme-data": "workspace:*",
     "@workspace/shared-config": "workspace:*",
     "@workspace/syllables": "workspace:*",
     "class-variance-authority": "catalog:",
