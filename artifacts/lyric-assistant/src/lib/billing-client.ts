@@ -256,7 +256,7 @@ export function validateByokKey(args: {
 
 export interface AvailableModel {
   id: string;
-  provider: string;
+  provider: import("@workspace/shared-config").ModelProvider;
   displayName: string;
   vision: boolean;
   requiresBYOK: boolean;

@@ -149,6 +149,24 @@ export const MODEL_CATALOG: readonly ModelEntry[] = [
 ];
 
 /**
+ * Maps each non-OpenAI provider to the group heading shown in the model picker.
+ * Exported so the codegen script and the runtime model-selector both read from
+ * the same object and can never drift apart.
+ */
+export const PROVIDER_LABEL: Readonly<Record<ModelProvider, string>> = {
+  openai: "OpenAI",
+  moonshot: "Moonshot",
+  poe: "Poe",
+  anthropic: "Anthropic",
+  google: "Google Gemini",
+  xai: "xAI",
+  mistral: "Mistral",
+  deepseek: "DeepSeek",
+  groq: "Groq",
+  openrouter: "OpenRouter",
+};
+
+/**
  * Maps each OpenAI model ID to the sub-group label used in the model picker.
  * Exported so the codegen script and the runtime group-builder both read from
  * the same object and can never drift apart.

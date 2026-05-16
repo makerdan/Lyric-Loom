@@ -2,7 +2,7 @@ import { useMemo, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Lock, KeyRound } from "lucide-react";
-import { OPENAI_SUB_GROUP } from "@workspace/shared-config";
+import { OPENAI_SUB_GROUP, PROVIDER_LABEL } from "@workspace/shared-config";
 import {
   Select,
   SelectContent,
@@ -31,18 +31,6 @@ export interface ModelSelectorProps {
 /* ------------------------------------------------------------------ */
 /* Server-data group builder                                            */
 /* ------------------------------------------------------------------ */
-
-const PROVIDER_LABEL: Record<string, string> = {
-  moonshot: "Moonshot",
-  poe: "Poe",
-  anthropic: "Anthropic",
-  google: "Google Gemini",
-  xai: "xAI",
-  mistral: "Mistral",
-  deepseek: "DeepSeek",
-  groq: "Groq",
-  openrouter: "OpenRouter",
-};
 
 function groupLabel(m: AvailableModel): string {
   if (m.provider === "openai") return OPENAI_SUB_GROUP[m.id] ?? "OpenAI";

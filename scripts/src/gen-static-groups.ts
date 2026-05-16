@@ -18,27 +18,14 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MODEL_CATALOG, OPENAI_SUB_GROUP, type ModelProvider } from "@workspace/shared-config";
+import {
+  MODEL_CATALOG,
+  OPENAI_SUB_GROUP,
+  PROVIDER_LABEL,
+  type ModelProvider,
+} from "@workspace/shared-config";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-
-// ---------------------------------------------------------------------------
-// Group-label logic — uses the shared OPENAI_SUB_GROUP from @workspace/shared-config
-// so this script and the runtime model-selector.tsx always stay in sync.
-// ---------------------------------------------------------------------------
-
-const PROVIDER_LABEL: Record<ModelProvider, string> = {
-  openai: "OpenAI",
-  moonshot: "Moonshot",
-  poe: "Poe",
-  anthropic: "Anthropic",
-  google: "Google Gemini",
-  xai: "xAI",
-  mistral: "Mistral",
-  deepseek: "DeepSeek",
-  groq: "Groq",
-  openrouter: "OpenRouter",
-};
 
 function groupLabel(provider: ModelProvider, id: string): string {
   if (provider === "openai") return OPENAI_SUB_GROUP[id] ?? "OpenAI";
