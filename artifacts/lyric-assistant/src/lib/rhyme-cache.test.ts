@@ -77,6 +77,27 @@ describe("loadRhymeCache", () => {
     saveRhymeCache("fire", ["dark", "hopeful"], makePayload("fire"));
     expect(loadRhymeCache("fire", ["hopeful", "dark"])).not.toBe(RHYME_CACHE_MISS);
   });
+
+  it("inflected forms share the same cache slot as the base word (stemming)", () => {
+    // "fighting" should stem to base "fight", so saving under one lookup
+    // should be retrievable under the other.
+    const payload = makePayload("fight");
+    saveRhymeCache("fighting", [], payload);
+    const result = loadRhymeCache("fight", []);
+    expect(result).not.toBe(RHYME_CACHE_MISS);
+    expect(
+      (result as Exclude<typeof result, typeof RHYME_CACHE_MISS>).payload.enrichedSuggestions
+        .perfect![0].word,
+    ).toBe("fight");
+  });
+
+  it("different inflections all resolve to the same cached entry", () => {
+    const payload = makePayload("run");
+    saveRhymeCache("runs", [], payload);
+    // "running" should also stem to "run"
+    expect(loadRhymeCache("running", [])).not.toBe(RHYME_CACHE_MISS);
+    expect(loadRhymeCache("ran", [])).not.toBe(RHYME_CACHE_MISS);
+  });
 });
 
 /* ------------------------------------------------------------------ */

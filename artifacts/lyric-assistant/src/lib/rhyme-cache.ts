@@ -2,12 +2,15 @@
  * localStorage cache for RhymeSmith AI enrichment results.
  *
  * Key format : rc:{wordHash}:{styleHash}
- *   wordHash  — djb2 hash of the lowercased, cleaned input word
+ *   wordHash  — djb2 hash of the **stemmed base word** (e.g. "fighting" →
+ *               "fight") so inflected forms share the same cache slot.
  *   styleHash — djb2 hash of sorted style keywords joined by comma
  *               (empty string when no style keywords are present)
  *
  * Max entries: 150 (LRU by savedAt — oldest pruned on write).
  */
+
+import { stemForRhyme } from "@workspace/rhyme-data";
 
 /** Shape of the AI enrichment payload returned by /api/rhymesmith. */
 interface AiOverrideItem {
@@ -52,7 +55,10 @@ function hashString(s: string): string {
 }
 
 function wordHash(word: string): string {
-  return hashString(word.toLowerCase().replace(/[^a-z']/g, ""));
+  // Use the stemmed base form so inflections share the same cache slot
+  // (e.g. "fighting", "fights", "fight" all → base "fight").
+  const { base } = stemForRhyme(word);
+  return hashString(base || word.toLowerCase().replace(/[^a-z']/g, ""));
 }
 
 function styleHash(styleKeywords: string[]): string {
