@@ -34,16 +34,26 @@ import { startPassLogCleanupScheduler } from "./lib/indexer-pass-log-cleanup-sch
 import { startTagIndexerWorker } from "./indexer/worker";
 import { initSpikeSettings, startSpikeScanScheduler } from "./lib/spend-spike-alerter";
 import { startPricingStalenessScheduler } from "./lib/pricing-staleness-alerter";
+// Port ownership: api-server owns 8080.
+// The "start" npm script hardcodes PORT=8080. To change this port, update
+// the "start" script in package.json and the Replit artifact config together.
 const rawPort = process.env["PORT"];
 
 if (!rawPort) {
-  throw new Error("PORT environment variable is required but was not provided.");
+  throw new Error(
+    `PORT environment variable is required but was not set.\n` +
+      `Expected: PORT=8080 (the API server port).\n` +
+      `Fix: ensure the workflow start script sets PORT=8080 explicitly.`,
+  );
 }
 
 const port = Number(rawPort);
 
 if (Number.isNaN(port) || port <= 0) {
-  throw new Error(`Invalid PORT value: "${rawPort}"`);
+  throw new Error(
+    `Invalid PORT value: "${rawPort}". Expected a positive integer (e.g. 8080).\n` +
+      `Fix: check the PORT assignment in the "start" script in artifacts/api-server/package.json.`,
+  );
 }
 
 applyCustomMigrations()
@@ -52,22 +62,43 @@ applyCustomMigrations()
     return initSpikeSettings();
   })
   .then(() => {
-    app.listen(port, (err) => {
-      if (err) {
-        logger.error({ err }, "Error listening on port");
-        process.exit(1);
-      }
-      logger.info({ port }, "Server listening");
-      startModelProbeScheduler();
-      startByokRevalidationScheduler();
-      startAutosaveCleanupScheduler();
-      startOffenderCleanupScheduler();
-      startHitsCleanupScheduler();
-      startPassLogCleanupScheduler();
-      startTagIndexerWorker();
-      startSpikeScanScheduler();
-      startPricingStalenessScheduler();
-    });
+    // Retry binding up to MAX_BIND_RETRIES times on EADDRINUSE.
+    // This absorbs the window where a previous process hasn't fully released
+    // the port yet (common on fast restarts in Replit's container environment).
+    // Note: app.listen's callback fires only on success; errors go to 'error'.
+    const MAX_BIND_RETRIES = 3;
+    const BIND_RETRY_DELAY_MS = 1_500;
+
+    function startListening(retriesLeft: number): void {
+      const server = app.listen(port, () => {
+        logger.info({ port }, "Server listening");
+        startModelProbeScheduler();
+        startByokRevalidationScheduler();
+        startAutosaveCleanupScheduler();
+        startOffenderCleanupScheduler();
+        startHitsCleanupScheduler();
+        startPassLogCleanupScheduler();
+        startTagIndexerWorker();
+        startSpikeScanScheduler();
+        startPricingStalenessScheduler();
+      });
+
+      server.on("error", (err: NodeJS.ErrnoException) => {
+        if (err.code === "EADDRINUSE" && retriesLeft > 0) {
+          logger.warn(
+            { port, retriesLeft: retriesLeft - 1, retryInMs: BIND_RETRY_DELAY_MS },
+            "Port in use (EADDRINUSE) — previous process may still be releasing. Retrying…",
+          );
+          server.close();
+          setTimeout(() => startListening(retriesLeft - 1), BIND_RETRY_DELAY_MS);
+        } else {
+          logger.error({ err, port }, "Failed to bind to port after retries — exiting.");
+          process.exit(1);
+        }
+      });
+    }
+
+    startListening(MAX_BIND_RETRIES);
   })
   .catch((err: unknown) => {
     logger.error({ err }, "Failed to apply custom migrations or spike-alerter init");

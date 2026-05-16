@@ -51,6 +51,9 @@ export default defineConfig({
     emptyOutDir: true,
   },
   server: {
+    // Port ownership: mockup-sandbox owns 8081.
+    // The dev script hardcodes PORT=8081. To change this port,
+    // update the "dev" script in package.json too.
     port,
     host: "0.0.0.0",
     allowedHosts: true,

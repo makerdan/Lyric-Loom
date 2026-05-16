@@ -106,8 +106,14 @@ export default defineConfig({
     },
   },
   server: {
+    // Port ownership: lyric-assistant owns 22361.
+    // The dev script hardcodes PORT=22361 so this is almost always free.
+    // strictPort is intentionally false: if the port is momentarily taken
+    // (e.g. previous process still releasing), Vite picks the next free one
+    // and stays up rather than crashing and triggering the watchdog.
+    // To change this port, update the "dev" script in package.json too.
     port,
-    strictPort: true,
+    strictPort: false,
     host: "0.0.0.0",
     allowedHosts: true,
     hmr: {
