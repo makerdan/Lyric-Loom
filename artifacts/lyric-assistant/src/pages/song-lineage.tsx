@@ -315,6 +315,70 @@ export default function SongLineagePage() {
     }
   }
 
+  async function handleContextMenuOpenInStudio(snap: SongLineageNode) {
+    if (!song) return;
+    try {
+      const data = await getSnapshot(snap.id);
+      setStudioLoadPayload({
+        id: song.id,
+        songTitle: song.songTitle ?? "",
+        keywordStyles: song.keywordStyles ?? "",
+        styleDescription: song.styleDescription ?? "",
+        lyrics: data.lyrics,
+        notes: song.notes ?? "",
+        excludeStyles: song.excludeStyles ?? "",
+      });
+    } catch {
+      setStudioLoadPayload({
+        id: song.id,
+        songTitle: song.songTitle ?? "",
+        keywordStyles: song.keywordStyles ?? "",
+        styleDescription: song.styleDescription ?? "",
+        lyrics: song.lyrics ?? "",
+        notes: song.notes ?? "",
+        excludeStyles: song.excludeStyles ?? "",
+      });
+    }
+    navigate("/studio");
+  }
+
+  async function handleContextMenuRestore(snap: SongLineageNode) {
+    if (snap.id === currentSnapshotId) return;
+    setRestoring(true);
+    try {
+      const [restored, fresh] = await Promise.all([getSnapshot(snap.id), getSong(songId)]);
+      await updateSongMutation.mutateAsync({
+        id: songId,
+        data: {
+          songTitle: fresh.songTitle,
+          keywordStyles: fresh.keywordStyles,
+          styleDescription: fresh.styleDescription,
+          notes: fresh.notes,
+          excludeStyles: fresh.excludeStyles,
+          folderId: fresh.folderId,
+          sunoUrls: fresh.sunoUrls ?? [],
+          lyrics: restored.lyrics,
+        },
+      });
+      toast({ title: `Restored: ${snap.label}` });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getGetSongQueryKey(songId) }),
+        queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListStarredSongsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListRecentSongsQueryKey() }),
+      ]);
+      if (snap.branchId != null) {
+        queryClient.invalidateQueries({ queryKey: getListSnapshotsQueryKey(snap.branchId) });
+      }
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to restore snapshot";
+      toast({ title: "Failed to restore", description: msg, variant: "destructive" });
+    } finally {
+      setRestoring(false);
+    }
+  }
+
   /* ---------- Render ---------- */
 
   const songTitle = song?.songTitle?.split("\n")[0]?.trim() || "Untitled";
@@ -474,6 +538,8 @@ export default function SongLineagePage() {
                 selectedId={selectedSnapshot?.id ?? null}
                 onSelect={handleSelect}
                 onMerge={() => setMergeDialogOpen(true)}
+                onOpenInStudio={handleContextMenuOpenInStudio}
+                onRestore={handleContextMenuRestore}
                 svgWidth={svgWidth}
                 svgHeight={svgHeight}
                 slotX={slotX}
@@ -587,6 +653,8 @@ interface LineageCanvasProps {
   selectedId: number | null;
   onSelect: (snap: SongLineageNode) => void;
   onMerge: () => void;
+  onOpenInStudio: (snap: SongLineageNode) => void;
+  onRestore: (snap: SongLineageNode) => void;
   svgWidth: number;
   svgHeight: number;
   slotX: (n: number) => number;
@@ -635,6 +703,8 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
     selectedId,
     onSelect,
     onMerge,
+    onOpenInStudio,
+    onRestore,
     svgWidth,
     svgHeight,
     slotX,
@@ -651,16 +721,38 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
   const [xform, setXform] = useState<XformState>(() => readStoredXform(songId));
   const xformRef = useRef(xform);
 
-  const [nodeCtxMenu, setNodeCtxMenu] = useState<{ x: number; y: number } | null>(null);
-  const nodeCtxMenuItems: ContextMenuEntry[] = [
-    {
-      label: "Merge into another song\u2026",
-      icon: <GitMerge className="w-4 h-4" />,
-      onClick: () => {
-        onMerge();
-      },
-    },
-  ];
+  const [nodeCtxMenu, setNodeCtxMenu] = useState<{
+    x: number;
+    y: number;
+    snap: SongLineageNode;
+  } | null>(null);
+
+  const nodeCtxMenuItems: ContextMenuEntry[] = nodeCtxMenu
+    ? [
+        {
+          label: "Select",
+          icon: <Camera className="w-4 h-4" />,
+          onClick: () => onSelect(nodeCtxMenu.snap),
+        },
+        {
+          label: "Open in Studio",
+          icon: <Music2 className="w-4 h-4" />,
+          onClick: () => onOpenInStudio(nodeCtxMenu.snap),
+        },
+        {
+          label: "Restore this snapshot",
+          icon: <RotateCcw className="w-4 h-4" />,
+          onClick: () => onRestore(nodeCtxMenu.snap),
+          disabled: nodeCtxMenu.snap.id === currentSnapshotId,
+        },
+        { separator: true },
+        {
+          label: "Merge into another song\u2026",
+          icon: <GitMerge className="w-4 h-4" />,
+          onClick: () => onMerge(),
+        },
+      ]
+    : [];
 
   // writeXform updates the ref + the DOM transform without touching React state.
   const writeXform = useCallback((next: XformState) => {
@@ -905,7 +997,7 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
       {/* Node context menu */}
       {nodeCtxMenu && (
         <ContextMenu
-          position={nodeCtxMenu}
+          position={{ x: nodeCtxMenu.x, y: nodeCtxMenu.y }}
           items={nodeCtxMenuItems}
           onClose={() => setNodeCtxMenu(null)}
         />
@@ -1017,7 +1109,7 @@ const LineageCanvas = forwardRef<CanvasHandle, LineageCanvasProps>(function Line
                   onContextMenu={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    setNodeCtxMenu({ x: e.clientX, y: e.clientY });
+                    setNodeCtxMenu({ x: e.clientX, y: e.clientY, snap });
                   }}
                   role="button"
                   aria-label={`Snapshot ${snap.label}`}
