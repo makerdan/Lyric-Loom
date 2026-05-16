@@ -86,7 +86,7 @@ export const savedSongs = pgTable(
     // -------------------------------------------------------------------------
 
     /** Managed by songs_fts_trigger. DO NOT write from application code. */
-    ftsVector: tsvector("fts_vector"),
+    searchVector: tsvector("search_vector"),
 
     /** User-supplied or indexer-assigned tag strings for faceted search. */
     searchTags: text("search_tags").array(),
@@ -146,7 +146,7 @@ export const insertSavedSongSchema = createInsertSchema(savedSongs).omit({
   isDeleted: true,
   deletedAt: true,
   originalFolderId: true,
-  ftsVector: true,
+  searchVector: true,
   searchTags: true,
   lastIndexedAt: true,
   indexerVersion: true,

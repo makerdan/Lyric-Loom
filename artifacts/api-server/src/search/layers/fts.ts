@@ -1,7 +1,7 @@
 /**
  * Stage-6 Query Router — FTS Layer
  *
- * Runs a full-text search against the `fts_vector` column.
+ * Runs a full-text search against the `search_vector` column.
  *
  * - Free-text residual  → plainto_tsquery('english', residual)
  * - Quoted phrases       → phraseto_tsquery('english', phrase) — required
@@ -54,12 +54,12 @@ export async function runFtsLayer(
   const tsqueryExpr = tsqueryParts.join(" && ");
 
   const querySql = `
-    SELECT id                                                          AS song_id,
-           ts_rank_cd(fts_vector, (${tsqueryExpr}), 1)                AS raw_score
+    SELECT id                                                             AS song_id,
+           ts_rank_cd(search_vector, (${tsqueryExpr}), 1)               AS raw_score
       FROM saved_songs
      WHERE (user_id = $1)
        AND (is_deleted = false)
-       AND (fts_vector @@ (${tsqueryExpr}))
+       AND (search_vector @@ (${tsqueryExpr}))
      ORDER BY raw_score DESC
      LIMIT 100
   `;
@@ -83,14 +83,18 @@ export async function runFtsLayer(
   const trigramTarget = residual || quotedPhrases[0] || "";
   if (!trigramTarget) return [];
 
-  const trgmParams: unknown[] = [userId, trigramTarget];
+  // word_similarity(query, song_title) scores how well the query matches any
+  // substring of the title — better than full-string similarity for partial
+  // inputs.  Only songs above the 0.3 threshold are returned.
+  const TRGM_THRESHOLD = 0.3;
+  const trgmParams: unknown[] = [userId, trigramTarget, TRGM_THRESHOLD];
   const trgmSql = `
-    SELECT id                              AS song_id,
-           similarity(song_title, $2)      AS raw_score
+    SELECT id                                       AS song_id,
+           word_similarity($2, song_title)          AS raw_score
       FROM saved_songs
      WHERE (user_id = $1)
        AND (is_deleted = false)
-       AND (song_title % $2)
+       AND word_similarity($2, song_title) >= $3
      ORDER BY raw_score DESC
      LIMIT 50
   `;
@@ -99,7 +103,7 @@ export async function runFtsLayer(
 
   return trgmRes.rows.map((r) => ({
     songId: r.song_id,
-    // Trigram similarity is already in [0, 1]; apply same normalisation for
+    // word_similarity is in [0, 1]; apply the same normalisation for
     // consistency with the FTS score so the merge weights remain valid.
     ftsScore: r.raw_score / (r.raw_score + 1),
   }));
