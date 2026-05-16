@@ -1,9 +1,9 @@
 /**
  * @workspace/rhyme-data — phoneme-based rhyme lookup module.
  *
- * Backed by a curated subset of the CMU Pronouncing Dictionary (~3 000 common
- * English words), this module provides three lookup functions and a
- * grammatical stemmer that together power the RhymeSmith engine.
+ * Backed by the full CMU Pronouncing Dictionary 0.7a (~123 000 entries),
+ * this module provides three lookup functions and a grammatical stemmer
+ * that together power the RhymeSmith engine.
  *
  * Public API
  * ----------
@@ -36,9 +36,9 @@ import { stemForRhyme } from "./stemmer";
 
 /** word → perfect-rhyme key */
 const wordToPerfectKey = new Map<string, string>();
-/** word → assonance (vowel) key */
+/** word → assonance (vowel) key — first two chars of the perfect key */
 const wordToAssonanceKey = new Map<string, string>();
-/** word → consonance (final-consonant) key */
+/** word → consonance (final-consonant) key — chars after the first two */
 const wordToConsonanceKey = new Map<string, string>();
 
 /** assonance key → word list (all words sharing that stressed vowel) */
@@ -46,19 +46,19 @@ const assonanceMap = new Map<string, Set<string>>();
 /** consonance key → word list (all words sharing that final consonant) */
 const consonanceMap = new Map<string, Set<string>>();
 
-for (const [key, words] of Object.entries(PHONEME_DATA.perfectMap)) {
-  const vowelKey = PHONEME_DATA.keyVowel[key] ?? "";
-  const consonantKey = PHONEME_DATA.keyConsonant[key] ?? "";
+for (const [key, words] of Object.entries(PHONEME_DATA)) {
+  // Vowel key = first two chars of the phoneme-tail key (e.g. "AY" from "AYT")
+  // Consonant key = remainder (e.g. "T" from "AYT", "" from "UW")
+  const vowelKey = key.slice(0, 2);
+  const consonantKey = key.slice(2);
 
   for (const word of words) {
     const w = word.toLowerCase();
     wordToPerfectKey.set(w, key);
 
-    if (vowelKey) {
-      wordToAssonanceKey.set(w, vowelKey);
-      if (!assonanceMap.has(vowelKey)) assonanceMap.set(vowelKey, new Set());
-      assonanceMap.get(vowelKey)!.add(w);
-    }
+    wordToAssonanceKey.set(w, vowelKey);
+    if (!assonanceMap.has(vowelKey)) assonanceMap.set(vowelKey, new Set());
+    assonanceMap.get(vowelKey)!.add(w);
 
     if (consonantKey) {
       wordToConsonanceKey.set(w, consonantKey);
@@ -102,7 +102,7 @@ export function getPerfectRhymes(word: string): string[] {
   const key = wordToPerfectKey.get(lookupWord);
   if (!key) return [];
 
-  const group = (PHONEME_DATA.perfectMap[key] ?? [])
+  const group = (PHONEME_DATA[key] ?? [])
     .map((r) => r.toLowerCase())
     .filter((r) => r !== w && r !== lookupWord);
 
@@ -128,7 +128,7 @@ export function getAssonanceRhymes(word: string): string[] {
 
   const perfectKey = wordToPerfectKey.get(lookupWord);
   const perfectSet = new Set(
-    perfectKey ? (PHONEME_DATA.perfectMap[perfectKey] ?? []).map((r) => r.toLowerCase()) : [],
+    perfectKey ? (PHONEME_DATA[perfectKey] ?? []).map((r) => r.toLowerCase()) : [],
   );
 
   return [...(assonanceMap.get(vowelKey) ?? [])]
@@ -150,7 +150,7 @@ export function getConsonanceRhymes(word: string): string[] {
 
   const perfectKey = wordToPerfectKey.get(lookupWord);
   const perfectSet = new Set(
-    perfectKey ? (PHONEME_DATA.perfectMap[perfectKey] ?? []).map((r) => r.toLowerCase()) : [],
+    perfectKey ? (PHONEME_DATA[perfectKey] ?? []).map((r) => r.toLowerCase()) : [],
   );
 
   return [...(consonanceMap.get(consonantKey) ?? [])]
@@ -160,7 +160,9 @@ export function getConsonanceRhymes(word: string): string[] {
 
 /**
  * Returns the phoneme tail key for a word (e.g. "fight" → "AYT").
- * Falls back to an empty string if the word is not in the index.
+ * Returns an empty string only for words absent from the CMU dictionary
+ * (very rare neologisms / proper nouns); the spelling-heuristic fallback
+ * is no longer needed for any standard English word.
  * Used by downstream consumers (rhyme-scheme map, singability, cohesion,
  * deconstructor) to replace spelling-based `endRhymeKey` heuristics.
  */
