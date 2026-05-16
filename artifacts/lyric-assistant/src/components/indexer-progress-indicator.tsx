@@ -23,6 +23,7 @@ import { Loader2 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { computeEta, pushSample, type IndexerSample } from "@/lib/indexer-eta";
+import { useCompletionHold } from "@/hooks/use-completion-hold";
 
 /** Poll interval while a worker pass is actively running. */
 const RUNNING_POLL_MS = 2000;
@@ -72,12 +73,17 @@ export function IndexerProgressIndicator({ collapsed = false }: IndexerProgressI
   const running = data?.running ?? false;
   const eta = useEta(stale, running);
 
-  if (!data) return null;
-  const { total } = data;
+  // Fully indexed and idle only when data has loaded and no stale songs remain.
+  const isDone = !!data && stale === 0 && !running;
+  // Hold at 100 % for 600 ms so the bar visibly reaches the end, then fade out
+  // over 300 ms before unmounting.  If new work arrives the hold is cancelled.
+  const { visible, fading } = useCompletionHold(isDone, 600, 300);
 
-  // Hide entirely when the library is fully indexed and nothing is running —
-  // there is nothing meaningful to communicate, so don't take up sidebar space.
-  if (stale === 0 && !running) return null;
+  if (!data) return null;
+  // Unmount once the fade has finished — no sidebar space consumed in steady state.
+  if (!visible) return null;
+
+  const { total } = data;
 
   const indexed = Math.max(0, total - stale);
   const percent = total > 0 ? Math.round((indexed / total) * 100) : 0;
@@ -93,7 +99,10 @@ export function IndexerProgressIndicator({ collapsed = false }: IndexerProgressI
       <Tooltip>
         <TooltipTrigger asChild>
           <div
-            className="flex items-center justify-center w-10 h-10 mx-auto"
+            className={cn(
+              "flex items-center justify-center w-10 h-10 mx-auto transition-opacity duration-300",
+              fading && "opacity-0",
+            )}
             data-testid="indexer-progress-indicator"
             aria-label={label}
           >
@@ -107,7 +116,10 @@ export function IndexerProgressIndicator({ collapsed = false }: IndexerProgressI
 
   return (
     <div
-      className="px-3 py-2 mt-2 rounded-md bg-muted/40 border border-border/60"
+      className={cn(
+        "px-3 py-2 mt-2 rounded-md bg-muted/40 border border-border/60 transition-opacity duration-300",
+        fading && "opacity-0",
+      )}
       data-testid="indexer-progress-indicator"
       role="status"
       aria-live="polite"

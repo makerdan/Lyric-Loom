@@ -213,7 +213,10 @@ function WalkthroughSection({
                         engine.completeWalkthroughStep(wt.id, completed + 1);
                         onProgressChange();
                         navigate(currentStep.targetRoute);
-                        onClose();
+                        // Delay close by the step-progress bar's transition
+                        // duration (duration-300 = 300 ms) so the bar can
+                        // animate to the new position before the window unmounts.
+                        setTimeout(() => onClose(), 300);
                       }
                     }}
                   >

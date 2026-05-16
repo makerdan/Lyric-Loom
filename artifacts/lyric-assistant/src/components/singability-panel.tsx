@@ -1,3 +1,4 @@
+import { useState, useEffect, useRef } from "react";
 import type { SingabilityIssue, SingabilityReport } from "@/lib/singability-engine";
 
 function scoreColorClass(score: number): string {
@@ -25,8 +26,43 @@ interface SingabilityPanelProps {
   onIssueClick: (issue: SingabilityIssue) => void;
 }
 
+/** Duration of the score-bar CSS transition in ms — must match `duration-700` class. */
+const BAR_TRANSITION_MS = 700;
+
 export function SingabilityPanel({ report, onIssueClick }: SingabilityPanelProps) {
-  if (!report) {
+  // Keep showing the last non-null report for BAR_TRANSITION_MS after `report`
+  // becomes null (or a new report arrives) so the CSS width transition can
+  // complete before the placeholder replaces the bar.
+  const [displayedReport, setDisplayedReport] = useState<SingabilityReport | null>(report);
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+
+    if (report !== null) {
+      // New score arrived — update immediately (CSS transition handles the bar).
+      setDisplayedReport(report);
+    } else {
+      // Report cleared — hold the last score for the bar's transition duration
+      // before switching to the no-report placeholder.
+      holdTimerRef.current = setTimeout(() => {
+        setDisplayedReport(null);
+        holdTimerRef.current = null;
+      }, BAR_TRANSITION_MS);
+    }
+
+    return () => {
+      if (holdTimerRef.current) {
+        clearTimeout(holdTimerRef.current);
+        holdTimerRef.current = null;
+      }
+    };
+  }, [report]);
+
+  if (!displayedReport) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center px-8">
         <div className="w-14 h-14 rounded-full bg-muted/20 flex items-center justify-center">
@@ -39,10 +75,10 @@ export function SingabilityPanel({ report, onIssueClick }: SingabilityPanelProps
     );
   }
 
-  const scoreColor = scoreColorClass(report.score);
-  const progressColor = progressColorClass(report.score);
-  const issueCount = report.issues.length;
-  const clickable = report.issues.filter((i) => i.lineCharOffset !== null);
+  const scoreColor = scoreColorClass(displayedReport.score);
+  const progressColor = progressColorClass(displayedReport.score);
+  const issueCount = displayedReport.issues.length;
+  const clickable = displayedReport.issues.filter((i) => i.lineCharOffset !== null);
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
@@ -50,18 +86,18 @@ export function SingabilityPanel({ report, onIssueClick }: SingabilityPanelProps
       <div className="px-4 pt-4 pb-3 border-b border-border shrink-0 space-y-2.5">
         <div className="flex items-end gap-3">
           <span className={`text-5xl font-black leading-none tabular-nums ${scoreColor}`}>
-            {report.score}
+            {displayedReport.score}
           </span>
           <div className="pb-0.5 space-y-0.5">
             <div className="text-[10px] text-muted-foreground/40 tabular-nums">/ 100</div>
-            <div className={`text-sm font-semibold ${scoreColor}`}>{report.label}</div>
+            <div className={`text-sm font-semibold ${scoreColor}`}>{displayedReport.label}</div>
           </div>
         </div>
 
         <div className="h-1.5 bg-muted/30 rounded-full overflow-hidden">
           <div
             className={`h-full rounded-full transition-all duration-700 ${progressColor}`}
-            style={{ width: `${report.score}%` }}
+            style={{ width: `${displayedReport.score}%` }}
           />
         </div>
 
@@ -86,7 +122,7 @@ export function SingabilityPanel({ report, onIssueClick }: SingabilityPanelProps
           </div>
         ) : (
           <ul className="divide-y divide-border/30">
-            {report.issues.map((issue, i) => {
+            {displayedReport.issues.map((issue, i) => {
               const jumpable = issue.lineCharOffset !== null;
               return (
                 <li key={i}>
