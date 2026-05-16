@@ -226,3 +226,84 @@ describe("classify — edge cases", () => {
     expect(plan.filterOnly).toBe(false);
   });
 });
+
+// ── is:idea / is:song filter tokens ───────────────────────────────────────────
+
+describe("classify — is:idea and is:song filter tokens", () => {
+  it("is:idea alone — filterOnly, isIdea set", () => {
+    const plan = classify("is:idea");
+    expect(plan.filters.isIdea).toBe(true);
+    expect(plan.filters.isSong).toBeUndefined();
+    expectFilterOnly(plan);
+  });
+
+  it("is:song alone — filterOnly, isSong set", () => {
+    const plan = classify("is:song");
+    expect(plan.filters.isSong).toBe(true);
+    expect(plan.filters.isIdea).toBeUndefined();
+    expectFilterOnly(plan);
+  });
+
+  it("is:idea is:song combined — both set, filterOnly", () => {
+    const plan = classify("is:idea is:song");
+    expect(plan.filters.isIdea).toBe(true);
+    expect(plan.filters.isSong).toBe(true);
+    expectFilterOnly(plan);
+  });
+
+  it("is:idea is:starred — both filters, filterOnly", () => {
+    const plan = classify("is:idea is:starred");
+    expect(plan.filters.isIdea).toBe(true);
+    expect(plan.filters.isStarred).toBe(true);
+    expectFilterOnly(plan);
+  });
+
+  it("is:song after:2024-01-01 — isSong + date filter, filterOnly", () => {
+    const plan = classify("is:song after:2024-01-01");
+    expect(plan.filters.isSong).toBe(true);
+    expect(plan.filters.after).toEqual(new Date("2024-01-01T00:00:00Z"));
+    expectFilterOnly(plan);
+  });
+
+  it("is:idea with freetext residual — isIdea set, useFts + useVector", () => {
+    const plan = classify("is:idea summer vibes");
+    expect(plan.filters.isIdea).toBe(true);
+    expect(plan.residual).toBe("summer vibes");
+    expect(plan.filterOnly).toBe(false);
+    expect(plan.useFts).toBe(true);
+    expect(plan.useVector).toBe(true);
+  });
+
+  it("is:song with freetext residual — isSong set, useFts + useVector", () => {
+    const plan = classify("is:song neon rain");
+    expect(plan.filters.isSong).toBe(true);
+    expect(plan.residual).toBe("neon rain");
+    expect(plan.filterOnly).toBe(false);
+    expect(plan.useFts).toBe(true);
+    expect(plan.useVector).toBe(true);
+  });
+});
+
+// ── computeResidual additions for is:idea / is:song ──────────────────────────
+
+describe("computeResidual — is:idea and is:song stripped", () => {
+  it("is:idea alone produces empty residual", () => {
+    expect(computeResidual("is:idea")).toBe("");
+  });
+
+  it("is:song alone produces empty residual", () => {
+    expect(computeResidual("is:song")).toBe("");
+  });
+
+  it("is:idea is:song combined — empty residual", () => {
+    expect(computeResidual("is:idea is:song")).toBe("");
+  });
+
+  it("is:idea + freetext — residual is only the freetext", () => {
+    expect(computeResidual("is:idea summer vibes")).toBe("summer vibes");
+  });
+
+  it("is:song + date filter — empty residual", () => {
+    expect(computeResidual("is:song after:2024-01-01")).toBe("");
+  });
+});

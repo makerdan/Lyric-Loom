@@ -934,3 +934,4 @@ export async function countTotalSongs(): Promise<number> {
 export { parseTagsFromLlmResponse as _parseTagsFromLlmResponse };
 export { callEmbeddings as _callEmbeddings };
 export { RATE_LIMIT_MAX_ATTEMPTS as _RATE_LIMIT_MAX_ATTEMPTS };
+export { buildLyricCorpus as _buildLyricCorpus };

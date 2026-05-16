@@ -56,6 +56,7 @@ import {
   _callEmbeddings,
   _RATE_LIMIT_MAX_ATTEMPTS,
   _resetEmbeddingApiAvailable,
+  _buildLyricCorpus,
   findStaleSongs,
   indexSong,
   batchIndexSongs,
@@ -124,6 +125,53 @@ describe("_parseTagsFromLlmResponse", () => {
 
   it("returns [] when the parsed value is not an object or array", () => {
     expect(_parseTagsFromLlmResponse("42")).toEqual([]);
+  });
+});
+
+// ── 1b. _buildLyricCorpus — notes included in embedding corpus ───────────────
+
+describe("_buildLyricCorpus — notes are included in the embedding corpus", () => {
+  it("includes title, lyrics, and notes all in the corpus string", () => {
+    const corpus = _buildLyricCorpus({
+      song_title: "My Song",
+      lyrics: "verse one",
+      notes: "chorus comes next",
+    });
+    expect(corpus).toContain("My Song");
+    expect(corpus).toContain("verse one");
+    expect(corpus).toContain("chorus comes next");
+  });
+
+  it("returns '[no lyrics]' placeholder when all three fields are empty", () => {
+    const corpus = _buildLyricCorpus({ song_title: "", lyrics: "", notes: "" });
+    expect(corpus).toBe("[no lyrics]");
+  });
+
+  it("notes alone (title and lyrics empty) produce a non-placeholder corpus", () => {
+    const corpus = _buildLyricCorpus({
+      song_title: "",
+      lyrics: "",
+      notes: "idea for the bridge",
+    });
+    expect(corpus).not.toBe("[no lyrics]");
+    expect(corpus).toContain("idea for the bridge");
+  });
+
+  it("title alone is sufficient to produce a non-placeholder corpus", () => {
+    const corpus = _buildLyricCorpus({ song_title: "My Song", lyrics: "", notes: "" });
+    expect(corpus).not.toBe("[no lyrics]");
+    expect(corpus).toContain("My Song");
+  });
+
+  it("notes appear after lyrics in the corpus (title \\n\\n lyrics \\n\\n notes)", () => {
+    const corpus = _buildLyricCorpus({
+      song_title: "T",
+      lyrics: "L",
+      notes: "N",
+    });
+    const lyricsPos = corpus.indexOf("L");
+    const notesPos = corpus.indexOf("N");
+    expect(notesPos).toBeGreaterThan(lyricsPos);
   });
 });
 
