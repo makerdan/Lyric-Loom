@@ -45,6 +45,9 @@ interface ScoredTerm {
   genreBoosted: boolean;
 }
 
+/** Stable key used to track the Top Picks section in the openSections set. */
+const TOP_PICKS_KEY = "__top_picks__";
+
 const ELEMENT_TYPE_ORDER = [
   "Genre",
   "Style",
@@ -420,7 +423,7 @@ export default function StyleDiscoveryPage() {
   const [quotaExceeded, setQuotaExceeded] = useState<QuotaExceededDetail | null>(null);
   const [pendingRemovals, setPendingRemovals] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
-  const [openSections, setOpenSections] = useState<Set<string>>(new Set());
+  const [openSections, setOpenSections] = useState<Set<string>>(new Set([TOP_PICKS_KEY]));
   const [tierFilters, setTierFilters] = useState<Record<string, string>>({});
   const [fetchKey, setFetchKey] = useState(0);
   const [legendOpen, setLegendOpen] = useState(false);
@@ -829,44 +832,59 @@ export default function StyleDiscoveryPage() {
                 />
               )}
 
-              <section>
-                <div className="flex items-center gap-2 mb-3">
-                  <h2 className="text-sm font-semibold text-foreground">Top Picks</h2>
+              <div className="border border-border rounded-lg overflow-hidden">
+                <button
+                  onClick={() => toggleSection(TOP_PICKS_KEY)}
+                  className="w-full flex items-center gap-2 px-4 py-3 bg-card hover:bg-muted/50 transition-colors text-left"
+                >
+                  {openSections.has(TOP_PICKS_KEY) ? (
+                    <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                  )}
+                  <span className="text-sm font-medium">Top Picks</span>
+                  {topPicks.length > 0 && (
+                    <span className="text-xs text-muted-foreground">({topPicks.length})</span>
+                  )}
                   <span className="text-xs text-muted-foreground">
                     — matched to your song's style and lyrics
                   </span>
-                </div>
+                </button>
 
-                {isLoading ? (
-                  <SkeletonChips count={12} />
-                ) : topPicks.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    {search
-                      ? "No terms match your search."
-                      : "No song selected or no matches found."}
-                  </p>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {topPicks.map((term) => (
-                      <div key={term.id} className="relative">
-                        {term.genreBoosted && !term.active && (
-                          <span className="absolute -top-1 -right-1 z-10 text-[9px] font-bold text-primary bg-primary/10 rounded-full px-1 leading-tight border border-primary/20 whitespace-nowrap">
-                            ✦ genre
-                          </span>
-                        )}
-                        <TermChip
-                          term={term}
-                          pendingRemoval={pendingRemovals.has(term.keyword.toLowerCase())}
-                          onAdd={() => handleAddTerm(term)}
-                          onToggleRemoval={() => handleToggleRemoval(term.keyword)}
-                          onBookmark={!term.active ? () => handleBookmark(term) : undefined}
-                          isBookmarked={bookmarked.some((b) => b.id === term.id)}
-                        />
+                {openSections.has(TOP_PICKS_KEY) && (
+                  <div className="px-4 py-3 bg-background border-t border-border">
+                    {isLoading ? (
+                      <SkeletonChips count={12} />
+                    ) : topPicks.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">
+                        {search
+                          ? "No terms match your search."
+                          : "No song selected or no matches found."}
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {topPicks.map((term) => (
+                          <div key={term.id} className="relative">
+                            {term.genreBoosted && !term.active && (
+                              <span className="absolute -top-1 -right-1 z-10 text-[9px] font-bold text-primary bg-primary/10 rounded-full px-1 leading-tight border border-primary/20 whitespace-nowrap">
+                                ✦ genre
+                              </span>
+                            )}
+                            <TermChip
+                              term={term}
+                              pendingRemoval={pendingRemovals.has(term.keyword.toLowerCase())}
+                              onAdd={() => handleAddTerm(term)}
+                              onToggleRemoval={() => handleToggleRemoval(term.keyword)}
+                              onBookmark={!term.active ? () => handleBookmark(term) : undefined}
+                              isBookmarked={bookmarked.some((b) => b.id === term.id)}
+                            />
+                          </div>
+                        ))}
                       </div>
-                    ))}
+                    )}
                   </div>
                 )}
-              </section>
+              </div>
 
               <section>
                 <h2 className="text-sm font-semibold text-foreground mb-4">Browse by Type</h2>
