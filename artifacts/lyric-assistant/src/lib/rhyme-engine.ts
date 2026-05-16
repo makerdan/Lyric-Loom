@@ -1006,13 +1006,17 @@ export class RhymeSmithToolkit {
    * with grammatical stemming so "fighting" surfaces -ing rhymes first.
    * Assonance and consonance are new phoneme-derived categories.
    *
-   * Results are capped before decoration:
-   *   perfect       → 14 entries
-   *   slant         → 12 entries
+   * Every bucket is decorated with SuitabilityScore, then sorted by
+   * `suitability.total` descending so the most genre-relevant, metrically
+   * fitting, and appropriately-rare words surface first.
+   *
+   * Results are capped after ranking:
+   *   perfect       → 25 entries
+   *   slant         → 14 entries
    *   multisyllabic → 10 entries
    *   internal      → 8 entries
-   *   assonance     → 14 entries
-   *   consonance    → 12 entries
+   *   assonance     → 20 entries
+   *   consonance    → 16 entries
    */
   getToolkit(
     lineText: string,
@@ -1084,15 +1088,20 @@ export class RhymeSmithToolkit {
 
     const dec = (w: string) => decorate(w, cleanTarget, styleKeywords, genreWords);
 
+    // Sort each bucket by suitability total descending so genre-relevant,
+    // metrically fitting, and appropriately-rare words surface first.
+    const rank = (arr: string[]) =>
+      arr.map(dec).sort((a, b) => b.suitability.total - a.suitability.total);
+
     return {
       targetWord: cleanTarget,
       targetSyllables: countSyllables(cleanTarget),
-      perfect: dedupedPerfect.slice(0, 25).map(dec),
-      slant: dedupedSlant.slice(0, 14).map(dec),
-      multisyllabic: dedupedMultisyllabic.slice(0, 10).map(dec),
-      internal: dedupedInternal.slice(0, 8).map(dec),
-      assonance: dedupedAssonance.slice(0, 20).map(dec),
-      consonance: dedupedConsonance.slice(0, 16).map(dec),
+      perfect: rank(dedupedPerfect).slice(0, 25),
+      slant: rank(dedupedSlant).slice(0, 14),
+      multisyllabic: rank(dedupedMultisyllabic).slice(0, 10),
+      internal: rank(dedupedInternal).slice(0, 8),
+      assonance: rank(dedupedAssonance).slice(0, 20),
+      consonance: rank(dedupedConsonance).slice(0, 16),
       rhymingSynonyms: [],
       plainSynonyms: [],
     };
