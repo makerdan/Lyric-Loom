@@ -769,6 +769,7 @@ export function SongMapGraph({
                       if (!songId) return;
                       e.preventDefault();
                       e.stopPropagation();
+                      dismissHint();
                       const container = containerRef.current;
                       if (!container) return;
                       const rect = container.getBoundingClientRect();
