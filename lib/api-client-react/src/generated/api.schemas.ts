@@ -721,8 +721,13 @@ export interface VariantForgeRequest {
   lines: string[];
   /** Optional song title for context */
   songTitle?: string;
-  /** Optional subset of flavor IDs to generate (defaults to all six) */
+  /** Optional subset of flavor IDs to generate (defaults to all presets) */
   flavorIds?: string[];
+  /**
+   * Optional free-text instruction for a custom transformation flavor. When provided a "Custom" variant is prepended to the results.
+   * @maxLength 300
+   */
+  customFlavor?: string;
 }
 
 export interface VariantForgeResponse {

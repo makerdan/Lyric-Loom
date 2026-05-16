@@ -1766,13 +1766,22 @@ export const RestoreFromTrashResponse = zod.object({
 /**
  * @summary Generate six AI creative variants of a lyric section
  */
+export const generateVariantsBodyCustomFlavorMax = 300;
+
 export const GenerateVariantsBody = zod.object({
   lines: zod.array(zod.string()).describe("The lyric lines to transform"),
   songTitle: zod.string().optional().describe("Optional song title for context"),
   flavorIds: zod
     .array(zod.string())
     .optional()
-    .describe("Optional subset of flavor IDs to generate (defaults to all six)"),
+    .describe("Optional subset of flavor IDs to generate (defaults to all presets)"),
+  customFlavor: zod
+    .string()
+    .max(generateVariantsBodyCustomFlavorMax)
+    .optional()
+    .describe(
+      'Optional free-text instruction for a custom transformation flavor. When provided a \"Custom\" variant is prepended to the results.',
+    ),
 });
 
 export const GenerateVariantsResponse = zod.object({
@@ -1801,9 +1810,7 @@ export const GenerateVariantsResponse = zod.object({
   partialFailure: zod
     .boolean()
     .optional()
-    .describe(
-      "True when at least one flavor failed to generate and its original lines were kept",
-    ),
+    .describe("True when at least one flavor failed to generate and its original lines were kept"),
   fallbackModel: zod
     .string()
     .optional()

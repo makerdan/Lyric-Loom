@@ -2840,6 +2840,8 @@ components:
           type: boolean
         filterCliches:
           type: boolean
+        quickAnswer:
+          type: boolean
         showExcludeStyles:
           type: boolean
         lineageViewMode:
@@ -2882,6 +2884,7 @@ components:
         - dyslexiaFont
         - genreWeighting
         - filterCliches
+        - quickAnswer
         - showExcludeStyles
         - lineageViewMode
         - emojiInLyrics
@@ -3336,6 +3339,8 @@ components:
           type: boolean
         filterCliches:
           type: boolean
+        quickAnswer:
+          type: boolean
         showExcludeStyles:
           type: boolean
         lineageViewMode:
@@ -3405,7 +3410,11 @@ components:
           type: array
           items:
             type: string
-          description: Optional subset of flavor IDs to generate (defaults to all six)
+          description: Optional subset of flavor IDs to generate (defaults to all presets)
+        customFlavor:
+          type: string
+          maxLength: 300
+          description: Optional free-text instruction for a custom transformation flavor. When provided a "Custom" variant is prepended to the results.
       required:
         - lines
 
