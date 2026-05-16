@@ -258,6 +258,9 @@ export function BillingTab() {
       await saveByokKey({ provider, apiKey: trimmed });
       setByokInputs((s) => ({ ...s, [provider]: "" }));
       setValidateState((s) => ({ ...s, [provider]: undefined }));
+      // Clear any stale dismissal so the banner re-shows if the newly saved
+      // key turns out to be broken (e.g. wrong key pasted).
+      if (userId) removeDismissedProvider(userId, provider);
       // Key saved — dismiss the deep-link highlight for this provider.
       if (highlightedProvider === provider) dismissHighlight();
       await reload();

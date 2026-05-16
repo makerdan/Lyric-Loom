@@ -32,6 +32,7 @@ vi.mock("@/contexts/RateLimitContext", () => ({
 const mockFetchBillingMe = vi.fn();
 const mockDeleteByokKey = vi.fn();
 const mockRevalidateStoredByokKey = vi.fn();
+const mockSaveByokKey = vi.fn();
 vi.mock("@/lib/billing-client", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/billing-client")>();
   return {
@@ -39,6 +40,7 @@ vi.mock("@/lib/billing-client", async (importOriginal) => {
     fetchBillingMe: () => mockFetchBillingMe(),
     deleteByokKey: (...args: unknown[]) => mockDeleteByokKey(...args),
     revalidateStoredByokKey: (...args: unknown[]) => mockRevalidateStoredByokKey(...args),
+    saveByokKey: (...args: unknown[]) => mockSaveByokKey(...args),
   };
 });
 
@@ -433,6 +435,45 @@ describe("BillingTab — clear stale dismissal on delete or re-validation", () =
     // Key is still broken — dismissal must remain so banner stays hidden
     const stored = JSON.parse(localStorage.getItem(DISMISSAL_KEY) ?? "[]") as string[];
     expect(stored).toContain("openai");
+  });
+
+  it("banner re-shows when a newly saved key arrives broken and the provider was previously dismissed", async () => {
+    // Pre-seed: openai was previously dismissed (user had dismissed the banner before)
+    localStorage.setItem(DISMISSAL_KEY, JSON.stringify(["openai"]));
+    mockSaveByokKey.mockResolvedValue(undefined);
+    // Initial fetch: no key saved yet for openai → input form is shown
+    mockFetchBillingMe
+      .mockResolvedValueOnce(makeBillingData({ byok: [] }))
+      // After save: the new key is stored but has a validationError (wrong key pasted)
+      .mockResolvedValue(makeBillingData({ byok: [makeByokEntry("openai", "Invalid API key")] }));
+
+    render(<BillingTab />);
+
+    // Wait for data to load — input form for OpenAI should be visible
+    await waitFor(() => {
+      expect(screen.getByLabelText("OpenAI API key")).toBeInTheDocument();
+    });
+
+    // Type a key into the OpenAI input
+    fireEvent.change(screen.getByLabelText("OpenAI API key"), {
+      target: { value: "sk-validlooking12345" },
+    });
+
+    // Click the first Save button (OpenAI is listed first in BYOK_PROVIDER_INFO)
+    const saveButtons = screen.getAllByRole("button", { name: /^save$/i });
+    fireEvent.click(saveButtons[0]);
+
+    await waitFor(() => expect(mockSaveByokKey).toHaveBeenCalled());
+
+    // removeDismissedProvider was called during save → stale dismissal cleared
+    // Reload returned a broken key → banner must now re-appear
+    await waitFor(() => {
+      expect(screen.getByTestId("byok-broken-banner")).toBeInTheDocument();
+    });
+
+    // Confirm the provider was removed from localStorage
+    const stored = JSON.parse(localStorage.getItem(DISMISSAL_KEY) ?? "[]") as string[];
+    expect(stored).not.toContain("openai");
   });
 });
 
