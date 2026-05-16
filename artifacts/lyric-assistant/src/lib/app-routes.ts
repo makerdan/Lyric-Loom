@@ -39,6 +39,7 @@ export const ROUTES = {
   ADMIN_AUTOSAVE_HEALTH: "/admin/autosave-health",
   ADMIN_COSTS: "/admin/costs",
   ADMIN_OFFENDER_CLEANUP_HEALTH: "/admin/offender-cleanup-health",
+  ADMIN_DASHBOARD: "/admin",
 } as const;
 
 export interface ProtectedRouteConfig {
@@ -159,6 +160,14 @@ export const PROTECTED_ROUTE_CONFIG: ProtectedRouteConfig[] = [
   {
     path: ROUTES.ADMIN_OFFENDER_CLEANUP_HEALTH,
     component: lazy(() => import("@/pages/admin-offender-cleanup-health")),
+    sidebar: false,
+    adminOnly: true,
+  },
+  // ADMIN_DASHBOARD must be last among /admin/* routes — wouter matches top-to-bottom
+  // and the bare /admin path must not shadow the more-specific /admin/* paths above it.
+  {
+    path: ROUTES.ADMIN_DASHBOARD,
+    component: lazy(() => import("@/pages/admin-dashboard")),
     sidebar: false,
     adminOnly: true,
   },
