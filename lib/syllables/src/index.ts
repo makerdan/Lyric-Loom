@@ -43,6 +43,15 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   capsule: 2, // cap-sule — a+u+e = 3 without exception
   schedule: 2, // sched-ule — e+u+e = 3 without exception
   molecule: 3, // mol-e-cule — o+e+u+e = 4 without exception
+  // Plurals of the -ule base forms: appending 's' preserves the phantom
+  // vowel groups because "les" does not match the [^laeiouy]es strip guard
+  // ('l' is in the exclusion set), leaving "u"+"e" still visible.
+  rules: 1, // rules (1) — u+e = 2 without exception
+  mules: 1, // mules (1) — u+e = 2 without exception
+  modules: 2, // mod-ules (2) — o+u+e = 3 without exception
+  capsules: 2, // cap-sules (2) — a+u+e = 3 without exception
+  schedules: 2, // sched-ules (2) — e+u+e = 3 without exception
+  molecules: 3, // mol-e-cules (3) — o+e+u+e = 4 without exception
 
   // -ual words: "ua" is greedily matched as a single 2-char vowel group but
   // represents two distinct syllables (e.g. "mu-tu-AL").  All of these words
@@ -55,6 +64,21 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   mutual: 3, // mu-tu-al — u+ua = 2 without exception
   manual: 3, // man-u-al — a+ua = 2 without exception
   annual: 3, // an-nu-al — a+ua = 2 without exception
+  // "-ually" adverbs: appending "-ly" adds one vowel group ('y') but the
+  // greedy "ua" match still collapses the -ual boundary, giving 3 instead of 4.
+  usually: 4, // u-su-al-ly — u+ua+y = 3 without exception
+  actually: 4, // ac-tu-al-ly — a+ua+y = 3 without exception
+  visually: 4, // vi-su-al-ly — i+ua+y = 3 without exception
+  virtually: 4, // vir-tu-al-ly — i+ua+y = 3 without exception
+  casually: 4, // cas-u-al-ly — a+ua+y = 3 without exception
+  mutually: 4, // mu-tu-al-ly — u+ua+y = 3 without exception
+  manually: 4, // man-u-al-ly — a+ua+y = 3 without exception
+  annually: 4, // an-nu-al-ly — a+ua+y = 3 without exception
+  // Plurals of common -ual words: appending 's' leaves "ua" still greedily
+  // matched as one group, keeping the count one too low.
+  visuals: 3, // vi-su-als — i+ua = 2 without exception
+  manuals: 3, // man-u-als — a+ua = 2 without exception
+  annuals: 3, // an-nu-als — a+ua = 2 without exception
 
   // Words ending in "-io" or "-eo" where the final vowel pair spans two
   // syllables (e.g. "vid-e-o") but is counted as one group ("eo"/"io" = 1).
@@ -66,21 +90,58 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   rodeo: 3, // ro-de-o — o+eo = 2 without exception
   stereo: 3, // ste-re-o — e+eo = 2 without exception
   romeo: 3, // ro-me-o — o+eo = 2 without exception
+  // Plurals of the -io/-eo words: appending 's' leaves the "io"/"eo"
+  // digraph intact so the count is still one too low.
+  radios: 3, // ra-di-os — a+io = 2 without exception
+  studios: 3, // stu-di-os — u+io = 2 without exception
+  videos: 3, // vid-e-os — i+eo = 2 without exception
+  audios: 3, // au-di-os — au+io = 2 without exception
+  cameos: 3, // cam-e-os — a+eo = 2 without exception
+  rodeos: 3, // ro-de-os — o+eo = 2 without exception
+  stereos: 3, // ste-re-os — e+eo = 2 without exception
 
   // "oe" is matched as one vowel group but spans two syllables in these words.
   poem: 2, // po-em — oe = 1 without exception
   poet: 2, // po-et — oe = 1 without exception
+  // Inflected forms of poem/poet: the "oe" digraph persists through
+  // plurals and derivatives, keeping the count one too low.
+  poems: 2, // po-ems — oe = 1 without exception
+  poets: 2, // po-ets — oe = 1 without exception
+  poetry: 3, // po-et-ry — oe+y = 2 without exception
+  poetic: 3, // po-et-ic — oe+i = 2 without exception
 
   // Words where consecutive vowels spanning syllable boundaries are collapsed
   // into a single group by the {1,2} regex.
   idea: 3, // i-de-a — i+ea = 2 without exception
   area: 3, // a-re-a — a+ea = 2 without exception
   ideal: 3, // i-de-al — i+ea = 2 without exception
+  // Inflected forms: the "ea" / "i+ea" collapse persists through plurals
+  // and the adverb suffix.
+  ideas: 3, // i-de-as — i+ea = 2 without exception
+  areas: 3, // a-re-as — a+ea = 2 without exception
+  ideals: 3, // i-de-als — i+ea = 2 without exception
+  ideally: 4, // i-de-al-ly — i+ea+y = 3 without exception
 
   // "create" / "creates": the silent-e strip (step 5) fires on the trailing
   // consonant+"e", collapsing "ea" to a single group and losing one syllable.
   create: 2, // cre-ate — ea = 1 after strip without exception
   creates: 2, // cre-ates — ea = 1 after strip without exception
+  // Inflected forms of "create": the "ea" vowel boundary persists across
+  // tense, voice, and derivational suffixes, each dropping 1-2 groups.
+  // "created": the `ed` strip fires first → "creat"; "ea" = 1 group.
+  created: 3, // cre-at-ed — ea = 1 after ed-strip without exception
+  // "creating": no strip fires; "ea"+"i" = 2 groups.
+  creating: 3, // cre-at-ing — ea+i = 2 without exception
+  // "creation": no strip fires; "ea"+"io" = 2 groups.
+  creation: 3, // cre-a-tion — ea+io = 2 without exception
+  // "creations": same digraph collapse as "creation".
+  creations: 3, // cre-a-tions — ea+io = 2 without exception
+  // "creative": the [^laeiouy]e strip fires on "ve" → "creati"; ea+i = 2.
+  creative: 3, // cre-a-tive — ea+i = 2 after strip without exception
+  creatives: 3, // cre-a-tives — ea+i = 2 after strip without exception
+  // "creator/creators": no strip fires; "ea"+"o" = 2 groups.
+  creator: 3, // cre-a-tor — ea+o = 2 without exception
+  creators: 3, // cre-a-tors — ea+o = 2 without exception
 };
 
 /**

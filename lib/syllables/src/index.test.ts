@@ -381,6 +381,91 @@ describe("countSyllables", () => {
     expect(countSyllables("create")).toBe(2); // cre-ate: ea = 1 after strip without exception
     expect(countSyllables("creates")).toBe(2); // cre-ates: ea = 1 after strip without exception
   });
+
+  /* ---------------------------------------------------------------- */
+  /* Task #867 — inflected forms of task #866 exception-map words     */
+  /* ---------------------------------------------------------------- */
+
+  it("counts plurals of -ule words correctly via exception map", () => {
+    // Appending 's' to a -ule word preserves the phantom vowel groups:
+    // "les" does not satisfy the [^laeiouy]es guard ('l' is excluded),
+    // so the trailing "u"+"e" groups survive and over-count by 1.
+    expect(countSyllables("rules")).toBe(1); // rules (1) — u+e = 2 without exception
+    expect(countSyllables("mules")).toBe(1); // mules (1) — u+e = 2 without exception
+    expect(countSyllables("modules")).toBe(2); // mod-ules (2) — o+u+e = 3 without exception
+    expect(countSyllables("capsules")).toBe(2); // cap-sules (2) — a+u+e = 3 without exception
+    expect(countSyllables("schedules")).toBe(2); // sched-ules (2) — e+u+e = 3 without exception
+    expect(countSyllables("molecules")).toBe(3); // mol-e-cules (3) — o+e+u+e = 4 without exception
+  });
+
+  it("counts -ually adverbs correctly via exception map", () => {
+    // Appending "-ly" to a -ual word adds one 'y' vowel group but the greedy
+    // "ua" match still collapses the syllable boundary, giving 3 instead of 4.
+    expect(countSyllables("usually")).toBe(4); // u-su-al-ly — u+ua+y = 3 without exception
+    expect(countSyllables("actually")).toBe(4); // ac-tu-al-ly — a+ua+y = 3 without exception
+    expect(countSyllables("visually")).toBe(4); // vi-su-al-ly — i+ua+y = 3 without exception
+    expect(countSyllables("virtually")).toBe(4); // vir-tu-al-ly — i+ua+y = 3 without exception
+    expect(countSyllables("casually")).toBe(4); // cas-u-al-ly — a+ua+y = 3 without exception
+    expect(countSyllables("mutually")).toBe(4); // mu-tu-al-ly — u+ua+y = 3 without exception
+    expect(countSyllables("manually")).toBe(4); // man-u-al-ly — a+ua+y = 3 without exception
+    expect(countSyllables("annually")).toBe(4); // an-nu-al-ly — a+ua+y = 3 without exception
+  });
+
+  it("counts plurals of common -ual words correctly via exception map", () => {
+    // Appending 's' leaves the "ua" digraph intact, so the greedy 2-char
+    // match still collapses the syllable boundary.
+    expect(countSyllables("visuals")).toBe(3); // vi-su-als — i+ua = 2 without exception
+    expect(countSyllables("manuals")).toBe(3); // man-u-als — a+ua = 2 without exception
+    expect(countSyllables("annuals")).toBe(3); // an-nu-als — a+ua = 2 without exception
+  });
+
+  it("counts plurals of -io / -eo words correctly via exception map", () => {
+    // Appending 's' leaves the "io"/"eo" digraph intact, keeping the count
+    // one too low — same root cause as the base forms.
+    expect(countSyllables("radios")).toBe(3); // ra-di-os — a+io = 2 without exception
+    expect(countSyllables("studios")).toBe(3); // stu-di-os — u+io = 2 without exception
+    expect(countSyllables("videos")).toBe(3); // vid-e-os — i+eo = 2 without exception
+    expect(countSyllables("audios")).toBe(3); // au-di-os — au+io = 2 without exception
+    expect(countSyllables("cameos")).toBe(3); // cam-e-os — a+eo = 2 without exception
+    expect(countSyllables("rodeos")).toBe(3); // ro-de-os — o+eo = 2 without exception
+    expect(countSyllables("stereos")).toBe(3); // ste-re-os — e+eo = 2 without exception
+  });
+
+  it("counts inflected forms of 'poem' / 'poet' correctly via exception map", () => {
+    // The "oe" digraph is still matched as a single group in plurals and
+    // derivatives, collapsing the syllable boundary.
+    expect(countSyllables("poems")).toBe(2); // po-ems — oe = 1 without exception
+    expect(countSyllables("poets")).toBe(2); // po-ets — oe = 1 without exception
+    expect(countSyllables("poetry")).toBe(3); // po-et-ry — oe+y = 2 without exception
+    expect(countSyllables("poetic")).toBe(3); // po-et-ic — oe+i = 2 without exception
+  });
+
+  it("counts inflected forms of 'idea' / 'area' / 'ideal' correctly via exception map", () => {
+    // The "ea" collapse persists through plurals; "ideally" loses an
+    // additional group because the 'y' suffix cannot restore the boundary.
+    expect(countSyllables("ideas")).toBe(3); // i-de-as — i+ea = 2 without exception
+    expect(countSyllables("areas")).toBe(3); // a-re-as — a+ea = 2 without exception
+    expect(countSyllables("ideals")).toBe(3); // i-de-als — i+ea = 2 without exception
+    expect(countSyllables("ideally")).toBe(4); // i-de-al-ly — i+ea+y = 3 without exception
+  });
+
+  it("counts inflected forms of 'create' correctly via exception map", () => {
+    // The "ea" vowel boundary that causes under-counting in the base form
+    // persists through tense, voice, and derivational changes:
+    // • "created": the `ed` strip fires first → "creat"; "ea" = 1 group (should be 3).
+    // • "creating": no strip fires; "ea"+"i" = 2 groups (should be 3).
+    // • "creation/creations": no strip fires; "ea"+"io" = 2 groups (should be 3).
+    // • "creative/creatives": the [^laeiouy]e strip removes "ve" → "creati"; ea+i = 2 (should be 3).
+    // • "creator/creators": no strip fires; "ea"+"o" = 2 groups (should be 3).
+    expect(countSyllables("created")).toBe(3); // cre-at-ed — ea = 1 after ed-strip without exception
+    expect(countSyllables("creating")).toBe(3); // cre-at-ing — ea+i = 2 without exception
+    expect(countSyllables("creation")).toBe(3); // cre-a-tion — ea+io = 2 without exception
+    expect(countSyllables("creations")).toBe(3); // cre-a-tions — ea+io = 2 without exception
+    expect(countSyllables("creative")).toBe(3); // cre-a-tive — ea+i = 2 after strip without exception
+    expect(countSyllables("creatives")).toBe(3); // cre-a-tives — ea+i = 2 after strip without exception
+    expect(countSyllables("creator")).toBe(3); // cre-a-tor — ea+o = 2 without exception
+    expect(countSyllables("creators")).toBe(3); // cre-a-tors — ea+o = 2 without exception
+  });
 });
 
 describe("lineSyllables", () => {
