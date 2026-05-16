@@ -306,6 +306,35 @@ describe("countSyllables", () => {
     expect(countSyllables("negligee")).toBe(3); // neg-li-gée
   });
 
+  it("counts expanded set of French-origin loanwords correctly (Task #855)", () => {
+    // Each of these words is accent-stripped in step 1, then step 5's
+    // silent-e rule fires on the bare ASCII form and collapses one
+    // syllable boundary.  The exception map restores the correct count.
+
+    // 2-syllable words — step 5 strips consonant+e → 1 vowel group
+    expect(countSyllables("rose")).toBe(2); // ro-sé: o = 1 without exception
+    expect(countSyllables("touche")).toBe(2); // tou-ché: ou = 1 without exception
+    expect(countSyllables("blase")).toBe(2); // bla-sé: a = 1 without exception
+    expect(countSyllables("passe")).toBe(2); // pas-sé: a = 1 without exception
+    expect(countSyllables("saute")).toBe(2); // sau-té: au = 1 without exception
+    expect(countSyllables("genre")).toBe(2); // gen-re: e = 1 without exception
+    expect(countSyllables("coupe")).toBe(2); // cou-pé: ou = 1 without exception
+
+    // 2-syllable plurals — step 5 strips consonant+es → 1 vowel group
+    expect(countSyllables("sautes")).toBe(2); // sau-tés: au = 1 without exception
+    expect(countSyllables("genres")).toBe(2); // gen-res: e = 1 without exception
+    expect(countSyllables("coupes")).toBe(2); // cou-pés: ou = 1 without exception
+
+    // 3-syllable words — step 5 fires; remaining form still under-counted
+    expect(countSyllables("fiance")).toBe(3); // fi-an-cé: ia = 1 → 1 without exception
+    expect(countSyllables("fiances")).toBe(3); // fi-an-cés: ia = 1 → 1 without exception
+    expect(countSyllables("attache")).toBe(3); // at-ta-ché: a+a = 2 without exception
+    expect(countSyllables("protege")).toBe(3); // pro-té-gé: o+e = 2 without exception
+    expect(countSyllables("proteges")).toBe(3); // pro-té-gés: o+e = 2 without exception
+    expect(countSyllables("expose")).toBe(3); // ex-po-sé: e+o = 2 without exception
+    expect(countSyllables("exposes")).toBe(3); // ex-po-sés: e+o = 2 without exception
+  });
+
   it("counts leading-y words that the heuristic over-counts via exception map", () => {
     // After stripping the consonant-onset 'y' (step 3), the remaining form
     // is "ule".  Step-5c would fix consonant+"-ule" endings, but "ule" has

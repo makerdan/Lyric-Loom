@@ -17,6 +17,27 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   entree: 2, // en-trée
   matinee: 3, // mat-i-née
   negligee: 3, // neg-li-gée
+  // More French-origin loanwords common in song lyrics — all follow the same
+  // accent-stripping pattern: the bare ASCII form triggers step 5's silent-e
+  // rule and collapses to one too few vowel groups.
+  rose: 2, // ro-sé  — step 5 strips consonant+e → "ros" → o = 1
+  touche: 2, // tou-ché — step 5 strips consonant+e → "touch" → ou = 1
+  blase: 2, // bla-sé  — step 5 strips consonant+e → "blas" → a = 1
+  passe: 2, // pas-sé  — step 5 strips consonant+e → "pass" → a = 1
+  saute: 2, // sau-té  — step 5 strips consonant+e → "saut" → au = 1
+  sautes: 2, // sau-tés — step 5 strips consonant+es → "sau" → au = 1
+  genre: 2, // gen-re  — step 5 strips consonant+e → "genr" → e = 1
+  genres: 2, // gen-res — step 5 strips consonant+es → "gen" → e = 1
+  coupe: 2, // cou-pé  — step 5 strips consonant+e → "coup" → ou = 1
+  coupes: 2, // cou-pés — step 5 strips consonant+es → "cou" → ou = 1
+  fiance: 3, // fi-an-cé  — step 5 strips consonant+e → "fianc"; ia = 1 → 1
+  fiances: 3, // fi-an-cés — step 5 strips consonant+es → "fian"; ia = 1 → 1
+  attache: 3, // at-ta-ché  — step 5 strips consonant+e → "attach" → a+a = 2
+  protege: 3, // pro-té-gé  — step 5 strips consonant+e → "proteg" → o+e = 2
+  proteges: 3, // pro-té-gés — step 5 strips consonant+es → "prote" → o+e = 2
+  expose: 3, // ex-po-sé  — step 5 strips consonant+e → "expos" → e+o = 2
+  exposes: 3, // ex-po-sés — step 5 strips consonant+es → "expo" → e+o = 2
+
   // Leading-y words where the algorithm under-counts.  After the y-onset is
   // stripped in step 3, only one vowel group remains, giving base=1.  In
   // song/lyric contexts singers stretch "year" → "yee-r" and "youth" →
