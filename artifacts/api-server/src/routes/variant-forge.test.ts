@@ -115,12 +115,12 @@ describe("POST /api/variant-forge", () => {
   /* ------------------------------------------------------------------ */
 
   describe("successful generation", () => {
-    it("returns 200 with six variant cards by default", async () => {
+    it("returns 200 with all 56 preset variant cards by default", async () => {
       const response = await supertest(app)
         .post("/api/variant-forge")
         .send({ lines: SAMPLE_LINES });
       expect(response.status).toBe(200);
-      expect(response.body.variants).toHaveLength(6);
+      expect(response.body.variants).toHaveLength(56);
     });
 
     it("each variant has flavorId, flavorName, lines, and metrics fields", async () => {

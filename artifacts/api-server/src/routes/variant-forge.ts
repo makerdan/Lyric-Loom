@@ -450,11 +450,19 @@ router.post(
     weight: (req) => {
       const flavorIds = (req.body as { flavorIds?: unknown })?.flavorIds;
       const customFlavor = (req.body as { customFlavor?: unknown })?.customFlavor;
-      const customCount =
-        typeof customFlavor === "string" && customFlavor.trim().length > 0 ? 1 : 0;
-      return (
-        (Array.isArray(flavorIds) && flavorIds.length > 0 ? flavorIds.length : 6) + customCount
-      );
+      const hasCustom = typeof customFlavor === "string" && customFlavor.trim().length > 0;
+      const customCount = hasCustom ? 1 : 0;
+      let presetCount: number;
+      if (Array.isArray(flavorIds) && flavorIds.length > 0) {
+        presetCount = flavorIds.length;
+      } else if (hasCustom) {
+        // custom-only: no preset flavorIds provided, preset list will be empty
+        presetCount = 0;
+      } else {
+        // no flavorIds, no custom: defaults to all presets
+        presetCount = FLAVORS.length;
+      }
+      return presetCount + customCount;
     },
   }),
   async (req, res) => {
@@ -469,15 +477,23 @@ router.post(
 
     const songTitle = body.songTitle?.trim() || "Untitled";
 
+    // Prepend the custom flavor if provided, so it appears first in results.
+    const customFlavorText = body.customFlavor?.trim();
+
+    // Resolve which preset flavors to process:
+    //  - flavorIds provided: use exactly those presets
+    //  - flavorIds omitted + custom present: custom-only (no presets)
+    //  - flavorIds omitted + no custom: default to all 56 presets
     const requestedFlavorIds: readonly string[] =
-      body.flavorIds && body.flavorIds.length > 0 ? body.flavorIds : FLAVORS.map((f) => f.id);
+      body.flavorIds && body.flavorIds.length > 0
+        ? body.flavorIds
+        : customFlavorText
+          ? []
+          : FLAVORS.map((f) => f.id);
 
     // Membership is enforced by the zod enum above, so this filter is a safety
     // net rather than a validation step.
     let flavors = FLAVORS.filter((f) => requestedFlavorIds.includes(f.id));
-
-    // Prepend the custom flavor if provided, so it appears first in results.
-    const customFlavorText = body.customFlavor?.trim();
     if (customFlavorText) {
       flavors = [
         {
