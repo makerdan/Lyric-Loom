@@ -25,11 +25,15 @@ import { useUser } from "@clerk/react";
  * - Every subsequent state change is synchronously flushed to localStorage.
  * - When `serverEndpoint` is provided, server data replaces the localStorage
  *   seed once the GET resolves. Changes are debounced and sent via PUT.
+ * - If a PUT fails (network error or non-OK response) the hook sets
+ *   `pendingSync` to true and retries automatically once the browser fires
+ *   the "online" event, so bookmarks added while offline are never lost
+ *   silently. `pendingSync` clears once the retry succeeds.
  */
 export function usePersistedBookmarks<T extends { id: number }>(
   storagePrefix: string,
   serverEndpoint?: string,
-): [T[], React.Dispatch<React.SetStateAction<T[]>>] {
+): [T[], React.Dispatch<React.SetStateAction<T[]>>, boolean] {
   const { user } = useUser();
   const storageKey = user?.id ? `${storagePrefix}-${user.id}` : null;
 
@@ -62,11 +66,29 @@ export function usePersistedBookmarks<T extends { id: number }>(
    * server.  `null` means the server has not yet responded, which prevents
    * the initial localStorage data (or any changes made before the GET
    * resolves) from being written back to the server unnecessarily.
+   *
+   * Critically, this ref is only updated AFTER a successful PUT (not before),
+   * so a failed PUT leaves it pointing at the actual server state. The next
+   * render will detect a diff and re-queue a retry, and the "online" event
+   * listener will also replay the pending snapshot automatically.
    */
   const lastServerStateRef = useRef<T[] | null>(null);
 
+  /**
+   * Holds the snapshot that failed to reach the server so the "online"
+   * event handler can replay it without waiting for the user to make a
+   * new change. Null when no retry is pending.
+   */
+  const pendingSnapshotRef = useRef<T[] | null>(null);
+
   /** Timer handle for the debounced server PUT. */
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /**
+   * True while a PUT has failed and hasn't yet been confirmed by the server.
+   * Consumers can render a subtle "pending sync" indicator.
+   */
+  const [pendingSync, setPendingSync] = useState(false);
 
   // ── localStorage load ──────────────────────────────────────────────────────
   useEffect(() => {
@@ -82,6 +104,8 @@ export function usePersistedBookmarks<T extends { id: number }>(
 
     // Reset server tracker whenever the user/key changes.
     lastServerStateRef.current = null;
+    pendingSnapshotRef.current = null;
+    setPendingSync(false);
 
     // Batch with the setBookmarked above so both commit in the same render.
     setLoadedKey(storageKey);
@@ -164,16 +188,31 @@ export function usePersistedBookmarks<T extends { id: number }>(
     const snapshot = bookmarked;
 
     debounceRef.current = setTimeout(() => {
-      lastServerStateRef.current = snapshot;
-
       fetch(serverEndpoint, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ bookmarks: snapshot }),
-      }).catch(() => {
-        // Network failure; the next user change will retry since
-        // lastServerStateRef is already updated to `snapshot`.
-      });
+      })
+        .then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          // Only update the server baseline after a confirmed success so that
+          // a failure leaves lastServerStateRef pointing at the real server
+          // state — the next user change (or the "online" retry below) will
+          // then detect the diff and re-queue a PUT automatically.
+          lastServerStateRef.current = snapshot;
+          pendingSnapshotRef.current = null;
+          setPendingSync(false);
+        })
+        .catch(() => {
+          // PUT failed (offline, server error, etc.).  Record the snapshot so
+          // the "online" event handler can replay it, and surface the flag so
+          // the UI can show a subtle indicator.
+          pendingSnapshotRef.current = snapshot;
+          setPendingSync(true);
+          // lastServerStateRef.current intentionally NOT updated here — it
+          // keeps pointing at the actual server state so that any future
+          // bookmarks change will re-detect the diff and queue another PUT.
+        });
     }, 800);
 
     return () => {
@@ -181,5 +220,34 @@ export function usePersistedBookmarks<T extends { id: number }>(
     };
   }, [bookmarked, serverEndpoint, storageKey, loadedKey]);
 
-  return [bookmarked, setBookmarked];
+  // ── Auto-retry on reconnect ────────────────────────────────────────────────
+  useEffect(() => {
+    if (!serverEndpoint) return;
+
+    const handleOnline = () => {
+      const snapshot = pendingSnapshotRef.current;
+      if (snapshot === null) return;
+
+      fetch(serverEndpoint, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookmarks: snapshot }),
+      })
+        .then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          lastServerStateRef.current = snapshot;
+          pendingSnapshotRef.current = null;
+          setPendingSync(false);
+        })
+        .catch(() => {
+          // Still unreachable; keep pendingSnapshotRef set so the next
+          // "online" event will try again.
+        });
+    };
+
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+  }, [serverEndpoint]);
+
+  return [bookmarked, setBookmarked, pendingSync];
 }

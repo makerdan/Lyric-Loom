@@ -22,6 +22,7 @@ import {
   Bookmark,
   BookmarkCheck,
   Copy,
+  WifiOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -270,12 +271,14 @@ function LegendModal({ onClose }: { onClose: () => void }) {
 
 function BookmarkSidebar({
   bookmarked,
+  pendingSync,
   onAddToSong,
   onRemoveBookmark,
   onCopyAll,
   onClose,
 }: {
   bookmarked: ScoredTerm[];
+  pendingSync: boolean;
   onAddToSong: (term: ScoredTerm) => void;
   onRemoveBookmark: (term: ScoredTerm) => void;
   onCopyAll: () => void;
@@ -298,6 +301,14 @@ function BookmarkSidebar({
           <span className="text-sm font-medium truncate">Bookmarks</span>
           {bookmarked.length > 0 && (
             <span className="text-xs text-muted-foreground shrink-0">({bookmarked.length})</span>
+          )}
+          {pendingSync && (
+            <span
+              title="Bookmarks not yet saved to server — will retry when online"
+              className="inline-flex items-center gap-0.5 text-[10px] text-amber-500 shrink-0"
+            >
+              <WifiOff className="h-3 w-3" />
+            </span>
           )}
         </div>
         <div className="flex items-center gap-0.5 shrink-0">
@@ -428,7 +439,7 @@ export default function StyleDiscoveryPage() {
   const [fetchKey, setFetchKey] = useState(0);
   const [hasFailed, setHasFailed] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
-  const [bookmarked, setBookmarked] = usePersistedBookmarks<ScoredTerm>(
+  const [bookmarked, setBookmarked, pendingSync] = usePersistedBookmarks<ScoredTerm>(
     "lyric-loom-style-bookmarks",
     "/api/settings/bookmarks",
   );
@@ -764,6 +775,11 @@ export default function StyleDiscoveryPage() {
             >
               <Bookmark className="h-3.5 w-3.5" />
               {bookmarked.length > 0 && <span className="font-medium">{bookmarked.length}</span>}
+              {pendingSync && (
+                <span title="Bookmarks pending sync — will retry when online">
+                  <WifiOff className="h-3 w-3 text-amber-500" />
+                </span>
+              )}
             </button>
 
             {pendingRemovals.size > 0 && (
@@ -1022,6 +1038,7 @@ export default function StyleDiscoveryPage() {
         {sidebarOpen && (
           <BookmarkSidebar
             bookmarked={bookmarked}
+            pendingSync={pendingSync}
             onAddToSong={handleAddTerm}
             onRemoveBookmark={handleRemoveBookmark}
             onCopyAll={handleCopyBookmarks}

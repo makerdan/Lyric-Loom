@@ -74,7 +74,7 @@ vi.mock("@/contexts/RateLimitContext", () => ({
 }));
 
 vi.mock("@/hooks/use-persisted-bookmarks", () => ({
-  usePersistedBookmarks: () => [[], vi.fn()],
+  usePersistedBookmarks: () => [[], vi.fn(), false],
 }));
 
 vi.mock("@workspace/api-client-react", () => ({

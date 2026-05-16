@@ -457,3 +457,215 @@ describe("usePersistedBookmarks — server sync", () => {
     expect(opts?.method).toBeUndefined(); // GET (no method)
   });
 });
+
+describe("usePersistedBookmarks — pendingSync and offline retry", () => {
+  let originalFetch: typeof globalThis.fetch;
+  let onlineListeners: Array<() => void>;
+  let originalAddEventListener: typeof window.addEventListener;
+  let originalRemoveEventListener: typeof window.removeEventListener;
+
+  beforeEach(() => {
+    localStorage.clear();
+    originalFetch = globalThis.fetch;
+    onlineListeners = [];
+
+    originalAddEventListener = window.addEventListener.bind(window);
+    originalRemoveEventListener = window.removeEventListener.bind(window);
+
+    vi.spyOn(window, "addEventListener").mockImplementation(
+      (type: string, handler: EventListenerOrEventListenerObject, ...args: unknown[]) => {
+        if (type === "online") {
+          onlineListeners.push(handler as () => void);
+        } else {
+          (originalAddEventListener as typeof window.addEventListener)(
+            type,
+            handler,
+            ...(args as [boolean?]),
+          );
+        }
+      },
+    );
+
+    vi.spyOn(window, "removeEventListener").mockImplementation(
+      (type: string, handler: EventListenerOrEventListenerObject, ...args: unknown[]) => {
+        if (type === "online") {
+          onlineListeners = onlineListeners.filter((l) => l !== handler);
+        } else {
+          (originalRemoveEventListener as typeof window.removeEventListener)(
+            type,
+            handler,
+            ...(args as [boolean?]),
+          );
+        }
+      },
+    );
+
+    vi.mocked(useUser).mockReturnValue({
+      user: { id: USER_ID },
+      isLoaded: true,
+      isSignedIn: true,
+    } as ReturnType<typeof useUser>);
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    vi.restoreAllMocks();
+    vi.mocked(useUser).mockReset();
+    vi.mocked(useUser).mockReturnValue({
+      user: { id: USER_ID },
+      isLoaded: true,
+      isSignedIn: true,
+    } as ReturnType<typeof useUser>);
+  });
+
+  it("sets pendingSync to true when a PUT fails and clears it on success", async () => {
+    vi.useFakeTimers();
+
+    const serverData: Bookmark[] = [{ id: 1, keyword: "Pop" }];
+    let callCount = 0;
+    const retryMock = vi.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({}) } as Response),
+    );
+
+    globalThis.fetch = vi.fn(() => {
+      callCount++;
+      if (callCount === 1) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ bookmarks: serverData }),
+        } as Response);
+      }
+      return Promise.reject(new Error("offline"));
+    }) as unknown as typeof fetch;
+
+    const { result } = renderHook(() =>
+      usePersistedBookmarks<Bookmark>(SERVER_PREFIX, SERVER_ENDPOINT),
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // pendingSync should start false
+    expect(result.current[2]).toBe(false);
+
+    // Add a bookmark
+    await act(async () => {
+      result.current[1]((prev) => [...prev, { id: 2, keyword: "Jazz" }]);
+    });
+
+    // Advance past debounce — PUT will fail
+    await act(async () => {
+      vi.advanceTimersByTime(900);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(result.current[2]).toBe(true);
+
+    // Now simulate coming back online with a successful PUT
+    globalThis.fetch = retryMock as unknown as typeof fetch;
+
+    await act(async () => {
+      onlineListeners.forEach((l) => l());
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(retryMock).toHaveBeenCalled();
+    expect(result.current[2]).toBe(false);
+
+    vi.useRealTimers();
+  });
+
+  it("retries the pending snapshot automatically when the online event fires", async () => {
+    vi.useFakeTimers();
+
+    const serverData: Bookmark[] = [{ id: 1, keyword: "Pop" }];
+    let callCount = 0;
+    const retryMock = vi.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({}) } as Response),
+    );
+
+    globalThis.fetch = vi.fn(() => {
+      callCount++;
+      if (callCount === 1) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ bookmarks: serverData }),
+        } as Response);
+      }
+      return Promise.reject(new Error("offline"));
+    }) as unknown as typeof fetch;
+
+    const { result } = renderHook(() =>
+      usePersistedBookmarks<Bookmark>(SERVER_PREFIX, SERVER_ENDPOINT),
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      result.current[1]((prev) => [...prev, { id: 2, keyword: "Jazz" }]);
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(900);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // PUT failed; simulate reconnect
+    globalThis.fetch = retryMock as unknown as typeof fetch;
+
+    await act(async () => {
+      onlineListeners.forEach((l) => l());
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(retryMock).toHaveBeenCalledTimes(1);
+    const [[, opts]] = retryMock.mock.calls as [[string, RequestInit]];
+    const body = JSON.parse(opts.body as string) as { bookmarks: Bookmark[] };
+    expect(body.bookmarks).toContainEqual({ id: 2, keyword: "Jazz" });
+
+    vi.useRealTimers();
+  });
+
+  it("does not retry when there is no pending snapshot", async () => {
+    const serverData: Bookmark[] = [{ id: 1, keyword: "Pop" }];
+    const putMock = vi.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({}) } as Response),
+    );
+
+    let callCount = 0;
+    globalThis.fetch = vi.fn(() => {
+      callCount++;
+      if (callCount === 1) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ bookmarks: serverData }),
+        } as Response);
+      }
+      return putMock();
+    }) as unknown as typeof fetch;
+
+    renderHook(() => usePersistedBookmarks<Bookmark>(SERVER_PREFIX, SERVER_ENDPOINT));
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Simulate coming online without any failed PUT
+    await act(async () => {
+      onlineListeners.forEach((l) => l());
+      await Promise.resolve();
+    });
+
+    expect(putMock).not.toHaveBeenCalled();
+  });
+});
