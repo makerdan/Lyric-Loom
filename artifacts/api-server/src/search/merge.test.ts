@@ -66,7 +66,11 @@ function vectorPlan(): QueryPlan {
 
 // ── StructuredRow factories ───────────────────────────────────────────────────
 
-function newSong(songId: number, isStarred = false, lastOpenedAt: Date | null = null): StructuredRow {
+function newSong(
+  songId: number,
+  isStarred = false,
+  lastOpenedAt: Date | null = null,
+): StructuredRow {
   return { songId, isStarred, createdAt: new Date(), lastOpenedAt };
 }
 
@@ -123,7 +127,10 @@ describe("merge — non-filterOnly mode excludes text-layer misses", () => {
 
   it("does not include a text-layer hit for a song not in structured (cross-user guard)", () => {
     const structured: StructuredRow[] = [newSong(1)];
-    const fts: FtsRow[] = [{ songId: 1, ftsScore: 0.7 }, { songId: 999, ftsScore: 0.9 }];
+    const fts: FtsRow[] = [
+      { songId: 1, ftsScore: 0.7 },
+      { songId: 999, ftsScore: 0.9 },
+    ];
     const results = merge(structured, fts, [], [], ftsPlan());
     const ids = results.map((r) => r.songId);
     expect(ids).not.toContain(999);
@@ -193,10 +200,7 @@ describe("merge — recency decay (up to 10% over first year)", () => {
 describe("merge — last-opened recency boost (up to +0.05)", () => {
   it("song opened just now gets a boost of ~0.05 over a never-opened song", () => {
     const ftsScore = 0.8;
-    const structured: StructuredRow[] = [
-      newSong(1, false, null),
-      newSong(2, false, new Date()),
-    ];
+    const structured: StructuredRow[] = [newSong(1, false, null), newSong(2, false, new Date())];
     const fts: FtsRow[] = [
       { songId: 1, ftsScore },
       { songId: 2, ftsScore },
@@ -210,10 +214,7 @@ describe("merge — last-opened recency boost (up to +0.05)", () => {
   it("song opened 30 days ago gets half the maximum boost (~0.025)", () => {
     const ftsScore = 0.8;
     const thirtyDaysAgo = new Date(Date.now() - 30 * 86_400_000);
-    const structured: StructuredRow[] = [
-      newSong(1, false, null),
-      newSong(2, false, thirtyDaysAgo),
-    ];
+    const structured: StructuredRow[] = [newSong(1, false, null), newSong(2, false, thirtyDaysAgo)];
     const fts: FtsRow[] = [
       { songId: 1, ftsScore },
       { songId: 2, ftsScore },

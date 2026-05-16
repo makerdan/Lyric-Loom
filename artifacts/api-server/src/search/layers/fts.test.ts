@@ -138,9 +138,7 @@ describe("runFtsLayer — trigram fallback", () => {
   });
 
   it("returns [] when trigram fallback also returns zero rows", async () => {
-    mockQuery
-      .mockResolvedValueOnce(ftsRows([]))
-      .mockResolvedValueOnce(ftsRows([]));
+    mockQuery.mockResolvedValueOnce(ftsRows([])).mockResolvedValueOnce(ftsRows([]));
 
     const result = await runFtsLayer("user-1", "xyz", []);
 
