@@ -134,6 +134,63 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   // "creator/creators": no strip fires; "ea"+"o" = 2 groups.
   creator: 3, // cre-a-tor — ea+o = 2 without exception
   creators: 3, // cre-a-tors — ea+o = 2 without exception
+
+  // -ial words: the {1,2} vowel regex greedily matches "ia" as a single
+  // 2-char group, but in consonant+rial/nial/vial endings the 'i' is a
+  // distinct syllable (e.g. ma-te-ri-al, de-ni-al, tri-al).  Words where
+  // "ia" genuinely spans one syllable — "special" (spe-cial), "social"
+  // (so-cial), "partial" (par-tial) — are unaffected: their consonant
+  // clusters (ci, ti, si) produce the correct group count without an entry.
+  trial: 2, // tri-al (2) — ia = 1 without exception
+  denial: 3, // de-ni-al (3) — e+ia = 2 without exception
+  serial: 3, // se-ri-al (3) — e+ia = 2 without exception
+  material: 4, // ma-te-ri-al (4) — a+e+ia = 3 without exception
+  memorial: 4, // me-mo-ri-al (4) — e+o+ia = 3 without exception
+  burial: 3, // bu-ri-al (3) — u+ia = 2 without exception
+  jovial: 3, // jo-vi-al (3) — o+ia = 2 without exception
+  trivial: 3, // triv-i-al (3) — i+ia = 2 without exception
+  aerial: 3, // ae-ri-al (3) — ae+ia = 2 without exception
+  imperial: 4, // im-pe-ri-al (4) — i+e+ia = 3 without exception
+  // Plurals of -ial words: appending 's' leaves the "ia" digraph intact.
+  trials: 2, // tri-als (2) — ia = 1 without exception
+  denials: 3, // de-ni-als (3) — e+ia = 2 without exception
+  materials: 4, // ma-te-ri-als (4) — a+e+ia = 3 without exception
+  memorials: 4, // me-mo-ri-als (4) — e+o+ia = 3 without exception
+  burials: 3, // bu-ri-als (3) — u+ia = 2 without exception
+
+  // -ier words: the "ie" digraph is matched as a single vowel group, but in
+  // consonant+rier/nier/zier endings the 'i' is a distinct syllable
+  // (bar-ri-er, scar-i-er, ea-si-er).  Words where "ie" genuinely spans
+  // one syllable — "glacier" (gla-cier), "frontier" (fron-tier), "premier"
+  // (pre-mier) — are correctly counted and need no entry.
+  barrier: 3, // bar-ri-er (3) — a+ie = 2 without exception
+  carrier: 3, // car-ri-er (3) — a+ie = 2 without exception
+  scarier: 3, // scar-i-er (3) — a+ie = 2 without exception
+  happier: 3, // hap-pi-er (3) — a+ie = 2 without exception
+  easier: 3, // ea-si-er (3) — ea+ie = 2 without exception
+  heavier: 3, // heav-i-er (3) — ea+ie = 2 without exception
+  prettier: 3, // pret-ti-er (3) — e+ie = 2 without exception
+  crazier: 3, // cra-zi-er (3) — a+ie = 2 without exception
+  // Plurals of -ier nouns: appending 's' leaves the "ie" digraph intact.
+  barriers: 3, // bar-ri-ers (3) — a+ie = 2 without exception
+  carriers: 3, // car-ri-ers (3) — a+ie = 2 without exception
+
+  // -ien/-ience/-ient words: "ie" collapses what should be two syllable
+  // groups.  For "-ience" words, step 5 additionally strips the trailing
+  // 'ce' (the 'c' satisfies the [^laeiouy] guard), leaving only "ie" as
+  // the sole vowel group where there should be two.
+  science: 2, // sci-ence (2) — after step-5 strip: ie = 1 without exception
+  audience: 3, // au-di-ence (3) — after step-5 strip: au+ie = 2 without exception
+  experience: 4, // ex-pe-ri-ence (4) — after step-5 strip: e+e+ie = 3 without exception
+  lenient: 3, // le-ni-ent (3) — e+ie = 2 without exception
+  convenient: 4, // con-ve-ni-ent (4) — o+e+ie = 3 without exception
+  ingredient: 4, // in-gre-di-ent (4) — i+e+ie = 3 without exception
+  transient: 3, // tran-si-ent (3) — a+ie = 2 without exception
+  // Plurals of -ience words: step 5 still strips trailing "ces" and the
+  // "ie" digraph still collapses the syllable boundary.
+  sciences: 2, // sci-ences (2) — after step-5 strip: ie = 1 without exception
+  audiences: 3, // au-di-ences (3) — after step-5 strip: au+ie = 2 without exception
+  experiences: 4, // ex-pe-ri-ences (4) — after step-5 strip: e+e+ie = 3 without exception
 };
 
 /**

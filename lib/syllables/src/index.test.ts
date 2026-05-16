@@ -477,6 +477,86 @@ describe("countSyllables", () => {
     expect(countSyllables("creator")).toBe(3); // cre-a-tor — ea+o = 2 without exception
     expect(countSyllables("creators")).toBe(3); // cre-a-tors — ea+o = 2 without exception
   });
+
+  /* ---------------------------------------------------------------- */
+  /* Task #869 — -ial / -ier / -ien word-class gaps                   */
+  /* ---------------------------------------------------------------- */
+
+  it("counts -ial words correctly via exception map", () => {
+    // The {1,2} vowel regex greedily matches "ia" as one 2-char group, but
+    // in consonant+rial/nial/vial endings the 'i' is a distinct syllable
+    // (e.g. ma-te-ri-al, de-ni-al, tri-al).
+    expect(countSyllables("trial")).toBe(2); // tri-al: ia = 1 without exception
+    expect(countSyllables("denial")).toBe(3); // de-ni-al: e+ia = 2 without exception
+    expect(countSyllables("serial")).toBe(3); // se-ri-al: e+ia = 2 without exception
+    expect(countSyllables("material")).toBe(4); // ma-te-ri-al: a+e+ia = 3 without exception
+    expect(countSyllables("memorial")).toBe(4); // me-mo-ri-al: e+o+ia = 3 without exception
+    expect(countSyllables("burial")).toBe(3); // bu-ri-al: u+ia = 2 without exception
+    expect(countSyllables("jovial")).toBe(3); // jo-vi-al: o+ia = 2 without exception
+    expect(countSyllables("trivial")).toBe(3); // triv-i-al: i+ia = 2 without exception
+    expect(countSyllables("aerial")).toBe(3); // ae-ri-al: ae+ia = 2 without exception
+    expect(countSyllables("imperial")).toBe(4); // im-pe-ri-al: i+e+ia = 3 without exception
+  });
+
+  it("does NOT miscount -ial words where 'ia' is genuinely one syllable", () => {
+    // Words ending in -cial / -tial / -sial: the palatal consonant absorbs
+    // the 'i' into a single syllable, so the algorithm's count is correct.
+    expect(countSyllables("special")).toBe(2); // spe-cial: e+ia = 2 ✓
+    expect(countSyllables("social")).toBe(2); // so-cial: o+ia = 2 ✓
+    expect(countSyllables("partial")).toBe(2); // par-tial: a+ia = 2 ✓
+    expect(countSyllables("potential")).toBe(3); // po-ten-tial: o+e+ia = 3 ✓
+  });
+
+  it("counts plurals of -ial words correctly via exception map", () => {
+    // Appending 's' leaves the "ia" digraph intact, keeping the count one too low.
+    expect(countSyllables("trials")).toBe(2); // tri-als: ia = 1 without exception
+    expect(countSyllables("denials")).toBe(3); // de-ni-als: e+ia = 2 without exception
+    expect(countSyllables("materials")).toBe(4); // ma-te-ri-als: a+e+ia = 3 without exception
+    expect(countSyllables("memorials")).toBe(4); // me-mo-ri-als: e+o+ia = 3 without exception
+    expect(countSyllables("burials")).toBe(3); // bu-ri-als: u+ia = 2 without exception
+  });
+
+  it("counts -ier words correctly via exception map", () => {
+    // The "ie" digraph is matched as one group, but in consonant+rier/nier/zier
+    // endings the 'i' is a distinct syllable (bar-ri-er, hap-pi-er, ea-si-er).
+    // Words where "ie" genuinely spans one syllable — "glacier", "frontier",
+    // "premier" — are correctly counted and need no entry.
+    expect(countSyllables("barrier")).toBe(3); // bar-ri-er: a+ie = 2 without exception
+    expect(countSyllables("carrier")).toBe(3); // car-ri-er: a+ie = 2 without exception
+    expect(countSyllables("scarier")).toBe(3); // scar-i-er: a+ie = 2 without exception
+    expect(countSyllables("happier")).toBe(3); // hap-pi-er: a+ie = 2 without exception
+    expect(countSyllables("easier")).toBe(3); // ea-si-er: ea+ie = 2 without exception
+    expect(countSyllables("heavier")).toBe(3); // heav-i-er: ea+ie = 2 without exception
+    expect(countSyllables("prettier")).toBe(3); // pret-ti-er: e+ie = 2 without exception
+    expect(countSyllables("crazier")).toBe(3); // cra-zi-er: a+ie = 2 without exception
+  });
+
+  it("counts plurals of -ier nouns correctly via exception map", () => {
+    // Appending 's' leaves the "ie" digraph intact, keeping the count one too low.
+    expect(countSyllables("barriers")).toBe(3); // bar-ri-ers: a+ie = 2 without exception
+    expect(countSyllables("carriers")).toBe(3); // car-ri-ers: a+ie = 2 without exception
+  });
+
+  it("counts -ien / -ience / -ient words correctly via exception map", () => {
+    // The "ie" digraph collapses what should be two syllable groups.
+    // For "-ience" words, step 5 additionally strips trailing 'ce' (the 'c'
+    // satisfies the [^laeiouy] guard), leaving only "ie" as the sole group.
+    expect(countSyllables("science")).toBe(2); // sci-ence: after step-5 strip ie = 1 without exception
+    expect(countSyllables("audience")).toBe(3); // au-di-ence: after step-5 strip au+ie = 2 without exception
+    expect(countSyllables("experience")).toBe(4); // ex-pe-ri-ence: after step-5 strip e+e+ie = 3 without exception
+    expect(countSyllables("lenient")).toBe(3); // le-ni-ent: e+ie = 2 without exception
+    expect(countSyllables("convenient")).toBe(4); // con-ve-ni-ent: o+e+ie = 3 without exception
+    expect(countSyllables("ingredient")).toBe(4); // in-gre-di-ent: i+e+ie = 3 without exception
+    expect(countSyllables("transient")).toBe(3); // tran-si-ent: a+ie = 2 without exception
+  });
+
+  it("counts plurals of -ience words correctly via exception map", () => {
+    // Step 5 strips trailing "ces" (the 'c' satisfies [^laeiouy]es), and
+    // the "ie" digraph still collapses the boundary — same root cause.
+    expect(countSyllables("sciences")).toBe(2); // sci-ences: after step-5 strip ie = 1 without exception
+    expect(countSyllables("audiences")).toBe(3); // au-di-ences: after step-5 strip au+ie = 2 without exception
+    expect(countSyllables("experiences")).toBe(4); // ex-pe-ri-ences: after step-5 strip e+e+ie = 3 without exception
+  });
 });
 
 describe("lineSyllables", () => {
