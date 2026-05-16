@@ -31,6 +31,56 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   // groups (e.g. "ule" → "u"+"e" = 2).
   yule: 1, // yule (1) — "ule" → u+e = 2 groups without exception
   yuletide: 2, // yule-tide (2) — "uleti" → u+e+i = 3 groups without exception
+
+  // -ule words: the silent-e rule (step 5) cannot strip the trailing 'e'
+  // because 'l' is excluded from the [^laeiouy] guard, leaving "u"+"e" = 2
+  // groups for words that are actually 1 syllable.
+  rule: 1, // rule (1) — u+e = 2 without exception
+  mule: 1, // mule (1) — u+e = 2 without exception
+  // Multi-syllable -ule words are similarly over-counted by 1 because the
+  // trailing "ule" contributes an extra phantom group.
+  module: 2, // mod-ule — o+u+e = 3 without exception
+  capsule: 2, // cap-sule — a+u+e = 3 without exception
+  schedule: 2, // sched-ule — e+u+e = 3 without exception
+  molecule: 3, // mol-e-cule — o+e+u+e = 4 without exception
+
+  // -ual words: "ua" is greedily matched as a single 2-char vowel group but
+  // represents two distinct syllables (e.g. "mu-tu-AL").  All of these words
+  // are under-counted by 1.
+  usual: 3, // u-su-al — u+ua = 2 without exception
+  actual: 3, // ac-tu-al — a+ua = 2 without exception
+  visual: 3, // vi-su-al — i+ua = 2 without exception
+  virtual: 3, // vir-tu-al — i+ua = 2 without exception
+  casual: 3, // cas-u-al — a+ua = 2 without exception
+  mutual: 3, // mu-tu-al — u+ua = 2 without exception
+  manual: 3, // man-u-al — a+ua = 2 without exception
+  annual: 3, // an-nu-al — a+ua = 2 without exception
+
+  // Words ending in "-io" or "-eo" where the final vowel pair spans two
+  // syllables (e.g. "vid-e-o") but is counted as one group ("eo"/"io" = 1).
+  radio: 3, // ra-di-o — a+io = 2 without exception
+  studio: 3, // stu-di-o — u+io = 2 without exception
+  video: 3, // vid-e-o — i+eo = 2 without exception
+  audio: 3, // au-di-o — au+io = 2 without exception
+  cameo: 3, // cam-e-o — a+eo = 2 without exception
+  rodeo: 3, // ro-de-o — o+eo = 2 without exception
+  stereo: 3, // ste-re-o — e+eo = 2 without exception
+  romeo: 3, // ro-me-o — o+eo = 2 without exception
+
+  // "oe" is matched as one vowel group but spans two syllables in these words.
+  poem: 2, // po-em — oe = 1 without exception
+  poet: 2, // po-et — oe = 1 without exception
+
+  // Words where consecutive vowels spanning syllable boundaries are collapsed
+  // into a single group by the {1,2} regex.
+  idea: 3, // i-de-a — i+ea = 2 without exception
+  area: 3, // a-re-a — a+ea = 2 without exception
+  ideal: 3, // i-de-al — i+ea = 2 without exception
+
+  // "create" / "creates": the silent-e strip (step 5) fires on the trailing
+  // consonant+"e", collapsing "ea" to a single group and losing one syllable.
+  create: 2, // cre-ate — ea = 1 after strip without exception
+  creates: 2, // cre-ates — ea = 1 after strip without exception
 };
 
 /**

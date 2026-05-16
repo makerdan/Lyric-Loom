@@ -314,6 +314,73 @@ describe("countSyllables", () => {
     expect(countSyllables("yule")).toBe(1); // yule (1): "ule" → u+e = 2 without exception
     expect(countSyllables("yuletide")).toBe(2); // yule-tide (2): "uleti" → u+e+i = 3 without exception
   });
+
+  /* ---------------------------------------------------------------- */
+  /* Expanded audit — systematic word-class gaps fixed in SYLLABLE_EXCEPTIONS */
+  /* ---------------------------------------------------------------- */
+
+  it("counts 1-syllable -ule words correctly via exception map", () => {
+    // The silent-e rule (step 5) cannot strip the 'e' in "-ule" because 'l'
+    // is in the exclusion set — without exceptions these read as 2 groups.
+    expect(countSyllables("rule")).toBe(1); // u+e = 2 without exception
+    expect(countSyllables("mule")).toBe(1); // u+e = 2 without exception
+  });
+
+  it("counts multi-syllable -ule words correctly via exception map", () => {
+    // Same root cause as rule/mule — the trailing "ule" adds a phantom group,
+    // pushing the count one too high without an exception entry.
+    expect(countSyllables("module")).toBe(2); // mod-ule: o+u+e = 3 without exception
+    expect(countSyllables("capsule")).toBe(2); // cap-sule: a+u+e = 3 without exception
+    expect(countSyllables("schedule")).toBe(2); // sched-ule: e+u+e = 3 without exception
+    expect(countSyllables("molecule")).toBe(3); // mol-e-cule: o+e+u+e = 4 without exception
+  });
+
+  it("counts -ual words correctly via exception map", () => {
+    // "ua" is greedily matched as a single 2-char vowel group, losing the
+    // syllable boundary between the 'u' and 'a' (e.g. "mu-tu-AL").
+    expect(countSyllables("usual")).toBe(3); // u-su-al: u+ua = 2 without exception
+    expect(countSyllables("actual")).toBe(3); // ac-tu-al: a+ua = 2 without exception
+    expect(countSyllables("visual")).toBe(3); // vi-su-al: i+ua = 2 without exception
+    expect(countSyllables("virtual")).toBe(3); // vir-tu-al: i+ua = 2 without exception
+    expect(countSyllables("casual")).toBe(3); // cas-u-al: a+ua = 2 without exception
+    expect(countSyllables("mutual")).toBe(3); // mu-tu-al: u+ua = 2 without exception
+    expect(countSyllables("manual")).toBe(3); // man-u-al: a+ua = 2 without exception
+    expect(countSyllables("annual")).toBe(3); // an-nu-al: a+ua = 2 without exception
+  });
+
+  it("counts -io / -eo ending words correctly via exception map", () => {
+    // The trailing "io" / "eo" digraph is counted as one vowel group,
+    // but it spans two syllables in these words (e.g. "vid-e-o").
+    expect(countSyllables("radio")).toBe(3); // ra-di-o: a+io = 2 without exception
+    expect(countSyllables("studio")).toBe(3); // stu-di-o: u+io = 2 without exception
+    expect(countSyllables("video")).toBe(3); // vid-e-o: i+eo = 2 without exception
+    expect(countSyllables("audio")).toBe(3); // au-di-o: au+io = 2 without exception
+    expect(countSyllables("cameo")).toBe(3); // cam-e-o: a+eo = 2 without exception
+    expect(countSyllables("rodeo")).toBe(3); // ro-de-o: o+eo = 2 without exception
+    expect(countSyllables("stereo")).toBe(3); // ste-re-o: e+eo = 2 without exception
+    expect(countSyllables("romeo")).toBe(3); // ro-me-o: o+eo = 2 without exception
+  });
+
+  it("counts 'poem' and 'poet' correctly via exception map", () => {
+    // "oe" is matched as a single 2-char vowel group, collapsing po-em → 1.
+    expect(countSyllables("poem")).toBe(2); // po-em: oe = 1 without exception
+    expect(countSyllables("poet")).toBe(2); // po-et: oe = 1 without exception
+  });
+
+  it("counts vowel-pair words where boundaries are lost to greedy matching", () => {
+    // "ea" at the end of these words spans two syllables but is matched as
+    // one group, losing a syllable.
+    expect(countSyllables("idea")).toBe(3); // i-de-a: i+ea = 2 without exception
+    expect(countSyllables("area")).toBe(3); // a-re-a: a+ea = 2 without exception
+    expect(countSyllables("ideal")).toBe(3); // i-de-al: i+ea = 2 without exception
+  });
+
+  it("counts 'create' and 'creates' correctly via exception map", () => {
+    // The silent-e strip (step 5) fires on the trailing consonant+"e" / +"es",
+    // leaving only "ea" — one group — instead of the correct two syllables.
+    expect(countSyllables("create")).toBe(2); // cre-ate: ea = 1 after strip without exception
+    expect(countSyllables("creates")).toBe(2); // cre-ates: ea = 1 after strip without exception
+  });
 });
 
 describe("lineSyllables", () => {
