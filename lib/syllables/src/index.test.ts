@@ -429,6 +429,7 @@ describe("countSyllables", () => {
     expect(countSyllables("cameos")).toBe(3); // cam-e-os — a+eo = 2 without exception
     expect(countSyllables("rodeos")).toBe(3); // ro-de-os — o+eo = 2 without exception
     expect(countSyllables("stereos")).toBe(3); // ste-re-os — e+eo = 2 without exception
+    expect(countSyllables("romeos")).toBe(3); // ro-me-os — o+eo = 2 without exception
   });
 
   it("counts inflected forms of 'poem' / 'poet' correctly via exception map", () => {

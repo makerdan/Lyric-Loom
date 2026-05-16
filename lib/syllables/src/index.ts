@@ -99,6 +99,7 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   cameos: 3, // cam-e-os — a+eo = 2 without exception
   rodeos: 3, // ro-de-os — o+eo = 2 without exception
   stereos: 3, // ste-re-os — e+eo = 2 without exception
+  romeos: 3, // ro-me-os — o+eo = 2 without exception
 
   // "oe" is matched as one vowel group but spans two syllables in these words.
   poem: 2, // po-em — oe = 1 without exception
