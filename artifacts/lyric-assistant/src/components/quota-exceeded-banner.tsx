@@ -37,10 +37,10 @@ export function QuotaExceededBanner({
         aria-hidden="true"
       />
       <div className="flex-1 space-y-1 min-w-0">
-        <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
+        <p className="text-sm font-medium text-amber-700 dark:text-amber-300 select-text">
           Monthly limit reached
         </p>
-        <p className="text-xs text-amber-700/80 dark:text-amber-400/80 leading-relaxed">
+        <p className="text-xs text-amber-700/80 dark:text-amber-400/80 leading-relaxed select-text">
           {detail.limit != null
             ? `You've used all ${detail.limit} AI rewrites included in your plan this month.`
             : "You've used all AI rewrites included in your plan this month."}{" "}

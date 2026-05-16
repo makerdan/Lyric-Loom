@@ -68,8 +68,10 @@ export class AppErrorBoundary extends Component<Props, State> {
             </svg>
           </div>
           <div className="max-w-sm">
-            <h1 className="text-lg font-semibold text-foreground">Something went wrong</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <h1 className="text-lg font-semibold text-foreground select-text">
+              Something went wrong
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground select-text">
               An unexpected error occurred. Reload the page to get back on track.
             </p>
           </div>
@@ -115,8 +117,10 @@ export function RouteErrorFallback({ onReset }: { onReset?: () => void }) {
         </svg>
       </div>
       <div className="max-w-xs">
-        <h2 className="text-base font-semibold text-foreground">This page encountered an error</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <h2 className="text-base font-semibold text-foreground select-text">
+          This page encountered an error
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground select-text">
           Something went wrong loading this page. Try again, or go back to Studio.
         </p>
       </div>

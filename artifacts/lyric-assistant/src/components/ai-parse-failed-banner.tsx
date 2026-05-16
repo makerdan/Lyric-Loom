@@ -31,7 +31,7 @@ export function AiParseFailedBanner({
     >
       <div className="flex items-start gap-2">
         <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
-        <p className="leading-snug flex-1">{AI_PARSE_FAILED_MESSAGE}</p>
+        <p className="leading-snug flex-1 select-text">{AI_PARSE_FAILED_MESSAGE}</p>
         {onDismiss && (
           <button
             type="button"
