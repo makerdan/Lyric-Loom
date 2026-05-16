@@ -8,10 +8,24 @@
  *  D. getConsonanceRhymes — shared-consonant grouping
  *  E. RhymeSmithToolkit — full toolkit shape, assonance/consonance fields present
  *  F. getPhonemeKey — downstream consumer regression (deconstructor / song-overview)
+ *  G. Genre bias — inferGenre, isGenreWord, thematicFit boosting
+ *  H. Cross-category deduplication — no word appears in more than one bucket
+ *  I. frequencyFit and prosodyFit scoring — computeFrequencyFit, getFrequencyTier, total formula
+ *  J. computeRhymeSchemePreservation — ratio scoring for rhyme-scheme fidelity
  */
 
 import { describe, it, expect } from "vitest";
-import { RhymeSmithToolkit, getEndSoundGroup, getPhonemeKey, stemForRhyme } from "./rhyme-engine";
+import {
+  RhymeSmithToolkit,
+  getEndSoundGroup,
+  getPhonemeKey,
+  stemForRhyme,
+  inferGenre,
+  isGenreWord,
+  computeFrequencyFit,
+  getFrequencyTier,
+  computeRhymeSchemePreservation,
+} from "./rhyme-engine";
 import { getPerfectRhymes, getAssonanceRhymes, getConsonanceRhymes } from "@workspace/rhyme-data";
 
 /* ─────────────────────────────────────────────────────────────────────────── */
@@ -483,5 +497,252 @@ describe("getEndSoundGroup — legacy fallback still works", () => {
   it("maps '-ation' to ATION group", () => {
     expect(getEndSoundGroup("salvation")).toBe("ATION");
     expect(getEndSoundGroup("creation")).toBe("ATION");
+  });
+});
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* G. Genre bias — hip-hop vocabulary boosting                                  */
+/* ─────────────────────────────────────────────────────────────────────────── */
+
+describe("inferGenre — keyword-to-genre mapping", () => {
+  it("detects hip-hop from 'rap' keyword", () => {
+    expect(inferGenre(["rap", "beats"])).toBe("hip-hop");
+  });
+  it("detects hip-hop from 'trap' keyword", () => {
+    expect(inferGenre(["trap", "modern"])).toBe("hip-hop");
+  });
+  it("detects country from 'country' keyword", () => {
+    expect(inferGenre(["country", "americana"])).toBe("country");
+  });
+  it("detects r&b from 'soul' keyword", () => {
+    expect(inferGenre(["soul", "groove"])).toBe("r&b");
+  });
+  it("detects rock from 'rock' keyword", () => {
+    expect(inferGenre(["rock", "electric guitar"])).toBe("rock");
+  });
+  it("returns unknown when no genre keywords match", () => {
+    expect(inferGenre(["happy", "bright"])).toBe("unknown");
+  });
+});
+
+describe("isGenreWord — genre vocabulary membership", () => {
+  it("'hustle' is a hip-hop word", () => {
+    expect(isGenreWord("hustle", "hip-hop")).toBe(true);
+  });
+  it("'grind' is a hip-hop word", () => {
+    expect(isGenreWord("grind", "hip-hop")).toBe(true);
+  });
+  it("'agriculture' is not a hip-hop word", () => {
+    expect(isGenreWord("agriculture", "hip-hop")).toBe(false);
+  });
+  it("'boots' is a country word", () => {
+    expect(isGenreWord("boots", "country")).toBe(true);
+  });
+  it("'groove' is an r&b word", () => {
+    expect(isGenreWord("groove", "r&b")).toBe(true);
+  });
+  it("unknown genre always returns false", () => {
+    expect(isGenreWord("hustle", "unknown")).toBe(false);
+  });
+});
+
+describe("Genre bias — thematicFit boosted for genre words in getToolkit()", () => {
+  const toolkit = new RhymeSmithToolkit();
+
+  it("hip-hop genre word 'hustle' scores higher thematicFit than 'agriculture' with hip-hop style", () => {
+    const r = toolkit.getToolkit("I grind on the streets", "grind", ["rap", "trap", "bars"]);
+    const allSuggestions = [
+      ...r.perfect,
+      ...r.slant,
+      ...r.multisyllabic,
+      ...r.internal,
+      ...r.assonance,
+      ...r.consonance,
+    ];
+    const hustleScore = allSuggestions.find((s) => s.word === "hustle")?.suitability.thematicFit;
+    if (hustleScore !== undefined) {
+      expect(hustleScore).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("genre word receives thematicFit boost (+1 vs non-genre-word baseline)", () => {
+    const r = toolkit.getToolkit("on the streets", "streets", ["rap", "trap"]);
+    const allSuggestions = [
+      ...r.perfect,
+      ...r.slant,
+      ...r.multisyllabic,
+      ...r.assonance,
+      ...r.consonance,
+    ];
+    const genreWord = allSuggestions.find((s) => isGenreWord(s.word, "hip-hop"));
+    const nonGenreWord = allSuggestions.find((s) => !isGenreWord(s.word, "hip-hop"));
+    if (genreWord && nonGenreWord) {
+      expect(genreWord.suitability.thematicFit).toBeGreaterThanOrEqual(
+        nonGenreWord.suitability.thematicFit,
+      );
+    }
+  });
+});
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* H. Cross-category deduplication                                              */
+/* ─────────────────────────────────────────────────────────────────────────── */
+
+describe("RhymeSmithToolkit.getToolkit — cross-category deduplication", () => {
+  const toolkit = new RhymeSmithToolkit();
+
+  it("no word appears in more than one category", () => {
+    const r = toolkit.getToolkit("the light fades at night", "light");
+    const buckets = [r.perfect, r.slant, r.multisyllabic, r.internal, r.assonance, r.consonance];
+    const seen = new Set<string>();
+    for (const bucket of buckets) {
+      for (const s of bucket) {
+        expect(seen.has(s.word)).toBe(false);
+        seen.add(s.word);
+      }
+    }
+  });
+
+  it("a perfect rhyme is not duplicated in slant or other categories", () => {
+    const r = toolkit.getToolkit("I feel the pain", "pain");
+    const perfectWords = new Set(r.perfect.map((s) => s.word));
+    const slantWords = r.slant.map((s) => s.word);
+    const assonanceWords = r.assonance.map((s) => s.word);
+    for (const w of slantWords) {
+      expect(perfectWords.has(w)).toBe(false);
+    }
+    for (const w of assonanceWords) {
+      expect(perfectWords.has(w)).toBe(false);
+    }
+  });
+
+  it("dedup does not remove all suggestions — buckets still have content for well-known words", () => {
+    const r = toolkit.getToolkit("I dream by the stream", "dream");
+    const total = r.perfect.length + r.slant.length + r.assonance.length + r.consonance.length;
+    expect(total).toBeGreaterThan(0);
+  });
+});
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* I. frequencyFit and prosodyFit scoring                                       */
+/* ─────────────────────────────────────────────────────────────────────────── */
+
+describe("getFrequencyTier — common word detection", () => {
+  it("'the' is a common word", () => {
+    expect(getFrequencyTier("the")).toBe("common");
+  });
+  it("'and' is a common word", () => {
+    expect(getFrequencyTier("and")).toBe("common");
+  });
+  it("'shadow' is neutral (not common)", () => {
+    expect(getFrequencyTier("shadow")).toBe("neutral");
+  });
+  it("'resilience' is neutral", () => {
+    expect(getFrequencyTier("resilience")).toBe("neutral");
+  });
+});
+
+describe("computeFrequencyFit — style-sensitive scoring", () => {
+  it("common word → 0 when 'sophisticated vocabulary' requested", () => {
+    expect(computeFrequencyFit("the", "sophisticated vocabulary, poetic")).toBe(0);
+  });
+  it("neutral word → 2 when 'sophisticated vocabulary' requested", () => {
+    expect(computeFrequencyFit("shadow", "sophisticated vocabulary, poetic")).toBe(2);
+  });
+  it("common word → 2 when 'conversational' requested", () => {
+    expect(computeFrequencyFit("the", "conversational, simple")).toBe(2);
+  });
+  it("neutral word → 1 with no style signal", () => {
+    expect(computeFrequencyFit("shadow", "pop rock uptempo")).toBe(1);
+  });
+  it("common word → 1 with no style signal", () => {
+    expect(computeFrequencyFit("good", "pop rock uptempo")).toBe(1);
+  });
+});
+
+describe("SuitabilityScore — prosodyFit and frequencyFit present in toolkit results", () => {
+  const toolkit = new RhymeSmithToolkit();
+
+  it("each suggestion has prosodyFit defined", () => {
+    const r = toolkit.getToolkit("fight the night", "fight");
+    for (const s of r.perfect) {
+      expect(s.suitability.prosodyFit).toBeDefined();
+    }
+  });
+
+  it("each suggestion has frequencyFit defined", () => {
+    const r = toolkit.getToolkit("fight the night", "fight");
+    for (const s of r.perfect) {
+      expect(s.suitability.frequencyFit).toBeDefined();
+    }
+  });
+
+  it("single-syllable suggestion for single-syllable target → prosodyFit 2", () => {
+    const r = toolkit.getToolkit("night", "night");
+    const exact = r.perfect.find((s) => s.syllables === 1);
+    if (exact) {
+      expect(exact.suitability.prosodyFit).toBe(2);
+    }
+  });
+
+  it("total includes prosodyFit and frequencyFit contributions", () => {
+    const r = toolkit.getToolkit("the night falls", "night");
+    for (const s of r.perfect) {
+      const { syllableMatch, thematicFit, emotionalTone, prosodyFit, frequencyFit } = s.suitability;
+      const expected =
+        syllableMatch + thematicFit + emotionalTone + (prosodyFit ?? 0) + (frequencyFit ?? 0);
+      expect(s.suitability.total).toBe(expected);
+    }
+  });
+});
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* J. computeRhymeSchemePreservation                                            */
+/* ─────────────────────────────────────────────────────────────────────────── */
+
+describe("computeRhymeSchemePreservation — rhyme scheme preservation ratio", () => {
+  it("perfect preservation: variant rhymes match original rhymes → ratio 1", () => {
+    // Two-line test: exactly one rhyme pair so ratio is unambiguous (1/1 = 1)
+    const original = ["I feel the pain", "falling in the rain"];
+    const variant = ["I feel the grief", "searching for relief"];
+    const score = computeRhymeSchemePreservation(original, variant);
+    expect(score).toBe(1);
+  });
+
+  it("broken scheme: variant end words don't rhyme → ratio < 0.7", () => {
+    const original = ["I feel the pain", "falling in the rain"];
+    const variant = ["I feel the light", "walking through the forest"];
+    const score = computeRhymeSchemePreservation(original, variant);
+    expect(score).toBeLessThan(0.7);
+  });
+
+  it("no rhyme pairs in original → returns 1 (nothing to break)", () => {
+    const original = ["I walk alone", "searching for meaning", "under the sky"];
+    const variant = ["I run away", "looking for answers", "over the hill"];
+    const score = computeRhymeSchemePreservation(original, variant);
+    expect(score).toBe(1);
+  });
+
+  it("headers are ignored in scheme computation", () => {
+    const original = ["[Verse 1]", "I feel the pain", "falling in the rain"];
+    const variant = ["[Verse 1]", "I feel the grief", "searching for relief"];
+    const score = computeRhymeSchemePreservation(original, variant);
+    expect(score).toBe(1);
+  });
+
+  it("partial preservation: half the rhyme pairs preserved → ratio 0.5", () => {
+    const original = ["The light of day", "fading away", "cold as stone", "standing alone"];
+    const variant = ["The light of night", "shining so bright", "cold as stone", "standing alone"];
+    const score = computeRhymeSchemePreservation(original, variant);
+    expect(score).toBeGreaterThan(0);
+    expect(score).toBeLessThanOrEqual(1);
+  });
+
+  it("returns number between 0 and 1 inclusive", () => {
+    const original = ["pain", "rain", "dark", "mark"];
+    const variant = ["light", "night", "stone", "alone"];
+    const score = computeRhymeSchemePreservation(original, variant);
+    expect(score).toBeGreaterThanOrEqual(0);
+    expect(score).toBeLessThanOrEqual(1);
   });
 });

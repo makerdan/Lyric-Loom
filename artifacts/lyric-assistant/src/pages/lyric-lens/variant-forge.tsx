@@ -22,6 +22,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { computeRhymeSchemePreservation } from "@/lib/rhyme-engine";
 import { useToast } from "@/hooks/use-toast";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 import {
@@ -783,6 +785,14 @@ export function VariantForgePage() {
   const mergedText = mergedLines.join("\n");
   const hasAnyChecked = Object.values(checkedLines).some((s) => s.size > 0);
 
+  const schemePreservationMap = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const variant of variants) {
+      map[variant.flavorId] = computeRhymeSchemePreservation(originalLines, variant.lines);
+    }
+    return map;
+  }, [variants, originalLines]);
+
   const handleCopyMerged = () => {
     navigator.clipboard.writeText(mergedText);
     setCopiedMerge(true);
@@ -1233,7 +1243,7 @@ export function VariantForgePage() {
                           </div>
 
                           {/* Metrics */}
-                          <div className="flex gap-2 flex-wrap">
+                          <div className="flex gap-2 flex-wrap items-center">
                             <MetricBadge
                               label="Syllables"
                               value={variant.metrics.syllableConsistency}
@@ -1249,6 +1259,34 @@ export function VariantForgePage() {
                               value={variant.metrics.thematicAlignment}
                               color="bg-emerald-500/10 text-emerald-300 border-emerald-500/20"
                             />
+                            {(() => {
+                              const score = schemePreservationMap[variant.flavorId] ?? 1;
+                              const preserved = score >= 0.7;
+                              const label = preserved ? "Scheme ✓" : "Scheme ✗";
+                              const tip = preserved
+                                ? "Rhyme scheme preserved"
+                                : `${Math.round(score * 100)}% of rhyme pairs preserved`;
+                              return (
+                                <TooltipProvider>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <span
+                                        className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium cursor-default select-none ${
+                                          preserved
+                                            ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/20"
+                                            : "bg-rose-500/10 text-rose-300 border-rose-500/20"
+                                        }`}
+                                      >
+                                        {label}
+                                      </span>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="top" className="text-xs">
+                                      {tip}
+                                    </TooltipContent>
+                                  </Tooltip>
+                                </TooltipProvider>
+                              );
+                            })()}
                           </div>
 
                           {/* Save as Branch */}

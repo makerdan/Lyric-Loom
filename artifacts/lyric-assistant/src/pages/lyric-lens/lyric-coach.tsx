@@ -31,6 +31,33 @@ import {
 } from "@/lib/ai-error";
 import type { QuotaExceededDetail } from "@/lib/ai-error";
 import { useRateLimit } from "@/contexts/RateLimitContext";
+import { getPhonemeKey } from "@/lib/rhyme-engine";
+
+/**
+ * Derives a letter-pattern rhyme scheme (e.g. "ABAB") from a block of lyric
+ * text using phoneme keys for accurate matching.  Used to pass rhyme context
+ * to the AI rewrite model so it can make more accurate suggestions.
+ */
+function deriveRhymeScheme(text: string): string {
+  const lines = text.split("\n").filter((l) => {
+    const t = l.trim();
+    return t && !t.startsWith("[");
+  });
+  if (lines.length === 0) return "";
+  const letterMap = new Map<string, string>();
+  let nextCode = 65;
+  const letters: string[] = [];
+  for (const line of lines) {
+    const words = line.trim().split(/\s+/);
+    const last = words[words.length - 1]?.replace(/[^a-zA-Z']/g, "").toLowerCase() ?? "";
+    if (!last) continue;
+    const key = getPhonemeKey(last) || last.slice(-3);
+    if (!key) continue;
+    if (!letterMap.has(key)) letterMap.set(key, String.fromCharCode(nextCode++));
+    letters.push(letterMap.get(key)!);
+  }
+  return letters.join("");
+}
 
 interface ScoredTerm {
   id: number;
@@ -693,6 +720,9 @@ export default function LyricCoachPage() {
             contextBefore,
             contextAfter,
             keywordStyles: selectedSong.keywordStyles,
+            rhymeScheme:
+              deriveRhymeScheme([contextBefore, contextAfter].filter(Boolean).join("\n")) ||
+              undefined,
           }),
         });
         if (!resp.ok) await throwForAiResponse(resp, "Rewrite failed");

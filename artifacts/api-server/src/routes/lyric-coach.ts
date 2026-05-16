@@ -135,6 +135,7 @@ const RewriteBodySchema = z.object({
   contextBefore: z.string().max(2000).optional(),
   contextAfter: z.string().max(2000).optional(),
   keywordStyles: z.string().max(5000).optional(),
+  rhymeScheme: z.string().max(500).optional(),
 });
 
 router.post(
@@ -143,9 +144,8 @@ router.post(
   validateBody(RewriteBodySchema),
   planGate({ feature: "lyric_coach" }),
   async (req, res) => {
-    const { songId, bracketText, contextBefore, contextAfter, keywordStyles } = req.body as z.infer<
-      typeof RewriteBodySchema
-    >;
+    const { songId, bracketText, contextBefore, contextAfter, keywordStyles, rhymeScheme } =
+      req.body as z.infer<typeof RewriteBodySchema>;
 
     const [song] = await db
       .select({ id: savedSongs.id })
@@ -186,6 +186,8 @@ router.post(
     if (contextBefore?.trim()) contextParts.push(`Lines before:\n${contextBefore.trim()}`);
     if (contextAfter?.trim()) contextParts.push(`Lines after:\n${contextAfter.trim()}`);
     if (keywordStyles?.trim()) contextParts.push(`Song style keywords: ${keywordStyles.trim()}`);
+    if (rhymeScheme?.trim())
+      contextParts.push(`End-rhyme scheme of surrounding lines: ${rhymeScheme.trim()}`);
     const contextBlock = contextParts.join("\n\n");
 
     const systemPrompt = `You are a music production coach who writes precise bracket instructions for AI music generators like Suno.

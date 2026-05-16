@@ -155,6 +155,18 @@ function SuggestionCard({
             {Math.abs(suggestion.syllables - targetSyllables)}
           </span>
         )}
+        {suggestion.suitability.prosodyFit === 2 && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="text-[10px] text-emerald-400/70 bg-emerald-500/10 border border-emerald-500/20 rounded px-1 py-0.5 cursor-default select-none leading-none">
+                fits meter
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="text-xs max-w-[180px]">
+              Syllable count matches the open slot in this line
+            </TooltipContent>
+          </Tooltip>
+        )}
         <SuitabilityDots
           suitability={suggestion.suitability}
           aiOverride={

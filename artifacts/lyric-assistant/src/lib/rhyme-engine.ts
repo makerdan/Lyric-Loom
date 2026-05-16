@@ -38,7 +38,19 @@ export interface SuitabilityScore {
   thematicFit: number;
   /** 1–3: whether the word appears in an emotional tone cluster matching the style text. */
   emotionalTone: number;
-  /** Sum of the three sub-scores; higher is more suitable. */
+  /**
+   * 0–2: whether the word's syllable count exactly matches the target word's slot.
+   * 2 = exact match, 1 = ±1 syllable, 0 = further off.
+   * Powers the "fits meter" badge in the RhymeSmith UI.
+   */
+  prosodyFit?: number;
+  /**
+   * 0–2: how well the word's frequency tier aligns with the style signal.
+   * When "sophisticated vocabulary" is requested, common words score 0 and
+   * evocative / rarer words score 2. Neutral when no style signal is present.
+   */
+  frequencyFit?: number;
+  /** Sum of all present sub-scores; higher is more suitable. */
   total: number;
 }
 
@@ -96,6 +108,7 @@ import {
   getPhonemeKey,
   stemForRhyme,
 } from "@workspace/rhyme-data";
+import { inferGenre, getGenreVocab, computeFrequencyFit } from "./genre-vocab-index";
 
 /**
  * Perfect-rhyme dictionary (legacy fallback).
@@ -899,26 +912,39 @@ function calculateSuitability(
   suggestion: string,
   targetWord: string,
   styleKeywords: string[],
+  genreWords?: ReadonlySet<string>,
 ): SuitabilityScore {
   const sylDiff = Math.abs(countSyllables(suggestion) - countSyllables(targetWord));
   const syllableMatch = sylDiff === 0 ? 3 : sylDiff === 1 ? 2 : sylDiff === 2 ? 1 : 0;
+  const prosodyFit = sylDiff === 0 ? 2 : sylDiff === 1 ? 1 : 0;
   const styleText = styleKeywords.join(" ").toLowerCase();
-  const thematicFit =
-    styleText && styleText.split(/\s+/).some((kw) => suggestion.toLowerCase().includes(kw)) ? 3 : 1;
+  const lw = suggestion.toLowerCase();
+  let thematicFit = styleText && styleText.split(/\s+/).some((kw) => lw.includes(kw)) ? 3 : 1;
+  if (genreWords?.has(lw)) {
+    thematicFit = Math.min(3, thematicFit + 1);
+  }
   const emotionalTone = toneScore(suggestion, styleText);
+  const frequencyFit = computeFrequencyFit(suggestion, styleText);
   return {
     syllableMatch,
     thematicFit,
     emotionalTone,
-    total: syllableMatch + thematicFit + emotionalTone,
+    prosodyFit,
+    frequencyFit,
+    total: syllableMatch + thematicFit + emotionalTone + prosodyFit + frequencyFit,
   };
 }
 
-function decorate(word: string, targetWord: string, styleKeywords: string[]): RhymeSuggestion {
+function decorate(
+  word: string,
+  targetWord: string,
+  styleKeywords: string[],
+  genreWords?: ReadonlySet<string>,
+): RhymeSuggestion {
   return {
     word,
     syllables: countSyllables(word),
-    suitability: calculateSuitability(word, targetWord, styleKeywords),
+    suitability: calculateSuitability(word, targetWord, styleKeywords, genreWords),
   };
 }
 
@@ -1037,21 +1063,102 @@ export class RhymeSmithToolkit {
       (w) => !perfectWords.includes(w) && !slantWords.includes(w),
     );
 
-    const dec = (w: string) => decorate(w, cleanTarget, styleKeywords);
+    // ── Genre vocabulary for thematic boost ───────────────────────────────
+    const genre = inferGenre(styleKeywords);
+    const genreWords = getGenreVocab(genre);
+
+    // ── Cross-category deduplication (Priority: Perfect > Slant > Assonance
+    //    > Consonance > Multisyllabic > Internal) ───────────────────────────
+    const seen = new Set<string>();
+    function dedup(words: string[]): string[] {
+      const kept = words.filter((w) => !seen.has(w));
+      kept.forEach((w) => seen.add(w));
+      return kept;
+    }
+    const dedupedPerfect = dedup(perfectWords);
+    const dedupedSlant = dedup(slantWords);
+    const dedupedAssonance = dedup(assonanceWords);
+    const dedupedConsonance = dedup(consonanceWords);
+    const dedupedMultisyllabic = dedup(multisyllabicWords);
+    const dedupedInternal = dedup(internalWords);
+
+    const dec = (w: string) => decorate(w, cleanTarget, styleKeywords, genreWords);
 
     return {
       targetWord: cleanTarget,
       targetSyllables: countSyllables(cleanTarget),
-      perfect: perfectWords.slice(0, 25).map(dec),
-      slant: slantWords.slice(0, 14).map(dec),
-      multisyllabic: multisyllabicWords.slice(0, 10).map(dec),
-      internal: internalWords.slice(0, 8).map(dec),
-      assonance: assonanceWords.slice(0, 20).map(dec),
-      consonance: consonanceWords.slice(0, 16).map(dec),
+      perfect: dedupedPerfect.slice(0, 25).map(dec),
+      slant: dedupedSlant.slice(0, 14).map(dec),
+      multisyllabic: dedupedMultisyllabic.slice(0, 10).map(dec),
+      internal: dedupedInternal.slice(0, 8).map(dec),
+      assonance: dedupedAssonance.slice(0, 20).map(dec),
+      consonance: dedupedConsonance.slice(0, 16).map(dec),
       rhymingSynonyms: [],
       plainSynonyms: [],
     };
   }
 }
 
+// ── Rhyme-scheme preservation ─────────────────────────────────────────────────
+
+/**
+ * Computes how well a variant's end-rhyme scheme preserves the original's.
+ *
+ * Returns a ratio (0–1):
+ *   1.0 = every rhyme pair that existed in the original is still rhyming in the variant
+ *   0.0 = no original rhyme pairs survive
+ *   1.0 = returned when the original has no rhyme pairs (nothing to break)
+ *
+ * Uses phoneme keys (with a 3-char suffix fallback for unknown words) to
+ * identify rhyming pairs rather than raw string suffix matching.
+ */
+export function computeRhymeSchemePreservation(
+  originalLines: string[],
+  variantLines: string[],
+): number {
+  function lastWord(line: string): string {
+    const words = line.trim().split(/\s+/);
+    return words[words.length - 1]?.replace(/[^a-zA-Z']/g, "").toLowerCase() ?? "";
+  }
+  function isHeader(line: string): boolean {
+    const t = line.trim();
+    return t.startsWith("[") && t.endsWith("]");
+  }
+
+  const pairs: Array<{ origKey: string; variantKey: string }> = [];
+  for (let i = 0; i < originalLines.length; i++) {
+    const orig = originalLines[i] ?? "";
+    if (isHeader(orig)) continue;
+    const origWord = lastWord(orig);
+    if (!origWord) continue;
+    const variantWord = lastWord(variantLines[i] ?? "");
+    const origKey = getPhonemeKey(origWord) || origWord.slice(-3);
+    const variantKey = getPhonemeKey(variantWord) || variantWord.slice(-3);
+    if (origKey) pairs.push({ origKey, variantKey });
+  }
+
+  let totalPairs = 0;
+  let preservedPairs = 0;
+  for (let a = 0; a < pairs.length; a++) {
+    for (let b = a + 1; b < pairs.length; b++) {
+      const pa = pairs[a]!;
+      const pb = pairs[b]!;
+      if (pa.origKey === pb.origKey) {
+        totalPairs++;
+        if (pa.variantKey && pb.variantKey && pa.variantKey === pb.variantKey) {
+          preservedPairs++;
+        }
+      }
+    }
+  }
+  return totalPairs === 0 ? 1 : preservedPairs / totalPairs;
+}
+
 export { countSyllables, getEndSoundGroup, getPhonemeKey, stemForRhyme };
+export {
+  inferGenre,
+  getGenreVocab,
+  isGenreWord,
+  computeFrequencyFit,
+  getFrequencyTier,
+} from "./genre-vocab-index";
