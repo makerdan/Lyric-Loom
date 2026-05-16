@@ -10,7 +10,7 @@
  * Max entries: 150 (LRU by savedAt — oldest pruned on write).
  */
 
-import { stemForRhyme } from "@workspace/rhyme-data";
+import { stemForRhyme } from "@workspace/rhyme-data/stemmer";
 
 /** Shape of the AI enrichment payload returned by /api/rhymesmith. */
 interface AiOverrideItem {

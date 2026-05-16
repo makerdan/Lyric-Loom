@@ -315,6 +315,8 @@ export default function RhymeSmithPage() {
     lineText: string;
     result: RhymeToolkitResult;
   } | null>(null);
+  /** Monotonically-increasing id; used to discard stale compute() responses. */
+  const selectionIdRef = useRef(0);
   const [lineHighlight, setLineHighlight] = useState<{
     top: number;
     height: number;
@@ -457,6 +459,10 @@ export default function RhymeSmithPage() {
       if (lineEnd === -1) lineEnd = lyrics.length;
       const lineText = lyrics.slice(lineStart, lineEnd);
 
+      // Stamp this selection so any previous in-flight compute() can be
+      // identified as stale and its result discarded.
+      const myId = ++selectionIdRef.current;
+
       setSelection({ word, lineText, selStart, selEnd, lineStart, lineEnd });
       setAiResult(null);
       setAiFromCache(false);
@@ -465,6 +471,10 @@ export default function RhymeSmithPage() {
       announceImmediate(`Showing rhyme suggestions for ${word}`);
 
       const result = await compute(word, lineText, styleKeywords);
+
+      // If a newer selection was made while we were computing, drop this result.
+      if (myId !== selectionIdRef.current) return;
+
       setLocalResult(result);
       setLocalLoading(false);
       void fireAiEnrichment(word, lineText, result);
