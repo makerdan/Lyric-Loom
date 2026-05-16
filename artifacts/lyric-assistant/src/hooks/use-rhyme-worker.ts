@@ -4,10 +4,11 @@
  * - Creates the worker once on mount; terminates it on unmount.
  * - Falls back to a lazy-loaded main-thread toolkit if the Worker API is
  *   unavailable (SSR, test environments, restricted contexts).
- * - Each pending request is tracked by a monotonically-increasing id so
- *   out-of-order responses are delivered to the correct caller.
- * - On any worker error (onerror / onmessageerror), all in-flight Promises
- *   are resolved via the synchronous fallback so callers never hang.
+ * - Each pending request is tracked by a monotonically-increasing id and
+ *   stores its original args so any fallback path uses the correct inputs.
+ * - On any worker error (onerror / onmessageerror), ALL in-flight Promises
+ *   are resolved via the main-thread toolkit with their original args —
+ *   callers receive correct results and never hang with a loading spinner.
  */
 
 import { useRef, useCallback, useEffect } from "react";
@@ -15,49 +16,78 @@ import type { RhymeToolkitResult } from "@/lib/rhyme-engine";
 import type { RhymeWorkerRequest, RhymeWorkerResponse } from "@/lib/rhyme-worker";
 
 type Resolve = (result: RhymeToolkitResult) => void;
+
+interface PendingEntry {
+  resolve: Resolve;
+  word: string;
+  lineText: string;
+  styleKeywords: string[];
+}
+
 type FallbackToolkit = {
   getToolkit: (lineText: string, word: string, keys: string[]) => RhymeToolkitResult;
 };
 
 /** Lazily loads the main-thread toolkit and caches it in the provided ref. */
-async function resolveViaFallback(
+async function loadFallback(
   fallbackRef: React.MutableRefObject<FallbackToolkit | null>,
-  word: string,
-  lineText: string,
-  styleKeywords: string[],
-): Promise<RhymeToolkitResult> {
+): Promise<FallbackToolkit> {
   if (!fallbackRef.current) {
     const { RhymeSmithToolkit } = await import("@/lib/rhyme-engine");
     fallbackRef.current = new RhymeSmithToolkit();
   }
-  return fallbackRef.current.getToolkit(lineText, word, styleKeywords);
+  return fallbackRef.current;
 }
 
 export function useRhymeWorker() {
   const workerRef = useRef<Worker | null>(null);
-  const pendingRef = useRef<Map<number, Resolve>>(new Map());
+  /** Tracks in-flight requests: id → { resolve, original args } */
+  const pendingRef = useRef<Map<number, PendingEntry>>(new Map());
   const requestIdRef = useRef(0);
   const fallbackRef = useRef<FallbackToolkit | null>(null);
 
-  /** Drain all pending promises through the synchronous fallback, then clear the map. */
-  const drainViaPendingFallback = useCallback(
-    (reqWord: string, reqLineText: string, reqStyleKeywords: string[]) => {
-      const pending = pendingRef.current;
-      if (pending.size === 0) return;
-      // We don't know each pending call's args here, so fall back with empty
-      // inputs (returns empty result sets) — callers still receive a resolved
-      // Promise and localLoading clears properly. In practice at most one
-      // request is in flight at a time.
-      void (async () => {
+  /**
+   * Drain ALL pending promises through the synchronous fallback using the
+   * original args that were stored when each request was enqueued.
+   * Called when the worker errors after init.
+   */
+  const drainPendingViaFallback = useCallback(() => {
+    const pending = pendingRef.current;
+    if (pending.size === 0) return;
+
+    const entries = [...pending.entries()];
+    pending.clear();
+
+    void (async () => {
+      let toolkit: FallbackToolkit | null = null;
+      try {
+        toolkit = await loadFallback(fallbackRef);
+      } catch {
+        // If the fallback itself fails to load, resolve with empty results
+        // so callers still settle and localLoading clears.
+        const empty: RhymeToolkitResult = {
+          targetWord: "",
+          targetSyllables: 0,
+          perfect: [],
+          slant: [],
+          multisyllabic: [],
+          internal: [],
+          assonance: [],
+          consonance: [],
+          rhymingSynonyms: [],
+          plainSynonyms: [],
+        };
+        for (const [, entry] of entries) entry.resolve(empty);
+        return;
+      }
+
+      for (const [, entry] of entries) {
         try {
-          const { RhymeSmithToolkit } = await import("@/lib/rhyme-engine");
-          if (!fallbackRef.current) fallbackRef.current = new RhymeSmithToolkit();
-          const result = fallbackRef.current.getToolkit(reqLineText, reqWord, reqStyleKeywords);
-          for (const resolve of pending.values()) resolve(result);
+          const result = toolkit.getToolkit(entry.lineText, entry.word, entry.styleKeywords);
+          entry.resolve(result);
         } catch {
-          // If even the fallback fails return an empty result so callers settle.
-          const empty: RhymeToolkitResult = {
-            targetWord: "",
+          entry.resolve({
+            targetWord: entry.word,
             targetSyllables: 0,
             perfect: [],
             slant: [],
@@ -67,15 +97,11 @@ export function useRhymeWorker() {
             consonance: [],
             rhymingSynonyms: [],
             plainSynonyms: [],
-          };
-          for (const resolve of pending.values()) resolve(empty);
-        } finally {
-          pending.clear();
+          });
         }
-      })();
-    },
-    [],
-  );
+      }
+    })();
+  }, []);
 
   useEffect(() => {
     if (typeof Worker === "undefined") return;
@@ -86,23 +112,23 @@ export function useRhymeWorker() {
 
       worker.onmessage = (e: MessageEvent<RhymeWorkerResponse>) => {
         const { id, result } = e.data;
-        const resolve = pendingRef.current.get(id);
-        if (resolve) {
+        const entry = pendingRef.current.get(id);
+        if (entry) {
           pendingRef.current.delete(id);
-          resolve(result);
+          entry.resolve(result);
         }
       };
 
       worker.onerror = () => {
+        // Disable worker so subsequent compute() calls go to main-thread.
         workerRef.current = null;
-        // Drain pending requests through the main-thread fallback so callers
-        // are never left hanging with localLoading=true.
-        drainViaPendingFallback("", "", []);
+        // Drain all in-flight requests using their original args.
+        drainPendingViaFallback();
       };
 
       worker.onmessageerror = () => {
         workerRef.current = null;
-        drainViaPendingFallback("", "", []);
+        drainPendingViaFallback();
       };
 
       workerRef.current = worker;
@@ -113,7 +139,7 @@ export function useRhymeWorker() {
       workerRef.current?.terminate();
       workerRef.current = null;
     };
-  }, [drainViaPendingFallback]);
+  }, [drainPendingViaFallback]);
 
   const compute = useCallback(
     async (
@@ -125,7 +151,7 @@ export function useRhymeWorker() {
       if (worker) {
         return new Promise<RhymeToolkitResult>((resolve) => {
           const id = ++requestIdRef.current;
-          pendingRef.current.set(id, resolve);
+          pendingRef.current.set(id, { resolve, word, lineText, styleKeywords });
           worker.postMessage({
             id,
             word,
@@ -135,7 +161,9 @@ export function useRhymeWorker() {
         });
       }
 
-      return resolveViaFallback(fallbackRef, word, lineText, styleKeywords);
+      // No worker available — run synchronously on the main thread.
+      const toolkit = await loadFallback(fallbackRef);
+      return toolkit.getToolkit(lineText, word, styleKeywords);
     },
     [],
   );

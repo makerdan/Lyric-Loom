@@ -146,14 +146,14 @@ describe("useRhymeWorker — worker onerror drains pending promises", () => {
     (globalThis as Record<string, unknown>).Worker = originalWorker;
   });
 
-  it("resolves pending compute() promises when onerror fires on the worker", async () => {
+  it("resolves pending promises via fallback with the original request args when onerror fires", async () => {
     const { result } = renderHook(() => useRhymeWorker());
 
     // Allow useEffect to run (worker creation).
     await act(async () => {});
 
     // Start a compute — it posts to the silent worker (no response will come).
-    const computePromise = result.current.compute("moon", "under the moon", []);
+    const computePromise = result.current.compute("moon", "under the moon", ["dark"]);
 
     // Simulate worker error firing asynchronously.
     await act(async () => {
@@ -165,8 +165,11 @@ describe("useRhymeWorker — worker onerror drains pending promises", () => {
     });
 
     const resolved = await computePromise;
-    // Promise resolved (not hung) and fallback was invoked.
+    // Promise resolved (not hung) and fallback was invoked with ORIGINAL args —
+    // the critical graceful-degradation guarantee: no empty/incorrect results.
     expect(resolved).toBeDefined();
     expect(Array.isArray(resolved.perfect)).toBe(true);
+    expect(mockGetToolkit).toHaveBeenCalledOnce();
+    expect(mockGetToolkit).toHaveBeenCalledWith("under the moon", "moon", ["dark"]);
   });
 });
