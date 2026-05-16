@@ -66,9 +66,41 @@ export async function runFtsLayer(
 
   const res = await pool.query<{ song_id: number; raw_score: number }>(querySql, params);
 
-  return res.rows.map((r) => ({
+  if (res.rows.length > 0) {
+    return res.rows.map((r) => ({
+      songId: r.song_id,
+      // raw / (raw + 1) normalisation — maps [0, ∞) → [0, 1)
+      ftsScore: r.raw_score / (r.raw_score + 1),
+    }));
+  }
+
+  // ── Trigram fallback ──────────────────────────────────────────────────────
+  // When the tsquery returns zero results (e.g. the query term is too short,
+  // misspelled, or not yet indexed), fall back to a pg_trgm similarity search
+  // on song_title.  Requires the pg_trgm extension and idx_songs_title_trgm.
+  // Only use the residual / first quoted phrase as the similarity target to
+  // keep the result meaningful.
+  const trigramTarget = residual || quotedPhrases[0] || "";
+  if (!trigramTarget) return [];
+
+  const trgmParams: unknown[] = [userId, trigramTarget];
+  const trgmSql = `
+    SELECT id                              AS song_id,
+           similarity(song_title, $2)      AS raw_score
+      FROM saved_songs
+     WHERE (user_id = $1)
+       AND (is_deleted = false)
+       AND (song_title % $2)
+     ORDER BY raw_score DESC
+     LIMIT 50
+  `;
+
+  const trgmRes = await pool.query<{ song_id: number; raw_score: number }>(trgmSql, trgmParams);
+
+  return trgmRes.rows.map((r) => ({
     songId: r.song_id,
-    // raw / (raw + 1) normalisation — maps [0, ∞) → [0, 1)
+    // Trigram similarity is already in [0, 1]; apply same normalisation for
+    // consistency with the FTS score so the merge weights remain valid.
     ftsScore: r.raw_score / (r.raw_score + 1),
   }));
 }

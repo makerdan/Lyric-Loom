@@ -38,7 +38,7 @@ import { logger } from "../lib/logger";
 import { computeCostUsd } from "../lib/model-pricing";
 
 export const INDEXER_VERSION = 4;
-export const EMBEDDING_VERSION = 1;
+export const EMBEDDING_VERSION = 2;
 export const EMBEDDING_MODEL = "text-embedding-3-small";
 
 // Dedicated OpenAI client for embedding calls — hits api.openai.com directly
@@ -171,6 +171,7 @@ interface SongRow {
   lyrics: string;
   keyword_styles: string;
   style_description: string;
+  notes: string;
   is_deleted: boolean;
   indexed_lyric_hash: string | null;
   indexed_style_hash: string | null;
@@ -188,8 +189,8 @@ interface SongRow {
 const LYRIC_CORPUS_PLACEHOLDER = "[no lyrics]";
 const STYLE_CORPUS_PLACEHOLDER = "[no style]";
 
-function buildLyricCorpus(song: Pick<SongRow, "song_title" | "lyrics">): string {
-  const text = `${song.song_title}\n\n${song.lyrics}`.trim();
+function buildLyricCorpus(song: Pick<SongRow, "song_title" | "lyrics" | "notes">): string {
+  const text = `${song.song_title}\n\n${song.lyrics}\n\n${song.notes}`.trim();
   return text.length > 0 ? text : LYRIC_CORPUS_PLACEHOLDER;
 }
 
@@ -381,7 +382,7 @@ export async function indexSong(
   const hasVector = await pgvectorAvailable();
 
   const res = await pool.query<SongRow>(
-    `SELECT id, song_title, lyrics, keyword_styles, style_description, is_deleted,
+    `SELECT id, song_title, lyrics, keyword_styles, style_description, notes, is_deleted,
             indexed_lyric_hash, indexed_style_hash, embedding_version
        FROM saved_songs WHERE id = $1`,
     [songId],
@@ -522,7 +523,7 @@ export async function batchIndexSongs(
 
   // ── 1. Fetch all songs ─────────────────────────────────────────────
   const res = await pool.query<SongRow>(
-    `SELECT id, song_title, lyrics, keyword_styles, style_description, is_deleted,
+    `SELECT id, song_title, lyrics, keyword_styles, style_description, notes, is_deleted,
             indexed_lyric_hash, indexed_style_hash, embedding_version
        FROM saved_songs
       WHERE id = ANY($1::int[])`,

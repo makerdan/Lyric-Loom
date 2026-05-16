@@ -19,6 +19,10 @@ export interface QueryFilters {
   isExported?: true;
   isUnfinished?: true;
   isTrash?: true;
+  /** Filter to rows where is_idea = true */
+  isIdea?: true;
+  /** Filter to rows where is_idea = false (full songs only) */
+  isSong?: true;
   /** Raw folder name as typed (case-insensitive match applied in structured layer) */
   folderName?: string;
   /** Model name token, e.g. "gpt-4o" */
@@ -69,6 +73,8 @@ export function computeResidual(normalizedQuery: string): string {
   r = r.replace(/\bis:exported\b/g, "");
   r = r.replace(/\bis:unfinished\b/g, "");
   r = r.replace(/\bis:trash\b/g, "");
+  r = r.replace(/\bis:idea\b/g, "");
+  r = r.replace(/\bis:song\b/g, "");
   r = r.replace(/\bfolder:"([^"]*)"/g, "");
   r = r.replace(/\bfolder:(\S+)/g, "");
   r = r.replace(/\bmodel:(\S+)/g, "");
@@ -112,6 +118,16 @@ export function classify(normalizedQuery: string, resolvedTags: string[] = []): 
 
   remaining = remaining.replace(/\bis:trash\b/g, () => {
     filters.isTrash = true;
+    return "";
+  });
+
+  remaining = remaining.replace(/\bis:idea\b/g, () => {
+    filters.isIdea = true;
+    return "";
+  });
+
+  remaining = remaining.replace(/\bis:song\b/g, () => {
+    filters.isSong = true;
     return "";
   });
 

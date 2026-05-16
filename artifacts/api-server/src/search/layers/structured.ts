@@ -18,6 +18,8 @@ export interface StructuredRow {
   isStarred: boolean;
   /** Used by the merge step for recency decay */
   createdAt: Date;
+  /** Used by the merge step for last-opened recency boost; null if never opened */
+  lastOpenedAt: Date | null;
 }
 
 /**
@@ -87,6 +89,16 @@ export async function runStructuredLayer(
     whereClauses.push(`s.lyrics = ''`);
   }
 
+  // is:idea — lightweight idea notes only
+  if (filters.isIdea) {
+    whereClauses.push(`s.is_idea = true`);
+  }
+
+  // is:song — full songs only (not idea notes)
+  if (filters.isSong) {
+    whereClauses.push(`s.is_idea = false`);
+  }
+
   // after: / before: date range on created_at
   if (filters.after) {
     params.push(filters.after);
@@ -147,9 +159,10 @@ WITH RECURSIVE folder_tree AS (
 
   const querySql = `
     ${folderCte}
-    SELECT s.id         AS song_id,
-           s.is_starred AS is_starred,
-           s.created_at AS created_at
+    SELECT s.id             AS song_id,
+           s.is_starred     AS is_starred,
+           s.created_at     AS created_at,
+           s.last_opened_at AS last_opened_at
       FROM saved_songs s
       ${modelJoin}
       ${folderJoin}
@@ -161,11 +174,13 @@ WITH RECURSIVE folder_tree AS (
     song_id: number;
     is_starred: boolean;
     created_at: Date;
+    last_opened_at: Date | null;
   }>(querySql, params);
 
   return res.rows.map((r) => ({
     songId: r.song_id,
     isStarred: r.is_starred,
     createdAt: r.created_at,
+    lastOpenedAt: r.last_opened_at,
   }));
 }

@@ -48,6 +48,15 @@ const STAR_BONUS = 0.1; // starting value
 /** Maximum fractional recency decay applied over the first year — starting value */
 const RECENCY_DECAY_RATE = 0.1; // starting value
 
+/**
+ * Half-life (days) for the last-opened recency boost.
+ * A song opened today gets the full cap; one opened 30 days ago gets half.
+ */
+const OPEN_RECENCY_HALF_LIFE_DAYS = 30; // starting value
+
+/** Maximum additive boost for recently-opened songs — starting value */
+const OPEN_RECENCY_BOOST_CAP = 0.05; // starting value
+
 const SCORE_THRESHOLD = 0.05;
 const MAX_RESULTS = 20;
 
@@ -109,10 +118,21 @@ export function merge(
     const ageInDays = (now - s.createdAt.getTime()) / 86_400_000;
     const recencyFactor = 1 - RECENCY_DECAY_RATE * Math.min(ageInDays / 365, 1);
 
+    // Last-opened recency boost: exponential decay with 30-day half-life,
+    // capped at OPEN_RECENCY_BOOST_CAP.  Songs never opened get no boost.
+    let openBoost = 0;
+    if (s.lastOpenedAt !== null) {
+      const daysSinceOpened = (now - s.lastOpenedAt.getTime()) / 86_400_000;
+      openBoost = Math.min(
+        OPEN_RECENCY_BOOST_CAP * Math.pow(0.5, daysSinceOpened / OPEN_RECENCY_HALF_LIFE_DAYS),
+        OPEN_RECENCY_BOOST_CAP,
+      );
+    }
+
     // Starring bonus — starting value
     const starBonus = s.isStarred ? STAR_BONUS : 0;
 
-    const finalScore = rawScore * recencyFactor + starBonus;
+    const finalScore = rawScore * recencyFactor + starBonus + openBoost;
 
     // Drop low-scoring results unless filterOnly
     if (!plan.filterOnly && finalScore < SCORE_THRESHOLD) continue;
