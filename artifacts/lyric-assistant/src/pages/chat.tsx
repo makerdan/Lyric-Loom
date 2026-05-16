@@ -3304,162 +3304,228 @@ export function ChatPage() {
                     </p>
                   </div>
                 ) : (
-                  interactions.map((interaction) => (
-                    <div
-                      key={interaction.id}
-                      className="space-y-3 motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:fade-in duration-300"
-                    >
-                      <div className="flex justify-end">
-                        <div className="bg-primary text-primary-foreground px-5 py-3 rounded-2xl rounded-tr-sm max-w-[80%] text-sm leading-relaxed shadow-lg shadow-primary/20">
-                          {interaction.prompt}
-                        </div>
+                  <>
+                    {interactions.length > MAX_STORED_INTERACTIONS && (
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/40 border border-border/50 rounded-lg px-3 py-2 mb-2">
+                        <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                        <span>
+                          Showing last {MAX_STORED_INTERACTIONS} turns — older turns aren&apos;t
+                          saved
+                        </span>
                       </div>
-
-                      {interaction.status === "complete" && (
+                    )}
+                    {interactions.map((interaction) => (
+                      <div
+                        key={interaction.id}
+                        className="space-y-3 motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:fade-in duration-300"
+                      >
                         <div className="flex justify-end">
-                          <span className="text-[10px] font-mono text-muted-foreground/60 bg-muted/30 border border-border rounded-full px-2 py-0.5">
-                            {getModelDisplayName(interaction.model)}
-                          </span>
+                          <div className="bg-primary text-primary-foreground px-5 py-3 rounded-2xl rounded-tr-sm max-w-[80%] text-sm leading-relaxed shadow-lg shadow-primary/20">
+                            {interaction.prompt}
+                          </div>
                         </div>
-                      )}
 
-                      {interaction.status === "complete" &&
-                        interaction.fallbackModel &&
-                        !interaction.fallbackNoticeDismissed && (
-                          <div className="flex justify-start">
-                            <div
-                              role="status"
-                              aria-live="polite"
-                              className="bg-muted/40 border border-border text-muted-foreground px-3 py-2 rounded-lg text-xs flex items-start gap-2 max-w-[80%]"
-                              data-testid={`fallback-notice-${interaction.id}`}
-                            >
-                              <Info
-                                className="w-3.5 h-3.5 mt-0.5 shrink-0 text-primary"
-                                aria-hidden="true"
-                              />
-                              <span className="flex-1">
-                                We had to use{" "}
-                                <span className="font-mono text-foreground">
-                                  {getModelDisplayName(interaction.fallbackModel!)}
-                                </span>{" "}
-                                because{" "}
-                                <span className="font-mono text-foreground">
-                                  {getModelDisplayName(interaction.model)}
-                                </span>{" "}
-                                wasn't responding.
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setInteractions((prev) =>
-                                    prev.map((ix) =>
-                                      ix.id === interaction.id
-                                        ? { ...ix, fallbackNoticeDismissed: true }
-                                        : ix,
-                                    ),
-                                  )
-                                }
-                                aria-label="Dismiss fallback model notice"
-                                className="shrink-0 text-muted-foreground/60 hover:text-foreground transition-colors"
+                        {interaction.status === "complete" && (
+                          <div className="flex justify-end">
+                            <span className="text-[10px] font-mono text-muted-foreground/60 bg-muted/30 border border-border rounded-full px-2 py-0.5">
+                              {getModelDisplayName(interaction.model)}
+                            </span>
+                          </div>
+                        )}
+
+                        {interaction.status === "complete" &&
+                          interaction.fallbackModel &&
+                          !interaction.fallbackNoticeDismissed && (
+                            <div className="flex justify-start">
+                              <div
+                                role="status"
+                                aria-live="polite"
+                                className="bg-muted/40 border border-border text-muted-foreground px-3 py-2 rounded-lg text-xs flex items-start gap-2 max-w-[80%]"
+                                data-testid={`fallback-notice-${interaction.id}`}
                               >
-                                <X className="w-3.5 h-3.5" />
-                              </button>
+                                <Info
+                                  className="w-3.5 h-3.5 mt-0.5 shrink-0 text-primary"
+                                  aria-hidden="true"
+                                />
+                                <span className="flex-1">
+                                  We had to use{" "}
+                                  <span className="font-mono text-foreground">
+                                    {getModelDisplayName(interaction.fallbackModel!)}
+                                  </span>{" "}
+                                  because{" "}
+                                  <span className="font-mono text-foreground">
+                                    {getModelDisplayName(interaction.model)}
+                                  </span>{" "}
+                                  wasn't responding.
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setInteractions((prev) =>
+                                      prev.map((ix) =>
+                                        ix.id === interaction.id
+                                          ? { ...ix, fallbackNoticeDismissed: true }
+                                          : ix,
+                                      ),
+                                    )
+                                  }
+                                  aria-label="Dismiss fallback model notice"
+                                  className="shrink-0 text-muted-foreground/60 hover:text-foreground transition-colors"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                        {interaction.status === "loading" && !interaction.answerText && (
+                          <ChatLoadingBubble />
+                        )}
+
+                        {/* Answer mode: streaming or complete plain-text response */}
+                        {interaction.answerText && (
+                          <div className="flex justify-start">
+                            <div className="bg-card border border-border px-5 py-4 rounded-2xl rounded-tl-sm text-sm max-w-[85%] space-y-3">
+                              <p className="whitespace-pre-wrap leading-relaxed text-foreground">
+                                {interaction.answerText}
+                              </p>
+                              {interaction.status === "complete" && interaction.answerText && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="gap-1.5"
+                                  disabled={isGenerating || rateLimit.isLimited}
+                                  onClick={() => {
+                                    void submitPrompt({
+                                      promptText: interaction.answerText!,
+                                      model: selectedModel,
+                                      quickAnswer: false,
+                                    });
+                                  }}
+                                  data-testid={`apply-to-lyrics-${interaction.id}`}
+                                >
+                                  <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                  Apply to lyrics below
+                                </Button>
+                              )}
                             </div>
                           </div>
                         )}
 
-                      {interaction.status === "loading" && !interaction.answerText && (
-                        <ChatLoadingBubble />
-                      )}
-
-                      {/* Answer mode: streaming or complete plain-text response */}
-                      {interaction.answerText && (
-                        <div className="flex justify-start">
-                          <div className="bg-card border border-border px-5 py-4 rounded-2xl rounded-tl-sm text-sm max-w-[85%] space-y-3">
-                            <p className="whitespace-pre-wrap leading-relaxed text-foreground">
-                              {interaction.answerText}
-                            </p>
-                            {interaction.status === "complete" && interaction.answerText && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="gap-1.5"
-                                disabled={isGenerating || rateLimit.isLimited}
-                                onClick={() => {
-                                  void submitPrompt({
-                                    promptText: interaction.answerText!,
-                                    model: selectedModel,
-                                    quickAnswer: false,
-                                  });
-                                }}
-                                data-testid={`apply-to-lyrics-${interaction.id}`}
-                              >
-                                <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
-                                Apply to lyrics below
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      {interaction.status === "error" && interaction.byokError && (
-                        <div className="flex justify-start">
-                          <div
-                            role="alert"
-                            aria-atomic="true"
-                            className="bg-card border border-amber-500/40 px-5 py-4 rounded-2xl rounded-tl-sm text-sm max-w-[80%] space-y-3"
-                            data-testid={`byok-error-card-${interaction.id}`}
-                          >
-                            <div className="flex items-start gap-3">
-                              <div className="shrink-0 w-8 h-8 rounded-full bg-amber-500/15 text-amber-400 flex items-center justify-center">
-                                <Key className="w-4 h-4" aria-hidden="true" />
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <div className="font-semibold text-foreground">
-                                  {interaction.byokError.providerLabel} API key required
+                        {interaction.status === "error" && interaction.byokError && (
+                          <div className="flex justify-start">
+                            <div
+                              role="alert"
+                              aria-atomic="true"
+                              className="bg-card border border-amber-500/40 px-5 py-4 rounded-2xl rounded-tl-sm text-sm max-w-[80%] space-y-3"
+                              data-testid={`byok-error-card-${interaction.id}`}
+                            >
+                              <div className="flex items-start gap-3">
+                                <div className="shrink-0 w-8 h-8 rounded-full bg-amber-500/15 text-amber-400 flex items-center justify-center">
+                                  <Key className="w-4 h-4" aria-hidden="true" />
                                 </div>
-                                <p className="text-muted-foreground text-xs mt-1">
-                                  <span className="font-mono">{interaction.byokError.model}</span>{" "}
-                                  needs your own {interaction.byokError.providerLabel} key. Add a
-                                  key in Settings, or switch to the default model to keep going.
-                                </p>
+                                <div className="flex-1 min-w-0">
+                                  <div className="font-semibold text-foreground">
+                                    {interaction.byokError.providerLabel} API key required
+                                  </div>
+                                  <p className="text-muted-foreground text-xs mt-1">
+                                    <span className="font-mono">{interaction.byokError.model}</span>{" "}
+                                    needs your own {interaction.byokError.providerLabel} key. Add a
+                                    key in Settings, or switch to the default model to keep going.
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="flex flex-wrap gap-2 pl-11">
+                                <Button
+                                  size="sm"
+                                  onClick={() => navigate(interaction.byokError!.settingsUrl)}
+                                  className="gap-1.5"
+                                  data-testid={`byok-add-key-${interaction.id}`}
+                                >
+                                  <Key className="w-3.5 h-3.5" aria-hidden="true" />
+                                  Add your key
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={
+                                    isGenerating ||
+                                    rateLimit.isLimited ||
+                                    interaction.model === DEFAULT_MODEL
+                                  }
+                                  onClick={() => {
+                                    if (isGenerating || rateLimit.isLimited) return;
+                                    setInteractions((prev) =>
+                                      prev.filter((ix) => ix.id !== interaction.id),
+                                    );
+                                    setSelectedModel(DEFAULT_MODEL as ChatRequestModel);
+                                    void submitPrompt({
+                                      promptText: interaction.prompt,
+                                      model: DEFAULT_MODEL,
+                                    });
+                                  }}
+                                  className="gap-1.5"
+                                  data-testid={`byok-switch-default-${interaction.id}`}
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                                  Switch to default model
+                                </Button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setInteractions((prev) =>
+                                      prev.filter((ix) => ix.id !== interaction.id),
+                                    )
+                                  }
+                                  aria-label="Dismiss"
+                                  className="ml-auto text-muted-foreground/60 hover:text-foreground transition-colors text-xs px-2"
+                                >
+                                  Dismiss
+                                </button>
                               </div>
                             </div>
-                            <div className="flex flex-wrap gap-2 pl-11">
-                              <Button
-                                size="sm"
-                                onClick={() => navigate(interaction.byokError!.settingsUrl)}
-                                className="gap-1.5"
-                                data-testid={`byok-add-key-${interaction.id}`}
-                              >
-                                <Key className="w-3.5 h-3.5" aria-hidden="true" />
-                                Add your key
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={
-                                  isGenerating ||
-                                  rateLimit.isLimited ||
-                                  interaction.model === DEFAULT_MODEL
-                                }
+                          </div>
+                        )}
+
+                        {interaction.status === "error" && !interaction.byokError && (
+                          <div className="flex justify-start">
+                            <div
+                              role="alert"
+                              aria-atomic="true"
+                              className="bg-destructive/10 border border-destructive/20 text-destructive px-5 py-4 rounded-2xl rounded-tl-sm text-sm flex items-start gap-3"
+                            >
+                              <span className="flex-1">
+                                Failed to generate response. Please try again.
+                              </span>
+                              <button
+                                type="button"
                                 onClick={() => {
+                                  // Re-check guards synchronously: state may have flipped
+                                  // between render and click (rate limit kicking in, another
+                                  // generation starting). Removing the failed bubble before
+                                  // confirming submitPrompt will accept it would silently
+                                  // drop the user's message.
                                   if (isGenerating || rateLimit.isLimited) return;
                                   setInteractions((prev) =>
                                     prev.filter((ix) => ix.id !== interaction.id),
                                   );
-                                  setSelectedModel(DEFAULT_MODEL as ChatRequestModel);
+                                  // Attachments aren't snapshotted on the Interaction (File
+                                  // objects don't survive the localStorage persist round-trip).
+                                  // The error path leaves `attachments` state intact, so a
+                                  // prompt retry will replay whatever attachments are still
+                                  // in the input strip — matches what the user sees.
                                   void submitPrompt({
                                     promptText: interaction.prompt,
-                                    model: DEFAULT_MODEL,
+                                    model: interaction.model,
                                   });
                                 }}
-                                className="gap-1.5"
-                                data-testid={`byok-switch-default-${interaction.id}`}
+                                disabled={isGenerating || rateLimit.isLimited}
+                                aria-label="Retry generating response"
+                                className="shrink-0 inline-flex items-center gap-1 text-xs font-medium text-destructive border border-destructive/30 hover:bg-destructive/10 disabled:opacity-50 disabled:cursor-not-allowed rounded-md px-2 py-1 transition-colors"
                               >
-                                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                                Switch to default model
-                              </Button>
+                                <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                                Retry
+                              </button>
                               <button
                                 type="button"
                                 onClick={() =>
@@ -3467,72 +3533,17 @@ export function ChatPage() {
                                     prev.filter((ix) => ix.id !== interaction.id),
                                   )
                                 }
-                                aria-label="Dismiss"
-                                className="ml-auto text-muted-foreground/60 hover:text-foreground transition-colors text-xs px-2"
+                                aria-label="Dismiss error"
+                                className="shrink-0 text-destructive/50 hover:text-destructive transition-colors mt-0.5"
                               >
-                                Dismiss
+                                <X className="w-4 h-4" />
                               </button>
                             </div>
                           </div>
-                        </div>
-                      )}
-
-                      {interaction.status === "error" && !interaction.byokError && (
-                        <div className="flex justify-start">
-                          <div
-                            role="alert"
-                            aria-atomic="true"
-                            className="bg-destructive/10 border border-destructive/20 text-destructive px-5 py-4 rounded-2xl rounded-tl-sm text-sm flex items-start gap-3"
-                          >
-                            <span className="flex-1">
-                              Failed to generate response. Please try again.
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                // Re-check guards synchronously: state may have flipped
-                                // between render and click (rate limit kicking in, another
-                                // generation starting). Removing the failed bubble before
-                                // confirming submitPrompt will accept it would silently
-                                // drop the user's message.
-                                if (isGenerating || rateLimit.isLimited) return;
-                                setInteractions((prev) =>
-                                  prev.filter((ix) => ix.id !== interaction.id),
-                                );
-                                // Attachments aren't snapshotted on the Interaction (File
-                                // objects don't survive the localStorage persist round-trip).
-                                // The error path leaves `attachments` state intact, so a
-                                // prompt retry will replay whatever attachments are still
-                                // in the input strip — matches what the user sees.
-                                void submitPrompt({
-                                  promptText: interaction.prompt,
-                                  model: interaction.model,
-                                });
-                              }}
-                              disabled={isGenerating || rateLimit.isLimited}
-                              aria-label="Retry generating response"
-                              className="shrink-0 inline-flex items-center gap-1 text-xs font-medium text-destructive border border-destructive/30 hover:bg-destructive/10 disabled:opacity-50 disabled:cursor-not-allowed rounded-md px-2 py-1 transition-colors"
-                            >
-                              <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                              Retry
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setInteractions((prev) =>
-                                  prev.filter((ix) => ix.id !== interaction.id),
-                                )
-                              }
-                              aria-label="Dismiss error"
-                              className="shrink-0 text-destructive/50 hover:text-destructive transition-colors mt-0.5"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  ))
+                        )}
+                      </div>
+                    ))}
+                  </>
                 )}
               </div>
 
