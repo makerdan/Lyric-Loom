@@ -25,27 +25,18 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   years: 2, // yee-rz
   youth: 2, // yoo-th
   // Leading-y words where the algorithm over-counts.  After the y-onset is
-  // stripped in step 3, the silent-e rule cannot fire because the character
-  // immediately before the trailing 'e' is 'l', which is excluded from the
-  // [^laeiouy] guard.  The remaining vowel letters then produce too many
-  // groups (e.g. "ule" → "u"+"e" = 2).
-  yule: 1, // yule (1) — "ule" → u+e = 2 groups without exception
-  yuletide: 2, // yule-tide (2) — "uleti" → u+e+i = 3 groups without exception
+  // stripped in step 3, the remaining string is "ule".  Step-5c would
+  // normally fix consonant+"-ule" endings, but in "ule" there is no
+  // preceding consonant for the [^aeiouy] guard to anchor to, so the strip
+  // cannot fire and the vowels u+e are still counted as 2 groups.
+  // "yuletide" is beyond step-5c's reach because after the y-strip and the
+  // silent-de strip (step 5), the intermediate form does not end in "-ule".
+  yule: 1, // yule (1) — after y-strip: "ule"; guard has no anchor → u+e = 2
+  yuletide: 2, // yule-tide (2) — step-5c cannot reach; u+e+i = 3 without exception
 
-  // -ule words: the silent-e rule (step 5) cannot strip the trailing 'e'
-  // because 'l' is excluded from the [^laeiouy] guard, leaving "u"+"e" = 2
-  // groups for words that are actually 1 syllable.
-  rule: 1, // rule (1) — u+e = 2 without exception
-  mule: 1, // mule (1) — u+e = 2 without exception
-  // Multi-syllable -ule words are similarly over-counted by 1 because the
-  // trailing "ule" contributes an extra phantom group.
-  module: 2, // mod-ule — o+u+e = 3 without exception
-  capsule: 2, // cap-sule — a+u+e = 3 without exception
-  schedule: 2, // sched-ule — e+u+e = 3 without exception
-  molecule: 3, // mol-e-cule — o+e+u+e = 4 without exception
-  // Plurals of the -ule base forms: appending 's' preserves the phantom
-  // vowel groups because "les" does not match the [^laeiouy]es strip guard
-  // ('l' is in the exclusion set), leaving "u"+"e" still visible.
+  // Plurals of -ule words: step-5c only matches the bare "-ule" suffix;
+  // adding 's' changes the tail to "-ules", which the step cannot strip.
+  // The phantom "u"+"e" vowel groups therefore survive in these forms.
   rules: 1, // rules (1) — u+e = 2 without exception
   mules: 1, // mules (1) — u+e = 2 without exception
   modules: 2, // mod-ules (2) — o+u+e = 3 without exception
@@ -175,6 +166,14 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
  *      "console" (con-sole) and "cajole" (ca-jole) are unaffected — their
  *      preceding consonant triggers the strip of just the trailing 'e',
  *      but the earlier vowels still produce the correct group count.
+ *   5c. Drop the silent 'e' in consonant + "-ule" endings so that
+ *      "rule", "mule", "module", "capsule", "schedule", "molecule" are
+ *      counted correctly.  The root cause is identical to the -ole gap:
+ *      'l' is excluded from the [^laeiouy] guard in step 5, so trailing
+ *      "-ule" was never stripped.  The [^aeiouy] guard here ensures the
+ *      step fires only when a consonant precedes "ule"; words like "yule"
+ *      (where the y-onset strip leaves a bare "ule" with no preceding
+ *      consonant to anchor the guard) remain in the exception map.
  *   6. Collapse "-cious" → "ci" and "-tious" → "ti" so the suffix counts
  *      as a single syllable (precious→preci=2, cautious→cauti=2).
  *   7. Collapse "-eau" → "au" so the French-origin trigram counts as one
@@ -207,6 +206,10 @@ export function countSyllables(word: string): number {
     // "whole"→"whol", "role"→"rol", "sole"→"sol" (all 1 syllable)
     // "console"→"consol" (o+o=2), "cajole"→"cajol" (a+o=2) still correct
     .replace(/([^aeiouy])ole$/, "$1ol")
+    // Step 5c: silent 'e' in consonant + "-ule" ending
+    // "rule"→"rul", "mule"→"mul" (1 syllable each)
+    // "module"→"modul" (o+u=2), "capsule"→"capsul" (a+u=2) still correct
+    .replace(/([^aeiouy])ule$/, "$1ul")
     // Step 6: -cious / -tious suffixes are one syllable each
     .replace(/cious$/, "ci")
     .replace(/tious$/, "ti")

@@ -308,31 +308,41 @@ describe("countSyllables", () => {
 
   it("counts leading-y words that the heuristic over-counts via exception map", () => {
     // After stripping the consonant-onset 'y' (step 3), the remaining form
-    // ends in "-ule".  The silent-e rule (step 5) cannot fire there because
-    // 'l' is excluded from the [^laeiouy] guard, so without an exception
-    // the algorithm sees "u"+"e" = 2 vowel groups instead of 1.
-    expect(countSyllables("yule")).toBe(1); // yule (1): "ule" → u+e = 2 without exception
-    expect(countSyllables("yuletide")).toBe(2); // yule-tide (2): "uleti" → u+e+i = 3 without exception
+    // is "ule".  Step-5c would fix consonant+"-ule" endings, but "ule" has
+    // no preceding consonant for the guard to anchor to, so the strip cannot
+    // fire — "u"+"e" are still counted as 2 groups without the exception.
+    // "yuletide": step-5c also cannot reach this form after the y-strip and
+    // step-5 silent-de strip produce an intermediate that does not end in "-ule".
+    expect(countSyllables("yule")).toBe(1); // yule (1): guard has no anchor → u+e = 2 without exception
+    expect(countSyllables("yuletide")).toBe(2); // yule-tide (2): step-5c unreachable → u+e+i = 3 without exception
   });
 
   /* ---------------------------------------------------------------- */
-  /* Expanded audit — systematic word-class gaps fixed in SYLLABLE_EXCEPTIONS */
+  /* Expanded audit — systematic word-class gaps                       */
   /* ---------------------------------------------------------------- */
 
-  it("counts 1-syllable -ule words correctly via exception map", () => {
-    // The silent-e rule (step 5) cannot strip the 'e' in "-ule" because 'l'
-    // is in the exclusion set — without exceptions these read as 2 groups.
-    expect(countSyllables("rule")).toBe(1); // u+e = 2 without exception
-    expect(countSyllables("mule")).toBe(1); // u+e = 2 without exception
+  it("counts 1-syllable -ule words correctly via step-5c", () => {
+    // Step-5c strips the silent 'e' in consonant+"-ule" endings, fixing the
+    // root cause shared by this whole word class: rule→rul, mule→mul.
+    expect(countSyllables("rule")).toBe(1); // rule (1): r+ule → rul → u
+    expect(countSyllables("mule")).toBe(1); // mule (1): m+ule → mul → u
   });
 
-  it("counts multi-syllable -ule words correctly via exception map", () => {
-    // Same root cause as rule/mule — the trailing "ule" adds a phantom group,
-    // pushing the count one too high without an exception entry.
-    expect(countSyllables("module")).toBe(2); // mod-ule: o+u+e = 3 without exception
-    expect(countSyllables("capsule")).toBe(2); // cap-sule: a+u+e = 3 without exception
-    expect(countSyllables("schedule")).toBe(2); // sched-ule: e+u+e = 3 without exception
-    expect(countSyllables("molecule")).toBe(3); // mol-e-cule: o+e+u+e = 4 without exception
+  it("counts multi-syllable -ule words correctly via step-5c", () => {
+    // Same step-5c strip; earlier vowel groups still produce the right count.
+    expect(countSyllables("module")).toBe(2); // mod-ule (2): d+ule → modul → o+u
+    expect(countSyllables("capsule")).toBe(2); // cap-sule (2): s+ule → capsul → a+u
+    expect(countSyllables("schedule")).toBe(2); // sched-ule (2): d+ule → schedul → e+u
+    expect(countSyllables("molecule")).toBe(3); // mol-e-cule (3): c+ule → molecul → o+e+u
+  });
+
+  it("step-5c does not affect -ule words preceded by a vowel or guarded forms", () => {
+    // The [^aeiouy] guard prevents the strip when "ule" is preceded by a
+    // vowel.  In practice no common English word has vowel+"ule" at the end,
+    // but "yule" exercises the boundary: after the y-onset strip the string
+    // is "ule" (no preceding char), so the guard finds nothing to anchor to
+    // and the exception map remains the authority.
+    expect(countSyllables("yule")).toBe(1); // exception map, not step-5c
   });
 
   it("counts -ual words correctly via exception map", () => {
