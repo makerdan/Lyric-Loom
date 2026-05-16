@@ -214,6 +214,42 @@ describe("getPerfectRhymes — OWN group (own / stone / phone / alone)", () => {
   it("alone is in the group", () => expect(getPerfectRhymes("phone")).toContain("alone"));
 });
 
+describe("getPerfectRhymes — AOL group (call / fall / hall / wall)", () => {
+  it("call rhymes with fall", () => expect(getPerfectRhymes("call")).toContain("fall"));
+  it("hall is in the group", () => expect(getPerfectRhymes("call")).toContain("hall"));
+  it("wall is in the group", () => expect(getPerfectRhymes("fall")).toContain("wall"));
+  it("small is in the group", () => expect(getPerfectRhymes("call")).toContain("small"));
+  it("recall is in the group", () => expect(getPerfectRhymes("fall")).toContain("recall"));
+});
+
+describe("getPerfectRhymes — IYL group (feel / real / deal)", () => {
+  it("feel rhymes with real", () => expect(getPerfectRhymes("feel")).toContain("real"));
+  it("deal is in the group", () => expect(getPerfectRhymes("feel")).toContain("deal"));
+  it("heal is in the group", () => expect(getPerfectRhymes("real")).toContain("heal"));
+  it("steal is in the group", () => expect(getPerfectRhymes("deal")).toContain("steal"));
+});
+
+describe("getPerfectRhymes — OWL group (soul / roll)", () => {
+  it("soul rhymes with roll", () => expect(getPerfectRhymes("soul")).toContain("roll"));
+  it("hole is in the group", () => expect(getPerfectRhymes("soul")).toContain("hole"));
+  it("whole is in the group", () => expect(getPerfectRhymes("roll")).toContain("whole"));
+  it("goal is in the group", () => expect(getPerfectRhymes("soul")).toContain("goal"));
+});
+
+describe("getPerfectRhymes — OWD group (road / code / load)", () => {
+  it("road rhymes with code", () => expect(getPerfectRhymes("road")).toContain("code"));
+  it("load is in the group", () => expect(getPerfectRhymes("road")).toContain("load"));
+  it("mode is in the group", () => expect(getPerfectRhymes("code")).toContain("mode"));
+  it("explode is in the group", () => expect(getPerfectRhymes("road")).toContain("explode"));
+});
+
+describe("getPerfectRhymes — OWLD group (cold / hold / fold)", () => {
+  it("cold rhymes with hold", () => expect(getPerfectRhymes("cold")).toContain("hold"));
+  it("fold is in the group", () => expect(getPerfectRhymes("cold")).toContain("fold"));
+  it("bold is in the group", () => expect(getPerfectRhymes("hold")).toContain("bold"));
+  it("gold is in the group", () => expect(getPerfectRhymes("cold")).toContain("gold"));
+});
+
 describe("getPerfectRhymes — suffix-matching bucket ordering", () => {
   it("fighting surfaces -ing rhymes before base-form rhymes", () => {
     const results = getPerfectRhymes("fighting");
