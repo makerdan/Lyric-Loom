@@ -904,7 +904,7 @@ export function SettingsPage() {
                           setAppearanceDirty(true);
                         }}
                         className={cn(
-                          "flex flex-col items-center gap-1.5 rounded-lg p-2 border-2 transition-all text-xs font-medium",
+                          "relative flex flex-col items-center gap-1.5 rounded-lg p-2 border-2 transition-all text-xs font-medium",
                           theme === t.value
                             ? "border-primary bg-primary/10"
                             : "border-border bg-background hover:border-border hover:bg-muted/50",

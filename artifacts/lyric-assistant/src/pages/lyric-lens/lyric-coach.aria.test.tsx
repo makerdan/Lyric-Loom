@@ -46,6 +46,20 @@ const MOCK_SONG = {
   userId: "test-user",
 };
 
+const MOCK_SONG_B = {
+  id: 2,
+  songTitle: "Sunshine Song",
+  lyrics: "[bright] Sunshine on the [electric guitar] strings",
+  keywordStyles: "pop, electric",
+  styleDescription: "Upbeat pop track",
+  notes: "",
+  excludeStyles: "",
+  folderId: null,
+  createdAt: "2024-01-02T00:00:00Z",
+  updatedAt: "2024-01-02T00:00:00Z",
+  userId: "test-user",
+};
+
 vi.mock("@/hooks/use-toast", () => ({
   useToast: () => ({ toast: vi.fn() }),
 }));
@@ -60,7 +74,7 @@ vi.mock("@/contexts/RateLimitContext", () => ({
 }));
 
 vi.mock("@workspace/api-client-react", () => ({
-  useListSongs: () => ({ data: { items: [MOCK_SONG] } }),
+  useListSongs: () => ({ data: { items: [MOCK_SONG, MOCK_SONG_B] } }),
   useListRecentSongs: () => ({ data: [MOCK_SONG] }),
   useGetSong: () => ({ data: MOCK_SONG }),
   getGetSongQueryKey: (id: number) => ["song", id],
@@ -370,5 +384,70 @@ describe("Lyric Coach — quota nudge on analyze-path 402", () => {
 
     await screen.findByTestId("lyric-coach-quota-nudge");
     expect(screen.queryByText(/no bracket instructions found/i)).not.toBeInTheDocument();
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Regression: quota nudge clears when user switches songs (task #846) */
+/* ------------------------------------------------------------------ */
+
+describe("Lyric Coach — quota nudge clears on song switch", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("does not persist the quota nudge from song A when the user switches to song B (which returns 200)", async () => {
+    // Phase 1: all analyze calls return 402 so the nudge reliably appears for
+    // song A regardless of how many analyze runs fire during initial mount.
+    mockFetch.mockImplementation((url: string) => {
+      if (String(url).includes("/analyze")) {
+        return Promise.resolve({
+          ok: false,
+          status: 402,
+          json: () => Promise.resolve(QUOTA_402_BODY),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ templates: [] }),
+      });
+    });
+
+    render(<LyricCoachPage />);
+
+    // Confirm the quota nudge is visible for song A
+    await screen.findByTestId("lyric-coach-quota-nudge");
+
+    // Phase 2: future analyze calls (triggered by the song switch) return 200
+    mockFetch.mockImplementation((url: string) => {
+      if (String(url).includes("/analyze")) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ brackets: MOCK_BRACKETS }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ templates: [] }),
+      });
+    });
+
+    // Switch to song B by changing the song selector
+    const songSelect = screen.getByRole("combobox");
+    await act(async () => {
+      fireEvent.change(songSelect, { target: { value: String(MOCK_SONG_B.id) } });
+    });
+
+    // The stale nudge from song A must no longer be visible
+    expect(screen.queryByTestId("lyric-coach-quota-nudge")).not.toBeInTheDocument();
   });
 });
