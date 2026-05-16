@@ -17,6 +17,7 @@ import {
   ArrowUpDown,
   ChevronsUpDown,
   Lightbulb,
+  BookmarkCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -92,6 +93,7 @@ import {
 } from "@/components/workspace/SmartFolderDialog";
 import { MoveSongDialog } from "@/components/workspace/MoveSongDialog";
 import { SunoLinksEditor } from "@/components/workspace/SunoLinksEditor";
+import { usePersistedBookmarks } from "@/hooks/use-persisted-bookmarks";
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                              */
@@ -127,6 +129,23 @@ function NewSongPanel({ onDone }: { onDone: () => void }) {
   const [fields, setFields] = useState<SongFormFields>(EMPTY_FORM);
   const set = (key: keyof SongFormFields) => (val: string) =>
     setFields((prev) => ({ ...prev, [key]: val }));
+
+  const [styleBookmarks] = usePersistedBookmarks<{ id: number; keyword: string }>(
+    "lyric-loom-style-bookmarks",
+    "/api/settings/bookmarks",
+  );
+
+  const appendBookmark = useCallback((keyword: string) => {
+    setFields((prev) => {
+      const existing = prev.keywordStyles.trim();
+      const parts = existing
+        .split(",")
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+      if (parts.includes(keyword.toLowerCase())) return prev;
+      return { ...prev, keywordStyles: existing ? `${existing}, ${keyword}` : keyword };
+    });
+  }, []);
 
   const firstTitleLine = fields.songTitle.split("\n")[0]?.trim().toLowerCase() ?? "";
   const debouncedTitleLine = useDebounce(firstTitleLine, 350);
@@ -215,6 +234,27 @@ function NewSongPanel({ onDone }: { onDone: () => void }) {
                 <AlertTriangle className="w-3 h-3 shrink-0" />
                 Another song already has this name
               </p>
+            )}
+            {key === "keywordStyles" && styleBookmarks.length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                <p className="text-xs font-mono uppercase tracking-wider text-foreground/60 flex items-center gap-1.5">
+                  <BookmarkCheck className="w-3 h-3" />
+                  Bookmarks
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {styleBookmarks.map((bm) => (
+                    <button
+                      key={bm.id}
+                      type="button"
+                      onClick={() => appendBookmark(bm.keyword)}
+                      title={`Add "${bm.keyword}" to keyword styles`}
+                      className="inline-flex items-center rounded-full px-2 py-0.5 text-xs border border-primary/25 bg-primary/10 text-primary hover:bg-primary/20 transition-colors cursor-pointer"
+                    >
+                      {bm.keyword}
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
         ))}
