@@ -28,7 +28,10 @@ import { applyCustomMigrations } from "@workspace/db";
 import { startModelProbeScheduler } from "./lib/model-prober";
 import { startByokRevalidationScheduler } from "./lib/byok-revalidator";
 import { startAutosaveCleanupScheduler } from "./lib/autosave-cleanup-scheduler";
-import { startOffenderCleanupScheduler } from "./lib/injection-offender-cleanup-scheduler";
+import {
+  startOffenderCleanupScheduler,
+  defaultOffenderCleanupInsertLog,
+} from "./lib/injection-offender-cleanup-scheduler";
 import { startHitsCleanupScheduler } from "./lib/injection-hits-cleanup-scheduler";
 import { startPassLogCleanupScheduler } from "./lib/indexer-pass-log-cleanup-scheduler";
 import { startTagIndexerWorker } from "./indexer/worker";
@@ -75,7 +78,7 @@ applyCustomMigrations()
         startModelProbeScheduler();
         startByokRevalidationScheduler();
         startAutosaveCleanupScheduler();
-        startOffenderCleanupScheduler();
+        startOffenderCleanupScheduler(undefined, defaultOffenderCleanupInsertLog);
         startHitsCleanupScheduler();
         startPassLogCleanupScheduler();
         startTagIndexerWorker();

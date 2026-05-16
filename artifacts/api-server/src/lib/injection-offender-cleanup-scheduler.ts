@@ -19,6 +19,15 @@
  *     retention window (i.e. the offender never made another request to
  *     trigger the in-middleware clear).
  *
+ * Pass log persistence
+ * --------------------
+ * After each pass, `runOffenderCleanupOnce` calls an optional `insertLog`
+ * function to write a row to `offender_cleanup_log`.  The production default
+ * (`defaultOffenderCleanupInsertLog`) uses a dynamic import of @workspace/db
+ * so that the scheduler file itself does not pull the DB client into the
+ * module graph at import time — matching the indexer-worker pattern.
+ * Failures in `insertLog` are caught and logged; they never abort the pass.
+ *
  * Cadence
  * -------
  * First run 5 minutes after the server starts, then once every 24 hours.
@@ -90,12 +99,38 @@ export async function cleanupExpiredOffenders(
 }
 
 /**
+ * Write a single row to `offender_cleanup_log`.
+ * Uses a dynamic import of @workspace/db to keep the module graph clean
+ * (same pattern as the indexer worker's recordPassStats).
+ * This is the production default passed to startOffenderCleanupScheduler.
+ */
+export async function defaultOffenderCleanupInsertLog(row: {
+  deletedCount: number;
+  durationMs: number;
+}): Promise<void> {
+  const { db, offenderCleanupLog } = await import("@workspace/db");
+  await db.insert(offenderCleanupLog).values({
+    deletedCount: row.deletedCount,
+    durationMs: row.durationMs,
+  });
+}
+
+/**
  * Run one cleanup pass, log the outcome, and return the deleted count.
  * Exported so tests can invoke the business logic directly without going
  * through the scheduler's setTimeout chain.
+ *
+ * @param cleanup   - Optional replacement for the real DB query (for tests).
+ * @param insertLog - Optional hook called after a successful pass to persist
+ *                    the result to `offender_cleanup_log`. Pass
+ *                    `defaultOffenderCleanupInsertLog` for production use.
+ *                    When omitted or undefined, no DB row is written.
+ *                    Errors from `insertLog` are caught and logged — they
+ *                    never abort the cleanup pass.
  */
 export async function runOffenderCleanupOnce(
   cleanup: (now?: number) => Promise<{ deletedCount: number }> = cleanupExpiredOffenders,
+  insertLog?: (row: { deletedCount: number; durationMs: number }) => Promise<void>,
 ): Promise<{ deletedCount: number }> {
   const start = Date.now();
   const { deletedCount } = await cleanup();
@@ -112,20 +147,29 @@ export async function runOffenderCleanupOnce(
       : "offender-cleanup: no expired offender rows found",
   );
 
+  if (insertLog) {
+    try {
+      await insertLog({ deletedCount, durationMs });
+    } catch (err) {
+      logger.error({ err }, "offender-cleanup: failed to persist pass log — DB write skipped");
+    }
+  }
+
   return { deletedCount };
 }
 
 function scheduleCleanup(
   delayMs: number,
   cleanup: (now?: number) => Promise<{ deletedCount: number }>,
+  insertLog?: (row: { deletedCount: number; durationMs: number }) => Promise<void>,
 ): void {
   setTimeout(() => {
-    runOffenderCleanupOnce(cleanup)
+    runOffenderCleanupOnce(cleanup, insertLog)
       .catch((err: unknown) => {
         logger.error({ err }, "offender-cleanup: unexpected error — skipping this pass");
       })
       .finally(() => {
-        scheduleCleanup(OFFENDER_CLEANUP_INTERVAL_MS, cleanup);
+        scheduleCleanup(OFFENDER_CLEANUP_INTERVAL_MS, cleanup, insertLog);
       });
   }, delayMs);
 }
@@ -134,15 +178,18 @@ function scheduleCleanup(
  * Call once after the server starts listening.
  * Runs a first pass 5 minutes after boot, then repeats every 24 hours.
  *
- * The optional `cleanup` parameter lets tests inject a fake implementation
- * without touching the real database.
+ * @param cleanup   - Replacement cleanup implementation for tests.
+ * @param insertLog - Hook to persist each pass result to `offender_cleanup_log`.
+ *                    Pass `defaultOffenderCleanupInsertLog` in production.
+ *                    Omit in tests to skip DB writes.
  */
 export function startOffenderCleanupScheduler(
   cleanup: (now?: number) => Promise<{ deletedCount: number }> = cleanupExpiredOffenders,
+  insertLog?: (row: { deletedCount: number; durationMs: number }) => Promise<void>,
 ): void {
   logger.info(
     { nextRunIn: "5m", interval: "24h", retentionDays: 7 },
     "offender-cleanup: scheduler registered",
   );
-  scheduleCleanup(OFFENDER_CLEANUP_BOOT_DELAY_MS, cleanup);
+  scheduleCleanup(OFFENDER_CLEANUP_BOOT_DELAY_MS, cleanup, insertLog);
 }

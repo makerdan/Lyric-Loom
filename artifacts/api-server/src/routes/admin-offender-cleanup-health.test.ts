@@ -4,8 +4,11 @@
  * Verifies that:
  *   - The endpoint is protected by the admin gate (401 for unauthenticated,
  *     403 for non-admin users)
- *   - An admin receives the stats from getOffenderCleanupStats()
- *   - lastRunAt is serialised as an ISO string (or null when never run)
+ *   - An admin receives `{ live, history }` where `live` holds the in-memory
+ *     stats and `history` holds the last N rows from `offender_cleanup_log`
+ *   - lastRunAt inside `live` is serialised as an ISO string (or null)
+ *   - DB failures on the history fetch are swallowed: the response still
+ *     returns 200 with `history: []`
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import express from "express";
@@ -40,6 +43,26 @@ vi.mock("../lib/injection-offender-cleanup-scheduler", () => ({
   getOffenderCleanupStats: () => mockStats(),
 }));
 
+// ---------------------------------------------------------------------------
+// Mock @workspace/db — supply `db` with a chainable select stub and the
+// `offenderCleanupLog` table token (value doesn't matter, just needs to exist)
+// ---------------------------------------------------------------------------
+const mockFrom = vi.fn();
+const mockOrderBy = vi.fn();
+const mockLimit = vi.fn();
+
+vi.mock("@workspace/db", () => ({
+  db: {
+    select: () => ({ from: mockFrom }),
+  },
+  offenderCleanupLog: {},
+}));
+
+import { logger } from "../lib/logger";
+vi.mock("../lib/logger", () => ({
+  logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
+}));
+
 import adminOffenderCleanupHealthRouter from "./admin-offender-cleanup-health.js";
 
 // ---------------------------------------------------------------------------
@@ -56,8 +79,15 @@ function buildApp(userId: string | null) {
   return app;
 }
 
+// Chain helpers — reset before each test
 beforeEach(() => {
+  vi.clearAllMocks();
   mockStats.mockReset();
+
+  // Default: DB returns an empty history
+  mockFrom.mockReturnValue({ orderBy: mockOrderBy });
+  mockOrderBy.mockReturnValue({ limit: mockLimit });
+  mockLimit.mockResolvedValue([]);
 });
 
 describe("GET /admin/offender-cleanup/stats", () => {
@@ -72,27 +102,26 @@ describe("GET /admin/offender-cleanup/stats", () => {
     expect(res.status).toBe(403);
   });
 
-  it("returns 200 with scheduler stats for an admin user — never-run state", async () => {
+  it("returns 200 with live stats and empty history for an admin user — never-run state", async () => {
     mockStats.mockReturnValue({ lastRunAt: null, lastDeletedCount: 0, deletedTotal: 0 });
 
     const res = await supertest(buildApp(ADMIN_ID)).get("/admin/offender-cleanup/stats");
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
-      lastRunAt: null,
-      lastDeletedCount: 0,
-      deletedTotal: 0,
+      live: { lastRunAt: null, lastDeletedCount: 0, deletedTotal: 0 },
+      history: [],
     });
   });
 
-  it("serialises lastRunAt as an ISO 8601 string when a run has occurred", async () => {
+  it("serialises live.lastRunAt as an ISO 8601 string when a run has occurred", async () => {
     const runDate = new Date("2026-01-15T10:30:00.000Z");
     mockStats.mockReturnValue({ lastRunAt: runDate, lastDeletedCount: 12, deletedTotal: 45 });
 
     const res = await supertest(buildApp(ADMIN_ID)).get("/admin/offender-cleanup/stats");
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({
+    expect(res.body.live).toEqual({
       lastRunAt: "2026-01-15T10:30:00.000Z",
       lastDeletedCount: 12,
       deletedTotal: 45,
@@ -105,8 +134,37 @@ describe("GET /admin/offender-cleanup/stats", () => {
     const res = await supertest(buildApp(ADMIN_ID)).get("/admin/offender-cleanup/stats");
 
     expect(res.status).toBe(200);
-    expect(res.body.deletedTotal).toBe(27);
-    expect(res.body.lastDeletedCount).toBe(3);
+    expect(res.body.live.deletedTotal).toBe(27);
+    expect(res.body.live.lastDeletedCount).toBe(3);
+  });
+
+  it("includes history rows returned by the DB", async () => {
+    mockStats.mockReturnValue({ lastRunAt: null, lastDeletedCount: 0, deletedTotal: 0 });
+
+    const fakeRows = [
+      { id: 2, recordedAt: new Date("2026-03-01T12:00:00.000Z"), deletedCount: 5, durationMs: 42 },
+      { id: 1, recordedAt: new Date("2026-02-28T12:00:00.000Z"), deletedCount: 0, durationMs: 11 },
+    ];
+    mockLimit.mockResolvedValue(fakeRows);
+
+    const res = await supertest(buildApp(ADMIN_ID)).get("/admin/offender-cleanup/stats");
+
+    expect(res.status).toBe(200);
+    expect(res.body.history).toEqual([
+      { id: 2, recordedAt: "2026-03-01T12:00:00.000Z", deletedCount: 5, durationMs: 42 },
+      { id: 1, recordedAt: "2026-02-28T12:00:00.000Z", deletedCount: 0, durationMs: 11 },
+    ]);
+  });
+
+  it("returns history: [] and still 200 when the DB query throws", async () => {
+    mockStats.mockReturnValue({ lastRunAt: null, lastDeletedCount: 0, deletedTotal: 0 });
+    mockLimit.mockRejectedValue(new Error("DB unavailable"));
+
+    const res = await supertest(buildApp(ADMIN_ID)).get("/admin/offender-cleanup/stats");
+
+    expect(res.status).toBe(200);
+    expect(res.body.history).toEqual([]);
+    expect(logger.error as ReturnType<typeof vi.fn>).toHaveBeenCalledOnce();
   });
 });
 

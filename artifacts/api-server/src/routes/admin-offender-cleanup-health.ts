@@ -1,32 +1,64 @@
 /**
  * GET /api/admin/offender-cleanup/stats
  *
- * Returns the in-memory stats collected by the offender cleanup scheduler:
+ * Returns offender cleanup data:
  *
- *   - lastRunAt       – ISO timestamp of the most recent cleanup pass (null if
- *                       the scheduler has not fired yet since the last restart)
- *   - lastDeletedCount – number of rows removed during the most recent pass
- *   - deletedTotal    – cumulative rows removed since the server started
+ *   live – current in-memory stats (reset on each server restart):
+ *     - lastRunAt        – ISO timestamp of the most recent pass (null if not run yet)
+ *     - lastDeletedCount – rows removed during the most recent pass
+ *     - deletedTotal     – cumulative rows removed since the server started
  *
- * These counters reset on each server restart because they live in module-level
- * variables — they are intended as a live health signal, not a persistent audit
- * log.
+ *   history – last 100 per-pass records from the database (persists across restarts):
+ *     - id, recordedAt, deletedCount, durationMs
  *
  * Protected by requireAdmin — callers must be listed in ADMIN_USER_IDS.
  */
 
 import { Router } from "express";
+import { desc } from "drizzle-orm";
 import { requireAdmin } from "../middleware/requireAdmin";
 import { getOffenderCleanupStats } from "../lib/injection-offender-cleanup-scheduler";
+import { db, offenderCleanupLog } from "@workspace/db";
+import { logger } from "../lib/logger";
 
 const router = Router();
 
-router.get("/admin/offender-cleanup/stats", requireAdmin, (_req, res) => {
-  const { lastRunAt, lastDeletedCount, deletedTotal } = getOffenderCleanupStats();
+const HISTORY_LIMIT = 100;
+
+router.get("/admin/offender-cleanup/stats", requireAdmin, async (_req, res) => {
+  const live = getOffenderCleanupStats();
+
+  let history: Array<{
+    id: number;
+    recordedAt: string;
+    deletedCount: number;
+    durationMs: number;
+  }> = [];
+
+  try {
+    const rows = await db
+      .select()
+      .from(offenderCleanupLog)
+      .orderBy(desc(offenderCleanupLog.recordedAt))
+      .limit(HISTORY_LIMIT);
+
+    history = rows.map((r) => ({
+      id: r.id,
+      recordedAt: r.recordedAt.toISOString(),
+      deletedCount: r.deletedCount,
+      durationMs: r.durationMs,
+    }));
+  } catch (err) {
+    logger.error({ err }, "admin-offender-cleanup-health: failed to fetch pass history from DB");
+  }
+
   res.json({
-    lastRunAt: lastRunAt?.toISOString() ?? null,
-    lastDeletedCount,
-    deletedTotal,
+    live: {
+      lastRunAt: live.lastRunAt?.toISOString() ?? null,
+      lastDeletedCount: live.lastDeletedCount,
+      deletedTotal: live.deletedTotal,
+    },
+    history,
   });
 });
 

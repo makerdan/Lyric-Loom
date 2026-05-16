@@ -190,6 +190,55 @@ describe("runOffenderCleanupOnce", () => {
     expect(stats.lastDeletedCount).toBe(0);
     expect(stats.deletedTotal).toBe(0);
   });
+
+  // ── insertLog behaviour ────────────────────────────────────────────────
+
+  test("calls insertLog with deletedCount and durationMs after a successful pass", async () => {
+    const cleanup = makeCleanup(4);
+    const insertLog = vi.fn().mockResolvedValue(undefined);
+
+    await runOffenderCleanupOnce(cleanup, insertLog);
+
+    expect(insertLog).toHaveBeenCalledOnce();
+    const [row] = insertLog.mock.calls[0] as [{ deletedCount: number; durationMs: number }];
+    expect(row.deletedCount).toBe(4);
+    expect(typeof row.durationMs).toBe("number");
+    expect(row.durationMs).toBeGreaterThanOrEqual(0);
+  });
+
+  test("does not call insertLog when omitted", async () => {
+    const cleanup = makeCleanup(2);
+    // No insertLog passed — should not throw or fail
+    const result = await runOffenderCleanupOnce(cleanup);
+    expect(result.deletedCount).toBe(2);
+  });
+
+  test("catches insertLog errors and logs them without aborting the pass", async () => {
+    const cleanup = makeCleanup(3);
+    const insertLog = vi.fn().mockRejectedValue(new Error("DB write failed"));
+
+    const result = await runOffenderCleanupOnce(cleanup, insertLog);
+
+    // Pass still succeeds
+    expect(result.deletedCount).toBe(3);
+    // In-memory stats are still updated
+    expect(getOffenderCleanupStats().lastDeletedCount).toBe(3);
+    // Error is logged
+    expect(logger.error).toHaveBeenCalledOnce();
+    const [meta] = (logger.error as ReturnType<typeof vi.fn>).mock.calls[0] as [
+      { err: Error },
+      string,
+    ];
+    expect(meta.err.message).toBe("DB write failed");
+  });
+
+  test("does not call insertLog when cleanup throws", async () => {
+    const cleanup = vi.fn().mockRejectedValue(new Error("cleanup failed"));
+    const insertLog = vi.fn();
+
+    await expect(runOffenderCleanupOnce(cleanup, insertLog)).rejects.toThrow("cleanup failed");
+    expect(insertLog).not.toHaveBeenCalled();
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -294,5 +343,18 @@ describe("startOffenderCleanupScheduler", () => {
     await vi.advanceTimersByTimeAsync(OFFENDER_CLEANUP_INTERVAL_MS);
     expect(getOffenderCleanupStats().deletedTotal).toBe(8);
     expect(getOffenderCleanupStats().lastDeletedCount).toBe(5);
+  });
+
+  test("threads insertLog through to each scheduled run", async () => {
+    const cleanup = makeCleanup(2);
+    const insertLog = vi.fn().mockResolvedValue(undefined);
+
+    startOffenderCleanupScheduler(cleanup, insertLog);
+
+    await vi.advanceTimersByTimeAsync(OFFENDER_CLEANUP_BOOT_DELAY_MS);
+    expect(insertLog).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(OFFENDER_CLEANUP_INTERVAL_MS);
+    expect(insertLog).toHaveBeenCalledTimes(2);
   });
 });
