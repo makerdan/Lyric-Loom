@@ -24,6 +24,13 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   year: 2, // yee-r
   years: 2, // yee-rz
   youth: 2, // yoo-th
+  // Leading-y words where the algorithm over-counts.  After the y-onset is
+  // stripped in step 3, the silent-e rule cannot fire because the character
+  // immediately before the trailing 'e' is 'l', which is excluded from the
+  // [^laeiouy] guard.  The remaining vowel letters then produce too many
+  // groups (e.g. "ule" → "u"+"e" = 2).
+  yule: 1, // yule (1) — "ule" → u+e = 2 groups without exception
+  yuletide: 2, // yule-tide (2) — "uleti" → u+e+i = 3 groups without exception
 };
 
 /**

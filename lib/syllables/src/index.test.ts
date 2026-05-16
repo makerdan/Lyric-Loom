@@ -305,6 +305,15 @@ describe("countSyllables", () => {
     expect(countSyllables("matinee")).toBe(3); // mat-i-née
     expect(countSyllables("negligee")).toBe(3); // neg-li-gée
   });
+
+  it("counts leading-y words that the heuristic over-counts via exception map", () => {
+    // After stripping the consonant-onset 'y' (step 3), the remaining form
+    // ends in "-ule".  The silent-e rule (step 5) cannot fire there because
+    // 'l' is excluded from the [^laeiouy] guard, so without an exception
+    // the algorithm sees "u"+"e" = 2 vowel groups instead of 1.
+    expect(countSyllables("yule")).toBe(1); // yule (1): "ule" → u+e = 2 without exception
+    expect(countSyllables("yuletide")).toBe(2); // yule-tide (2): "uleti" → u+e+i = 3 without exception
+  });
 });
 
 describe("lineSyllables", () => {
