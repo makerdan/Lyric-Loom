@@ -322,6 +322,9 @@ export default function RhymeSmithPage() {
     height: number;
     fading: boolean;
   } | null>(null);
+  const [showAssonanceHighlight, setShowAssonanceHighlight] = useState(false);
+  const [showConsonanceHighlight, setShowConsonanceHighlight] = useState(false);
+  const [overlayScrollTop, setOverlayScrollTop] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -624,6 +627,54 @@ export default function RhymeSmithPage() {
 
   const sampleLines = aiResult?.sampleLines ?? {};
 
+  const assonanceWordSet = useMemo<Set<string> | null>(() => {
+    if (!showAssonanceHighlight || !localResult || localResult.assonance.length === 0) return null;
+    return new Set(localResult.assonance.map((s) => s.word.toLowerCase()));
+  }, [showAssonanceHighlight, localResult]);
+
+  const consonanceWordSet = useMemo<Set<string> | null>(() => {
+    if (!showConsonanceHighlight || !localResult || localResult.consonance.length === 0)
+      return null;
+    return new Set(localResult.consonance.map((s) => s.word.toLowerCase()));
+  }, [showConsonanceHighlight, localResult]);
+
+  const highlightActive = assonanceWordSet !== null || consonanceWordSet !== null;
+
+  const highlightedNodes = useMemo(() => {
+    if (!highlightActive) return null;
+    const tokens = lyrics.split(/(\b[a-zA-Z']+\b)/);
+    return tokens.map((token, i) => {
+      const lower = token.toLowerCase();
+      if (assonanceWordSet?.has(lower)) {
+        return (
+          <span
+            key={i}
+            className="rounded-[2px] underline decoration-amber-400 decoration-2 underline-offset-2"
+            style={{ backgroundColor: "rgb(251 191 36 / 0.22)", color: "transparent" }}
+          >
+            {token}
+          </span>
+        );
+      }
+      if (consonanceWordSet?.has(lower)) {
+        return (
+          <span
+            key={i}
+            className="rounded-[2px] underline decoration-teal-400 decoration-2 underline-offset-2"
+            style={{ backgroundColor: "rgb(45 212 191 / 0.20)", color: "transparent" }}
+          >
+            {token}
+          </span>
+        );
+      }
+      return (
+        <span key={i} style={{ color: "transparent" }}>
+          {token}
+        </span>
+      );
+    });
+  }, [highlightActive, lyrics, assonanceWordSet, consonanceWordSet]);
+
   return (
     <div className="flex flex-col h-full bg-background">
       {/* Screen reader live region */}
@@ -687,7 +738,7 @@ export default function RhymeSmithPage() {
       <div className="flex flex-1 overflow-hidden">
         {/* Left: Lyrics editor */}
         <div className="flex flex-col w-[45%] min-w-[280px] border-r border-border p-4 gap-3">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Lyrics
             </span>
@@ -699,6 +750,66 @@ export default function RhymeSmithPage() {
                 Double-click any word to open the rhyme toolkit for that word.
               </TooltipContent>
             </Tooltip>
+            <div className="ml-auto flex items-center gap-1.5">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => setShowAssonanceHighlight((v) => !v)}
+                    disabled={!localResult || localResult.assonance.length === 0}
+                    aria-pressed={showAssonanceHighlight}
+                    className={cn(
+                      "text-[10px] font-semibold px-2 py-0.5 rounded-full border transition-colors select-none",
+                      showAssonanceHighlight
+                        ? "bg-amber-400/20 border-amber-400/60 text-amber-300"
+                        : "bg-transparent border-border text-muted-foreground/50 hover:border-amber-400/40 hover:text-amber-300/70",
+                      (!localResult || localResult.assonance.length === 0) &&
+                        "opacity-40 cursor-not-allowed",
+                    )}
+                  >
+                    Assonance
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" className="text-xs max-w-[200px]">
+                  {!localResult
+                    ? "Double-click a word first to find assonance matches"
+                    : localResult.assonance.length === 0
+                      ? "No assonance matches found for the selected word"
+                      : showAssonanceHighlight
+                        ? "Hide assonance highlights"
+                        : `Highlight ${localResult.assonance.length} assonance match${localResult.assonance.length === 1 ? "" : "es"} in the lyrics`}
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => setShowConsonanceHighlight((v) => !v)}
+                    disabled={!localResult || localResult.consonance.length === 0}
+                    aria-pressed={showConsonanceHighlight}
+                    className={cn(
+                      "text-[10px] font-semibold px-2 py-0.5 rounded-full border transition-colors select-none",
+                      showConsonanceHighlight
+                        ? "bg-teal-400/20 border-teal-400/60 text-teal-300"
+                        : "bg-transparent border-border text-muted-foreground/50 hover:border-teal-400/40 hover:text-teal-300/70",
+                      (!localResult || localResult.consonance.length === 0) &&
+                        "opacity-40 cursor-not-allowed",
+                    )}
+                  >
+                    Consonance
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" className="text-xs max-w-[200px]">
+                  {!localResult
+                    ? "Double-click a word first to find consonance matches"
+                    : localResult.consonance.length === 0
+                      ? "No consonance matches found for the selected word"
+                      : showConsonanceHighlight
+                        ? "Hide consonance highlights"
+                        : `Highlight ${localResult.consonance.length} consonance match${localResult.consonance.length === 1 ? "" : "es"} in the lyrics`}
+                </TooltipContent>
+              </Tooltip>
+            </div>
           </div>
 
           {selection && (
@@ -753,10 +864,26 @@ export default function RhymeSmithPage() {
               value={lyrics}
               onChange={(e) => setLyrics(e.target.value)}
               onDoubleClick={handleDoubleClick}
+              onScroll={(e) => setOverlayScrollTop(e.currentTarget.scrollTop)}
               placeholder={`Paste your lyrics here…\n\nDouble-click any word to open the rhyme toolkit for that word.`}
               className="h-full resize-none font-mono text-sm leading-relaxed bg-card/30 border-border focus:border-primary/40 selection:bg-amber-500/30"
               spellCheck={false}
             />
+
+            {/* Assonance / consonance word highlight overlay */}
+            {highlightActive && (
+              <div
+                className="absolute inset-0 pointer-events-none overflow-hidden rounded-md"
+                aria-hidden="true"
+              >
+                <div
+                  className="font-mono text-sm leading-relaxed whitespace-pre-wrap break-words px-3 py-2"
+                  style={{ marginTop: -overlayScrollTop }}
+                >
+                  {highlightedNodes}
+                </div>
+              </div>
+            )}
 
             {/* Line highlight overlay */}
             {lineHighlight && (
