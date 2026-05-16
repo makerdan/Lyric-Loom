@@ -36,17 +36,22 @@ import {
   useCreateBranch,
   getListBranchesQueryKey,
 } from "@workspace/api-client-react";
-import type { VariantCard } from "@workspace/api-client-react";
+import type { VariantCard, VariantForgeRequestFlavorIdsItem } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getListSongsQueryKey } from "@workspace/api-client-react";
 
 const VARIANT_FORGE_LOAD_KEY = "lyric-loom-variant-forge-load";
 const VARIANT_FORGE_SECTION_KEY = "lyric-loom-variant-forge-section";
 const LENS_LOAD_KEY = "lyric-loom-lens-load";
+// Shared fallback key — Variant Forge writes here so newly-opened Studio tabs
+// can pick it up. Already-open Studio tabs receive the data via BroadcastChannel.
 const AUTO_SAVE_KEY = "lyric-loom-autosave";
 const VARIANT_FORGE_STATE_KEY = "lyric-loom-variant-forge-state";
 const STUDIO_SYNC_CHANNEL = "lyric-loom-studio-sync";
 
+// Read the raw autosave JSON from localStorage. Prefers the tab-scoped key
+// that Studio writes (so same-tab navigation sees the latest edits) and falls
+// back to the shared key written by Variant Forge's "Send to Studio" action.
 function readAutoSaveRaw(): string | null {
   try {
     const tabId = sessionStorage.getItem("lyric-loom-tab-id");
@@ -67,6 +72,7 @@ interface FlavorDef {
 }
 
 interface FlavorGroup {
+  key: string;
   label: string;
   headerColor: string;
   flavors: FlavorDef[];
@@ -74,10 +80,15 @@ interface FlavorGroup {
 
 const FLAVOR_GROUPS: FlavorGroup[] = [
   {
+    key: "tone",
     label: "Tone & Mood",
     headerColor: "text-rose-400",
     flavors: [
-      { id: "darker", label: "Darker", color: "bg-rose-500/20 text-rose-300 border-rose-500/30" },
+      {
+        id: "darker",
+        label: "Darker",
+        color: "bg-rose-500/20 text-rose-300 border-rose-500/30",
+      },
       {
         id: "vulnerable",
         label: "More Vulnerable",
@@ -99,33 +110,49 @@ const FLAVOR_GROUPS: FlavorGroup[] = [
         color: "bg-rose-500/20 text-rose-300 border-rose-500/30",
       },
       {
-        id: "nostalgic",
-        label: "Nostalgic",
-        color: "bg-rose-500/20 text-rose-300 border-rose-500/30",
-      },
-      {
         id: "defiant",
         label: "Defiant",
         color: "bg-violet-500/20 text-violet-300 border-violet-500/30",
       },
       {
-        id: "peaceful",
-        label: "Peaceful",
-        color: "bg-violet-500/20 text-violet-300 border-violet-500/30",
-      },
-      {
-        id: "yearning",
-        label: "Yearning",
+        id: "nostalgic",
+        label: "Nostalgic",
         color: "bg-rose-500/20 text-rose-300 border-rose-500/30",
       },
       {
-        id: "desperate",
-        label: "Desperate",
+        id: "ironic",
+        label: "Ironic",
+        color: "bg-violet-500/20 text-violet-300 border-violet-500/30",
+      },
+      {
+        id: "dreamy",
+        label: "Dreamy",
+        color: "bg-violet-500/20 text-violet-300 border-violet-500/30",
+      },
+      {
+        id: "urgent",
+        label: "Urgent",
+        color: "bg-rose-500/20 text-rose-300 border-rose-500/30",
+      },
+      {
+        id: "serene",
+        label: "Serene",
+        color: "bg-violet-500/20 text-violet-300 border-violet-500/30",
+      },
+      {
+        id: "bittersweet",
+        label: "Bittersweet",
+        color: "bg-rose-500/20 text-rose-300 border-rose-500/30",
+      },
+      {
+        id: "furious",
+        label: "Furious",
         color: "bg-rose-500/20 text-rose-300 border-rose-500/30",
       },
     ],
   },
   {
+    key: "style",
     label: "Style & Craft",
     headerColor: "text-amber-400",
     flavors: [
@@ -145,198 +172,224 @@ const FLAVOR_GROUPS: FlavorGroup[] = [
         color: "bg-yellow-500/20 text-yellow-300 border-yellow-500/30",
       },
       {
-        id: "conversational",
-        label: "Conversational",
-        color: "bg-amber-500/20 text-amber-300 border-amber-500/30",
-      },
-      {
         id: "poetic",
         label: "More Poetic",
         color: "bg-amber-500/20 text-amber-300 border-amber-500/30",
       },
       {
-        id: "punchy",
-        label: "Punchy",
+        id: "conversational",
+        label: "Conversational",
         color: "bg-yellow-500/20 text-yellow-300 border-yellow-500/30",
       },
       {
-        id: "narrative",
-        label: "Narrative",
+        id: "storytelling",
+        label: "Storytelling",
         color: "bg-amber-500/20 text-amber-300 border-amber-500/30",
       },
       {
-        id: "ironic",
-        label: "Ironic",
+        id: "stream_of_consciousness",
+        label: "Stream of Consciousness",
         color: "bg-yellow-500/20 text-yellow-300 border-yellow-500/30",
       },
       {
-        id: "stripped",
-        label: "Stripped Back",
+        id: "minimalist",
+        label: "Minimalist",
         color: "bg-yellow-500/20 text-yellow-300 border-yellow-500/30",
       },
       {
-        id: "playful",
-        label: "Playful",
+        id: "maximalist",
+        label: "Maximalist",
         color: "bg-amber-500/20 text-amber-300 border-amber-500/30",
+      },
+      {
+        id: "repetition_driven",
+        label: "Repetition-Driven",
+        color: "bg-amber-500/20 text-amber-300 border-amber-500/30",
+      },
+      {
+        id: "question_driven",
+        label: "Question-Driven",
+        color: "bg-yellow-500/20 text-yellow-300 border-yellow-500/30",
+      },
+      {
+        id: "second_person",
+        label: "Second Person",
+        color: "bg-amber-500/20 text-amber-300 border-amber-500/30",
+      },
+      {
+        id: "first_person_plural",
+        label: "First-Person Plural (We)",
+        color: "bg-yellow-500/20 text-yellow-300 border-yellow-500/30",
       },
     ],
   },
   {
+    key: "genre",
     label: "Genre",
     headerColor: "text-blue-400",
     flavors: [
-      { id: "genre-pop", label: "Pop", color: "bg-blue-500/20 text-blue-300 border-blue-500/30" },
       {
-        id: "genre-rock",
-        label: "Rock",
-        color: "bg-indigo-500/20 text-indigo-300 border-indigo-500/30",
-      },
-      {
-        id: "genre-hiphop",
-        label: "Hip-Hop",
+        id: "hiphop_flow",
+        label: "Hip-Hop Flow",
         color: "bg-blue-500/20 text-blue-300 border-blue-500/30",
       },
       {
-        id: "genre-country",
-        label: "Country",
-        color: "bg-indigo-500/20 text-indigo-300 border-indigo-500/30",
-      },
-      { id: "genre-rnb", label: "R&B", color: "bg-blue-500/20 text-blue-300 border-blue-500/30" },
-      {
-        id: "genre-folk",
-        label: "Folk",
+        id: "country_storytelling",
+        label: "Country Storytelling",
         color: "bg-indigo-500/20 text-indigo-300 border-indigo-500/30",
       },
       {
-        id: "genre-reggae",
-        label: "Reggae",
+        id: "gospel",
+        label: "Gospel",
         color: "bg-blue-500/20 text-blue-300 border-blue-500/30",
       },
       {
-        id: "genre-jazz",
-        label: "Jazz",
-        color: "bg-indigo-500/20 text-indigo-300 border-indigo-500/30",
-      },
-      {
-        id: "genre-blues",
+        id: "blues",
         label: "Blues",
+        color: "bg-indigo-500/20 text-indigo-300 border-indigo-500/30",
+      },
+      {
+        id: "indie_folk",
+        label: "Indie Folk",
         color: "bg-blue-500/20 text-blue-300 border-blue-500/30",
       },
       {
-        id: "genre-electronic",
-        label: "Electronic",
+        id: "rnb_smooth",
+        label: "R&B Smooth",
+        color: "bg-indigo-500/20 text-indigo-300 border-indigo-500/30",
+      },
+      {
+        id: "punk",
+        label: "Punk",
+        color: "bg-blue-500/20 text-blue-300 border-blue-500/30",
+      },
+      {
+        id: "pop_polish",
+        label: "Pop Polish",
+        color: "bg-indigo-500/20 text-indigo-300 border-indigo-500/30",
+      },
+      {
+        id: "jazz_phrasing",
+        label: "Jazz Phrasing",
+        color: "bg-blue-500/20 text-blue-300 border-blue-500/30",
+      },
+      {
+        id: "reggae_rhythm",
+        label: "Reggae Rhythm",
         color: "bg-indigo-500/20 text-indigo-300 border-indigo-500/30",
       },
     ],
   },
   {
+    key: "imagery",
     label: "Imagery",
     headerColor: "text-emerald-400",
     flavors: [
       {
-        id: "imagery-nature",
-        label: "Nature",
+        id: "nature_infused",
+        label: "Nature-Infused",
         color: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
       },
       {
-        id: "imagery-urban",
-        label: "Urban",
+        id: "urban_landscape",
+        label: "Urban Landscape",
         color: "bg-teal-500/20 text-teal-300 border-teal-500/30",
       },
       {
-        id: "imagery-cinematic",
-        label: "Cinematic",
+        id: "body_centered",
+        label: "Body-Centered",
         color: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
       },
       {
-        id: "imagery-abstract",
-        label: "Abstract",
-        color: "bg-teal-500/20 text-teal-300 border-teal-500/30",
-      },
-      {
-        id: "imagery-spiritual",
-        label: "Spiritual",
-        color: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
-      },
-      {
-        id: "imagery-romantic",
-        label: "Romantic",
-        color: "bg-teal-500/20 text-teal-300 border-teal-500/30",
-      },
-      {
-        id: "imagery-surreal",
-        label: "Surreal",
-        color: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
-      },
-      {
-        id: "imagery-visceral",
-        label: "Visceral",
-        color: "bg-teal-500/20 text-teal-300 border-teal-500/30",
-      },
-      {
-        id: "imagery-celestial",
+        id: "celestial",
         label: "Celestial",
+        color: "bg-teal-500/20 text-teal-300 border-teal-500/30",
+      },
+      {
+        id: "seasonal",
+        label: "Seasonal",
         color: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
       },
       {
-        id: "imagery-domestic",
-        label: "Domestic",
+        id: "color_palette",
+        label: "Color Palette",
+        color: "bg-teal-500/20 text-teal-300 border-teal-500/30",
+      },
+      {
+        id: "sound_focused",
+        label: "Sound-Focused",
+        color: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
+      },
+      {
+        id: "tactile",
+        label: "Tactile",
+        color: "bg-teal-500/20 text-teal-300 border-teal-500/30",
+      },
+      {
+        id: "taste_metaphor",
+        label: "Taste & Food Metaphor",
+        color: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
+      },
+      {
+        id: "architectural",
+        label: "Architectural",
         color: "bg-teal-500/20 text-teal-300 border-teal-500/30",
       },
     ],
   },
   {
+    key: "structure",
     label: "Structure",
     headerColor: "text-orange-400",
     flavors: [
       {
-        id: "structure-questions",
-        label: "Question-Driven",
+        id: "extended_metaphor",
+        label: "Extended Metaphor",
         color: "bg-orange-500/20 text-orange-300 border-orange-500/30",
       },
       {
-        id: "structure-call-response",
+        id: "call_and_response",
         label: "Call & Response",
         color: "bg-slate-500/20 text-slate-300 border-slate-500/30",
       },
       {
-        id: "structure-bridge",
-        label: "Bridge Focus",
+        id: "cinematic",
+        label: "Cinematic",
         color: "bg-orange-500/20 text-orange-300 border-orange-500/30",
       },
       {
-        id: "structure-repetition",
-        label: "Repetition-Heavy",
+        id: "letter_format",
+        label: "Letter Format",
         color: "bg-slate-500/20 text-slate-300 border-slate-500/30",
       },
       {
-        id: "structure-minimalist",
-        label: "Minimalist",
+        id: "manifesto",
+        label: "Manifesto",
         color: "bg-orange-500/20 text-orange-300 border-orange-500/30",
       },
       {
-        id: "structure-layered",
-        label: "Layered",
+        id: "prayer",
+        label: "Prayer",
         color: "bg-slate-500/20 text-slate-300 border-slate-500/30",
       },
       {
-        id: "structure-buildup",
-        label: "Slow Build",
+        id: "apology",
+        label: "Apology",
         color: "bg-orange-500/20 text-orange-300 border-orange-500/30",
       },
       {
-        id: "structure-circular",
-        label: "Circular",
+        id: "celebration",
+        label: "Celebration",
+        color: "bg-orange-500/20 text-orange-300 border-orange-500/30",
+      },
+      {
+        id: "lament",
+        label: "Lament",
         color: "bg-slate-500/20 text-slate-300 border-slate-500/30",
       },
       {
-        id: "structure-fragmented",
-        label: "Fragmented",
-        color: "bg-orange-500/20 text-orange-300 border-orange-500/30",
-      },
-      {
-        id: "structure-extended",
-        label: "Extended Metaphor",
+        id: "riddle",
+        label: "Riddle",
         color: "bg-slate-500/20 text-slate-300 border-slate-500/30",
       },
     ],
@@ -391,6 +444,7 @@ function readSessionStorage(key: string): string {
 
 function readCurrentLyricsFromSession(): string {
   try {
+    // Prefer tab-scoped key (same tab navigation) then the shared key (cross-tab fallback)
     const raw = readAutoSaveRaw();
     if (!raw) return "";
     const parsed = JSON.parse(raw) as { outputs?: { lyrics?: string } };
@@ -506,6 +560,11 @@ export function VariantForgePage() {
   const [fallbackModel, setFallbackModel] = useState<string | null>(null);
   const [quotaExceeded, setQuotaExceeded] = useState<QuotaExceededDetail | null>(null);
 
+  // Variant Forge dirty tracking — guard navigation when the user has either
+  // edited the input lyrics away from what was loaded or already generated
+  // variants they haven't merged back into Studio. Baseline is the input
+  // text at mount and is reset by explicit Clear and Load-from-Session;
+  // any drift from the baseline (including deletions to "") counts as dirty.
   const inputBaselineRef = useRef<string>(inputText);
   useUnsavedChangesGuard(hasGenerated || inputText !== inputBaselineRef.current, "Variant Forge");
 
@@ -610,25 +669,42 @@ export function VariantForgePage() {
       setSectionLabel("");
       setVariants([]);
       setHasGenerated(false);
+      // Loaded lyrics are the new "clean" baseline — without this, the page
+      // would immediately appear dirty just because the input changed.
       inputBaselineRef.current = lyrics;
     } else {
       toast({ title: "No lyrics found in Studio Session", variant: "destructive" });
     }
   };
 
+  // At least one flavor (preset or custom) must be active before forging.
+  const hasCustom = customFlavor.trim().length > 0;
+  const canForge = hasCustom || selectedFlavorIds.size > 0;
+
   const handleForge = () => {
     if (!inputText.trim()) {
       toast({ title: "Please paste or load lyrics first", variant: "destructive" });
       return;
     }
+    if (!canForge) {
+      toast({
+        title: "Select at least one flavor or enter a custom transformation",
+        variant: "destructive",
+      });
+      return;
+    }
     setQuotaExceeded(null);
     const lines = inputText.split("\n");
-    const flavorIds = [...selectedFlavorIds];
+    // Only send preset flavorIds when some are selected; omit the field entirely
+    // if the user is running custom-only (backend will use its default set otherwise,
+    // but that is intentionally avoided by passing an empty array — instead we rely
+    // on the backend's fallback only when flavorIds is omitted altogether).
+    const flavorIds = [...selectedFlavorIds] as VariantForgeRequestFlavorIdsItem[];
     generateVariants({
       data: {
         lines,
-        flavorIds,
-        ...(customFlavor.trim() ? { customFlavor: customFlavor.trim() } : {}),
+        ...(flavorIds.length > 0 ? { flavorIds } : {}),
+        ...(hasCustom ? { customFlavor: customFlavor.trim() } : {}),
       },
     });
   };
@@ -637,7 +713,8 @@ export function VariantForgePage() {
     setSelectedFlavorIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) {
-        if (next.size > 1) next.delete(id);
+        // Allow deselecting down to 0 if a custom flavor is active
+        if (next.size > 1 || hasCustom) next.delete(id);
       } else {
         next.add(id);
       }
@@ -651,9 +728,9 @@ export function VariantForgePage() {
       const groupIds = groupFlavors.map((f) => f.id);
       const allSelected = groupIds.every((id) => next.has(id));
       if (allSelected) {
-        // Deselect group, but keep at least 1 total selected
+        // Deselect group — allow down to 0 if custom is active, otherwise keep 1
         const remaining = [...next].filter((id) => !groupIds.includes(id));
-        if (remaining.length === 0) return prev;
+        if (remaining.length === 0 && !hasCustom) return prev;
         groupIds.forEach((id) => next.delete(id));
       } else {
         groupIds.forEach((id) => next.add(id));
@@ -713,6 +790,7 @@ export function VariantForgePage() {
   };
 
   const handleSendToStudio = () => {
+    // Write to localStorage as a fallback for tabs opened after this action
     try {
       const raw = localStorage.getItem(AUTO_SAVE_KEY);
       const existing = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
@@ -725,6 +803,9 @@ export function VariantForgePage() {
         localStorage.setItem(AUTO_SAVE_KEY, JSON.stringify({ outputs: { lyrics: mergedText } }));
       } catch {}
     }
+    // Notify already-open Studio tabs immediately. Include the current tab's
+    // ID (if available) so only the Studio session that navigated to Variant
+    // Forge receives the update — other open Studio tabs keep their own drafts.
     try {
       const tabId = (() => {
         try {
@@ -775,6 +856,7 @@ export function VariantForgePage() {
 
   const guessedTitle = useMemo(() => {
     try {
+      // Prefer tab-scoped key (same tab navigation) then the shared key (cross-tab fallback)
       const raw = readAutoSaveRaw();
       if (!raw) return "";
       const parsed = JSON.parse(raw) as { outputs?: { songTitle?: string } };
@@ -791,7 +873,7 @@ export function VariantForgePage() {
     isGenerating,
   );
 
-  const skeletonCount = selectedFlavorIds.size + (customFlavor.trim() ? 1 : 0);
+  const skeletonCount = selectedFlavorIds.size + (hasCustom ? 1 : 0);
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
@@ -805,8 +887,8 @@ export function VariantForgePage() {
             <span className="text-primary">Variant Forge</span>
           </h1>
           <p className="text-xs text-muted-foreground">
-            Generate creative transformations of your lyrics — cherry-pick lines and merge them into
-            a refined draft.
+            Generate creative transformations of your lyrics across 56 flavors — cherry-pick lines
+            and merge them into a refined draft.
           </p>
         </div>
       </div>
@@ -868,8 +950,14 @@ export function VariantForgePage() {
               className="w-full font-mono text-sm resize-y bg-transparent border border-border rounded-md px-3 py-2 focus:outline-none focus:ring-1 focus:ring-primary placeholder:text-muted-foreground/50"
             />
 
-            {/* Custom Flavor — pinned prominently above presets */}
-            <div className="rounded-lg border border-fuchsia-500/30 bg-fuchsia-500/5 px-3 py-2.5 space-y-1.5">
+            {/* Custom Flavor — pinned prominently above preset groups */}
+            <div
+              className={`rounded-lg border px-3 py-2.5 space-y-1.5 transition-colors ${
+                hasCustom
+                  ? "border-fuchsia-500/50 bg-fuchsia-500/8"
+                  : "border-fuchsia-500/20 bg-fuchsia-500/5"
+              }`}
+            >
               <label
                 htmlFor="custom-flavor-input"
                 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-fuchsia-400"
@@ -886,9 +974,9 @@ export function VariantForgePage() {
                 placeholder='Describe your own transformation, e.g. "Rewrite as if sung by a sailor at sea"'
                 className="w-full text-sm bg-transparent border border-fuchsia-500/20 rounded-md px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-fuchsia-500/50 placeholder:text-muted-foreground/40 text-foreground"
               />
-              {customFlavor.trim() && (
+              {hasCustom && (
                 <p className="text-[10px] text-fuchsia-400/70">
-                  A "Custom" variant will be generated using this instruction.
+                  A &ldquo;Custom&rdquo; variant will be generated first using this instruction.
                 </p>
               )}
             </div>
@@ -902,7 +990,7 @@ export function VariantForgePage() {
                 const groupIds = group.flavors.map((f) => f.id);
                 const allGroupSelected = groupIds.every((id) => selectedFlavorIds.has(id));
                 return (
-                  <div key={group.label} className="space-y-1.5">
+                  <div key={group.key} className="space-y-1.5">
                     <div className="flex items-center gap-2">
                       <span
                         className={`text-[10px] font-bold uppercase tracking-widest ${group.headerColor}`}
@@ -947,7 +1035,7 @@ export function VariantForgePage() {
 
             <Button
               onClick={handleForge}
-              disabled={isGenerating || !inputText.trim() || rateLimit.isLimited}
+              disabled={isGenerating || !inputText.trim() || !canForge || rateLimit.isLimited}
               className="gap-2 w-full sm:w-auto"
               title={
                 rateLimit.isLimited ? `Rate limited — retry in ${rateLimit.remaining}s` : undefined
@@ -1024,7 +1112,7 @@ export function VariantForgePage() {
                 )}
               </span>
 
-              {/* Fallback-model notice */}
+              {/* Fallback-model notice — shown when the API switched to a secondary model */}
               {!isGenerating && fallbackModel && (
                 <div
                   role="status"
@@ -1039,7 +1127,7 @@ export function VariantForgePage() {
                 </div>
               )}
 
-              {/* Partial-failure notice */}
+              {/* Partial-failure notice — shown when at least one flavor fell back to originals */}
               {!isGenerating && partialFailure && (
                 <div
                   role="status"

@@ -716,13 +716,75 @@ export interface VariantCard {
   failed?: boolean;
 }
 
+export type VariantForgeRequestFlavorIdsItem =
+  (typeof VariantForgeRequestFlavorIdsItem)[keyof typeof VariantForgeRequestFlavorIdsItem];
+
+export const VariantForgeRequestFlavorIdsItem = {
+  darker: "darker",
+  vulnerable: "vulnerable",
+  anthemic: "anthemic",
+  hopeful: "hopeful",
+  melancholic: "melancholic",
+  defiant: "defiant",
+  nostalgic: "nostalgic",
+  ironic: "ironic",
+  dreamy: "dreamy",
+  urgent: "urgent",
+  serene: "serene",
+  bittersweet: "bittersweet",
+  furious: "furious",
+  metaphorical: "metaphorical",
+  catchier: "catchier",
+  concise: "concise",
+  poetic: "poetic",
+  conversational: "conversational",
+  storytelling: "storytelling",
+  stream_of_consciousness: "stream_of_consciousness",
+  minimalist: "minimalist",
+  maximalist: "maximalist",
+  repetition_driven: "repetition_driven",
+  question_driven: "question_driven",
+  second_person: "second_person",
+  first_person_plural: "first_person_plural",
+  hiphop_flow: "hiphop_flow",
+  country_storytelling: "country_storytelling",
+  gospel: "gospel",
+  blues: "blues",
+  indie_folk: "indie_folk",
+  rnb_smooth: "rnb_smooth",
+  punk: "punk",
+  pop_polish: "pop_polish",
+  jazz_phrasing: "jazz_phrasing",
+  reggae_rhythm: "reggae_rhythm",
+  nature_infused: "nature_infused",
+  urban_landscape: "urban_landscape",
+  body_centered: "body_centered",
+  celestial: "celestial",
+  seasonal: "seasonal",
+  color_palette: "color_palette",
+  sound_focused: "sound_focused",
+  tactile: "tactile",
+  taste_metaphor: "taste_metaphor",
+  architectural: "architectural",
+  extended_metaphor: "extended_metaphor",
+  call_and_response: "call_and_response",
+  cinematic: "cinematic",
+  letter_format: "letter_format",
+  manifesto: "manifesto",
+  prayer: "prayer",
+  apology: "apology",
+  celebration: "celebration",
+  lament: "lament",
+  riddle: "riddle",
+} as const;
+
 export interface VariantForgeRequest {
   /** The lyric lines to transform */
   lines: string[];
   /** Optional song title for context */
   songTitle?: string;
   /** Optional subset of flavor IDs to generate (defaults to all presets) */
-  flavorIds?: string[];
+  flavorIds?: VariantForgeRequestFlavorIdsItem[];
   /**
    * Optional free-text instruction for a custom transformation flavor. When provided a "Custom" variant is prepended to the results.
    * @maxLength 300
