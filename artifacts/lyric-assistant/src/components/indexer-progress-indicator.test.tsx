@@ -11,8 +11,8 @@
  * accessible label, since the sidebar footer uses it in collapsed mode.
  */
 
-import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
+import { render, screen, act } from "@testing-library/react";
 
 const mockUseGetIndexerStatus = vi.fn();
 
@@ -40,17 +40,33 @@ describe("IndexerProgressIndicator", () => {
     mockUseGetIndexerStatus.mockReset();
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("renders nothing while data is loading", () => {
     mockUseGetIndexerStatus.mockReturnValue({ data: undefined });
     const { container } = renderWithTooltip(<IndexerProgressIndicator />);
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("renders nothing when the library is fully indexed and worker is idle", () => {
+  it("shows the bar at 100 % immediately when the library finishes indexing, then hides after the hold + fade period", () => {
+    vi.useFakeTimers();
     mockUseGetIndexerStatus.mockReturnValue({
       data: { stale: 0, total: 100, running: false },
     });
     const { container } = renderWithTooltip(<IndexerProgressIndicator />);
+
+    // Should still be visible (holding phase) — bar pinned at 100 %
+    expect(container).not.toBeEmptyDOMElement();
+    expect(screen.getByTestId("indexer-progress-bar")).toHaveStyle({ width: "100%" });
+
+    // Advance past hold (600 ms) + fade (300 ms) = 900 ms
+    act(() => {
+      vi.advanceTimersByTime(901);
+    });
+
+    // Now fully hidden
     expect(container).toBeEmptyDOMElement();
   });
 
