@@ -886,7 +886,7 @@ export default function RhymeSmithPage() {
                   </TabsTrigger>
                 </TabsList>
 
-                <div className="flex-1 overflow-y-auto">
+                <div className="flex-1 overflow-y-auto pb-[50vh]">
                   <TabsContent value="perfect" className="mt-0 h-full">
                     <CategoryGrid
                       suggestions={localResult?.perfect ?? []}
