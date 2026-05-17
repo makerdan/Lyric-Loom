@@ -1,16 +1,46 @@
 /**
+ * Accent-aware exception table checked in pre-step 0 (before diacritics are
+ * stripped in step 1).  Keys are NFC-normalised and lowercased.
+ *
+ * This table exists to resolve collision pairs where the bare ASCII form of
+ * a loanword is also a common English word with a different syllable count:
+ *
+ *   • "rose" (English flower, 1 syl) vs "rosé" (wine, 2 syl)
+ *   • "resume" (English verb re-SUME, 2 syl) vs "résumé" (CV, 3 syl)
+ *   • "expose" (English verb ex-POSE, 2 syl) vs "exposé" (news piece, 3 syl)
+ *   • "coupe" (English/hip-hop car 'koop', 1 syl) vs "coupé" (French, 2 syl)
+ *
+ * When the caller passes the correctly-accented form the count is exact; when
+ * they pass the bare ASCII form the English count is returned (see SYLLABLE_EXCEPTIONS).
+ */
+const ACCENTED_SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
+  rosé: 2, // ro-sé
+  résumé: 3, // ré-su-mé
+  résumés: 3, // ré-su-més — plural; heuristic strips "es" and loses a syllable
+  exposé: 3, // ex-po-sé
+  exposés: 3, // ex-po-sés — already correct via SYLLABLE_EXCEPTIONS but kept here for symmetry
+  coupé: 2, // cou-pé
+  coupés: 2, // cou-pés
+};
+
+/**
  * Exception map for accent-stripped borrowed words whose plain-ASCII forms
  * trip the silent-e rule and would otherwise be under-counted.
  *
  * Keys are already lowercased and non-letter-stripped (matching the output of
  * step 1 in countSyllables) so no further normalisation is needed at call time.
+ *
+ * Collision pairs (words whose ASCII form is also a common English word) are
+ * intentionally NOT listed here.  They are handled by ACCENTED_SYLLABLE_EXCEPTIONS
+ * (pre-step 0) so that the accented loanword form returns the correct loanword
+ * count and the bare ASCII form returns the correct English count.
+ * Affected words: rose / rosé, resume / résumé, expose / exposé, coupe / coupé.
  */
 const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   // French-origin words — accent marks removed in step 1 cause under-counting
   cafe: 2, // ca-fé
   cliche: 2, // cli-ché
   naive: 2, // na-ïve
-  resume: 3, // ré-su-mé
   fiancee: 3, // fi-an-cée
   puree: 2, // pu-rée
   soiree: 2, // soi-rée
@@ -20,7 +50,8 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   // More French-origin loanwords common in song lyrics — all follow the same
   // accent-stripping pattern: the bare ASCII form triggers step 5's silent-e
   // rule and collapses to one too few vowel groups.
-  rose: 2, // ro-sé  — step 5 strips consonant+e → "ros" → o = 1
+  // NOTE: rose, resume, expose, coupe are NOT listed here — they are collision
+  // pairs handled by ACCENTED_SYLLABLE_EXCEPTIONS (see above).
   touche: 2, // tou-ché — step 5 strips consonant+e → "touch" → ou = 1
   blase: 2, // bla-sé  — step 5 strips consonant+e → "blas" → a = 1
   passe: 2, // pas-sé  — step 5 strips consonant+e → "pass" → a = 1
@@ -29,15 +60,13 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   sauteed: 2, // sau-téed — step 5 strips "ed" → "saut" → au = 1
   genre: 2, // gen-re  — step 5 strips consonant+e → "genr" → e = 1
   genres: 2, // gen-res — step 5 strips consonant+es → "gen" → e = 1
-  coupe: 2, // cou-pé  — step 5 strips consonant+e → "coup" → ou = 1
-  coupes: 2, // cou-pés — step 5 strips consonant+es → "cou" → ou = 1
   fiance: 3, // fi-an-cé  — step 5 strips consonant+e → "fianc"; ia = 1 → 1
   fiances: 3, // fi-an-cés — step 5 strips consonant+es → "fian"; ia = 1 → 1
   attache: 3, // at-ta-ché  — step 5 strips consonant+e → "attach" → a+a = 2
   protege: 3, // pro-té-gé  — step 5 strips consonant+e → "proteg" → o+e = 2
   proteges: 3, // pro-té-gés — step 5 strips consonant+es → "prote" → o+e = 2
-  expose: 3, // ex-po-sé  — step 5 strips consonant+e → "expos" → e+o = 2
   exposes: 3, // ex-po-sés — step 5 strips consonant+es → "expo" → e+o = 2
+  //            (also the correct count for the English verb "exposes" = ex-pos-es)
 
   // Leading-y words where the algorithm under-counts.  After the y-onset is
   // stripped in step 3, only one vowel group remains, giving base=1.  In
@@ -220,6 +249,9 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
  * flow analyzer, Studio counters) and the backend (variant metrics).
  *
  * Algorithm:
+ *  -1. Accent-aware lookup — check the raw (still-accented) form against
+ *      ACCENTED_SYLLABLE_EXCEPTIONS before diacritics are removed.  This lets
+ *      "rosé" (2) and "rose" (1) resolve to different counts.
  *   0. Exception map — known accent-stripped borrowed words are returned
  *      immediately with their correct count.
  *   1. Lowercase + strip non-letters.
@@ -260,13 +292,25 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
  *   8. Count vowel groups ([aeiouy] runs of 1–2), with a floor of 1.
  */
 export function countSyllables(word: string): number {
+  // Pre-step 0: accent-aware lookup — must run BEFORE step 1 strips diacritics.
+  // Normalise to NFC so that "é" typed as e+combining-acute matches the map key.
+  // Strip only ASCII punctuation/spaces while keeping accented Latin characters
+  // (U+00C0–U+024F covers the full Latin Extended block).
+  const rawNormalized = word
+    .toLowerCase()
+    .normalize("NFC")
+    .replace(/[^a-z\u00C0-\u024F]/g, "");
+  if (Object.prototype.hasOwnProperty.call(ACCENTED_SYLLABLE_EXCEPTIONS, rawNormalized)) {
+    return ACCENTED_SYLLABLE_EXCEPTIONS[rawNormalized]!;
+  }
+
   word = word.toLowerCase().replace(/[^a-z]/g, "");
   if (!word) return 0;
   if (word.length <= 2) return 1;
 
   // Step 0: exception map — accent-stripped borrowed words
   if (Object.prototype.hasOwnProperty.call(SYLLABLE_EXCEPTIONS, word)) {
-    return SYLLABLE_EXCEPTIONS[word];
+    return SYLLABLE_EXCEPTIONS[word]!;
   }
 
   const cleaned = word

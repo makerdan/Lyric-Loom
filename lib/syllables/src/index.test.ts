@@ -294,10 +294,11 @@ describe("countSyllables", () => {
     // Accent marks are stripped in step 1 (non-letter removal), which
     // would cause the heuristic to under-count.  The SYLLABLE_EXCEPTIONS
     // map intercepts these words after step 1 and returns the correct count.
+    // NOTE: "resume" is intentionally absent here — it is a collision pair
+    // (the English verb = 2 syl); use the accented "résumé" form instead.
     expect(countSyllables("cliche")).toBe(2); // cli-ché
     expect(countSyllables("naive")).toBe(2); // na-ïve
     expect(countSyllables("cafe")).toBe(2); // ca-fé
-    expect(countSyllables("resume")).toBe(3); // ré-su-mé
     expect(countSyllables("fiancee")).toBe(3); // fi-an-cée
     expect(countSyllables("puree")).toBe(2); // pu-rée
     expect(countSyllables("soiree")).toBe(2); // soi-rée
@@ -309,21 +310,24 @@ describe("countSyllables", () => {
   it("counts expanded set of French-origin loanwords correctly (Task #855)", () => {
     // Each of these words is accent-stripped in step 1, then step 5's
     // silent-e rule fires on the bare ASCII form and collapses one
-    // syllable boundary.  The exception map restores the correct count.
+    // syllable boundary.  The exception map (or pre-step-0 accented map)
+    // restores the correct count.
+    // NOTE: rose/coupe/expose are collision pairs — use the accented forms
+    // here; their bare ASCII forms count as English words (see collision test).
 
-    // 2-syllable words — step 5 strips consonant+e → 1 vowel group
-    expect(countSyllables("rose")).toBe(2); // ro-sé: o = 1 without exception
+    // 2-syllable loanwords — tested via their correctly-accented spellings
+    expect(countSyllables("rosé")).toBe(2); // ro-sé: pre-step 0 → ACCENTED_SYLLABLE_EXCEPTIONS
     expect(countSyllables("touche")).toBe(2); // tou-ché: ou = 1 without exception
     expect(countSyllables("blase")).toBe(2); // bla-sé: a = 1 without exception
     expect(countSyllables("passe")).toBe(2); // pas-sé: a = 1 without exception
     expect(countSyllables("saute")).toBe(2); // sau-té: au = 1 without exception
     expect(countSyllables("genre")).toBe(2); // gen-re: e = 1 without exception
-    expect(countSyllables("coupe")).toBe(2); // cou-pé: ou = 1 without exception
+    expect(countSyllables("coupé")).toBe(2); // cou-pé: pre-step 0 → ACCENTED_SYLLABLE_EXCEPTIONS
 
     // 2-syllable plurals — step 5 strips consonant+es → 1 vowel group
     expect(countSyllables("sautes")).toBe(2); // sau-tés: au = 1 without exception
     expect(countSyllables("genres")).toBe(2); // gen-res: e = 1 without exception
-    expect(countSyllables("coupes")).toBe(2); // cou-pés: ou = 1 without exception
+    expect(countSyllables("coupés")).toBe(2); // cou-pés: pre-step 0 → ACCENTED_SYLLABLE_EXCEPTIONS
 
     // 2-syllable past-tense — step 5 strips "ed" → "saut" → au = 1 without exception
     expect(countSyllables("sauteed")).toBe(2); // sau-téed (sau-teed): ed-strip → "saut" → au = 1
@@ -334,8 +338,45 @@ describe("countSyllables", () => {
     expect(countSyllables("attache")).toBe(3); // at-ta-ché: a+a = 2 without exception
     expect(countSyllables("protege")).toBe(3); // pro-té-gé: o+e = 2 without exception
     expect(countSyllables("proteges")).toBe(3); // pro-té-gés: o+e = 2 without exception
-    expect(countSyllables("expose")).toBe(3); // ex-po-sé: e+o = 2 without exception
-    expect(countSyllables("exposes")).toBe(3); // ex-po-sés: e+o = 2 without exception
+    expect(countSyllables("exposé")).toBe(3); // ex-po-sé: pre-step 0 → ACCENTED_SYLLABLE_EXCEPTIONS
+    expect(countSyllables("exposes")).toBe(3); // ex-po-sés / English "exposes": both = 3
+  });
+
+  /* ---------------------------------------------------------------- */
+  /* Task #902 — collision-pair disambiguation (pre-step 0)           */
+  /* ---------------------------------------------------------------- */
+
+  it("counts accented loanword forms correctly via pre-step 0 (accent-aware lookup)", () => {
+    // Pre-step 0 checks the raw input before diacritics are stripped so the
+    // accented loanword form is routed to ACCENTED_SYLLABLE_EXCEPTIONS instead
+    // of colliding with the English homograph in SYLLABLE_EXCEPTIONS.
+    expect(countSyllables("rosé")).toBe(2); // ro-sé (2)
+    expect(countSyllables("résumé")).toBe(3); // ré-su-mé (3)
+    expect(countSyllables("résumés")).toBe(3); // ré-su-més (3)
+    expect(countSyllables("exposé")).toBe(3); // ex-po-sé (3)
+    expect(countSyllables("exposés")).toBe(3); // ex-po-sés (3)
+    expect(countSyllables("coupé")).toBe(2); // cou-pé (2)
+    expect(countSyllables("coupés")).toBe(2); // cou-pés (2)
+  });
+
+  it("pre-step 0 also matches NFD-encoded accented inputs (e + combining acute)", () => {
+    // Users may paste text where é is stored as NFD (e + U+0301).
+    // countSyllables normalises to NFC before the lookup, so both encodings
+    // resolve to the same accented-exception entry.
+    expect(countSyllables("rose\u0301")).toBe(2); // NFD "rosé" → NFC → ACCENTED_SYLLABLE_EXCEPTIONS
+    expect(countSyllables("re\u0301sume\u0301")).toBe(3); // NFD "résumé"
+    expect(countSyllables("expose\u0301")).toBe(3); // NFD "exposé"
+    expect(countSyllables("coupe\u0301")).toBe(2); // NFD "coupé"
+  });
+
+  it("English homographs of collision-pair loanwords count as English words", () => {
+    // Without the accent, the bare ASCII form falls through to the heuristic
+    // (not the exception map) and returns the correct English syllable count.
+    expect(countSyllables("rose")).toBe(1); // English flower (1) — was incorrectly 2 before task #902
+    expect(countSyllables("resume")).toBe(2); // English verb re-SUME (2) — was incorrectly 3 before task #902
+    expect(countSyllables("expose")).toBe(2); // English verb ex-POSE (2) — was incorrectly 3 before task #902
+    expect(countSyllables("coupe")).toBe(1); // English/hip-hop car 'koop' (1) — was incorrectly 2 before task #902
+    expect(countSyllables("coupes")).toBe(1); // English plural (1)
   });
 
   it("counts leading-y words that the heuristic over-counts via exception map", () => {
