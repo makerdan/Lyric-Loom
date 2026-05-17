@@ -717,6 +717,82 @@ describe("countSyllables", () => {
     expect(countSyllables("protégé")).toBe(3); // pro-té-gé → "protege" → exception map
     expect(countSyllables("exposé")).toBe(3); // ex-po-sé → "expose" → exception map
   });
+
+  /* ---------------------------------------------------------------- */
+  /* Task #955 — full SYLLABLE_EXCEPTIONS collision audit             */
+  /* ---------------------------------------------------------------- */
+  /*                                                                  */
+  /* Audit result: no existing SYLLABLE_EXCEPTIONS entry is a        */
+  /* collision pair.  Every French/Spanish loanword in that table    */
+  /* has the same syllable count in both its English borrowed form   */
+  /* and its original language — the exception only restores a count */
+  /* that the heuristic's silent-e rule incorrectly collapsed.       */
+  /*                                                                  */
+  /* Three new collision pairs were identified as gaps:              */
+  /*   • forte  / forté  — music dynamic (1) vs. strong suit (2)    */
+  /*   • mate   / maté   — English partner (1) vs. tea drink (2)    */
+  /*   • pate   / pâté   — English scalp (1) vs. French spread (2)  */
+  /*                                                                  */
+  /* In all three cases the heuristic already returns the correct    */
+  /* English count (1) for the bare ASCII form; only the accented    */
+  /* loanword form needed a new ACCENTED_SYLLABLE_EXCEPTIONS entry.  */
+
+  it("forte / forté collision pair: bare English = 1, accented loanword = 2 (Task #955)", () => {
+    // "forte" (Italian musical dynamic, pronounced FORT) — the heuristic's
+    // silent-e rule strips "te" → "for" → 'o' = 1.  No exception needed.
+    expect(countSyllables("forte")).toBe(1); // English music dynamic: FORT (1 syl)
+
+    // "forté" (Italian/French for strong suit, pronounced for-TAY) — without
+    // the ACCENTED_SYLLABLE_EXCEPTIONS entry, step 1 would strip the accent
+    // → "forte" → heuristic → 1 (wrong).  Pre-step 0 intercepts it first.
+    expect(countSyllables("forté")).toBe(2); // strong suit: for-TAY (2 syl)
+
+    // NFD-encoded form (e + combining acute U+0301) must also resolve correctly.
+    expect(countSyllables("forte\u0301")).toBe(2); // NFD "forté" → NFC → ACCENTED_SYLLABLE_EXCEPTIONS
+  });
+
+  it("mate / maté collision pair: bare English = 1, accented loanword = 2 (Task #955)", () => {
+    // "mate" (English partner/chess term) — heuristic strips "te" → "ma" → 'a' = 1.
+    expect(countSyllables("mate")).toBe(1); // English partner: MATE (1 syl)
+
+    // "maté" (South American tea, pronounced ma-TAY) — without the entry,
+    // step 1 strips the accent → "mate" → heuristic → 1 (wrong).
+    expect(countSyllables("maté")).toBe(2); // South American tea: ma-TAY (2 syl)
+
+    // NFD-encoded form.
+    expect(countSyllables("mate\u0301")).toBe(2); // NFD "maté" → NFC → ACCENTED_SYLLABLE_EXCEPTIONS
+  });
+
+  it("pate / pâté collision pair: bare English = 1, accented loanword = 2 (Task #955)", () => {
+    // "pate" (English: top of the head) — heuristic strips "te" → "pa" → 'a' = 1.
+    expect(countSyllables("pate")).toBe(1); // English scalp/head: PATE (1 syl)
+
+    // "pâté" (French meat/fish spread, pronounced pah-TAY) — without the entry,
+    // step 1 strips both â and é → "pate" → heuristic → 1 (wrong).
+    expect(countSyllables("pâté")).toBe(2); // French spread: pah-TAY (2 syl)
+
+    // NFD-encoded form (a + combining circumflex U+0302, e + combining acute U+0301).
+    expect(countSyllables("pa\u0302te\u0301")).toBe(2); // NFD "pâté" → NFC → ACCENTED_SYLLABLE_EXCEPTIONS
+  });
+
+  it("Task #955 audit — existing SYLLABLE_EXCEPTIONS entries are not collision pairs", () => {
+    // All French loanwords in SYLLABLE_EXCEPTIONS have the same syllable count
+    // in English borrowed usage as they do in the original language.  The
+    // exception only repairs the count that the heuristic's silent-e rule
+    // collapses; the bare ASCII form is not an independent English word with a
+    // different count.
+    expect(countSyllables("cafe")).toBe(2); // English café always 2 syl — no collision
+    expect(countSyllables("cliche")).toBe(2); // English cliché always 2 syl — no collision
+    expect(countSyllables("naive")).toBe(2); // English naïve always 2 syl — no collision
+    expect(countSyllables("touche")).toBe(2); // English touché always 2 syl — no collision
+    expect(countSyllables("blase")).toBe(2); // English blasé always 2 syl — no collision
+    expect(countSyllables("passe")).toBe(2); // English passé always 2 syl — no collision
+    expect(countSyllables("saute")).toBe(2); // English sauté always 2 syl — no collision
+    expect(countSyllables("genre")).toBe(2); // English genre always 2 syl — no collision
+    expect(countSyllables("fiance")).toBe(3); // English fiancé always 3 syl — no collision
+    expect(countSyllables("attache")).toBe(3); // English attaché always 3 syl — no collision
+    expect(countSyllables("protege")).toBe(3); // English protégé always 3 syl — no collision
+  });
 });
 
 describe("lineSyllables", () => {

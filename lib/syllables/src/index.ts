@@ -9,9 +9,16 @@
  *   • "resume" (English verb re-SUME, 2 syl) vs "résumé" (CV, 3 syl)
  *   • "expose" (English verb ex-POSE, 2 syl) vs "exposé" (news piece, 3 syl)
  *   • "coupe" (English/hip-hop car 'koop', 1 syl) vs "coupé" (French, 2 syl)
+ *   • "forte" (English music dynamic FORT, 1 syl) vs "forté" (strong suit, 2 syl)
+ *   • "mate" (English partner, 1 syl) vs "maté" (South American tea, 2 syl)
+ *   • "pate" (English scalp/head, 1 syl) vs "pâté" (French spread, 2 syl)
  *
  * When the caller passes the correctly-accented form the count is exact; when
  * they pass the bare ASCII form the English count is returned (see SYLLABLE_EXCEPTIONS).
+ *
+ * Task #955 audit: all ~40 entries in SYLLABLE_EXCEPTIONS were checked for
+ * this collision pattern.  None of the existing entries required moving — the
+ * three new pairs above were identified as gaps not yet in either table.
  */
 const ACCENTED_SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   // French collision pairs (Task #902)
@@ -22,6 +29,13 @@ const ACCENTED_SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   exposés: 3, // ex-po-sés — already correct via SYLLABLE_EXCEPTIONS but kept here for symmetry
   coupé: 2, // cou-pé
   coupés: 2, // cou-pés
+  // Task #955 — new collision pairs identified in the full SYLLABLE_EXCEPTIONS audit
+  // In each case the bare ASCII form is a common English word with 1 syllable;
+  // the heuristic correctly returns 1 for the bare form, but without an entry here
+  // the accented loanword form would also resolve to 1 (wrong).
+  forté: 2, // for-TAY — strong suit/skill (Italian/French); bare "forte" = music dynamic FORT (1 syl)
+  maté: 2, // ma-TAY — South American tea; bare "mate" = English partner (1 syl)
+  pâté: 2, // pah-TAY — French meat/fish spread; bare "pate" = English scalp/head (1 syl)
   // Spanish tilde words (Task #903)
   // "ñ" (U+00F1) sits within U+00C0–U+024F so it is preserved in pre-step 0's
   // character-class strip and reaches the lookup intact.  Without this entry the
@@ -42,7 +56,10 @@ const ACCENTED_SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
  * intentionally NOT listed here.  They are handled by ACCENTED_SYLLABLE_EXCEPTIONS
  * (pre-step 0) so that the accented loanword form returns the correct loanword
  * count and the bare ASCII form returns the correct English count.
- * Affected words: rose / rosé, resume / résumé, expose / exposé, coupe / coupé.
+ * Affected words: rose / rosé, resume / résumé, expose / exposé, coupe / coupé,
+ * forte / forté, mate / maté, pate / pâté.
+ * (Task #955 full audit: no further collision pairs were found among the ~40
+ * entries below.)
  */
 const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   // French-origin words — accent marks removed in step 1 cause under-counting
