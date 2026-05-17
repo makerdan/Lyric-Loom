@@ -104,13 +104,7 @@ export interface AiEnrichmentResult {
 }
 
 import { countSyllables } from "@workspace/syllables";
-import {
-  getPerfectRhymes,
-  getAssonanceRhymes,
-  getConsonanceRhymes,
-  getPhonemeKey,
-  stemForRhyme,
-} from "@workspace/rhyme-data";
+import { stemForRhyme } from "@workspace/rhyme-data/stemmer";
 import { inferGenre, getGenreVocab, computeFrequencyFit } from "./genre-vocab-index";
 
 const EMOTIONAL_MAP: Record<string, string[]> = {
@@ -268,34 +262,16 @@ function decorate(
   };
 }
 
-function getInternalRhymes(lineText: string, targetWord: string): string[] {
-  const out: string[] = [];
-  const words = (lineText.match(/[a-zA-Z']+/g) ?? [])
-    .map((w) => w.toLowerCase())
-    .filter((w) => w !== targetWord.toLowerCase() && w.length > 2);
-  words.forEach((w) => {
-    getPerfectRhymes(w)
-      .slice(0, 3)
-      .forEach((r) => {
-        if (!out.includes(r) && r !== targetWord.toLowerCase()) out.push(r);
-      });
-  });
-  return out;
-}
-
 /** The main rhyme toolkit entry point — instantiate once and reuse. */
 export class RhymeSmithToolkit {
   /**
    * Build a full `RhymeToolkitResult` for `targetWord` in the context of
    * `lineText` and the lyric's `styleKeywords`.
    *
-   * The phoneme-based module is used as the primary source for perfect rhymes,
-   * with grammatical stemming so "fighting" surfaces -ing rhymes first.
-   * Assonance and consonance are new phoneme-derived categories.
-   *
-   * Every bucket is decorated with SuitabilityScore, then sorted by
-   * `suitability.total` descending so the most genre-relevant, metrically
-   * fitting, and appropriately-rare words surface first.
+   * Raw phoneme lookups (perfect, assonance, consonance, internal rhymes) are
+   * fetched from the API server so the 3.18 MB phoneme dictionary is never
+   * bundled into the browser. Suitability scoring (syllable matching, genre
+   * vocabulary, emotional tone) is applied locally after the fetch.
    *
    * Results are capped after ranking:
    *   perfect       → 25 entries
@@ -305,46 +281,67 @@ export class RhymeSmithToolkit {
    *   assonance     → 20 entries
    *   consonance    → 16 entries
    */
-  getToolkit(
+  async getToolkit(
     lineText: string,
     targetWord: string,
     styleKeywords: string[] = [],
-  ): RhymeToolkitResult {
+  ): Promise<RhymeToolkitResult> {
     const cleanTarget = targetWord.toLowerCase().replace(/[^a-z']/g, "");
 
-    // ── Perfect rhymes (phoneme-based, no spelling fallback) ───────────
-    // getPerfectRhymes handles grammatical stemming internally so that
-    // "fighting" surfaces -ing rhymes first, then base-form rhymes.
-    const allPerfectWords = getPerfectRhymes(cleanTarget).filter((w) => w !== cleanTarget);
-    // perfectSet covers ALL perfect rhymes (short + long) so assonance /
-    // consonance lookups correctly exclude them regardless of syllable count.
+    const empty: RhymeToolkitResult = {
+      targetWord: cleanTarget,
+      targetSyllables: countSyllables(cleanTarget),
+      perfect: [],
+      slant: [],
+      multisyllabic: [],
+      internal: [],
+      assonance: [],
+      consonance: [],
+      rhymingSynonyms: [],
+      plainSynonyms: [],
+    };
+
+    let apiResult: {
+      perfect: string[];
+      assonance: string[];
+      consonance: string[];
+      internal: string[];
+    };
+    try {
+      const resp = await fetch("/api/local-rhymes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ word: cleanTarget, lineText }),
+      });
+      if (!resp.ok) return empty;
+      apiResult = (await resp.json()) as typeof apiResult;
+    } catch {
+      return empty;
+    }
+
+    // ── Perfect rhymes ────────────────────────────────────────────────
+    const allPerfectWords = (apiResult.perfect ?? []).filter((w) => w !== cleanTarget);
     const perfectSet = new Set(allPerfectWords);
 
-    // ── Multisyllabic: 3+ syllable subset of the perfect pool ──────────
-    // Split at the source so the two buckets are cleanly disjoint —
-    // multisyllabic words are removed from the short-rhyme perfect list.
+    // ── Multisyllabic: 3+ syllable subset of the perfect pool ─────────
     const multisyllabicWords = allPerfectWords.filter((w) => countSyllables(w) >= 3);
     const multisyllabicSet = new Set(multisyllabicWords);
     const perfectWords = allPerfectWords.filter((w) => !multisyllabicSet.has(w));
 
-    // ── Assonance & consonance (phoneme module) ────────────────────────
-    const assonanceWords = getAssonanceRhymes(cleanTarget).filter(
+    // ── Assonance & consonance ─────────────────────────────────────────
+    const assonanceWords = (apiResult.assonance ?? []).filter(
       (w) => w !== cleanTarget && !perfectSet.has(w),
     );
-    const consonanceWords = getConsonanceRhymes(cleanTarget).filter(
+    const consonanceWords = (apiResult.consonance ?? []).filter(
       (w) => w !== cleanTarget && !perfectSet.has(w),
     );
 
-    // ── Slant = near-rhyme pool: assonance ∪ consonance ───────────────
-    // Words that share either the stressed vowel (assonance) or the final
-    // consonant cluster (consonance) with the target qualify as slant /
-    // near rhymes.  The assonance and consonance buckets are populated
-    // independently so they remain non-empty as labelled sub-categories.
+    // ── Slant = assonance ∪ consonance ────────────────────────────────
     const slantSet = new Set([...assonanceWords, ...consonanceWords]);
     const slantWords = [...slantSet];
 
     // ── Internal rhymes ────────────────────────────────────────────────
-    const internalWords = getInternalRhymes(lineText, cleanTarget).filter(
+    const internalWords = (apiResult.internal ?? []).filter(
       (w) => !perfectSet.has(w) && !slantSet.has(w),
     );
 
@@ -353,9 +350,6 @@ export class RhymeSmithToolkit {
     const genreWords = getGenreVocab(genre);
 
     // ── Cross-category deduplication ───────────────────────────────────
-    // Priority: Perfect > Multisyllabic > Slant > Internal.
-    // Assonance and consonance are not deduped against slant so they
-    // remain useful as labelled sub-views of the near-rhyme pool.
     const seen = new Set<string>();
     function dedup(words: string[]): string[] {
       const kept = words.filter((w) => !seen.has(w));
@@ -367,15 +361,10 @@ export class RhymeSmithToolkit {
     const dedupedSlant = dedup(slantWords);
     const dedupedInternal = dedup(internalWords);
 
-    // Assonance and consonance: only exclude words already in perfectSet
-    // (they may overlap with slant — that is intentional).
     const dedupedAssonance = assonanceWords;
     const dedupedConsonance = consonanceWords;
 
     const dec = (w: string) => decorate(w, cleanTarget, styleKeywords, genreWords);
-
-    // Sort each bucket by suitability total descending so genre-relevant,
-    // metrically fitting, and appropriately-rare words surface first.
     const rank = (arr: string[]) =>
       arr.map(dec).sort((a, b) => b.suitability.total - a.suitability.total);
 
@@ -402,7 +391,7 @@ export class RhymeSmithToolkit {
 // "@/lib/rhyme-phoneme-utils" to avoid pulling in the heavy scoring pipeline.
 export { computeRhymeSchemePreservation, detectRhymeScheme } from "./rhyme-phoneme-utils";
 
-export { countSyllables, getPhonemeKey, stemForRhyme };
+export { countSyllables, stemForRhyme };
 export {
   inferGenre,
   getGenreVocab,

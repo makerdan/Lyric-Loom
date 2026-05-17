@@ -1,6 +1,5 @@
 import { lineSyllables } from "./flow-analyzer";
 import type { LyricLine, LyricSection, ParsedLyrics } from "./lyric-parser";
-import { getPhonemeKey } from "@workspace/rhyme-data";
 
 export interface ConnectionLink {
   type: "rhyme" | "echo" | "motif" | "theme" | "structure";
@@ -82,10 +81,6 @@ function getLastWord(line: string): string {
 function getEndSound(word: string): string {
   const w = word.toLowerCase().replace(/[^a-z]/g, "");
   if (!w) return "";
-  // Prefer phoneme key — handles cross-spelling rhymes (break/steak, enough/stuff)
-  const phonemeKey = getPhonemeKey(w);
-  if (phonemeKey) return phonemeKey;
-  // Fallback: suffix heuristic kept for words absent from the phoneme index
   const endings: Record<string, string> = {
     ight: "AIT",
     ain: "AIN",

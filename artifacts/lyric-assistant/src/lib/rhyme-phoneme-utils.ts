@@ -1,21 +1,26 @@
 /**
- * Thin phoneme utility module — no heavy scoring dependencies.
+ * Thin utility module for rhyme-scheme preservation comparison.
  *
- * Exports only the lightweight utilities that main-thread components
- * (Lyric Coach, Variant Forge) need:
- *   - getPhonemeKey  (re-exported from @workspace/rhyme-data)
- *   - computeRhymeSchemePreservation  (phoneme-only logic defined here)
+ * Uses a vowel-anchored spelling heuristic to identify rhyming pairs between
+ * an original lyric and a variant. The phoneme dictionary is intentionally
+ * excluded from this module — and from the browser bundle entirely — because
+ * the full CMU Pronouncing Dictionary (~3.18 MB) is served via the API server.
  *
- * This module intentionally does NOT import genre-vocab-index or
- * word-freq-index so that importing it on the main thread does not
- * pull the heavy scoring data bundles into the initial chunk.  The full
- * scoring pipeline (decorate, RhymeSmithToolkit) lives in rhyme-engine.ts
- * and is only loaded inside the rhyme Web Worker.
+ * Intentionally dependency-free of genre-vocab/word-freq data so this
+ * can be imported on the main thread without loading the full scoring pipeline.
  */
 
-import { getPhonemeKey } from "@workspace/rhyme-data";
-
-export { getPhonemeKey };
+/**
+ * Extracts a short spelling-based rhyme key from a word.
+ * Anchors on the last vowel cluster so multi-syllable words rhyme correctly
+ * (e.g. "grief" → "ief", "relief" → "ief", "night" → "ight", "rain" → "ain").
+ * Falls back to the last 3 characters for words without a clear vowel.
+ */
+function spellingRhymeKey(word: string): string {
+  if (!word) return "";
+  const match = word.match(/[aeiouy]+[^aeiouy]*$/);
+  return match ? match[0] : word.slice(-3);
+}
 
 /**
  * Computes how well a variant's end-rhyme scheme preserves the original's.
@@ -25,11 +30,7 @@ export { getPhonemeKey };
  *   0.0 = no original rhyme pairs survive
  *   1.0 = returned when the original has no rhyme pairs (nothing to break)
  *
- * Uses phoneme keys (with a 3-char suffix fallback for unknown words) to
- * identify rhyming pairs rather than raw string suffix matching.
- *
- * Intentionally kept dependency-free of genre-vocab/word-freq data so this
- * can be imported on the main thread without loading the full scoring pipeline.
+ * Uses a spelling-based vowel-onward key to identify rhyming pairs.
  */
 export function computeRhymeSchemePreservation(
   originalLines: string[],
@@ -51,8 +52,8 @@ export function computeRhymeSchemePreservation(
     const origWord = lastWord(orig);
     if (!origWord) continue;
     const variantWord = lastWord(variantLines[i] ?? "");
-    const origKey = getPhonemeKey(origWord) || origWord.slice(-3);
-    const variantKey = getPhonemeKey(variantWord) || variantWord.slice(-3);
+    const origKey = spellingRhymeKey(origWord);
+    const variantKey = spellingRhymeKey(variantWord);
     if (origKey) pairs.push({ origKey, variantKey });
   }
 

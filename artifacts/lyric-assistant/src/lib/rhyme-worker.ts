@@ -23,7 +23,7 @@ export interface RhymeWorkerResponse {
 }
 
 let toolkit: {
-  getToolkit: (lineText: string, word: string, keys: string[]) => RhymeToolkitResult;
+  getToolkit: (lineText: string, word: string, keys: string[]) => Promise<RhymeToolkitResult>;
 } | null = null;
 
 (self as unknown as Worker).onmessage = async (e: MessageEvent<RhymeWorkerRequest>) => {
@@ -34,6 +34,6 @@ let toolkit: {
     toolkit = new RhymeSmithToolkit();
   }
 
-  const result = toolkit.getToolkit(lineText, word, styleKeywords);
+  const result = await toolkit.getToolkit(lineText, word, styleKeywords);
   (self as unknown as Worker).postMessage({ id, result } satisfies RhymeWorkerResponse);
 };

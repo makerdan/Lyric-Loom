@@ -31,7 +31,6 @@ import {
 } from "@/lib/ai-error";
 import type { QuotaExceededDetail } from "@/lib/ai-error";
 import { useRateLimit } from "@/contexts/RateLimitContext";
-import { getPhonemeKey } from "@/lib/rhyme-phoneme-utils";
 
 /**
  * Derives a letter-pattern rhyme scheme (e.g. "ABAB") from a block of lyric
@@ -51,7 +50,8 @@ function deriveRhymeScheme(text: string): string {
     const words = line.trim().split(/\s+/);
     const last = words[words.length - 1]?.replace(/[^a-zA-Z']/g, "").toLowerCase() ?? "";
     if (!last) continue;
-    const key = getPhonemeKey(last) || last.slice(-3);
+    const match = last.match(/[aeiouy].*/);
+    const key = (match ? match[0] : last.slice(-3)) || last.slice(-3);
     if (!key) continue;
     if (!letterMap.has(key)) letterMap.set(key, String.fromCharCode(nextCode++));
     letters.push(letterMap.get(key)!);

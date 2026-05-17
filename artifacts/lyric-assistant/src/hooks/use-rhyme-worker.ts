@@ -25,7 +25,7 @@ interface PendingEntry {
 }
 
 type FallbackToolkit = {
-  getToolkit: (lineText: string, word: string, keys: string[]) => RhymeToolkitResult;
+  getToolkit: (lineText: string, word: string, keys: string[]) => Promise<RhymeToolkitResult>;
 };
 
 /** Lazily loads the main-thread toolkit and caches it in the provided ref. */
@@ -83,7 +83,7 @@ export function useRhymeWorker() {
 
       for (const [, entry] of entries) {
         try {
-          const result = toolkit.getToolkit(entry.lineText, entry.word, entry.styleKeywords);
+          const result = await toolkit.getToolkit(entry.lineText, entry.word, entry.styleKeywords);
           entry.resolve(result);
         } catch {
           entry.resolve({

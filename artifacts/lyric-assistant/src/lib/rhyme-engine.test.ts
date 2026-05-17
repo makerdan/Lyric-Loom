@@ -14,10 +14,9 @@
  *  J. computeRhymeSchemePreservation — ratio scoring for rhyme-scheme fidelity
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   RhymeSmithToolkit,
-  getPhonemeKey,
   stemForRhyme,
   inferGenre,
   isGenreWord,
@@ -26,7 +25,50 @@ import {
   computeRhymeSchemePreservation,
   detectRhymeScheme,
 } from "./rhyme-engine";
-import { getPerfectRhymes, getAssonanceRhymes, getConsonanceRhymes } from "@workspace/rhyme-data";
+import {
+  getPerfectRhymes,
+  getAssonanceRhymes,
+  getConsonanceRhymes,
+  getPhonemeKey,
+} from "@workspace/rhyme-data";
+
+/**
+ * Simulate the /api/local-rhymes server response using the real phoneme data.
+ * This keeps the toolkit tests deterministic while honoring the new async API.
+ */
+function makeLocalRhymesFetch() {
+  return vi.fn(async (_url: unknown, options?: RequestInit) => {
+    const body = JSON.parse((options?.body as string) ?? "{}") as {
+      word: string;
+      lineText: string;
+    };
+    const word = body.word ?? "";
+    const lineText = body.lineText ?? "";
+    const perfect = getPerfectRhymes(word);
+    const assonance = getAssonanceRhymes(word);
+    const consonance = getConsonanceRhymes(word);
+    const out: string[] = [];
+    const lineWords = (lineText.match(/[a-zA-Z']+/g) ?? [])
+      .map((w: string) => w.toLowerCase())
+      .filter((w: string) => w !== word && w.length > 2);
+    for (const w of lineWords) {
+      for (const r of getPerfectRhymes(w).slice(0, 3)) {
+        if (!out.includes(r) && r !== word) out.push(r);
+      }
+    }
+    const perfectSet = new Set(perfect);
+    const internal = out.filter((w) => !perfectSet.has(w));
+    return { ok: true, json: async () => ({ perfect, assonance, consonance, internal }) };
+  });
+}
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", makeLocalRhymesFetch());
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 /* ─────────────────────────────────────────────────────────────────────────── */
 /* A. stemForRhyme                                                              */
@@ -410,8 +452,8 @@ describe("getConsonanceRhymes — shared final consonant, different vowels", () 
 describe("RhymeSmithToolkit.getToolkit — result shape", () => {
   const toolkit = new RhymeSmithToolkit();
 
-  it("result has all expected keys", () => {
-    const r = toolkit.getToolkit("the light fades", "light");
+  it("result has all expected keys", async () => {
+    const r = await toolkit.getToolkit("the light fades", "light");
     expect(r).toHaveProperty("perfect");
     expect(r).toHaveProperty("slant");
     expect(r).toHaveProperty("multisyllabic");
@@ -422,24 +464,24 @@ describe("RhymeSmithToolkit.getToolkit — result shape", () => {
     expect(r).toHaveProperty("plainSynonyms");
   });
 
-  it("perfect rhymes for 'break' include 'cake' (EYK group, top-25 result)", () => {
-    const r = toolkit.getToolkit("break", "break");
+  it("perfect rhymes for 'break' include 'cake' (EYK group, top-25 result)", async () => {
+    const r = await toolkit.getToolkit("break", "break");
     const words = r.perfect.map((s) => s.word);
     // With the full CMU dict (89 EYK words) the toolkit returns the top 25
     // alphabetically; 'cake' appears in that window, 'steak' does not.
     expect(words).toContain("cake");
   });
 
-  it("perfect rhymes for 'enough' include 'bluff' (AHF group, top-25 result)", () => {
-    const r = toolkit.getToolkit("enough", "enough");
+  it("perfect rhymes for 'enough' include 'bluff' (AHF group, top-25 result)", async () => {
+    const r = await toolkit.getToolkit("enough", "enough");
     const words = r.perfect.map((s) => s.word);
     // With the full CMU dict (47 AHF words) 'bluff' appears in the top-25
     // alphabetical window; 'stuff' does not.
     expect(words).toContain("bluff");
   });
 
-  it("perfect rhymes for 'blue' return non-empty results (UW group)", () => {
-    const r = toolkit.getToolkit("blue", "blue");
+  it("perfect rhymes for 'blue' return non-empty results (UW group)", async () => {
+    const r = await toolkit.getToolkit("blue", "blue");
     const words = r.perfect.map((s) => s.word);
     // The UW group has 440+ words; the toolkit returns the top 25 alphabetically.
     // Common words like 'shoe' fall outside the top-25 window in the full dict.
@@ -451,58 +493,58 @@ describe("RhymeSmithToolkit.getToolkit — result shape", () => {
     expect(getPhonemeKey("blue")).toBe("UW");
   });
 
-  it("assonance array is present and is an array", () => {
-    const r = toolkit.getToolkit("dream", "dream");
+  it("assonance array is present and is an array", async () => {
+    const r = await toolkit.getToolkit("dream", "dream");
     expect(Array.isArray(r.assonance)).toBe(true);
   });
 
-  it("consonance array is present and is an array", () => {
-    const r = toolkit.getToolkit("dream", "dream");
+  it("consonance array is present and is an array", async () => {
+    const r = await toolkit.getToolkit("dream", "dream");
     expect(Array.isArray(r.consonance)).toBe(true);
   });
 
-  it("rhymingSynonyms and plainSynonyms are empty (AI-only fields)", () => {
-    const r = toolkit.getToolkit("light", "light");
+  it("rhymingSynonyms and plainSynonyms are empty (AI-only fields)", async () => {
+    const r = await toolkit.getToolkit("light", "light");
     expect(r.rhymingSynonyms).toHaveLength(0);
     expect(r.plainSynonyms).toHaveLength(0);
   });
 
-  it("perfect rhymes for 'face' include 'base' (EYS group — new bucket smoke test)", () => {
-    const r = toolkit.getToolkit("face", "face");
+  it("perfect rhymes for 'face' include 'base' (EYS group — new bucket smoke test)", async () => {
+    const r = await toolkit.getToolkit("face", "face");
     const words = r.perfect.map((s) => s.word);
     expect(words).toContain("base");
   });
 
-  it("perfect rhymes for 'wave' include 'cave' (EYV group — new bucket smoke test)", () => {
-    const r = toolkit.getToolkit("wave", "wave");
+  it("perfect rhymes for 'wave' include 'cave' (EYV group — new bucket smoke test)", async () => {
+    const r = await toolkit.getToolkit("wave", "wave");
     const words = r.perfect.map((s) => s.word);
     expect(words).toContain("cave");
   });
 
-  it("perfect rhymes for 'call' include 'fall' (AOL group — new bucket smoke test)", () => {
-    const r = toolkit.getToolkit("call", "call");
+  it("perfect rhymes for 'call' include 'fall' (AOL group — new bucket smoke test)", async () => {
+    const r = await toolkit.getToolkit("call", "call");
     const words = r.perfect.map((s) => s.word);
     expect(words).toContain("fall");
   });
 
-  it("perfect rhymes for 'road' include 'code' (OWD group — new bucket smoke test)", () => {
-    const r = toolkit.getToolkit("road", "road");
+  it("perfect rhymes for 'road' include 'code' (OWD group — new bucket smoke test)", async () => {
+    const r = await toolkit.getToolkit("road", "road");
     const words = r.perfect.map((s) => s.word);
     expect(words).toContain("code");
   });
 
-  it("assonance for 'face' is non-empty (EYS group surfaces assonance)", () => {
-    const r = toolkit.getToolkit("face", "face");
+  it("assonance for 'face' is non-empty (EYS group surfaces assonance)", async () => {
+    const r = await toolkit.getToolkit("face", "face");
     expect(r.assonance.length).toBeGreaterThan(0);
   });
 
-  it("assonance for 'wave' is non-empty (EYV group surfaces assonance)", () => {
-    const r = toolkit.getToolkit("wave", "wave");
+  it("assonance for 'wave' is non-empty (EYV group surfaces assonance)", async () => {
+    const r = await toolkit.getToolkit("wave", "wave");
     expect(r.assonance.length).toBeGreaterThan(0);
   });
 
-  it("each suggestion has word, syllables, and suitability", () => {
-    const r = toolkit.getToolkit("the night falls", "night");
+  it("each suggestion has word, syllables, and suitability", async () => {
+    const r = await toolkit.getToolkit("the night falls", "night");
     for (const s of r.perfect) {
       expect(s).toHaveProperty("word");
       expect(s).toHaveProperty("syllables");
@@ -510,8 +552,8 @@ describe("RhymeSmithToolkit.getToolkit — result shape", () => {
     }
   });
 
-  it("does not include the target word in any category", () => {
-    const r = toolkit.getToolkit("I feel the pain", "pain");
+  it("does not include the target word in any category", async () => {
+    const r = await toolkit.getToolkit("I feel the pain", "pain");
     const allWords = [
       ...r.perfect,
       ...r.slant,
@@ -786,8 +828,8 @@ describe("isGenreWord — genre vocabulary membership", () => {
 describe("Genre bias — thematicFit boosted for genre words in getToolkit()", () => {
   const toolkit = new RhymeSmithToolkit();
 
-  it("hip-hop genre word 'hustle' scores higher thematicFit than 'agriculture' with hip-hop style", () => {
-    const r = toolkit.getToolkit("I grind on the streets", "grind", ["rap", "trap", "bars"]);
+  it("hip-hop genre word 'hustle' scores higher thematicFit than 'agriculture' with hip-hop style", async () => {
+    const r = await toolkit.getToolkit("I grind on the streets", "grind", ["rap", "trap", "bars"]);
     const allSuggestions = [
       ...r.perfect,
       ...r.slant,
@@ -802,8 +844,8 @@ describe("Genre bias — thematicFit boosted for genre words in getToolkit()", (
     }
   });
 
-  it("genre word receives thematicFit boost (+1 vs non-genre-word baseline)", () => {
-    const r = toolkit.getToolkit("on the streets", "streets", ["rap", "trap"]);
+  it("genre word receives thematicFit boost (+1 vs non-genre-word baseline)", async () => {
+    const r = await toolkit.getToolkit("on the streets", "streets", ["rap", "trap"]);
     const allSuggestions = [
       ...r.perfect,
       ...r.slant,
@@ -864,11 +906,11 @@ describe("Genre bias — thematicFit boosted for genre words in getToolkit()", (
 describe("RhymeSmithToolkit.getToolkit — cross-category deduplication", () => {
   const toolkit = new RhymeSmithToolkit();
 
-  it("perfect rhymes do not appear in any other category", () => {
+  it("perfect rhymes do not appear in any other category", async () => {
     // Slant is the union of assonance and consonance, so those buckets may
     // overlap with each other — but no word in perfect should appear
     // elsewhere.
-    const r = toolkit.getToolkit("the light fades at night", "light");
+    const r = await toolkit.getToolkit("the light fades at night", "light");
     const perfectWords = new Set(r.perfect.map((s) => s.word));
     const others = [...r.slant, ...r.multisyllabic, ...r.internal, ...r.assonance, ...r.consonance];
     for (const s of others) {
@@ -876,8 +918,8 @@ describe("RhymeSmithToolkit.getToolkit — cross-category deduplication", () => 
     }
   });
 
-  it("a perfect rhyme is not duplicated in slant or other categories", () => {
-    const r = toolkit.getToolkit("I feel the pain", "pain");
+  it("a perfect rhyme is not duplicated in slant or other categories", async () => {
+    const r = await toolkit.getToolkit("I feel the pain", "pain");
     const perfectWords = new Set(r.perfect.map((s) => s.word));
     const slantWords = r.slant.map((s) => s.word);
     const assonanceWords = r.assonance.map((s) => s.word);
@@ -889,23 +931,23 @@ describe("RhymeSmithToolkit.getToolkit — cross-category deduplication", () => 
     }
   });
 
-  it("dedup does not remove all suggestions — buckets still have content for well-known words", () => {
-    const r = toolkit.getToolkit("I dream by the stream", "dream");
+  it("dedup does not remove all suggestions — buckets still have content for well-known words", async () => {
+    const r = await toolkit.getToolkit("I dream by the stream", "dream");
     const total = r.perfect.length + r.slant.length + r.assonance.length + r.consonance.length;
     expect(total).toBeGreaterThan(0);
   });
 
-  it("multisyllabic is non-empty for words with 3+ syllable rhymes", () => {
+  it("multisyllabic is non-empty for words with 3+ syllable rhymes", async () => {
     // "nation" has many -ation rhymes (generation, celebration, etc.)
-    const r = toolkit.getToolkit("", "nation");
+    const r = await toolkit.getToolkit("", "nation");
     expect(r.multisyllabic.length).toBeGreaterThan(0);
     for (const s of r.multisyllabic) {
       expect(s.syllables).toBeGreaterThanOrEqual(3);
     }
   });
 
-  it("multisyllabic words do not appear in the perfect bucket", () => {
-    const r = toolkit.getToolkit("", "nation");
+  it("multisyllabic words do not appear in the perfect bucket", async () => {
+    const r = await toolkit.getToolkit("", "nation");
     const perfectSet = new Set(r.perfect.map((s) => s.word));
     for (const s of r.multisyllabic) {
       expect(perfectSet.has(s.word)).toBe(false);
@@ -953,30 +995,30 @@ describe("computeFrequencyFit — style-sensitive scoring", () => {
 describe("SuitabilityScore — prosodyFit and frequencyFit present in toolkit results", () => {
   const toolkit = new RhymeSmithToolkit();
 
-  it("each suggestion has prosodyFit defined", () => {
-    const r = toolkit.getToolkit("fight the night", "fight");
+  it("each suggestion has prosodyFit defined", async () => {
+    const r = await toolkit.getToolkit("fight the night", "fight");
     for (const s of r.perfect) {
       expect(s.suitability.prosodyFit).toBeDefined();
     }
   });
 
-  it("each suggestion has frequencyFit defined", () => {
-    const r = toolkit.getToolkit("fight the night", "fight");
+  it("each suggestion has frequencyFit defined", async () => {
+    const r = await toolkit.getToolkit("fight the night", "fight");
     for (const s of r.perfect) {
       expect(s.suitability.frequencyFit).toBeDefined();
     }
   });
 
-  it("single-syllable suggestion for single-syllable target → prosodyFit 2", () => {
-    const r = toolkit.getToolkit("night", "night");
+  it("single-syllable suggestion for single-syllable target → prosodyFit 2", async () => {
+    const r = await toolkit.getToolkit("night", "night");
     const exact = r.perfect.find((s) => s.syllables === 1);
     if (exact) {
       expect(exact.suitability.prosodyFit).toBe(2);
     }
   });
 
-  it("total includes prosodyFit and frequencyFit contributions", () => {
-    const r = toolkit.getToolkit("the night falls", "night");
+  it("total includes prosodyFit and frequencyFit contributions", async () => {
+    const r = await toolkit.getToolkit("the night falls", "night");
     for (const s of r.perfect) {
       const { syllableMatch, thematicFit, emotionalTone, prosodyFit, frequencyFit } = s.suitability;
       const expected =

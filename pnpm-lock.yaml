@@ -244,6 +244,9 @@ importers:
       '@workspace/integrations-openai-ai-server':
         specifier: workspace:*
         version: link:../../lib/integrations-openai-ai-server
+      '@workspace/rhyme-data':
+        specifier: workspace:*
+        version: link:../../lib/rhyme-data
       '@workspace/shared-config':
         specifier: workspace:*
         version: link:../../lib/shared-config
