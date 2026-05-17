@@ -17,7 +17,6 @@ import {
   ArrowUpDown,
   ChevronsUpDown,
   Lightbulb,
-  BookmarkCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -93,6 +92,7 @@ import {
 } from "@/components/workspace/SmartFolderDialog";
 import { MoveSongDialog } from "@/components/workspace/MoveSongDialog";
 import { SunoLinksEditor } from "@/components/workspace/SunoLinksEditor";
+import { BookmarkChipTray } from "@/components/workspace/BookmarkChipTray";
 import { usePersistedBookmarks } from "@/hooks/use-persisted-bookmarks";
 
 /* ------------------------------------------------------------------ */
@@ -278,39 +278,13 @@ function NewSongPanel({ onDone }: { onDone: () => void }) {
                 Another song already has this name
               </p>
             )}
-            {key === "keywordStyles" && styleBookmarks.length > 0 && (
-              <div className="space-y-1.5 pt-1">
-                <p className="text-xs font-mono uppercase tracking-wider text-foreground/60 flex items-center gap-1.5">
-                  <BookmarkCheck className="w-3 h-3" />
-                  Bookmarks
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {styleBookmarks.map((bm) => (
-                    <span
-                      key={bm.id}
-                      className="inline-flex items-center gap-0.5 rounded-full text-xs border border-primary/25 bg-primary/10 text-primary"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => appendBookmark(bm.keyword)}
-                        title={`Add "${bm.keyword}" to keyword styles`}
-                        className="px-2 py-0.5 hover:bg-primary/20 rounded-l-full transition-colors cursor-pointer"
-                      >
-                        {bm.keyword}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeBookmark(bm.id)}
-                        title={`Remove "${bm.keyword}" bookmark`}
-                        aria-label={`Remove "${bm.keyword}" bookmark`}
-                        className="pr-1.5 pl-0.5 py-0.5 hover:bg-primary/20 rounded-r-full transition-colors cursor-pointer"
-                      >
-                        <X className="w-2.5 h-2.5" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              </div>
+            {key === "keywordStyles" && (
+              <BookmarkChipTray
+                bookmarks={styleBookmarks}
+                onAppend={appendBookmark}
+                onRemove={removeBookmark}
+                className="pt-1"
+              />
             )}
           </div>
         ))}
