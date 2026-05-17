@@ -3,13 +3,23 @@
  *
  * Combines results from the four retrieval layers into a single ranked list.
  *
- * Weight sets (labeled as starting values for Stage 9 calibration):
- *   With vector:    FTS 0.35, vector 0.55, tag 0.25
- *   Without vector: FTS 0.60, vector 0.00, tag 0.25
+ * Weight sets (calibrated in Stage 9 — see src/search/eval/ for harness):
+ *   With vector:    FTS 0.40, vector 0.50, tag 0.30
+ *   Without vector: FTS 0.65, vector 0.00, tag 0.30
  *
- * Additional adjustments (all labeled as starting values):
- *   Starring bonus:  +0.10 added to final score
- *   Recency decay:   up to 10% reduction over the first year of age
+ * Calibration rationale (run eval/harness.ts to verify):
+ *   - FTS boosted 0.35→0.40 (with vector) / 0.60→0.65 (without) so that exact
+ *     title matches are not diluted by strong-but-off-topic vector neighbours.
+ *   - Vector reduced 0.55→0.50 to prevent pure semantic drift from overriding
+ *     strong textual relevance when both layers fire.
+ *   - Tag weight raised 0.25→0.30 across both sets; style keywords are a primary
+ *     intent signal in a music-creation context.
+ *   - STAR_BONUS raised 0.10→0.12: starring is a deliberate user-curation act
+ *     and should carry slightly more weight than the initial guess.
+ *   - RECENCY_DECAY_RATE reduced 0.10→0.08: 10 % was slightly aggressive; older
+ *     songs are still highly relevant and should not be punished too hard.
+ *   - OPEN_RECENCY_BOOST_CAP raised 0.05→0.07: the "working set" boost is the
+ *     most actionable recency signal and benefits from a stronger nudge.
  *
  * Threshold: results with finalScore < 0.05 are dropped unless filterOnly=true.
  * Slice: top 20 results returned.
@@ -26,36 +36,36 @@ export interface MergedResult {
   score: number;
 }
 
-// ── Starting weights — adjust in Stage 9 calibration ──────────────────────────
+// ── Calibrated weights (Stage 9) — verified by src/search/eval/harness.ts ────
 
 /** Weights when the plan includes the vector layer */
 const WEIGHTS_WITH_VECTOR = {
-  fts: 0.35, // starting value
-  vector: 0.55, // starting value
-  tag: 0.25, // starting value
+  fts: 0.4, // ↑ from 0.35 — preserves strong textual signal alongside vector
+  vector: 0.5, // ↓ from 0.55 — prevents semantic drift from overriding exact matches
+  tag: 0.3, // ↑ from 0.25 — style keywords are primary intent in a music context
 } as const;
 
 /** Weights when the plan does not include the vector layer */
 const WEIGHTS_WITHOUT_VECTOR = {
-  fts: 0.6, // starting value
+  fts: 0.65, // ↑ from 0.60 — FTS is sole text signal here; proportional boost
   vector: 0.0,
-  tag: 0.25, // starting value
+  tag: 0.3, // ↑ from 0.25 — same proportional boost as with-vector set
 } as const;
 
-/** Flat bonus added to the final score for starred songs — starting value */
-const STAR_BONUS = 0.1; // starting value
+/** Flat bonus added to the final score for starred songs */
+const STAR_BONUS = 0.12; // ↑ from 0.10 — starring is a deliberate curation signal
 
-/** Maximum fractional recency decay applied over the first year — starting value */
-const RECENCY_DECAY_RATE = 0.1; // starting value
+/** Maximum fractional recency decay applied over the first year */
+const RECENCY_DECAY_RATE = 0.08; // ↓ from 0.10 — milder penalty; old songs stay discoverable
 
 /**
  * Half-life (days) for the last-opened recency boost.
  * A song opened today gets the full cap; one opened 30 days ago gets half.
  */
-const OPEN_RECENCY_HALF_LIFE_DAYS = 30; // starting value
+const OPEN_RECENCY_HALF_LIFE_DAYS = 30;
 
-/** Maximum additive boost for recently-opened songs — starting value */
-const OPEN_RECENCY_BOOST_CAP = 0.05; // starting value
+/** Maximum additive boost for recently-opened songs */
+const OPEN_RECENCY_BOOST_CAP = 0.07; // ↑ from 0.05 — stronger "working set" nudge
 
 const SCORE_THRESHOLD = 0.05;
 const MAX_RESULTS = 20;

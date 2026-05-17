@@ -139,8 +139,8 @@ describe("merge — non-filterOnly mode excludes text-layer misses", () => {
 
 // ── 4. Star bonus ─────────────────────────────────────────────────────────────
 
-describe("merge — star bonus (+0.10)", () => {
-  it("starred song scores exactly 0.10 higher than an identical unstarred song", () => {
+describe("merge — star bonus (+0.12)", () => {
+  it("starred song scores exactly 0.12 higher than an identical unstarred song", () => {
     const ftsScore = 0.8;
     const structured: StructuredRow[] = [newSong(1, false), newSong(2, true)];
     const fts: FtsRow[] = [
@@ -152,7 +152,7 @@ describe("merge — star bonus (+0.10)", () => {
     const s2 = results.find((r) => r.songId === 2)!;
     expect(s1).toBeDefined();
     expect(s2).toBeDefined();
-    expect(s2.score - s1.score).toBeCloseTo(0.1, 5);
+    expect(s2.score - s1.score).toBeCloseTo(0.12, 5);
   });
 
   it("starred song appears first in the result list", () => {
@@ -168,8 +168,8 @@ describe("merge — star bonus (+0.10)", () => {
 
 // ── 5. Recency decay ──────────────────────────────────────────────────────────
 
-describe("merge — recency decay (up to 10% over first year)", () => {
-  it("a 365-day-old song scores ~10% lower than a brand-new song with the same FTS score", () => {
+describe("merge — recency decay (up to 8% over first year)", () => {
+  it("a 365-day-old song scores ~8% lower than a brand-new song with the same FTS score", () => {
     const ftsScore = 0.8;
     const structured: StructuredRow[] = [newSong(1), oldSong(2)];
     const fts: FtsRow[] = [
@@ -181,8 +181,8 @@ describe("merge — recency decay (up to 10% over first year)", () => {
     const s2 = results.find((r) => r.songId === 2)!;
     expect(s1).toBeDefined();
     expect(s2).toBeDefined();
-    // Old song should score ~90% of new song's score (within floating-point tolerance)
-    expect(s2.score / s1.score).toBeCloseTo(0.9, 2);
+    // Old song should score ~92% of new song's score (RECENCY_DECAY_RATE=0.08)
+    expect(s2.score / s1.score).toBeCloseTo(0.92, 2);
   });
 
   it("brand-new song has recency factor of ~1.0 (no decay)", () => {
@@ -190,15 +190,15 @@ describe("merge — recency decay (up to 10% over first year)", () => {
     const structured: StructuredRow[] = [newSong(1)];
     const fts: FtsRow[] = [{ songId: 1, ftsScore }];
     const results = merge(structured, fts, [], [], ftsPlan());
-    // Without star/openBoost: finalScore = 0.6 * 0.8 * ~1.0 ≈ 0.48
-    expect(results[0]!.score).toBeCloseTo(0.6 * 0.8, 2);
+    // Without star/openBoost: finalScore = 0.65 * 0.8 * ~1.0 ≈ 0.52
+    expect(results[0]!.score).toBeCloseTo(0.65 * 0.8, 2);
   });
 });
 
 // ── 6. Last-opened recency boost ──────────────────────────────────────────────
 
-describe("merge — last-opened recency boost (up to +0.05)", () => {
-  it("song opened just now gets a boost of ~0.05 over a never-opened song", () => {
+describe("merge — last-opened recency boost (up to +0.07)", () => {
+  it("song opened just now gets a boost of ~0.07 over a never-opened song", () => {
     const ftsScore = 0.8;
     const structured: StructuredRow[] = [newSong(1, false, null), newSong(2, false, new Date())];
     const fts: FtsRow[] = [
@@ -208,10 +208,10 @@ describe("merge — last-opened recency boost (up to +0.05)", () => {
     const results = merge(structured, fts, [], [], ftsPlan());
     const s1 = results.find((r) => r.songId === 1)!;
     const s2 = results.find((r) => r.songId === 2)!;
-    expect(s2.score - s1.score).toBeCloseTo(0.05, 2);
+    expect(s2.score - s1.score).toBeCloseTo(0.07, 2);
   });
 
-  it("song opened 30 days ago gets half the maximum boost (~0.025)", () => {
+  it("song opened 30 days ago gets half the maximum boost (~0.035)", () => {
     const ftsScore = 0.8;
     const thirtyDaysAgo = new Date(Date.now() - 30 * 86_400_000);
     const structured: StructuredRow[] = [newSong(1, false, null), newSong(2, false, thirtyDaysAgo)];
@@ -222,7 +222,7 @@ describe("merge — last-opened recency boost (up to +0.05)", () => {
     const results = merge(structured, fts, [], [], ftsPlan());
     const s1 = results.find((r) => r.songId === 1)!;
     const s2 = results.find((r) => r.songId === 2)!;
-    expect(s2.score - s1.score).toBeCloseTo(0.025, 2);
+    expect(s2.score - s1.score).toBeCloseTo(0.035, 2);
   });
 
   it("never-opened song (lastOpenedAt=null) gets zero open boost", () => {
@@ -230,7 +230,7 @@ describe("merge — last-opened recency boost (up to +0.05)", () => {
     const fts: FtsRow[] = [{ songId: 1, ftsScore: 0.8 }];
     const results = merge(structured, fts, [], [], ftsPlan());
     // Score should be exactly rawScore * recencyFactor + 0 (no boost, no star)
-    expect(results[0]!.score).toBeCloseTo(0.6 * 0.8, 2);
+    expect(results[0]!.score).toBeCloseTo(0.65 * 0.8, 2);
   });
 });
 
@@ -238,23 +238,23 @@ describe("merge — last-opened recency boost (up to +0.05)", () => {
 
 describe("merge — score threshold (< 0.05 dropped in non-filterOnly mode)", () => {
   it("drops a song whose finalScore falls below 0.05", () => {
-    // ftsScore = 0.08 → rawScore = 0.6 * 0.08 = 0.048 → below threshold
+    // ftsScore = 0.07 → rawScore = 0.65 * 0.07 = 0.0455 → below threshold
     const structured: StructuredRow[] = [newSong(1)];
-    const fts: FtsRow[] = [{ songId: 1, ftsScore: 0.08 }];
+    const fts: FtsRow[] = [{ songId: 1, ftsScore: 0.07 }];
     const results = merge(structured, fts, [], [], ftsPlan());
     expect(results).toHaveLength(0);
   });
 
   it("keeps a song whose finalScore is exactly at the threshold", () => {
-    // Starred song: rawScore = 0 (no text hit except tag), starBonus = 0.10
-    // → finalScore = 0 + 0.10 = 0.10 ≥ 0.05 → kept
+    // Starred song: rawScore = 0 (no text hit except tag), starBonus = 0.12
+    // → finalScore = 0 + 0.12 = 0.12 ≥ 0.05 → kept
     const structured: StructuredRow[] = [newSong(1, true)];
     const tag: TagRow[] = [{ songId: 1, tagScore: 0.0 }];
     const plan = ftsPlan();
     plan.useTag = true;
     const results = merge(structured, [], tag, [], plan);
     expect(results).toHaveLength(1);
-    expect(results[0]!.score).toBeCloseTo(0.1, 5);
+    expect(results[0]!.score).toBeCloseTo(0.12, 5);
   });
 
   it("filterOnly mode includes songs even when finalScore is below 0.05", () => {
@@ -318,12 +318,12 @@ describe("merge — stable sort", () => {
 // ── 10. Vector weight set ─────────────────────────────────────────────────────
 
 describe("merge — vector weight set (useVector=true)", () => {
-  it("applies vector weights (FTS 0.35, vector 0.55) when useVector=true", () => {
+  it("applies vector weights (FTS 0.40, vector 0.50) when useVector=true", () => {
     const structured: StructuredRow[] = [newSong(1)];
     const fts: FtsRow[] = [{ songId: 1, ftsScore: 1.0 }];
     const vector: VectorRow[] = [{ songId: 1, vectorScore: 1.0 }];
     const results = merge(structured, fts, [], vector, vectorPlan());
-    // rawScore = 0.35 * 1 + 0.55 * 1 = 0.90 (new song, no star, no open)
-    expect(results[0]!.score).toBeCloseTo(0.35 + 0.55, 2);
+    // rawScore = 0.40 * 1 + 0.50 * 1 = 0.90 (new song, no star, no open)
+    expect(results[0]!.score).toBeCloseTo(0.4 + 0.5, 2);
   });
 });
