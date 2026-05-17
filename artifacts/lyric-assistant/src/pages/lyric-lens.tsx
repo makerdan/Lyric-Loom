@@ -1135,7 +1135,7 @@ export function LyricLensPage() {
                 emotion, and cohesion.
               </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide min-w-0">
               <Button
                 size="sm"
                 variant={location === "/lyric-lens/rhymesmith" ? "default" : "outline"}
