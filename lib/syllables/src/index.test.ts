@@ -680,6 +680,40 @@ describe("countSyllables", () => {
     expect(countSyllables("audiences")).toBe(3); // au-di-ences: after step-5 strip au+ie = 2 without exception
     expect(countSyllables("experiences")).toBe(4); // ex-pe-ri-ences: after step-5 strip e+e+ie = 3 without exception
   });
+
+  /* ---------------------------------------------------------------- */
+  /* Task #909 — accented input forms (diacritics still present)      */
+  /* ---------------------------------------------------------------- */
+
+  it("counts accented loanwords correctly when accent marks are still in the text", () => {
+    // Before the pre-step NFD normalisation fix, the non-ASCII diacritic was
+    // stripped by step 1's /[^a-z]/ replace, leaving a shorter base form that
+    // missed the exception map and was under-counted by the heuristic.
+    // e.g. "café" → step1 stripped to "caf" (3 chars, 1 vowel group = 1), but
+    // should be 2 via the exception map keyed on "cafe".
+    expect(countSyllables("café")).toBe(2); // ca-fé → "cafe" → exception map
+    expect(countSyllables("naïve")).toBe(2); // na-ïve → "naive" → exception map
+    expect(countSyllables("cliché")).toBe(2); // cli-ché → "cliche" → exception map
+    expect(countSyllables("résumé")).toBe(3); // ré-su-mé → "resume" → exception map
+    expect(countSyllables("fiancée")).toBe(3); // fi-an-cée → "fiancee" → exception map
+    expect(countSyllables("purée")).toBe(2); // pu-rée → "puree" → exception map
+    expect(countSyllables("soirée")).toBe(2); // soi-rée → "soiree" → exception map
+    expect(countSyllables("entrée")).toBe(2); // en-trée → "entree" → exception map
+    expect(countSyllables("matinée")).toBe(3); // mat-i-née → "matinee" → exception map
+    expect(countSyllables("négligée")).toBe(3); // neg-li-gée → "negligee" → exception map
+  });
+
+  it("counts accented loanwords with various diacritic types correctly", () => {
+    // Covers grave (à), circumflex (â/ê/î/ô/û), umlaut (ü), and acute (é/í/ó/ú).
+    // All normalise to their ASCII base letters via NFD + combining-mark strip.
+    expect(countSyllables("blasé")).toBe(2); // bla-sé → "blase" → exception map
+    expect(countSyllables("passé")).toBe(2); // pas-sé → "passe" → exception map
+    expect(countSyllables("sauté")).toBe(2); // sau-té → "saute" → exception map
+    expect(countSyllables("fiancé")).toBe(3); // fi-an-cé → "fiance" → exception map
+    expect(countSyllables("attaché")).toBe(3); // at-ta-ché → "attache" → exception map
+    expect(countSyllables("protégé")).toBe(3); // pro-té-gé → "protege" → exception map
+    expect(countSyllables("exposé")).toBe(3); // ex-po-sé → "expose" → exception map
+  });
 });
 
 describe("lineSyllables", () => {

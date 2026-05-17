@@ -328,7 +328,7 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
  *   8. Count vowel groups ([aeiouy] runs of 1–2), with a floor of 1.
  */
 export function countSyllables(word: string): number {
-  // Pre-step 0: accent-aware lookup — must run BEFORE step 1 strips diacritics.
+  // Pre-step -1: accent-aware lookup — must run BEFORE step 1 strips diacritics.
   // Normalise to NFC so that "é" typed as e+combining-acute matches the map key.
   // Strip only ASCII punctuation/spaces while keeping accented Latin characters
   // (U+00C0–U+024F covers the full Latin Extended block).
@@ -340,6 +340,12 @@ export function countSyllables(word: string): number {
     return ACCENTED_SYLLABLE_EXCEPTIONS[rawNormalized]!;
   }
 
+  // Pre-step: normalise diacritics to their ASCII base letters so that
+  // accented input ("café", "naïve", "cliché") is treated identically to its
+  // accent-stripped form before the exception map and heuristic run.
+  // NFD decomposes each accented code-point into a base letter + a combining
+  // mark (U+0300–U+036F); stripping the combining range leaves plain ASCII.
+  word = word.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   word = word.toLowerCase().replace(/[^a-z]/g, "");
   if (!word) return 0;
   if (word.length <= 2) return 1;
