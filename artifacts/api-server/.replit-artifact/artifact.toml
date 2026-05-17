@@ -10,7 +10,7 @@ name = "API Server"
 paths = ["/api"]
 
 [services.development]
-run = "node ../../scripts/watchdog.mjs pnpm --filter @workspace/api-server run dev"
+run = "WATCHDOG_CB_THRESHOLD=8 node ../../scripts/watchdog.mjs pnpm --filter @workspace/api-server run dev"
 
 [services.production]
 
