@@ -54,6 +54,7 @@ import { cn } from "@/lib/utils";
 
 const RHYMESMITH_LOAD_KEY = "lyric-loom-rhymesmith-load";
 const RHYMESMITH_GENRE_OVERRIDE_KEY = "lyric-loom-rhymesmith-genre-override";
+const RHYMESMITH_RESOLVED_GENRES_KEY = "lyric-loom-rhymesmith-resolved-genres";
 
 const ALL_GENRES: Genre[] = [
   "hip-hop",
@@ -471,6 +472,12 @@ export default function RhymeSmithPage() {
   const displayGenre: Genre | "unknown" =
     genreOverride !== "auto" ? genreOverride : (detectedGenres[0] ?? "unknown");
 
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(RHYMESMITH_RESOLVED_GENRES_KEY, JSON.stringify(detectedGenres));
+    } catch {}
+  }, [detectedGenres]);
+
   const fireAiEnrichment = useCallback(
     async (word: string, lineText: string, result: RhymeToolkitResult) => {
       // Cache hit — serve instantly, no network call
@@ -601,7 +608,7 @@ export default function RhymeSmithPage() {
         word,
         lineText,
         styleKeywords,
-        genreOverride !== "auto" ? [genreOverride] : undefined,
+        genreOverride !== "auto" ? [genreOverride] : detectedGenres,
       );
 
       // If a newer selection was made while we were computing, drop this result.
@@ -611,7 +618,15 @@ export default function RhymeSmithPage() {
       setLocalLoading(false);
       void fireAiEnrichment(word, lineText, result);
     },
-    [lyrics, styleKeywords, genreOverride, fireAiEnrichment, announceImmediate, compute],
+    [
+      lyrics,
+      styleKeywords,
+      genreOverride,
+      detectedGenres,
+      fireAiEnrichment,
+      announceImmediate,
+      compute,
+    ],
   );
 
   const handleReplace = useCallback(

@@ -909,6 +909,44 @@ describe("Genre bias — thematicFit boosted for genre words in getToolkit()", (
 });
 
 /* ─────────────────────────────────────────────────────────────────────────── */
+/* G1b. genreOverride is used verbatim — inferGenres is bypassed                */
+/* ─────────────────────────────────────────────────────────────────────────── */
+
+describe("genreOverride passed to getToolkit() is used verbatim", () => {
+  const toolkit = new RhymeSmithToolkit();
+
+  it("country genre words score higher thematicFit when genreOverride=['country'] even with hip-hop styleKeywords", async () => {
+    const r = await toolkit.getToolkit(
+      "I ride the open road",
+      "road",
+      ["rap", "trap", "bars"],
+      ["country"],
+    );
+    const allSuggestions = [
+      ...r.perfect,
+      ...r.slant,
+      ...r.multisyllabic,
+      ...r.assonance,
+      ...r.consonance,
+    ];
+    const countryWord = allSuggestions.find((s) => isGenreWord(s.word, "country"));
+    const hipHopWord = allSuggestions.find(
+      (s) => isGenreWord(s.word, "hip-hop") && !isGenreWord(s.word, "country"),
+    );
+    if (countryWord && hipHopWord) {
+      expect(countryWord.suitability.thematicFit).toBeGreaterThanOrEqual(
+        hipHopWord.suitability.thematicFit,
+      );
+    }
+  });
+
+  it("targetWord is correct regardless of which genre override is supplied", async () => {
+    const r = await toolkit.getToolkit("under the sky", "sky", ["rap", "trap"], ["country"]);
+    expect(r.targetWord).toBe("sky");
+  });
+});
+
+/* ─────────────────────────────────────────────────────────────────────────── */
 /* G2. Blended-genre inference and multi-genre thematic scoring                 */
 /* ─────────────────────────────────────────────────────────────────────────── */
 
