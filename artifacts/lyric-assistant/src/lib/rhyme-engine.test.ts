@@ -19,6 +19,8 @@ import {
   RhymeSmithToolkit,
   stemForRhyme,
   inferGenre,
+  inferGenres,
+  getGenresVocab,
   isGenreWord,
   computeFrequencyFit,
   getFrequencyTier,
@@ -895,6 +897,107 @@ describe("Genre bias — thematicFit boosted for genre words in getToolkit()", (
       expect(edmWord.suitability.thematicFit).toBeGreaterThanOrEqual(
         nonEdmWord.suitability.thematicFit,
       );
+    }
+  });
+});
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* G2. Blended-genre inference and multi-genre thematic scoring                 */
+/* ─────────────────────────────────────────────────────────────────────────── */
+
+describe("inferGenres — multi-genre keyword detection", () => {
+  it("returns a single-element array for a pure genre", () => {
+    expect(inferGenres(["rap", "trap"])).toEqual(["hip-hop"]);
+  });
+
+  it("de-duplicates: repeated keywords for the same genre yield one entry", () => {
+    expect(inferGenres(["hip-hop", "rap", "drill"])).toEqual(["hip-hop"]);
+  });
+
+  it("detects reggaeton + pop blend (reggaeton is niche, listed first)", () => {
+    const genres = inferGenres(["reggaeton", "pop", "catchy"]);
+    expect(genres).toContain("reggaeton");
+    expect(genres).toContain("pop");
+    expect(genres).toHaveLength(2);
+  });
+
+  it("detects jazz + blues blend", () => {
+    const genres = inferGenres(["jazz", "blues", "improvisational"]);
+    expect(genres).toContain("jazz");
+    expect(genres).toContain("blues");
+    expect(genres).toHaveLength(2);
+  });
+
+  it("detects k-pop + edm blend", () => {
+    const genres = inferGenres(["kpop", "edm", "synth"]);
+    expect(genres).toContain("k-pop");
+    expect(genres).toContain("edm");
+    expect(genres).toHaveLength(2);
+  });
+
+  it("caps results at 2 even when three genres match", () => {
+    expect(inferGenres(["rap", "country", "edm"])).toHaveLength(2);
+  });
+
+  it("returns ['unknown'] when no keywords match", () => {
+    expect(inferGenres(["happy", "bright"])).toEqual(["unknown"]);
+  });
+});
+
+describe("getGenresVocab — merged vocabulary sets", () => {
+  it("returns the single genre's set when only one genre is given", () => {
+    const merged = getGenresVocab(["hip-hop"]);
+    expect(merged.has("hustle")).toBe(true);
+    expect(merged.has("boots")).toBe(false);
+  });
+
+  it("unknown-only input returns empty set", () => {
+    const merged = getGenresVocab(["unknown"]);
+    expect(merged.size).toBe(0);
+  });
+
+  it("merges jazz + blues vocabs — each genre's words are present", () => {
+    const merged = getGenresVocab(["jazz", "blues"]);
+    expect(merged.has("saxophone")).toBe(true);
+    expect(merged.has("holler")).toBe(true);
+    expect(merged.has("hustle")).toBe(false);
+  });
+
+  it("merges reggaeton + pop vocabs", () => {
+    const merged = getGenresVocab(["reggaeton", "pop"]);
+    expect(merged.has("fuego")).toBe(true);
+    expect(merged.has("perreo")).toBe(true);
+  });
+});
+
+describe("Genre bias — thematicFit boosted for both genres in a blended style", () => {
+  const toolkit = new RhymeSmithToolkit();
+
+  it("reggaeton-pop blend: a reggaeton word scores thematicFit ≥ 2", async () => {
+    const r = await toolkit.getToolkit("catchy reggaeton pop vibes tonight", "tonight", [
+      "reggaeton",
+      "pop",
+    ]);
+    const all = [...r.perfect, ...r.slant, ...r.multisyllabic, ...r.assonance, ...r.consonance];
+    const reggaetonHit = all.find((s) => isGenreWord(s.word, "reggaeton"));
+    if (reggaetonHit) {
+      expect(reggaetonHit.suitability.thematicFit).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("jazz-blues blend: a jazz word and a blues word both score thematicFit ≥ 2", async () => {
+    const r = await toolkit.getToolkit("late night jazz blues in the bar", "bar", [
+      "jazz",
+      "blues",
+    ]);
+    const all = [...r.perfect, ...r.slant, ...r.multisyllabic, ...r.assonance, ...r.consonance];
+    const jazzHit = all.find((s) => isGenreWord(s.word, "jazz"));
+    const bluesHit = all.find((s) => isGenreWord(s.word, "blues"));
+    if (jazzHit) {
+      expect(jazzHit.suitability.thematicFit).toBeGreaterThanOrEqual(2);
+    }
+    if (bluesHit) {
+      expect(bluesHit.suitability.thematicFit).toBeGreaterThanOrEqual(2);
     }
   });
 });
