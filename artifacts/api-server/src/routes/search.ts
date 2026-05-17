@@ -447,10 +447,17 @@ const FeedbackBodySchema = z.object({
 
 router.post("/search/feedback", requireAuth, validateBody(FeedbackBodySchema), async (req, res) => {
   const body = req.body as z.infer<typeof FeedbackBodySchema>;
+  // INSERT only when the search_event belongs to the requesting user.
+  // If search_event_id is 0, unknown, or owned by another user the SELECT
+  // returns no rows, the INSERT is skipped, and we still return 204.
+  // This prevents cross-user telemetry poisoning and avoids FK-violation
+  // errors when the event ID is invalid (e.g. logged as 0 on failure).
   await pool.query(
     `INSERT INTO search_feedback (search_event_id, clicked_song_id, rank)
-     VALUES ($1, $2, $3)`,
-    [body.searchEventId, body.clickedSongId, body.rank],
+     SELECT $1, $2, $3
+       FROM search_event
+      WHERE id = $1 AND user_id = $4`,
+    [body.searchEventId, body.clickedSongId, body.rank, req.userId],
   );
   res.status(204).send();
 });

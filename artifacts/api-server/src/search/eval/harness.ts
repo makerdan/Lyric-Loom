@@ -172,4 +172,117 @@ console.log(dim(`  WEIGHTS_WITH_VECTOR.vector  ≈ ${vecOnlyScore.toFixed(2)}`))
 console.log(dim(`  STAR_BONUS                  ≈ ${starBonus.toFixed(2)}`));
 console.log();
 
+// ── Real-feedback mode ────────────────────────────────────────────────────────
+// Pass --real-feedback (and optionally --days N) to append a live P@1 / MRR
+// report sourced from the search_feedback table.  Without the flag the harness
+// exits here with the synthetic pass/fail code so the existing CI behaviour is
+// unchanged.
+//
+// Requires DATABASE_URL to be set.  Exit code stays tied to the synthetic
+// results so CI never fails on account of low feedback volume.
+
+const useRealFeedback = process.argv.includes("--real-feedback");
+
+if (!useRealFeedback) {
+  process.exit(failed > 0 ? 1 : 0);
+}
+
+if (!process.env.DATABASE_URL) {
+  console.error(
+    red(
+      "--real-feedback requires DATABASE_URL to be set. " + "Running only the synthetic harness.",
+    ),
+  );
+  process.exit(failed > 0 ? 1 : 0);
+}
+
+// Lazily import DB pool and pure metric functions — no connection is opened
+// unless --real-feedback was passed.
+const { pool: feedbackPool } = await import("@workspace/db");
+const { computePrecisionAtK, computeMRR, buildPositionHistogram } =
+  await import("./feedback-metrics.js");
+
+const rfDays = (() => {
+  const i = process.argv.indexOf("--days");
+  if (i < 0) return 30;
+  const n = parseInt(process.argv[i + 1] ?? "30", 10);
+  return Number.isFinite(n) && n >= 1 && n <= 90 ? n : 30;
+})();
+
+const cyan = (s: string) => (NO_COLOR ? s : `\x1b[36m${s}\x1b[0m`);
+
+console.log();
+console.log(bold("╔══════════════════════════════════════════════════════════╗"));
+console.log(bold("║     Real-Feedback Report (search_feedback table)         ║"));
+console.log(bold("╚══════════════════════════════════════════════════════════╝"));
+console.log(dim(`  Window: last ${rfDays} day${rfDays === 1 ? "" : "s"}`));
+console.log();
+
+const totalRes = await feedbackPool.query<{ total: string }>(
+  `SELECT COUNT(*) AS total
+     FROM search_event
+    WHERE created_at >= NOW() - ($1 || ' days')::interval`,
+  [rfDays],
+);
+const totalSessions = parseInt(totalRes.rows[0]?.total ?? "0", 10);
+
+const feedbackRes = await feedbackPool.query<{ min_rank: string }>(
+  `SELECT MIN(f.rank) AS min_rank
+     FROM search_feedback f
+     JOIN search_event e ON e.id = f.search_event_id
+    WHERE e.created_at >= NOW() - ($1 || ' days')::interval
+    GROUP BY e.id`,
+  [rfDays],
+);
+
+const rfRows = feedbackRes.rows.map((r) => ({
+  minClickedPosition: parseInt(r.min_rank, 10),
+}));
+const rfCount = rfRows.length;
+const coverage = totalSessions > 0 ? rfCount / totalSessions : 0;
+
+console.log(cyan("── Overview ──────────────────────────────────────────────"));
+console.log(`  Total search sessions : ${bold(String(totalSessions))}`);
+console.log(
+  `  Sessions with feedback: ${bold(String(rfCount))}` +
+    dim(` (coverage ${(coverage * 100).toFixed(1)}%)`),
+);
+console.log();
+
+if (rfCount === 0) {
+  console.log(dim("  No feedback rows yet — run some searches, open results, and try again."));
+} else {
+  const p1 = computePrecisionAtK(rfRows, 1);
+  const p3 = computePrecisionAtK(rfRows, 3);
+  const mrr = computeMRR(rfRows);
+
+  console.log(cyan("── Ranking Metrics ───────────────────────────────────────"));
+  console.log(
+    `  Precision@1 : ${(p1 * 100).toFixed(1).padEnd(8)}%  ${dim("(top result clicked)")}`,
+  );
+  console.log(
+    `  Precision@3 : ${(p3 * 100).toFixed(1).padEnd(8)}%  ${dim("(top-3 result clicked)")}`,
+  );
+  console.log(`  MRR         : ${mrr.toFixed(4).padEnd(10)}   ${dim("(mean reciprocal rank)")}`);
+  console.log();
+
+  console.log(cyan("── Click-position Histogram ──────────────────────────────"));
+  const hist = buildPositionHistogram(rfRows, 10);
+  const maxCount = Math.max(...hist.map((b) => b.count));
+  const MAX_BAR = 24;
+  for (const { position, count } of hist) {
+    const label = position === "+" ? "#10+" : `#${Number(position) + 1}  `;
+    const bar = "█".repeat(Math.round((count / maxCount) * MAX_BAR));
+    const pct = ((count / rfCount) * 100).toFixed(1) + "%";
+    console.log(
+      `  ${label.padEnd(5)} ${bar.padEnd(MAX_BAR + 1)} ${String(count).padStart(5)} ${dim(pct)}`,
+    );
+  }
+}
+
+console.log();
+console.log(bold("━".repeat(62)));
+console.log();
+
+await feedbackPool.end();
 process.exit(failed > 0 ? 1 : 0);
