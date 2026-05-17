@@ -169,6 +169,21 @@ export function FolderTree({
       return;
     }
 
+    if ((e.ctrlKey || e.metaKey) && e.key === "v") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (cutItemId) {
+        const targetFolderId = _song.folderId ?? null;
+        onPaste?.(targetFolderId, cutItemId);
+        const location =
+          targetFolderId == null
+            ? "Unfiled"
+            : (folders.find((f) => f.id === targetFolderId)?.name ?? "folder");
+        announceRef.current?.(`Moved into ${location}`);
+      }
+      return;
+    }
+
     if (e.key === "ArrowDown") {
       e.preventDefault();
       const all = getAllVisibleTreeItems();

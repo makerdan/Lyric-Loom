@@ -399,3 +399,163 @@ describe("FolderTree — song keyboard navigation (regression for task #347)", (
     expect(toggleBtn().getAttribute("aria-label")).toBe("Expand song");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Cut / Paste keyboard tests for song treeitems (task #1001)
+// ---------------------------------------------------------------------------
+
+/**
+ * A harness that exposes onCut / onPaste callbacks and lets the caller
+ * control cutItemId so we can test Ctrl+X and Ctrl+V on song rows.
+ */
+function CutPasteHarness({
+  folders,
+  songs,
+  cutItemId = null,
+  onCut = vi.fn(),
+  onPaste = vi.fn(),
+  announceRef,
+}: {
+  folders: Folder[];
+  songs: SavedSongSummary[];
+  cutItemId?: { type: "song" | "folder"; id: number } | null;
+  onCut?: ReturnType<typeof vi.fn>;
+  onPaste?: ReturnType<typeof vi.fn>;
+  announceRef: React.RefObject<((msg: string) => void) | null>;
+}) {
+  return (
+    <FolderTree
+      folders={folders}
+      songs={songs}
+      renderSong={(song) => <TestSongRow song={song} />}
+      onFolderEdit={vi.fn()}
+      onFolderDelete={vi.fn()}
+      onFolderMove={vi.fn()}
+      onFolderExport={vi.fn()}
+      collapseAll={0}
+      expandAll={1}
+      announceRef={announceRef}
+      cutItemId={cutItemId}
+      onCut={onCut}
+      onPaste={onPaste}
+    />
+  );
+}
+
+describe("FolderTree — song cut / paste keyboard shortcuts (task #1001)", () => {
+  let announceMock: ReturnType<typeof vi.fn>;
+  let onCutMock: ReturnType<typeof vi.fn>;
+  let onPasteMock: ReturnType<typeof vi.fn>;
+  let announceRef: React.RefObject<((msg: string) => void) | null>;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    announceMock = vi.fn();
+    onCutMock = vi.fn();
+    onPasteMock = vi.fn();
+    announceRef = { current: announceMock };
+  });
+
+  test("Ctrl+X on a root song calls onCut with the song id", () => {
+    const song = makeSong(10, null, "Root Song");
+    render(
+      <CutPasteHarness folders={[]} songs={[song]} onCut={onCutMock} announceRef={announceRef} />,
+    );
+
+    const songItem = treeitemFor(screen.getByText("Root Song"));
+    act(() => songItem.focus());
+    fireEvent.keyDown(songItem, { key: "x", ctrlKey: true });
+
+    expect(onCutMock).toHaveBeenCalledOnce();
+    expect(onCutMock).toHaveBeenCalledWith({ type: "song", id: 10 });
+    expect(announceMock).toHaveBeenCalledOnce();
+    expect(announceMock).toHaveBeenCalledWith("Root Song ready to paste");
+  });
+
+  test("Ctrl+V on a root song with a pending cut calls onPaste with null folderId", () => {
+    const song = makeSong(10, null, "Root Song");
+    const cutItem = { type: "song" as const, id: 99 };
+    render(
+      <CutPasteHarness
+        folders={[]}
+        songs={[song]}
+        cutItemId={cutItem}
+        onPaste={onPasteMock}
+        announceRef={announceRef}
+      />,
+    );
+
+    const songItem = treeitemFor(screen.getByText("Root Song"));
+    act(() => songItem.focus());
+    fireEvent.keyDown(songItem, { key: "v", ctrlKey: true });
+
+    expect(onPasteMock).toHaveBeenCalledOnce();
+    expect(onPasteMock).toHaveBeenCalledWith(null, cutItem);
+    expect(announceMock).toHaveBeenCalledOnce();
+    expect(announceMock).toHaveBeenCalledWith("Moved into Unfiled");
+  });
+
+  test("Ctrl+V on a root song without a pending cut does nothing", () => {
+    const song = makeSong(10, null, "Root Song");
+    render(
+      <CutPasteHarness
+        folders={[]}
+        songs={[song]}
+        cutItemId={null}
+        onPaste={onPasteMock}
+        announceRef={announceRef}
+      />,
+    );
+
+    const songItem = treeitemFor(screen.getByText("Root Song"));
+    act(() => songItem.focus());
+    fireEvent.keyDown(songItem, { key: "v", ctrlKey: true });
+
+    expect(onPasteMock).not.toHaveBeenCalled();
+    expect(announceMock).not.toHaveBeenCalled();
+  });
+
+  test("Ctrl+V on a song inside a folder pastes into that folder", () => {
+    const folder = makeFolder(1, "My Folder");
+    const song = makeSong(10, 1, "Folder Song");
+    const cutItem = { type: "song" as const, id: 99 };
+    render(
+      <CutPasteHarness
+        folders={[folder]}
+        songs={[song]}
+        cutItemId={cutItem}
+        onPaste={onPasteMock}
+        announceRef={announceRef}
+      />,
+    );
+
+    const songItem = treeitemFor(screen.getByText("Folder Song"));
+    act(() => songItem.focus());
+    fireEvent.keyDown(songItem, { key: "v", ctrlKey: true });
+
+    expect(onPasteMock).toHaveBeenCalledOnce();
+    expect(onPasteMock).toHaveBeenCalledWith(1, cutItem);
+    expect(announceMock).toHaveBeenCalledOnce();
+    expect(announceMock).toHaveBeenCalledWith("Moved into My Folder");
+  });
+
+  test("Ctrl+X on a song inside a folder calls onCut with the song id", () => {
+    const folder = makeFolder(1, "My Folder");
+    const song = makeSong(10, 1, "Folder Song");
+    render(
+      <CutPasteHarness
+        folders={[folder]}
+        songs={[song]}
+        onCut={onCutMock}
+        announceRef={announceRef}
+      />,
+    );
+
+    const songItem = treeitemFor(screen.getByText("Folder Song"));
+    act(() => songItem.focus());
+    fireEvent.keyDown(songItem, { key: "x", ctrlKey: true });
+
+    expect(onCutMock).toHaveBeenCalledOnce();
+    expect(onCutMock).toHaveBeenCalledWith({ type: "song", id: 10 });
+  });
+});
