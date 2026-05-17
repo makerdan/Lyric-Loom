@@ -19,7 +19,11 @@
 function spellingRhymeKey(word: string): string {
   if (!word) return "";
   const match = word.match(/[aeiouy]+[^aeiouy]*$/);
-  return match ? match[0] : word.slice(-3);
+  // Require at least 2 characters to avoid matching a lone trailing silent 'e'
+  // (e.g. "alone"→"e", "time"→"e" would falsely rhyme).
+  // Words where the match is just "e" fall back to the last-3-char suffix.
+  if (match && match[0].length >= 2) return match[0];
+  return word.slice(-3);
 }
 
 /**

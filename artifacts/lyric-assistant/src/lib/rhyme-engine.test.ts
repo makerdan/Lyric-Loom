@@ -1102,12 +1102,7 @@ describe("detectRhymeScheme — end-rhyme pattern detection", () => {
   });
 
   it("ABAB: alternating rhymes produce interlaced pattern", () => {
-    const lines = [
-      "I see the night",
-      "falling in the rain",
-      "I see the light",
-      "I feel the pain",
-    ];
+    const lines = ["I see the night", "falling in the rain", "I see the light", "I feel the pain"];
     const scheme = detectRhymeScheme(lines);
     expect(scheme.length).toBe(4);
     expect(scheme[0]).toBe(scheme[2]);
