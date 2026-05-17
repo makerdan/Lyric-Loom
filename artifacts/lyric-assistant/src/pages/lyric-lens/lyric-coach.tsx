@@ -435,7 +435,7 @@ function TemplateSidebar({
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto pb-[50vh]">
         {templates.length === 0 ? (
           <div className="px-3 py-8 text-center">
             <BookOpen className="h-6 w-6 text-muted-foreground/30 mx-auto mb-2" />
@@ -1036,7 +1036,7 @@ export default function LyricCoachPage() {
       </div>
 
       <div className="flex-1 flex overflow-hidden">
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 overflow-y-auto pb-[50vh]">
           {!selectedSong && !recentSongs ? (
             <div className="flex items-center justify-center h-full">
               <div className="text-center max-w-xs">

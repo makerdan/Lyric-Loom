@@ -3277,7 +3277,7 @@ export function ChatPage() {
 
         {/* Main content area + version history panel side-by-side */}
         <div className="flex-1 flex min-h-0 overflow-hidden">
-          <div ref={scrollRef} className="flex-1 overflow-y-auto">
+          <div ref={scrollRef} className="flex-1 overflow-y-auto pb-[50vh]">
             <div className="max-w-4xl mx-auto px-4 sm:px-6 md:px-8">
               {/* Chat history */}
               <div

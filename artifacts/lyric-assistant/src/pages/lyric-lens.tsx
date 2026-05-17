@@ -1234,7 +1234,7 @@ export function LyricLensPage() {
         <div
           className={`flex flex-col min-h-0 transition-all duration-200 ${selectedLine ? "hidden md:flex md:flex-1" : "flex flex-1"}`}
         >
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto pb-[50vh]">
             <div className="max-w-2xl mx-auto px-4 py-4 space-y-4">
               {/* Input controls */}
               <div className="space-y-3">
@@ -1598,7 +1598,7 @@ export function LyricLensPage() {
                 Map
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto px-4 py-3">
+            <div className="flex-1 overflow-y-auto px-4 py-3 pb-[50vh]">
               {deconstructorTab === "analysis" ? (
                 <DeconstructorContent
                   result={heuristicResult}
@@ -1682,7 +1682,7 @@ export function LyricLensPage() {
               </button>
             </div>
           </DrawerHeader>
-          <div className="flex-1 overflow-y-auto px-4 py-3 min-h-0">
+          <div className="flex-1 overflow-y-auto px-4 py-3 pb-[50vh] min-h-0">
             {selectedLine &&
               heuristicResult &&
               (deconstructorTab === "analysis" ? (

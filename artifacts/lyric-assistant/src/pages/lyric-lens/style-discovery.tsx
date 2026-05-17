@@ -333,7 +333,7 @@ function BookmarkSidebar({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto pb-[50vh]">
         {bookmarked.length === 0 ? (
           <div className="px-3 py-8 text-center">
             <Bookmark className="h-6 w-6 text-muted-foreground/30 mx-auto mb-2" />
@@ -857,7 +857,7 @@ export default function StyleDiscoveryPage() {
             </div>
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto pb-[50vh]">
             <div className="px-6 pt-5 pb-3 sticky top-0 bg-background z-10 border-b border-border">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />

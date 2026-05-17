@@ -432,7 +432,7 @@ export default function SongOverviewPage() {
       </div>
 
       {/* Body */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto pb-[50vh]">
         {!hasLyrics ? (
           /* Empty state — paste lyrics */
           <div className="flex flex-col items-center justify-center gap-4 h-full max-w-lg mx-auto px-6 py-12">

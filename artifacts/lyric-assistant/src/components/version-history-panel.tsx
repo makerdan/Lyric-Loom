@@ -193,7 +193,7 @@ export function VersionHistoryPanel({
       </div>
 
       {/* Snapshots */}
-      <div className="flex-1 overflow-y-auto py-2">
+      <div className="flex-1 overflow-y-auto py-2 pb-[50vh]">
         {isLoading ? (
           <div className="flex items-center justify-center py-8">
             <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
