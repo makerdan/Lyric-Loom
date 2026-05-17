@@ -64,6 +64,7 @@ import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useEditHistory } from "@/hooks/use-edit-history";
 import { buildSongMetadata } from "@/lib/evolve-utils";
 import { analyzeFlow, lineSyllables } from "@/lib/flow-analyzer";
+import { findStaleSyllableWords } from "@/lib/stale-syllable-check";
 import type { SongExplainer } from "@/components/lyric-explainer-panel";
 
 /* ------------------------------------------------------------------ */
@@ -690,6 +691,37 @@ export function LyricLensPage() {
     return ids;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lyricsHash, parsed, cachedLineIds, cacheVersion]);
+
+  /**
+   * Track song IDs we've already shown the stale-syllable toast for so we
+   * don't re-notify every time React re-renders or the query refetches.
+   */
+  const staleSyllableNotifiedRef = useRef<Set<number>>(new Set());
+
+  /**
+   * When a saved song is loaded from the library, check whether its lyrics
+   * contain any words whose syllable counts changed in task #902.  If so,
+   * show a one-time toast so the writer can re-verify their line lengths.
+   *
+   * The check fires once per song per page session (tracked via
+   * staleSyllableNotifiedRef) so it does not re-fire on routine refetches.
+   */
+  useEffect(() => {
+    if (currentSongNumericId == null || !currentFullSong?.lyrics) return;
+    if (staleSyllableNotifiedRef.current.has(currentSongNumericId)) return;
+    staleSyllableNotifiedRef.current.add(currentSongNumericId);
+
+    const staleWords = findStaleSyllableWords(currentFullSong.lyrics);
+    if (staleWords.length === 0) return;
+
+    const wordList = staleWords
+      .map((w) => `${w.word} (was ${w.oldCount}, now ${w.newCount})`)
+      .join(", ");
+    toast({
+      title: "Syllable counts updated",
+      description: `This song contains words whose counts changed: ${wordList}. Your line lengths may look different than when you saved it.`,
+    });
+  }, [currentSongNumericId, currentFullSong?.lyrics, toast]);
 
   /* Handle song select from library */
   const handleSongSelect = useCallback(
