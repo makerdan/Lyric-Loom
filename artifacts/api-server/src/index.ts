@@ -34,7 +34,10 @@ import {
   defaultOffenderCleanupInsertLog,
   defaultFetchOffenderCleanupHistory,
 } from "./lib/injection-offender-cleanup-scheduler";
-import { startHitsCleanupScheduler } from "./lib/injection-hits-cleanup-scheduler";
+import {
+  startHitsCleanupScheduler,
+  defaultHitsCleanupInsertLog,
+} from "./lib/injection-hits-cleanup-scheduler";
 import { startPassLogCleanupScheduler } from "./lib/indexer-pass-log-cleanup-scheduler";
 import { startOffenderPassLogCleanupScheduler } from "./lib/offender-pass-log-cleanup-scheduler";
 import { startTagIndexerWorker } from "./indexer/worker";
@@ -86,7 +89,7 @@ applyCustomMigrations()
           defaultOffenderCleanupInsertLog,
           defaultFetchOffenderCleanupHistory,
         );
-        startHitsCleanupScheduler();
+        startHitsCleanupScheduler(undefined, defaultHitsCleanupInsertLog);
         startPassLogCleanupScheduler();
         startOffenderPassLogCleanupScheduler();
         startTagIndexerWorker();

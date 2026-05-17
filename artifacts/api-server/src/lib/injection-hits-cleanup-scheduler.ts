@@ -16,6 +16,15 @@
  * sliding window (WINDOW_MS = 60 s) to avoid racing with the per-request
  * pruning path.
  *
+ * Pass log persistence
+ * --------------------
+ * After each pass, `runHitsCleanupOnce` calls an optional `insertLog`
+ * function to write a row to `hits_cleanup_log`.  The production default
+ * (`defaultHitsCleanupInsertLog`) uses a dynamic import of @workspace/db
+ * so that the scheduler file itself does not pull the DB client into the
+ * module graph at import time — matching the offender-cleanup pattern.
+ * Failures in `insertLog` are caught and logged; they never abort the pass.
+ *
  * Cadence
  * -------
  * First run 5 minutes after the server starts, then once every hour.
@@ -85,12 +94,37 @@ export async function cleanupExpiredHits(
 }
 
 /**
+ * Write a single row to `hits_cleanup_log`.
+ * Uses a dynamic import of @workspace/db to keep the module graph clean
+ * (same pattern as the offender-cleanup scheduler's defaultOffenderCleanupInsertLog).
+ * This is the production default passed to startHitsCleanupScheduler.
+ */
+export async function defaultHitsCleanupInsertLog(row: {
+  deletedCount: number;
+  durationMs: number;
+}): Promise<void> {
+  const { db, hitsCleanupLog } = await import("@workspace/db");
+  await db.insert(hitsCleanupLog).values({
+    deletedCount: row.deletedCount,
+    durationMs: row.durationMs,
+  });
+}
+
+/**
  * Run one cleanup pass, log the outcome, and return the deleted count.
  * Exported so tests can invoke the business logic directly without going
  * through the scheduler's setTimeout chain.
+ *
+ * @param cleanup   - Optional replacement for the real DB query (for tests).
+ * @param insertLog - Optional hook called after a successful pass to persist
+ *                    the result to `hits_cleanup_log`. Pass
+ *                    `defaultHitsCleanupInsertLog` for production use.
+ *                    When omitted or undefined, no DB row is written.
+ *                    Errors are caught and logged — they never abort the pass.
  */
 export async function runHitsCleanupOnce(
   cleanup: (now?: number) => Promise<{ deletedCount: number }> = cleanupExpiredHits,
+  insertLog?: (row: { deletedCount: number; durationMs: number }) => Promise<void>,
 ): Promise<{ deletedCount: number }> {
   const start = Date.now();
   const { deletedCount } = await cleanup();
@@ -107,20 +141,29 @@ export async function runHitsCleanupOnce(
       : "hits-cleanup: no stale hit rows found",
   );
 
+  if (insertLog) {
+    try {
+      await insertLog({ deletedCount, durationMs });
+    } catch (err) {
+      logger.error({ err }, "hits-cleanup: failed to persist pass log — DB write skipped");
+    }
+  }
+
   return { deletedCount };
 }
 
 function scheduleCleanup(
   delayMs: number,
   cleanup: (now?: number) => Promise<{ deletedCount: number }>,
+  insertLog?: (row: { deletedCount: number; durationMs: number }) => Promise<void>,
 ): void {
   setTimeout(() => {
-    runHitsCleanupOnce(cleanup)
+    runHitsCleanupOnce(cleanup, insertLog)
       .catch((err: unknown) => {
         logger.error({ err }, "hits-cleanup: unexpected error — skipping this pass");
       })
       .finally(() => {
-        scheduleCleanup(HITS_CLEANUP_INTERVAL_MS, cleanup);
+        scheduleCleanup(HITS_CLEANUP_INTERVAL_MS, cleanup, insertLog);
       });
   }, delayMs);
 }
@@ -129,15 +172,18 @@ function scheduleCleanup(
  * Call once after the server starts listening.
  * Runs a first pass 5 minutes after boot, then repeats every hour.
  *
- * The optional `cleanup` parameter lets tests inject a fake implementation
- * without touching the real database.
+ * @param cleanup   - Replacement cleanup implementation for tests.
+ * @param insertLog - Hook to persist each pass result to `hits_cleanup_log`.
+ *                    Pass `defaultHitsCleanupInsertLog` in production.
+ *                    Omit in tests to skip DB writes.
  */
 export function startHitsCleanupScheduler(
   cleanup: (now?: number) => Promise<{ deletedCount: number }> = cleanupExpiredHits,
+  insertLog?: (row: { deletedCount: number; durationMs: number }) => Promise<void>,
 ): void {
   logger.info(
     { nextRunIn: "5m", interval: "1h", retentionMs: HITS_CLEANUP_RETENTION_MS },
     "hits-cleanup: scheduler registered",
   );
-  scheduleCleanup(HITS_CLEANUP_BOOT_DELAY_MS, cleanup);
+  scheduleCleanup(HITS_CLEANUP_BOOT_DELAY_MS, cleanup, insertLog);
 }

@@ -13,4 +13,5 @@ export * from "./cover_art";
 export * from "./injection_offenders";
 export * from "./indexer_pass_log";
 export * from "./offender_cleanup_log";
+export * from "./hits_cleanup_log";
 export * from "./bracket_templates";

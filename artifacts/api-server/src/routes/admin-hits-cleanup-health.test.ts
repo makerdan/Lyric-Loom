@@ -4,9 +4,12 @@
  * Verifies that:
  *   - The endpoint is protected by the admin gate (401 for unauthenticated,
  *     403 for non-admin users)
- *   - An admin receives `{ live }` where `live` holds the in-memory stats
+ *   - An admin receives `{ live, history }` where `live` holds the in-memory
+ *     stats and `history` holds the last N rows from `hits_cleanup_log`
  *   - lastRunAt inside `live` is serialised as an ISO string (or null)
  *   - deletedTotal accumulates correctly across multiple scheduler runs
+ *   - DB failures on the history fetch are swallowed: the response still
+ *     returns 200 with `history: []`
  */
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import express from "express";
@@ -41,6 +44,26 @@ vi.mock("../lib/injection-hits-cleanup-scheduler", () => ({
   getHitsCleanupStats: () => mockStats(),
 }));
 
+// ---------------------------------------------------------------------------
+// Mock @workspace/db — supply `db` with a chainable select stub and the
+// `hitsCleanupLog` table token (value doesn't matter, just needs to exist)
+// ---------------------------------------------------------------------------
+const mockFrom = vi.fn();
+const mockOrderBy = vi.fn();
+const mockLimit = vi.fn();
+
+vi.mock("@workspace/db", () => ({
+  db: {
+    select: () => ({ from: mockFrom }),
+  },
+  hitsCleanupLog: {},
+}));
+
+import { logger } from "../lib/logger";
+vi.mock("../lib/logger", () => ({
+  logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
+}));
+
 import adminHitsCleanupHealthRouter from "./admin-hits-cleanup-health.js";
 
 // ---------------------------------------------------------------------------
@@ -57,9 +80,15 @@ function buildApp(userId: string | null) {
   return app;
 }
 
+// Chain helpers — reset before each test
 beforeEach(() => {
   vi.clearAllMocks();
   mockStats.mockReset();
+
+  // Default: DB returns an empty history
+  mockFrom.mockReturnValue({ orderBy: mockOrderBy });
+  mockOrderBy.mockReturnValue({ limit: mockLimit });
+  mockLimit.mockResolvedValue([]);
 });
 
 describe("GET /admin/hits-cleanup/stats", () => {
@@ -74,7 +103,7 @@ describe("GET /admin/hits-cleanup/stats", () => {
     expect(res.status).toBe(403);
   });
 
-  it("returns 200 with live stats for an admin user — never-run state", async () => {
+  it("returns 200 with live stats and empty history for an admin user — never-run state", async () => {
     mockStats.mockReturnValue({ lastRunAt: null, lastDeletedCount: 0, deletedTotal: 0 });
 
     const res = await supertest(buildApp(ADMIN_ID)).get("/admin/hits-cleanup/stats");
@@ -82,6 +111,7 @@ describe("GET /admin/hits-cleanup/stats", () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       live: { lastRunAt: null, lastDeletedCount: 0, deletedTotal: 0 },
+      history: [],
     });
   });
 
@@ -107,6 +137,35 @@ describe("GET /admin/hits-cleanup/stats", () => {
     expect(res.status).toBe(200);
     expect(res.body.live.deletedTotal).toBe(38);
     expect(res.body.live.lastDeletedCount).toBe(4);
+  });
+
+  it("includes history rows returned by the DB", async () => {
+    mockStats.mockReturnValue({ lastRunAt: null, lastDeletedCount: 0, deletedTotal: 0 });
+
+    const fakeRows = [
+      { id: 2, recordedAt: new Date("2026-03-01T12:00:00.000Z"), deletedCount: 5, durationMs: 42 },
+      { id: 1, recordedAt: new Date("2026-02-28T12:00:00.000Z"), deletedCount: 0, durationMs: 11 },
+    ];
+    mockLimit.mockResolvedValue(fakeRows);
+
+    const res = await supertest(buildApp(ADMIN_ID)).get("/admin/hits-cleanup/stats");
+
+    expect(res.status).toBe(200);
+    expect(res.body.history).toEqual([
+      { id: 2, recordedAt: "2026-03-01T12:00:00.000Z", deletedCount: 5, durationMs: 42 },
+      { id: 1, recordedAt: "2026-02-28T12:00:00.000Z", deletedCount: 0, durationMs: 11 },
+    ]);
+  });
+
+  it("returns history: [] and still 200 when the DB query throws", async () => {
+    mockStats.mockReturnValue({ lastRunAt: null, lastDeletedCount: 0, deletedTotal: 0 });
+    mockLimit.mockRejectedValue(new Error("DB unavailable"));
+
+    const res = await supertest(buildApp(ADMIN_ID)).get("/admin/hits-cleanup/stats");
+
+    expect(res.status).toBe(200);
+    expect(res.body.history).toEqual([]);
+    expect(logger.error as ReturnType<typeof vi.fn>).toHaveBeenCalledOnce();
   });
 });
 
