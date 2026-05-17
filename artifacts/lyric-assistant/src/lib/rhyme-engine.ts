@@ -1,14 +1,14 @@
 /**
- * RhymeSmith toolkit — pure client-side rhyme suggestion engine.
+ * RhymeSmith toolkit — client-side rhyme suggestion engine.
  *
  * Architecture overview
  * ---------------------
- * All rhyme data comes from @workspace/rhyme-data, a phoneme index built from
- * the full CMU Pronouncing Dictionary 0.7a (~123 000 entries).  The spelling-
- * heuristic fallback (RHYME_DICT / SLANT_MAP / getEndSoundGroup) has been
- * removed; every English word is resolved via phoneme lookup.
+ * Raw phoneme lookups are performed by the API server (/api/local-rhymes),
+ * which holds the full CMU Pronouncing Dictionary 0.7a (~133 000 entries).
+ * The phoneme index is never shipped to the browser; only the lightweight
+ * scoring and ranking code lives client-side.
  *
- * Six rhyme categories are computed:
+ * Six rhyme categories are returned by the server and decorated here:
  *
  *   perfect      — words sharing the same stressed-vowel-onward phoneme tail
  *   slant        — near rhymes: assonance union consonance pool
@@ -17,21 +17,19 @@
  *   assonance    — words sharing only the stressed vowel (different consonant)
  *   consonance   — words sharing only the final consonant cluster (different vowel)
  *
- * Lookup pipeline in `RhymeSmithToolkit.getToolkit()`:
- *   1. Grammatically stem the target word (e.g. "fighting" → base "fight",
- *      suffix "ing") via the phoneme module's stemmer.
- *   2. Look up perfect rhymes phonemically; -ing suffix words surface first.
- *   3. Populate assonance and consonance from the phoneme module.
- *   4. Slant = assonance ∪ consonance (broad near-rhyme category).
- *   5. Multisyllabic = perfect rhymes filtered to ≥ 3 syllables.
- *   6. Find internal rhymes from other words in the same line.
- *   7. Decorate every candidate with a SuitabilityScore.
+ * Pipeline in `RhymeSmithToolkit.getToolkit()`:
+ *   1. POST /api/local-rhymes with the target word and line text.
+ *      Responses are cached in-memory for CACHE_TTL_MS to avoid redundant
+ *      round-trips when the same word is looked up more than once.
+ *   2. Split the server result into the six categories above.
+ *   3. Multisyllabic = perfect rhymes filtered to ≥ 3 syllables.
+ *   4. Decorate every candidate with a SuitabilityScore (syllable match,
+ *      genre vocabulary, emotional tone, prosody fit, frequency tier).
+ *   5. Rank by total score; cap each category before returning.
  *
- * AI enrichment (AiEnrichmentResult) is handled by the server route; the
- * toolkit returns empty rhymingSynonyms / plainSynonyms arrays filled later.
- *
- * No network requests are made here — every suggestion is derived from the
- * bundled dictionary, so the toolkit responds synchronously and offline.
+ * AI enrichment (AiEnrichmentResult) is handled by a separate server route;
+ * the toolkit returns empty rhymingSynonyms / plainSynonyms arrays filled
+ * later by the caller.
  */
 
 export interface SuitabilityScore {

@@ -4,8 +4,10 @@
  * Accepts a RhymeWorkerRequest message, runs RhymeSmithToolkit.getToolkit()
  * on the worker thread, and posts a RhymeWorkerResponse back to the main thread.
  *
- * The rhyme engine (and its bundled phoneme dictionary) is lazy-loaded on the
- * first message, keeping it out of the main-thread startup critical path.
+ * The rhyme engine (scoring pipeline, genre vocab) is lazy-loaded on the first
+ * message, keeping it out of the main-thread startup critical path.
+ * Phoneme lookups are performed server-side via /api/local-rhymes — no
+ * phoneme dictionary is bundled in this worker.
  */
 
 import type { RhymeToolkitResult } from "./rhyme-engine";

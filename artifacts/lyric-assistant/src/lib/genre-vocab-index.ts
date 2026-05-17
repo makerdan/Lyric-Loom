@@ -155,7 +155,7 @@ export function inferGenres(styleKeywords: string[]): Genre[] {
 // Using a JSON artifact (instead of hardcoded TS Sets) means the word lists
 // can be regenerated without touching this file, and the build output is
 // easily diffable in CI.  The JSON is lazy-loaded inside the rhyme Web Worker
-// alongside the CMU phoneme data, keeping it off the main-thread bundle.
+// (via rhyme-engine.ts), keeping it off the main-thread startup critical path.
 
 import GENRE_VOCAB_DATA from "./genre-vocab-index.json";
 
@@ -232,7 +232,7 @@ const WORD_FREQ = WORD_FREQ_DATA as Record<string, number>;
  *   0.1 = approximately rank 2 400 (genre-specific vocab)
  *   0.05 = rare / not in the index (default)
  *
- * Lazy-loaded alongside the CMU phoneme data inside the rhyme Web Worker,
+ * Lazy-loaded inside the rhyme Web Worker (via rhyme-engine.ts),
  * keeping it off the main-thread startup critical path.
  */
 export function getWordFrequency(word: string): number {
