@@ -63,6 +63,12 @@ export interface RhymeSuggestion {
   suitability: SuitabilityScore;
   /** Optional example line injected by AI enrichment; absent from toolkit-only results. */
   sampleLine?: string;
+  /**
+   * When this suggestion was matched via an alternate pronunciation, a short
+   * representative word from the matched phoneme bucket (e.g. "led") so the
+   * UI can show "matched as /led/". Absent for primary-pronunciation matches.
+   */
+  matchedAs?: string;
 }
 
 export interface RhymeToolkitResult {
@@ -254,11 +260,13 @@ function decorate(
   targetWord: string,
   styleKeywords: string[],
   genreWords?: ReadonlySet<string>,
+  matchedAs?: string,
 ): RhymeSuggestion {
   return {
     word,
     syllables: countSyllables(word),
     suitability: calculateSuitability(word, targetWord, styleKeywords, genreWords),
+    ...(matchedAs ? { matchedAs } : {}),
   };
 }
 
@@ -306,6 +314,9 @@ export class RhymeSmithToolkit {
       assonance: string[];
       consonance: string[];
       internal: string[];
+      perfectAlt?: Record<string, string>;
+      assonanceAlt?: Record<string, string>;
+      consonanceAlt?: Record<string, string>;
     };
     try {
       const resp = await fetch("/api/local-rhymes", {
@@ -364,19 +375,25 @@ export class RhymeSmithToolkit {
     const dedupedAssonance = assonanceWords;
     const dedupedConsonance = consonanceWords;
 
-    const dec = (w: string) => decorate(w, cleanTarget, styleKeywords, genreWords);
-    const rank = (arr: string[]) =>
-      arr.map(dec).sort((a, b) => b.suitability.total - a.suitability.total);
+    const pAlt = apiResult.perfectAlt ?? {};
+    const aAlt = apiResult.assonanceAlt ?? {};
+    const cAlt = apiResult.consonanceAlt ?? {};
+    const slantAlt = { ...aAlt, ...cAlt };
+
+    const dec = (w: string, altMap?: Record<string, string>) =>
+      decorate(w, cleanTarget, styleKeywords, genreWords, altMap?.[w]);
+    const rank = (arr: string[], altMap?: Record<string, string>) =>
+      arr.map((w) => dec(w, altMap)).sort((a, b) => b.suitability.total - a.suitability.total);
 
     return {
       targetWord: cleanTarget,
       targetSyllables: countSyllables(cleanTarget),
-      perfect: rank(dedupedPerfect).slice(0, 25),
-      slant: rank(dedupedSlant).slice(0, 14),
-      multisyllabic: rank(dedupedMultisyllabic).slice(0, 10),
+      perfect: rank(dedupedPerfect, pAlt).slice(0, 25),
+      slant: rank(dedupedSlant, slantAlt).slice(0, 14),
+      multisyllabic: rank(dedupedMultisyllabic, pAlt).slice(0, 10),
       internal: rank(dedupedInternal).slice(0, 8),
-      assonance: rank(dedupedAssonance).slice(0, 20),
-      consonance: rank(dedupedConsonance).slice(0, 16),
+      assonance: rank(dedupedAssonance, aAlt).slice(0, 20),
+      consonance: rank(dedupedConsonance, cAlt).slice(0, 16),
       rhymingSynonyms: [],
       plainSynonyms: [],
     };

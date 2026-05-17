@@ -41,6 +41,17 @@ const wordToAssonanceKey = new Map<string, string>();
 /** word → consonance (final-consonant) key — chars after the first two */
 const wordToConsonanceKey = new Map<string, string>();
 
+/**
+ * Returned by the `*WithMeta` rhyme functions.
+ * `altLabel` is present only when the suggestion was matched via an alternate
+ * pronunciation; it holds a short representative word from the matched bucket
+ * so the UI can show a hint like "matched as /led/".
+ */
+export interface RhymeMatch {
+  word: string;
+  altLabel?: string;
+}
+
 /** assonance key → word list (all words sharing that stressed vowel) */
 const assonanceMap = new Map<string, Set<string>>();
 /** consonance key → word list (all words sharing that final consonant) */
@@ -104,6 +115,58 @@ function resolve(word: string): { lookupWord: string; suffix: string } {
   if (wordToPerfectKey.has(w)) return { lookupWord: w, suffix: "" };
   const { base, suffix } = stemForRhyme(w);
   return { lookupWord: base, suffix };
+}
+
+/**
+ * Returns the shortest word whose PRIMARY perfect-rhyme key equals `matchKey`,
+ * excluding `excludeWord`. Used to build a human-readable pronunciation label
+ * (e.g. "led" for the EHD bucket) when a suggestion was matched via an alt
+ * pronunciation. Returns `undefined` if no suitable representative is found.
+ */
+function repWordForPerfectKey(matchKey: string, excludeWord: string): string | undefined {
+  const bucket = PHONEME_DATA[matchKey] ?? [];
+  let best: string | undefined;
+  for (const w of bucket) {
+    const lw = w.toLowerCase();
+    if (lw === excludeWord) continue;
+    if (!/^[a-z]{2,}$/.test(lw)) continue;
+    if (wordToPerfectKey.get(lw) !== matchKey) continue;
+    if (!best || lw.length < best.length) best = lw;
+  }
+  return best;
+}
+
+/**
+ * Returns the shortest word (≥ 2 letters) whose PRIMARY vowel key (first 2
+ * chars of its perfect key) equals `vowelKey`, excluding `excludeWord`.
+ */
+function repWordForVowelKey(vowelKey: string, excludeWord: string): string | undefined {
+  const bucket = assonanceMap.get(vowelKey) ?? new Set<string>();
+  let best: string | undefined;
+  for (const lw of bucket) {
+    if (lw === excludeWord) continue;
+    if (!/^[a-z]{2,}$/.test(lw)) continue;
+    if (wordToAssonanceKey.get(lw) !== vowelKey) continue;
+    if (!best || lw.length < best.length) best = lw;
+  }
+  return best;
+}
+
+/**
+ * Returns the shortest word (≥ 2 letters) whose PRIMARY consonant key (chars
+ * after the first two of its perfect key) equals `consonantKey`, excluding
+ * `excludeWord`.
+ */
+function repWordForConsonantKey(consonantKey: string, excludeWord: string): string | undefined {
+  const bucket = consonanceMap.get(consonantKey) ?? new Set<string>();
+  let best: string | undefined;
+  for (const lw of bucket) {
+    if (lw === excludeWord) continue;
+    if (!/^[a-z]{2,}$/.test(lw)) continue;
+    if (wordToConsonanceKey.get(lw) !== consonantKey) continue;
+    if (!best || lw.length < best.length) best = lw;
+  }
+  return best;
 }
 
 /* ─── Public API ────────────────────────────────────────────────────────── */
@@ -194,4 +257,69 @@ export function getPhonemeKey(word: string): string {
   const w = word.toLowerCase().replace(/[^a-z']/g, "");
   const { lookupWord } = resolve(w);
   return wordToPerfectKey.get(lookupWord) ?? wordToPerfectKey.get(w) ?? "";
+}
+
+/**
+ * Like `getPerfectRhymes` but returns `RhymeMatch` objects.
+ * `altLabel` is set on any suggestion whose PRIMARY pronunciation differs
+ * from the query bucket (i.e. it was matched via an alternate pronunciation).
+ * The label is a short representative word from the matched bucket so the UI
+ * can show a hint like "matched as /led/".
+ */
+export function getPerfectRhymesWithMeta(word: string): RhymeMatch[] {
+  const w = word.toLowerCase().replace(/[^a-z']/g, "");
+  const { lookupWord } = resolve(w);
+  const key = wordToPerfectKey.get(lookupWord);
+  const words = getPerfectRhymes(word);
+  if (!key) return words.map((r) => ({ word: r }));
+  return words.map((r) => {
+    const primaryKey = wordToPerfectKey.get(r);
+    if (primaryKey && primaryKey !== key) {
+      const altLabel = repWordForPerfectKey(key, r);
+      return altLabel ? { word: r, altLabel } : { word: r };
+    }
+    return { word: r };
+  });
+}
+
+/**
+ * Like `getAssonanceRhymes` but returns `RhymeMatch` objects.
+ * `altLabel` is set when a suggestion's primary vowel key differs from
+ * the query's vowel key (matched via an alternate vowel pronunciation).
+ */
+export function getAssonanceRhymesWithMeta(word: string): RhymeMatch[] {
+  const w = word.toLowerCase().replace(/[^a-z']/g, "");
+  const { lookupWord } = resolve(w);
+  const queryVowelKey = wordToAssonanceKey.get(lookupWord);
+  const words = getAssonanceRhymes(word);
+  if (!queryVowelKey) return words.map((r) => ({ word: r }));
+  return words.map((r) => {
+    const primaryVowelKey = wordToAssonanceKey.get(r);
+    if (primaryVowelKey && primaryVowelKey !== queryVowelKey) {
+      const altLabel = repWordForVowelKey(queryVowelKey, r);
+      return altLabel ? { word: r, altLabel } : { word: r };
+    }
+    return { word: r };
+  });
+}
+
+/**
+ * Like `getConsonanceRhymes` but returns `RhymeMatch` objects.
+ * `altLabel` is set when a suggestion's primary consonant key differs from
+ * the query's consonant key (matched via an alternate final-consonant pronunciation).
+ */
+export function getConsonanceRhymesWithMeta(word: string): RhymeMatch[] {
+  const w = word.toLowerCase().replace(/[^a-z']/g, "");
+  const { lookupWord } = resolve(w);
+  const queryConsonantKey = wordToConsonanceKey.get(lookupWord);
+  const words = getConsonanceRhymes(word);
+  if (!queryConsonantKey) return words.map((r) => ({ word: r }));
+  return words.map((r) => {
+    const primaryConsonantKey = wordToConsonanceKey.get(r);
+    if (primaryConsonantKey && primaryConsonantKey !== queryConsonantKey) {
+      const altLabel = repWordForConsonantKey(queryConsonantKey, r);
+      return altLabel ? { word: r, altLabel } : { word: r };
+    }
+    return { word: r };
+  });
 }

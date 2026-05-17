@@ -167,6 +167,18 @@ function SuggestionCard({
             </TooltipContent>
           </Tooltip>
         )}
+        {suggestion.matchedAs && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="text-[10px] text-amber-400/70 bg-amber-500/10 border border-amber-500/20 rounded px-1 py-0.5 cursor-default select-none leading-none italic">
+                /{suggestion.matchedAs}/
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="text-xs max-w-[220px]">
+              Matched via alternate pronunciation — sounds like &ldquo;{suggestion.matchedAs}&rdquo;
+            </TooltipContent>
+          </Tooltip>
+        )}
         <SuitabilityDots
           suitability={suggestion.suitability}
           aiOverride={
