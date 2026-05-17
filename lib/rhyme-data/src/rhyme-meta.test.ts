@@ -128,6 +128,55 @@ describe("getConsonanceRhymesWithMeta", () => {
   });
 });
 
+/* ─── Multi-pronunciation union ("either", "aunt") ─────────────────────── */
+
+describe("getPerfectRhymes — multi-pronunciation union", () => {
+  it("returns rhymes from all CMU pronunciation buckets for 'either'", () => {
+    const rhymes = getPerfectRhymes("either");
+    expect(rhymes.length).toBeGreaterThan(0);
+    // "neither" shares both IY (eye-ther) and AY (ee-ther) pronunciations
+    // with "either", so it must appear regardless of which bucket is primary.
+    expect(rhymes).toContain("neither");
+  });
+
+  it("returns rhymes from all CMU pronunciation buckets for 'aunt'", () => {
+    const rhymes = getPerfectRhymes("aunt");
+    expect(rhymes.length).toBeGreaterThan(0);
+    // American English: AE1 N T (same tail as "ant") → "ant", "rant" etc.
+    // Both pronunciations' buckets are unioned, so common AE-family rhymes
+    // must be present regardless of which pronunciation is primary.
+    expect(rhymes).toContain("ant");
+    expect(rhymes).toContain("rant");
+  });
+
+  it("result for 'either' is a superset of results for single-bucket words sharing one of its tails", () => {
+    // "neither" has the same two pronunciations as "either", so their result
+    // sets differ only by excluding the query word itself — sizes must match.
+    const eitherRhymes = new Set(getPerfectRhymes("either"));
+    const neitherRhymes = new Set(getPerfectRhymes("neither"));
+    // Each word excludes itself but includes the other → sizes equal.
+    expect(eitherRhymes.size).toBe(neitherRhymes.size);
+    // And neither appears in either's results, and vice-versa.
+    expect(eitherRhymes.has("neither")).toBe(true);
+    expect(neitherRhymes.has("either")).toBe(true);
+  });
+
+  it("getPerfectRhymesWithMeta parity holds for multi-pronunciation words", () => {
+    for (const w of ["either", "aunt"]) {
+      const meta = getPerfectRhymesWithMeta(w);
+      const plain = getPerfectRhymes(w);
+      expect(plainWords(meta), `word: ${w}`).toEqual(plain);
+    }
+  });
+
+  it("never returns the query word itself for multi-pronunciation words", () => {
+    for (const w of ["either", "aunt"]) {
+      const rhymes = getPerfectRhymes(w);
+      expect(rhymes, `word: ${w} should not appear in its own rhyme list`).not.toContain(w);
+    }
+  });
+});
+
 /* ─── Integration: all three agree on word sets ────────────────────────── */
 
 describe("*WithMeta parity with plain variants", () => {

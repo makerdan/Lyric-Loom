@@ -57,6 +57,14 @@ const assonanceMap = new Map<string, Set<string>>();
 /** consonance key → word list (all words sharing that final consonant) */
 const consonanceMap = new Map<string, Set<string>>();
 
+/**
+ * word → all perfect-rhyme keys it appears in across PHONEME_DATA.
+ * A word with alternate pronunciations (e.g. "either") will have multiple
+ * keys here — one per pronunciation bucket.  Used by getPerfectRhymes to
+ * union results from all valid pronunciations.
+ */
+const wordToAllPerfectKeys = new Map<string, Set<string>>();
+
 for (const [key, words] of Object.entries(PHONEME_DATA)) {
   // Vowel key = first two chars of the phoneme-tail key (e.g. "AY" from "AYT")
   // Consonant key = remainder (e.g. "T" from "AYT", "" from "UW")
@@ -71,6 +79,10 @@ for (const [key, words] of Object.entries(PHONEME_DATA)) {
     // consonanceMap intentionally accumulate the word in ALL of its buckets so
     // it surfaces as a rhyme candidate for any of its valid pronunciations.
     wordToPerfectKey.set(w, key);
+
+    // Accumulate ALL keys so getPerfectRhymes can union across pronunciations.
+    if (!wordToAllPerfectKeys.has(w)) wordToAllPerfectKeys.set(w, new Set());
+    wordToAllPerfectKeys.get(w)!.add(key);
 
     wordToAssonanceKey.set(w, vowelKey);
     if (!assonanceMap.has(vowelKey)) assonanceMap.set(vowelKey, new Set());
@@ -175,6 +187,10 @@ function repWordForConsonantKey(consonantKey: string, excludeWord: string): stri
  * Returns perfect rhymes for `word` — words sharing the same phoneme tail
  * (stressed vowel + all following consonants).
  *
+ * When the input word has multiple valid pronunciations (e.g. "either",
+ * "aunt"), results are unioned across ALL of its pronunciation buckets so
+ * that rhymes for every accepted dialect variant are surfaced.
+ *
  * When the input word was inflected (e.g. "fighting"), the results are
  * partitioned so words sharing the same suffix come first, followed by
  * base-form rhymes.  This lets the UI prioritise "singing/ringing/bringing"
@@ -186,18 +202,23 @@ export function getPerfectRhymes(word: string): string[] {
   const w = word.toLowerCase().replace(/[^a-z']/g, "");
   const { lookupWord, suffix } = resolve(w);
 
-  const key = wordToPerfectKey.get(lookupWord);
-  if (!key) return [];
+  const allKeys = wordToAllPerfectKeys.get(lookupWord);
+  if (!allKeys || allKeys.size === 0) return [];
 
-  const group = (PHONEME_DATA[key] ?? [])
-    .map((r) => r.toLowerCase())
-    .filter((r) => r !== w && r !== lookupWord);
+  // Union results from every pronunciation bucket for the lookup word.
+  const combined = new Set<string>();
+  for (const key of allKeys) {
+    for (const r of PHONEME_DATA[key] ?? []) {
+      const rLow = r.toLowerCase();
+      if (rLow !== w && rLow !== lookupWord) combined.add(rLow);
+    }
+  }
 
-  if (!suffix) return [...new Set(group)];
+  if (!suffix) return [...combined];
 
   // Partition: suffix-matching first, then base-form
-  const withSuffix = group.filter((r) => r.endsWith(suffix));
-  const withoutSuffix = group.filter((r) => !r.endsWith(suffix));
+  const withSuffix = [...combined].filter((r) => r.endsWith(suffix));
+  const withoutSuffix = [...combined].filter((r) => !r.endsWith(suffix));
   return [...new Set([...withSuffix, ...withoutSuffix])];
 }
 
