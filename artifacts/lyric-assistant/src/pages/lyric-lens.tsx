@@ -532,6 +532,31 @@ export function LyricLensPage() {
     [],
   );
 
+  // Tool strip scroll-shadow state
+  const toolStripRef = useRef<HTMLDivElement>(null);
+  const [toolStripScroll, setToolStripScroll] = useState({
+    canScrollLeft: false,
+    canScrollRight: false,
+  });
+  useEffect(() => {
+    const el = toolStripRef.current;
+    if (!el) return;
+    const check = () => {
+      setToolStripScroll({
+        canScrollLeft: el.scrollLeft > 0,
+        canScrollRight: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
+      });
+    };
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", check);
+      ro.disconnect();
+    };
+  }, []);
+
   const { announce, liveRegionProps } = useAnnouncer();
 
   const { toast } = useToast();
@@ -1135,82 +1160,94 @@ export function LyricLensPage() {
                 emotion, and cohesion.
               </p>
             </div>
-            <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide min-w-0">
-              <Button
-                size="sm"
-                variant={location === "/lyric-lens/rhymesmith" ? "default" : "outline"}
-                className="gap-1.5 h-8 text-xs"
-                onClick={() => navigate("/lyric-lens/rhymesmith")}
-                aria-pressed={location === "/lyric-lens/rhymesmith"}
+            <div className="relative min-w-0">
+              {toolStripScroll.canScrollLeft && (
+                <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-background to-transparent" />
+              )}
+              {toolStripScroll.canScrollRight && (
+                <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-background to-transparent" />
+              )}
+              <div
+                ref={toolStripRef}
+                className="flex items-center gap-2 overflow-x-auto scrollbar-hide min-w-0"
               >
-                <FlaskConical className="w-3.5 h-3.5" />
-                RhymeSmith
-              </Button>
-              <Button
-                size="sm"
-                variant={location === "/lyric-lens/variant-forge" ? "default" : "outline"}
-                className="gap-1.5 h-8 text-xs"
-                onClick={() => navigate("/lyric-lens/variant-forge")}
-                aria-pressed={location === "/lyric-lens/variant-forge"}
-              >
-                <GitBranch className="w-3.5 h-3.5" />
-                Variant Forge
-              </Button>
-              <Button
-                size="sm"
-                variant={showEvolvePanel ? "default" : "outline"}
-                className="gap-1.5 h-8 text-xs"
-                onClick={() => setShowEvolvePanel((v) => !v)}
-                disabled={!parsed || parsed.totalLines === 0}
-                aria-pressed={showEvolvePanel}
-              >
-                <TrendingUp className="w-3.5 h-3.5" />
-                Evolve
-              </Button>
-              <Button
-                size="sm"
-                variant={location === "/lyric-lens/overview" ? "default" : "outline"}
-                className="gap-1.5 h-8 text-xs"
-                onClick={() => navigate("/lyric-lens/overview")}
-                aria-pressed={location === "/lyric-lens/overview"}
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                Song Overview
-              </Button>
-              <Button
-                size="sm"
-                variant={location === "/lyric-lens/style-discovery" ? "default" : "outline"}
-                className="gap-1.5 h-8 text-xs"
-                onClick={() => navigate("/lyric-lens/style-discovery")}
-                aria-pressed={location === "/lyric-lens/style-discovery"}
-              >
-                <Palette className="w-3.5 h-3.5" />
-                Style Discovery
-              </Button>
-              <Button
-                size="sm"
-                variant={location === "/lyric-lens/lyric-coach" ? "default" : "outline"}
-                className="gap-1.5 h-8 text-xs"
-                onClick={() => navigate("/lyric-lens/lyric-coach")}
-                aria-pressed={location === "/lyric-lens/lyric-coach"}
-              >
-                <GraduationCap className="w-3.5 h-3.5" />
-                Lyric Coach
-              </Button>
-              {/* Quota indicator — appears once usage crosses ~70% of the window cap */}
-              {!rateLimit.isLimited &&
-                rateLimit.remainingRequests !== undefined &&
-                rateLimit.requestLimit !== undefined &&
-                rateLimit.remainingRequests <= rateLimit.requestLimit * 0.3 && (
-                  <div className="flex items-center gap-1.5">
-                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400" />
-                    <p className="text-xs text-amber-400/90">
-                      {rateLimit.remainingRequests} AI request
-                      {rateLimit.remainingRequests !== 1 ? "s" : ""} left this minute
-                    </p>
-                  </div>
-                )}
+                <Button
+                  size="sm"
+                  variant={location === "/lyric-lens/rhymesmith" ? "default" : "outline"}
+                  className="gap-1.5 h-8 text-xs"
+                  onClick={() => navigate("/lyric-lens/rhymesmith")}
+                  aria-pressed={location === "/lyric-lens/rhymesmith"}
+                >
+                  <FlaskConical className="w-3.5 h-3.5" />
+                  RhymeSmith
+                </Button>
+                <Button
+                  size="sm"
+                  variant={location === "/lyric-lens/variant-forge" ? "default" : "outline"}
+                  className="gap-1.5 h-8 text-xs"
+                  onClick={() => navigate("/lyric-lens/variant-forge")}
+                  aria-pressed={location === "/lyric-lens/variant-forge"}
+                >
+                  <GitBranch className="w-3.5 h-3.5" />
+                  Variant Forge
+                </Button>
+                <Button
+                  size="sm"
+                  variant={showEvolvePanel ? "default" : "outline"}
+                  className="gap-1.5 h-8 text-xs"
+                  onClick={() => setShowEvolvePanel((v) => !v)}
+                  disabled={!parsed || parsed.totalLines === 0}
+                  aria-pressed={showEvolvePanel}
+                >
+                  <TrendingUp className="w-3.5 h-3.5" />
+                  Evolve
+                </Button>
+                <Button
+                  size="sm"
+                  variant={location === "/lyric-lens/overview" ? "default" : "outline"}
+                  className="gap-1.5 h-8 text-xs"
+                  onClick={() => navigate("/lyric-lens/overview")}
+                  aria-pressed={location === "/lyric-lens/overview"}
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  Song Overview
+                </Button>
+                <Button
+                  size="sm"
+                  variant={location === "/lyric-lens/style-discovery" ? "default" : "outline"}
+                  className="gap-1.5 h-8 text-xs"
+                  onClick={() => navigate("/lyric-lens/style-discovery")}
+                  aria-pressed={location === "/lyric-lens/style-discovery"}
+                >
+                  <Palette className="w-3.5 h-3.5" />
+                  Style Discovery
+                </Button>
+                <Button
+                  size="sm"
+                  variant={location === "/lyric-lens/lyric-coach" ? "default" : "outline"}
+                  className="gap-1.5 h-8 text-xs"
+                  onClick={() => navigate("/lyric-lens/lyric-coach")}
+                  aria-pressed={location === "/lyric-lens/lyric-coach"}
+                >
+                  <GraduationCap className="w-3.5 h-3.5" />
+                  Lyric Coach
+                </Button>
+                {/* Quota indicator — appears once usage crosses ~70% of the window cap */}
+                {!rateLimit.isLimited &&
+                  rateLimit.remainingRequests !== undefined &&
+                  rateLimit.requestLimit !== undefined &&
+                  rateLimit.remainingRequests <= rateLimit.requestLimit * 0.3 && (
+                    <div className="flex items-center gap-1.5">
+                      <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400" />
+                      <p className="text-xs text-amber-400/90">
+                        {rateLimit.remainingRequests} AI request
+                        {rateLimit.remainingRequests !== 1 ? "s" : ""} left this minute
+                      </p>
+                    </div>
+                  )}
+              </div>
             </div>
+            {/* end .relative wrapper */}
           </div>
         </div>
       </div>
