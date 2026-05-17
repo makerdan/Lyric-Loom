@@ -16,11 +16,14 @@ import {
   ArrowLeft,
   FlipHorizontal,
   ChevronDown,
+  ChevronsUpDown,
+  Check,
   Maximize2,
   Minimize2,
   MoreHorizontal,
   FolderPlus,
   FolderOpen,
+  BookOpen,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -75,6 +78,17 @@ import {
   type AiEditOperation,
 } from "@/lib/cover-art-api";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useListSongs, useGetSong } from "@workspace/api-client-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { cn } from "@/lib/utils";
 
 const ASPECT_RATIOS = [
   { id: "1:1", label: "Square (1:1)" },
@@ -153,6 +167,26 @@ function GenerateTab() {
   const [lyrics, setLyrics] = useState("");
   const [songTitle, setSongTitle] = useState("");
   const [keywords, setKeywords] = useState("");
+  const [selectedSongId, setSelectedSongId] = useState<number | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  const { data: songsData } = useListSongs({ limit: 500 });
+  const songs = useMemo(() => songsData?.items ?? [], [songsData]);
+
+  const { data: selectedSong } = useGetSong(selectedSongId ?? 0, {
+    query: { enabled: !!selectedSongId },
+  });
+
+  useEffect(() => {
+    if (!selectedSong) return;
+    setSongTitle(selectedSong.songTitle ?? "");
+    setKeywords(
+      selectedSong.keywordStyles?.trim()
+        ? selectedSong.keywordStyles
+        : (selectedSong.styleDescription ?? ""),
+    );
+    setLyrics(selectedSong.lyrics ?? "");
+  }, [selectedSong]);
 
   const { data: modelsData } = useQuery({
     queryKey: ["cover-art-models"],
@@ -294,6 +328,77 @@ function GenerateTab() {
           <p className="text-xs text-muted-foreground">
             Paste the song info below and we'll draft a visual prompt you can refine.
           </p>
+
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-foreground flex items-center gap-1.5">
+              <BookOpen className="h-3.5 w-3.5" /> Load from Song Library
+            </label>
+            <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={pickerOpen}
+                  className="w-full justify-between text-sm font-normal"
+                >
+                  <span className="truncate">
+                    {selectedSongId
+                      ? songs.find((s) => s.id === selectedSongId)?.songTitle?.split("\n")[0] ||
+                        "Untitled song"
+                      : "None — fill in manually"}
+                  </span>
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+                <Command>
+                  <CommandInput placeholder="Search songs…" />
+                  <CommandList>
+                    <CommandEmpty>No songs found.</CommandEmpty>
+                    <CommandGroup>
+                      <CommandItem
+                        value="__none__"
+                        onSelect={() => {
+                          setSelectedSongId(null);
+                          setPickerOpen(false);
+                        }}
+                      >
+                        <Check
+                          className={cn(
+                            "mr-2 h-4 w-4",
+                            selectedSongId === null ? "opacity-100" : "opacity-0",
+                          )}
+                        />
+                        None — fill in manually
+                      </CommandItem>
+                      {songs.map((song) => {
+                        const title = song.songTitle?.split("\n")[0] || "Untitled song";
+                        return (
+                          <CommandItem
+                            key={song.id}
+                            value={title}
+                            onSelect={() => {
+                              setSelectedSongId(song.id);
+                              setPickerOpen(false);
+                            }}
+                          >
+                            <Check
+                              className={cn(
+                                "mr-2 h-4 w-4",
+                                selectedSongId === song.id ? "opacity-100" : "opacity-0",
+                              )}
+                            />
+                            {title}
+                          </CommandItem>
+                        );
+                      })}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+          </div>
+
           <Input
             placeholder="Song title (optional)"
             value={songTitle}
