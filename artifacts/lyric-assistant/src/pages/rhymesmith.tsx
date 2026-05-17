@@ -4,7 +4,9 @@ import { useAuth } from "@clerk/react";
 import { useAnnouncer } from "@/hooks/use-announcer";
 import {
   ChevronLeft,
+  ChevronDown,
   FlaskConical,
+  Music,
   Undo2,
   Copy,
   Replace,
@@ -19,7 +21,12 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
-import { type RhymeToolkitResult, type RhymeSuggestion } from "@/lib/rhyme-engine";
+import {
+  type RhymeToolkitResult,
+  type RhymeSuggestion,
+  inferGenres,
+  type Genre,
+} from "@/lib/rhyme-engine";
 import {
   loadRhymeCache,
   saveRhymeCache,
@@ -44,6 +51,30 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { cn } from "@/lib/utils";
 
 const RHYMESMITH_LOAD_KEY = "lyric-loom-rhymesmith-load";
+const RHYMESMITH_GENRE_OVERRIDE_KEY = "lyric-loom-rhymesmith-genre-override";
+
+const ALL_GENRES: Genre[] = [
+  "hip-hop",
+  "country",
+  "folk",
+  "pop",
+  "r&b",
+  "rock",
+  "reggaeton",
+  "k-pop",
+  "jazz",
+  "blues",
+  "edm",
+];
+
+function formatGenreLabel(g: Genre | "auto"): string {
+  if (g === "auto") return "Auto";
+  if (g === "r&b") return "R&B";
+  if (g === "k-pop") return "K-pop";
+  if (g === "edm") return "EDM";
+  if (g === "hip-hop") return "Hip-hop";
+  return g.charAt(0).toUpperCase() + g.slice(1);
+}
 
 interface LoadedSong {
   lyrics?: string;
@@ -325,6 +356,9 @@ export default function RhymeSmithPage() {
   const [lyrics, setLyrics] = useState("");
   const [songTitle, setSongTitle] = useState<string | undefined>();
   const [styleKeywords, setStyleKeywords] = useState<string[]>([]);
+  const [genreOverride, setGenreOverride] = useState<Genre | "auto">("auto");
+  const [genreDropdownOpen, setGenreDropdownOpen] = useState(false);
+  const genreDropdownRef = useRef<HTMLDivElement>(null);
   const [history, setHistory] = useState<string[]>([]);
   const [selection, setSelection] = useState<WordSelection | null>(null);
   const [localResult, setLocalResult] = useState<RhymeToolkitResult | null>(null);
@@ -370,6 +404,43 @@ export default function RhymeSmithPage() {
       }
     } catch {}
   }, []);
+
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(RHYMESMITH_GENRE_OVERRIDE_KEY);
+      if (saved && (saved === "auto" || ALL_GENRES.includes(saved as Genre))) {
+        setGenreOverride(saved as Genre | "auto");
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(RHYMESMITH_GENRE_OVERRIDE_KEY, genreOverride);
+    } catch {}
+  }, [genreOverride]);
+
+  useEffect(() => {
+    if (!genreDropdownOpen) return;
+    function handleOutside(e: MouseEvent) {
+      if (genreDropdownRef.current && !genreDropdownRef.current.contains(e.target as Node)) {
+        setGenreDropdownOpen(false);
+      }
+    }
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === "Escape") setGenreDropdownOpen(false);
+    }
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [genreDropdownOpen]);
+
+  const detectedGenres = useMemo(() => inferGenres(styleKeywords), [styleKeywords]);
+  const displayGenre: Genre | "unknown" =
+    genreOverride !== "auto" ? genreOverride : (detectedGenres[0] ?? "unknown");
 
   const fireAiEnrichment = useCallback(
     async (word: string, lineText: string, result: RhymeToolkitResult) => {
@@ -497,7 +568,12 @@ export default function RhymeSmithPage() {
       setLocalLoading(true);
       announceImmediate(`Showing rhyme suggestions for ${word}`);
 
-      const result = await compute(word, lineText, styleKeywords);
+      const result = await compute(
+        word,
+        lineText,
+        styleKeywords,
+        genreOverride !== "auto" ? [genreOverride] : undefined,
+      );
 
       // If a newer selection was made while we were computing, drop this result.
       if (myId !== selectionIdRef.current) return;
@@ -506,7 +582,7 @@ export default function RhymeSmithPage() {
       setLocalLoading(false);
       void fireAiEnrichment(word, lineText, result);
     },
-    [lyrics, styleKeywords, fireAiEnrichment, announceImmediate, compute],
+    [lyrics, styleKeywords, genreOverride, fireAiEnrichment, announceImmediate, compute],
   );
 
   const handleReplace = useCallback(
@@ -737,6 +813,87 @@ export default function RhymeSmithPage() {
             ))}
           </div>
         )}
+        {/* Genre detection chip */}
+        <div className="relative ml-1" ref={genreDropdownRef}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={() => setGenreDropdownOpen((v) => !v)}
+                aria-expanded={genreDropdownOpen}
+                aria-haspopup="listbox"
+                aria-label={`Genre: ${formatGenreLabel(displayGenre === "unknown" ? "auto" : displayGenre)}. Click to override.`}
+                className={cn(
+                  "flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full border transition-colors cursor-pointer",
+                  genreOverride !== "auto"
+                    ? "bg-indigo-500/20 text-indigo-300 border-indigo-500/40 hover:bg-indigo-500/30"
+                    : "bg-muted/30 text-muted-foreground/60 border-border/50 hover:bg-muted/50 hover:text-muted-foreground/80",
+                )}
+              >
+                <Music className="w-2.5 h-2.5 flex-shrink-0" />
+                <span>
+                  {genreOverride !== "auto"
+                    ? formatGenreLabel(genreOverride)
+                    : displayGenre === "unknown"
+                      ? "Unknown genre"
+                      : formatGenreLabel(displayGenre)}
+                </span>
+                <ChevronDown className="w-2.5 h-2.5 flex-shrink-0 opacity-50" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="text-xs max-w-[200px]">
+              {genreOverride !== "auto"
+                ? `Genre manually set to ${formatGenreLabel(genreOverride)} — click to change`
+                : displayGenre === "unknown"
+                  ? "No genre detected from style keywords — click to set one manually"
+                  : `Detected genre: ${formatGenreLabel(displayGenre)} — click to override`}
+            </TooltipContent>
+          </Tooltip>
+          {genreDropdownOpen && (
+            <div
+              role="listbox"
+              aria-label="Select genre"
+              className="absolute left-0 top-full mt-1 z-50 rounded-md border border-border bg-popover shadow-lg py-1 min-w-[130px]"
+            >
+              <button
+                role="option"
+                aria-selected={genreOverride === "auto"}
+                type="button"
+                onClick={() => {
+                  setGenreOverride("auto");
+                  setGenreDropdownOpen(false);
+                }}
+                className={cn(
+                  "w-full text-left text-xs px-3 py-1.5 hover:bg-accent/50 transition-colors",
+                  genreOverride === "auto"
+                    ? "text-foreground font-medium"
+                    : "text-muted-foreground",
+                )}
+              >
+                Auto-detect
+              </button>
+              <div className="my-0.5 border-t border-border/50" />
+              {ALL_GENRES.map((g) => (
+                <button
+                  key={g}
+                  role="option"
+                  aria-selected={genreOverride === g}
+                  type="button"
+                  onClick={() => {
+                    setGenreOverride(g);
+                    setGenreDropdownOpen(false);
+                  }}
+                  className={cn(
+                    "w-full text-left text-xs px-3 py-1.5 hover:bg-accent/50 transition-colors",
+                    genreOverride === g ? "text-indigo-300 font-medium" : "text-muted-foreground",
+                  )}
+                >
+                  {formatGenreLabel(g)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="ml-auto flex items-center gap-2">
           <Tooltip>
             <TooltipTrigger asChild>

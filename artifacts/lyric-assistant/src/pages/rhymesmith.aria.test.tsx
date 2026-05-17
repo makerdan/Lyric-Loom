@@ -56,6 +56,7 @@ vi.mock("@/lib/rhyme-engine", () => ({
   RhymeSmithToolkit: vi.fn().mockImplementation(() => ({
     getToolkit: mockGetToolkit,
   })),
+  inferGenres: vi.fn().mockReturnValue([]),
 }));
 
 /* Import after mocks */

@@ -92,7 +92,7 @@ describe("useRhymeWorker — fallback when Worker is unavailable", () => {
 
     expect(resolved).toEqual(MOCK_RESULT);
     expect(mockGetToolkit).toHaveBeenCalledOnce();
-    expect(mockGetToolkit).toHaveBeenCalledWith("under the moon", "moon", []);
+    expect(mockGetToolkit).toHaveBeenCalledWith("under the moon", "moon", [], undefined);
   });
 });
 
@@ -121,7 +121,7 @@ describe("useRhymeWorker — fallback when Worker constructor throws", () => {
 
     expect(resolved).toEqual(MOCK_RESULT);
     expect(mockGetToolkit).toHaveBeenCalledOnce();
-    expect(mockGetToolkit).toHaveBeenCalledWith("under the moon", "moon", []);
+    expect(mockGetToolkit).toHaveBeenCalledWith("under the moon", "moon", [], undefined);
   });
 });
 
@@ -171,6 +171,6 @@ describe("useRhymeWorker — worker onerror drains pending promises", () => {
     expect(resolved).toBeDefined();
     expect(Array.isArray(resolved.perfect)).toBe(true);
     expect(mockGetToolkit).toHaveBeenCalledOnce();
-    expect(mockGetToolkit).toHaveBeenCalledWith("under the moon", "moon", ["dark"]);
+    expect(mockGetToolkit).toHaveBeenCalledWith("under the moon", "moon", ["dark"], undefined);
   });
 });

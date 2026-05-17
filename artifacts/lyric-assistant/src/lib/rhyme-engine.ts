@@ -117,7 +117,7 @@ export interface AiEnrichmentResult {
 
 import { countSyllables } from "@workspace/syllables";
 import { stemForRhyme } from "@workspace/rhyme-data/stemmer";
-import { inferGenres, getGenresVocab, computeFrequencyFit } from "./genre-vocab-index";
+import { inferGenres, getGenresVocab, computeFrequencyFit, type Genre } from "./genre-vocab-index";
 
 const EMOTIONAL_MAP: Record<string, string[]> = {
   dark: [
@@ -343,6 +343,7 @@ export class RhymeSmithToolkit {
     lineText: string,
     targetWord: string,
     styleKeywords: string[] = [],
+    genreOverride?: Genre[],
   ): Promise<RhymeToolkitResult> {
     const cleanTarget = targetWord.toLowerCase().replace(/[^a-z']/g, "");
 
@@ -410,7 +411,8 @@ export class RhymeSmithToolkit {
     );
 
     // ── Genre vocabulary for thematic boost (multi-genre support) ─────
-    const genres = inferGenres(styleKeywords);
+    const genres =
+      genreOverride && genreOverride.length > 0 ? genreOverride : inferGenres(styleKeywords);
     const genreWords = getGenresVocab(genres);
 
     // ── Cross-category deduplication ───────────────────────────────────
@@ -467,6 +469,7 @@ export { computeRhymeSchemePreservation, detectRhymeScheme } from "./rhyme-phone
 
 export { countSyllables, stemForRhyme };
 export {
+  type Genre,
   inferGenre,
   inferGenres,
   getGenreVocab,

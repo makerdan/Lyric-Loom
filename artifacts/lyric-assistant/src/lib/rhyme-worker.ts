@@ -9,12 +9,14 @@
  */
 
 import type { RhymeToolkitResult } from "./rhyme-engine";
+import type { Genre } from "./genre-vocab-index";
 
 export interface RhymeWorkerRequest {
   id: number;
   word: string;
   lineText: string;
   styleKeywords: string[];
+  genreOverride?: Genre[];
 }
 
 export interface RhymeWorkerResponse {
@@ -23,17 +25,22 @@ export interface RhymeWorkerResponse {
 }
 
 let toolkit: {
-  getToolkit: (lineText: string, word: string, keys: string[]) => Promise<RhymeToolkitResult>;
+  getToolkit: (
+    lineText: string,
+    word: string,
+    keys: string[],
+    genreOverride?: Genre[],
+  ) => Promise<RhymeToolkitResult>;
 } | null = null;
 
 (self as unknown as Worker).onmessage = async (e: MessageEvent<RhymeWorkerRequest>) => {
-  const { id, word, lineText, styleKeywords } = e.data;
+  const { id, word, lineText, styleKeywords, genreOverride } = e.data;
 
   if (!toolkit) {
     const { RhymeSmithToolkit } = await import("./rhyme-engine");
     toolkit = new RhymeSmithToolkit();
   }
 
-  const result = await toolkit.getToolkit(lineText, word, styleKeywords);
+  const result = await toolkit.getToolkit(lineText, word, styleKeywords, genreOverride);
   (self as unknown as Worker).postMessage({ id, result } satisfies RhymeWorkerResponse);
 };

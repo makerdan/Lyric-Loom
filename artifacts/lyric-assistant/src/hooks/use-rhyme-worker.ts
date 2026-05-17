@@ -13,6 +13,7 @@
 
 import { useRef, useCallback, useEffect } from "react";
 import type { RhymeToolkitResult } from "@/lib/rhyme-engine";
+import type { Genre } from "@/lib/rhyme-engine";
 import type { RhymeWorkerRequest, RhymeWorkerResponse } from "@/lib/rhyme-worker";
 
 type Resolve = (result: RhymeToolkitResult) => void;
@@ -22,10 +23,16 @@ interface PendingEntry {
   word: string;
   lineText: string;
   styleKeywords: string[];
+  genreOverride?: Genre[];
 }
 
 type FallbackToolkit = {
-  getToolkit: (lineText: string, word: string, keys: string[]) => Promise<RhymeToolkitResult>;
+  getToolkit: (
+    lineText: string,
+    word: string,
+    keys: string[],
+    genreOverride?: Genre[],
+  ) => Promise<RhymeToolkitResult>;
 };
 
 /** Lazily loads the main-thread toolkit and caches it in the provided ref. */
@@ -84,7 +91,12 @@ export function useRhymeWorker() {
 
       for (const [, entry] of entries) {
         try {
-          const result = await toolkit.getToolkit(entry.lineText, entry.word, entry.styleKeywords);
+          const result = await toolkit.getToolkit(
+            entry.lineText,
+            entry.word,
+            entry.styleKeywords,
+            entry.genreOverride,
+          );
           entry.resolve(result);
         } catch {
           entry.resolve({
@@ -148,24 +160,26 @@ export function useRhymeWorker() {
       word: string,
       lineText: string,
       styleKeywords: string[],
+      genreOverride?: Genre[],
     ): Promise<RhymeToolkitResult> => {
       const worker = workerRef.current;
       if (worker) {
         return new Promise<RhymeToolkitResult>((resolve) => {
           const id = ++requestIdRef.current;
-          pendingRef.current.set(id, { resolve, word, lineText, styleKeywords });
+          pendingRef.current.set(id, { resolve, word, lineText, styleKeywords, genreOverride });
           worker.postMessage({
             id,
             word,
             lineText,
             styleKeywords,
+            genreOverride,
           } satisfies RhymeWorkerRequest);
         });
       }
 
       // No worker available — run synchronously on the main thread.
       const toolkit = await loadFallback(fallbackRef);
-      return toolkit.getToolkit(lineText, word, styleKeywords);
+      return toolkit.getToolkit(lineText, word, styleKeywords, genreOverride);
     },
     [],
   );
