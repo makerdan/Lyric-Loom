@@ -370,9 +370,20 @@ export class RhymeSmithToolkit {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ word: cleanTarget, lineText }),
         });
-        if (!resp.ok) return empty;
+        if (!resp.ok) {
+          // eslint-disable-next-line no-console
+          console.warn(
+            `[rhyme-engine] /api/local-rhymes returned ${resp.status} for "${cleanTarget}" — falling back to empty suggestions`,
+          );
+          return empty;
+        }
         apiResult = (await resp.json()) as LocalRhymesApiResult;
-      } catch {
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.warn(
+          `[rhyme-engine] /api/local-rhymes unreachable for "${cleanTarget}" — falling back to empty suggestions`,
+          err,
+        );
         return empty;
       }
       RhymeSmithToolkit._apiCache.set(cleanTarget, {

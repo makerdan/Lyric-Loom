@@ -10,6 +10,9 @@
  *  6. A failed fetch (network error) is NOT cached; the next call retries.
  *  7. A failed fetch (non-OK status) is NOT cached; the next call retries.
  *  8. CACHE_TTL_MS is exported and equals 60 000 ms.
+ *  9. A network error emits a console.warn with the word and error.
+ * 10. A non-OK response emits a console.warn with the word and status code.
+ * 11. A successful fetch does NOT emit a console.warn.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -171,5 +174,53 @@ describe("RhymeSmithToolkit — /api/local-rhymes in-memory cache", () => {
 
   it("10. CACHE_TTL_MS is exported and equals 60 000 ms", () => {
     expect(RhymeSmithToolkit.CACHE_TTL_MS).toBe(60_000);
+  });
+
+  it("11. a network error emits a console.warn containing the target word and the error", async () => {
+    const networkError = new Error("network down");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw networkError;
+      }),
+    );
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const toolkit = new RhymeSmithToolkit();
+
+    await toolkit.getToolkit("", "star");
+
+    expect(warnSpy).toHaveBeenCalledOnce();
+    const [msg, err] = warnSpy.mock.calls[0];
+    expect(msg).toContain("star");
+    expect(err).toBe(networkError);
+    warnSpy.mockRestore();
+  });
+
+  it("12. a non-OK response emits a console.warn containing the target word and the status code", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, status: 503, json: async () => ({}) })),
+    );
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const toolkit = new RhymeSmithToolkit();
+
+    await toolkit.getToolkit("", "moon");
+
+    expect(warnSpy).toHaveBeenCalledOnce();
+    const [msg] = warnSpy.mock.calls[0];
+    expect(msg).toContain("moon");
+    expect(msg).toContain("503");
+    warnSpy.mockRestore();
+  });
+
+  it("13. a successful fetch does NOT emit a console.warn", async () => {
+    vi.stubGlobal("fetch", makeOkFetch());
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const toolkit = new RhymeSmithToolkit();
+
+    await toolkit.getToolkit("", "rain");
+
+    expect(warnSpy).not.toHaveBeenCalled();
+    warnSpy.mockRestore();
   });
 });
