@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach } from "vitest";
+import { describe, test, expect, vi, beforeEach } from "vitest";
 import { useState } from "react";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import type { SavedSongSummary } from "@workspace/api-client-react";
@@ -255,5 +255,137 @@ describe("KeyboardSongList — flat-section keyboard navigation (task #434)", ()
     const event = new KeyboardEvent("keydown", { key: "a", bubbles: true, cancelable: true });
     item.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(false);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Cut-and-paste support — task #1001                                   */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Harness that wires onCut + announceRef so we can exercise Ctrl+X on a
+ * song that lives in a KeyboardSongList (Unfiled / Starred / Recent).
+ */
+function CutHarness({
+  songs,
+  cutItemId,
+  onCut,
+  announceRef,
+}: {
+  songs: SavedSongSummary[];
+  cutItemId?: { type: "song" | "folder"; id: number } | null;
+  onCut?: (item: { type: "song"; id: number }) => void;
+  announceRef?: React.MutableRefObject<((msg: string) => void) | null>;
+}) {
+  return (
+    <KeyboardSongList
+      songs={songs}
+      renderSong={(song) => <TestSongRow song={song} />}
+      folderIdOf={(s) => s.folderId}
+      ariaLabel="Unfiled songs"
+      cutItemId={cutItemId}
+      onCut={onCut}
+      announceRef={announceRef}
+    />
+  );
+}
+
+describe("KeyboardSongList — keyboard cut (task #1001)", () => {
+  let onCutMock: ReturnType<typeof vi.fn>;
+  let announceMock: ReturnType<typeof vi.fn>;
+  let announceRef: React.MutableRefObject<((msg: string) => void) | null>;
+
+  beforeEach(() => {
+    onCutMock = vi.fn();
+    announceMock = vi.fn();
+    announceRef = { current: announceMock };
+  });
+
+  test("Ctrl+X on a focused listitem calls onCut with the correct song id", () => {
+    const song = makeSong(7, { songTitle: "Unfiled Track" });
+    render(<CutHarness songs={[song]} onCut={onCutMock} announceRef={announceRef} />);
+
+    const item = listitemFor(screen.getByText("Unfiled Track"));
+    act(() => item.focus());
+    fireEvent.keyDown(item, { key: "x", ctrlKey: true });
+
+    expect(onCutMock).toHaveBeenCalledOnce();
+    expect(onCutMock).toHaveBeenCalledWith({ type: "song", id: 7 });
+  });
+
+  test("Ctrl+X announces the song title", () => {
+    const song = makeSong(8, { songTitle: "My Song" });
+    render(<CutHarness songs={[song]} onCut={onCutMock} announceRef={announceRef} />);
+
+    const item = listitemFor(screen.getByText("My Song"));
+    act(() => item.focus());
+    fireEvent.keyDown(item, { key: "x", ctrlKey: true });
+
+    expect(announceMock).toHaveBeenCalledOnce();
+    expect(announceMock).toHaveBeenCalledWith("My Song ready to paste");
+  });
+
+  test("cut song listitem receives opacity-50 class", () => {
+    const song = makeSong(9, { songTitle: "Dim Song" });
+    render(
+      <CutHarness songs={[song]} cutItemId={{ type: "song", id: 9 }} announceRef={announceRef} />,
+    );
+
+    const item = listitemFor(screen.getByText("Dim Song"));
+    expect(item.className).toContain("opacity-50");
+  });
+
+  test("non-cut song listitem does not receive opacity-50 even when another song is cut", () => {
+    const songs = [makeSong(10, { songTitle: "Cut Song" }), makeSong(11, { songTitle: "Safe" })];
+    render(
+      <CutHarness songs={songs} cutItemId={{ type: "song", id: 10 }} announceRef={announceRef} />,
+    );
+
+    const cutItem = listitemFor(screen.getByText("Cut Song"));
+    const safeItem = listitemFor(screen.getByText("Safe"));
+    expect(cutItem.className).toContain("opacity-50");
+    expect(safeItem.className).not.toContain("opacity-50");
+  });
+
+  test("Ctrl+X on a descendant inner button does not call onCut (guard holds)", () => {
+    function RowWithInnerButton({ song }: { song: SavedSongSummary }) {
+      return (
+        <div>
+          <button type="button" aria-label="inner">
+            inner
+          </button>
+          <span>{song.songTitle}</span>
+        </div>
+      );
+    }
+    const song = makeSong(12, { songTitle: "Inner Song" });
+    render(
+      <KeyboardSongList
+        songs={[song]}
+        renderSong={(s) => <RowWithInnerButton song={s} />}
+        folderIdOf={(s) => s.folderId}
+        ariaLabel="Unfiled songs"
+        onCut={onCutMock}
+        announceRef={announceRef}
+      />,
+    );
+
+    const innerBtn = screen.getByRole("button", { name: "inner" });
+    act(() => innerBtn.focus());
+    // Ctrl+X bubbles up to the listitem but target !== currentTarget → guard fires.
+    fireEvent.keyDown(innerBtn, { key: "x", ctrlKey: true });
+
+    expect(onCutMock).not.toHaveBeenCalled();
+  });
+
+  test("plain 'x' without Ctrl does not call onCut", () => {
+    const song = makeSong(13, { songTitle: "Plain X Song" });
+    render(<CutHarness songs={[song]} onCut={onCutMock} announceRef={announceRef} />);
+
+    const item = listitemFor(screen.getByText("Plain X Song"));
+    act(() => item.focus());
+    fireEvent.keyDown(item, { key: "x" });
+
+    expect(onCutMock).not.toHaveBeenCalled();
   });
 });

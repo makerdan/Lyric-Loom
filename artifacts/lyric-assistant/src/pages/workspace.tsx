@@ -1275,7 +1275,15 @@ export function WorkspacePage() {
           <>
             {/* ---- Starred ---- */}
             {starredSongs.length > 0 && (
-              <section className="space-y-2">
+              <section
+                className="space-y-2"
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && cutItem) {
+                    setCutItem(null);
+                    announceRef.current?.("Cut cancelled");
+                  }
+                }}
+              >
                 <SectionHeading
                   icon={<Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0" />}
                   label="Starred"
@@ -1289,6 +1297,9 @@ export function WorkspacePage() {
                     renderSong={renderSong}
                     folderIdOf={(s) => s.folderId}
                     ariaLabel="Starred songs"
+                    cutItemId={cutItem}
+                    onCut={setCutItem}
+                    announceRef={announceRef}
                   />
                 )}
               </section>
@@ -1296,7 +1307,15 @@ export function WorkspacePage() {
 
             {/* ---- Recently Opened ---- */}
             {recentSongs.length > 0 && (
-              <section className="space-y-2">
+              <section
+                className="space-y-2"
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && cutItem) {
+                    setCutItem(null);
+                    announceRef.current?.("Cut cancelled");
+                  }
+                }}
+              >
                 <SectionHeading
                   icon={<Clock className="w-3.5 h-3.5 text-blue-400 shrink-0" />}
                   label="Recently Opened"
@@ -1310,6 +1329,9 @@ export function WorkspacePage() {
                     renderSong={renderSong}
                     folderIdOf={(s) => s.folderId}
                     ariaLabel="Recently opened songs"
+                    cutItemId={cutItem}
+                    onCut={setCutItem}
+                    announceRef={announceRef}
                   />
                 )}
               </section>
@@ -1367,7 +1389,15 @@ export function WorkspacePage() {
 
             {/* ---- Unfiled ---- */}
             {filteredUnfiled.length > 0 && (
-              <section className="space-y-2">
+              <section
+                className="space-y-2"
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && cutItem) {
+                    setCutItem(null);
+                    announceRef.current?.("Cut cancelled");
+                  }
+                }}
+              >
                 <SectionHeading
                   icon={<Music2 className="w-3.5 h-3.5 text-muted-foreground shrink-0" />}
                   label="Unfiled"
@@ -1381,6 +1411,9 @@ export function WorkspacePage() {
                     renderSong={renderSong}
                     folderIdOf={() => null}
                     ariaLabel="Unfiled songs"
+                    cutItemId={cutItem}
+                    onCut={setCutItem}
+                    announceRef={announceRef}
                   />
                 )}
               </section>
