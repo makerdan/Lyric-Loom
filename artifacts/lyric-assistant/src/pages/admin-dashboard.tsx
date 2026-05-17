@@ -15,6 +15,7 @@ import {
   Search,
   AlertOctagon,
   ChevronRight,
+  Zap,
 } from "lucide-react";
 import { ROUTES } from "@/lib/app-routes";
 
@@ -36,6 +37,26 @@ interface OffenderCleanupPassRecord {
 interface OffenderCleanupStatsResponse {
   live: OffenderCleanupLive;
   history: OffenderCleanupPassRecord[];
+}
+
+// ── Hits cleanup types ────────────────────────────────────────────────────────
+
+interface HitsCleanupLive {
+  lastRunAt: string | null;
+  lastDeletedCount: number;
+  deletedTotal: number;
+}
+
+interface HitsCleanupPassRecord {
+  id: number;
+  recordedAt: string;
+  deletedCount: number;
+  durationMs: number;
+}
+
+interface HitsCleanupStatsResponse {
+  live: HitsCleanupLive;
+  history: HitsCleanupPassRecord[];
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -276,6 +297,167 @@ function OffenderCleanupCard({
   );
 }
 
+// ── Hits cleanup card ─────────────────────────────────────────────────────────
+
+function HitsCleanupCard({
+  getToken,
+  refreshKey,
+}: {
+  getToken: () => Promise<string | null>;
+  refreshKey: number;
+}) {
+  const [, navigate] = useLocation();
+  const [live, setLive] = useState<HitsCleanupLive | null>(null);
+  const [history, setHistory] = useState<HitsCleanupPassRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(false);
+
+    (async () => {
+      try {
+        const token = await getToken();
+        const res = await fetch("/api/admin/hits-cleanup/stats", {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (cancelled) return;
+        if (!res.ok) {
+          setError(true);
+          setLoading(false);
+          return;
+        }
+        const json = (await res.json()) as HitsCleanupStatsResponse;
+        if (cancelled) return;
+        setLive(json.live);
+        setHistory(json.history ?? []);
+      } catch {
+        if (!cancelled) setError(true);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [getToken, refreshKey]);
+
+  return (
+    <div className="rounded-xl border border-[hsl(240_10%_15%)] bg-[hsl(240_10%_8%)] overflow-hidden">
+      <div className="px-5 py-3.5 border-b border-[hsl(240_10%_13%)] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-sm font-medium text-white">
+          <Zap className="w-4 h-4 text-[hsl(250_100%_65%)]" />
+          Hits Cleanup
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate(ROUTES.ADMIN_HITS_CLEANUP_HEALTH)}
+          className="text-xs text-[hsl(250_100%_65%)] hover:text-[hsl(250_100%_75%)] transition-colors"
+        >
+          View details →
+        </button>
+      </div>
+
+      <div className="px-5 py-4 space-y-5">
+        {loading && (
+          <div className="flex items-center gap-2 text-[hsl(240_5%_55%)] text-sm py-2">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            Loading…
+          </div>
+        )}
+
+        {error && !loading && (
+          <div className="flex items-center gap-2 text-[hsl(0_84%_65%)] text-sm py-2">
+            <AlertOctagon className="w-3.5 h-3.5 shrink-0" />
+            Failed to load stats.
+          </div>
+        )}
+
+        {live && !error && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+            <StatCell
+              icon={Clock}
+              label="Last run"
+              value={live.lastRunAt ? formatDateTime(live.lastRunAt) : "Not yet run"}
+              sub={live.lastRunAt ? "most recent pass" : "no pass since server start"}
+              accent={live.lastRunAt ? "text-[hsl(250_100%_65%)]" : "text-[hsl(240_5%_45%)]"}
+            />
+            <StatCell
+              icon={Trash2}
+              label="Last pass deleted"
+              value={live.lastDeletedCount.toLocaleString()}
+              sub="rows removed in last pass"
+            />
+            <StatCell
+              icon={BarChart2}
+              label="Total deleted"
+              value={live.deletedTotal.toLocaleString()}
+              sub="cumulative this session"
+            />
+          </div>
+        )}
+
+        {!loading && !error && history.length > 0 && (
+          <div className="rounded-lg border border-[hsl(240_10%_13%)] overflow-hidden">
+            <div className="px-4 py-2 border-b border-[hsl(240_10%_13%)] flex items-center justify-between">
+              <span className="text-xs font-medium text-[hsl(240_5%_50%)] uppercase tracking-wider">
+                Pass history
+              </span>
+              <span className="text-xs text-[hsl(240_5%_40%)]">
+                {history.length} {history.length === 1 ? "entry" : "entries"}, newest first
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-[hsl(240_10%_13%)]">
+                    <th className="px-4 py-2 text-left text-xs font-medium text-[hsl(240_5%_40%)] uppercase tracking-wider">
+                      Recorded at
+                    </th>
+                    <th className="px-4 py-2 text-right text-xs font-medium text-[hsl(240_5%_40%)] uppercase tracking-wider">
+                      Deleted
+                    </th>
+                    <th className="px-4 py-2 text-right text-xs font-medium text-[hsl(240_5%_40%)] uppercase tracking-wider">
+                      Duration
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.map((row, i) => (
+                    <tr
+                      key={row.id}
+                      className={i % 2 === 0 ? "bg-[hsl(240_10%_8%)]" : "bg-[hsl(240_10%_6%)]"}
+                    >
+                      <td className="px-4 py-2 text-[hsl(240_5%_65%)] text-xs">
+                        {formatDateTime(row.recordedAt)}
+                      </td>
+                      <td className="px-4 py-2 text-right text-white font-mono text-xs">
+                        {row.deletedCount.toLocaleString()}
+                      </td>
+                      <td className="px-4 py-2 text-right text-[hsl(240_5%_50%)] font-mono text-xs">
+                        {formatDuration(row.durationMs)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {!loading && !error && live && history.length === 0 && (
+          <p className="text-xs text-[hsl(240_5%_40%)] text-center py-1">
+            No pass history recorded yet.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function AdminDashboardPage() {
@@ -305,6 +487,7 @@ export default function AdminDashboardPage() {
 
       {/* ── Live stat cards ── */}
       <OffenderCleanupCard getToken={getToken} refreshKey={refreshKey} />
+      <HitsCleanupCard getToken={getToken} refreshKey={refreshKey} />
 
       {/* ── Admin tool links ── */}
       <div className="space-y-2">
@@ -329,6 +512,12 @@ export default function AdminDashboardPage() {
             label="Offender Cleanup Health"
             description="Injection-offender cleanup pass history and cumulative stats"
             href={ROUTES.ADMIN_OFFENDER_CLEANUP_HEALTH}
+          />
+          <AdminToolLink
+            icon={Zap}
+            label="Hits Cleanup Health"
+            description="Injection-hits cleanup pass history and cumulative stats"
+            href={ROUTES.ADMIN_HITS_CLEANUP_HEALTH}
           />
           <AdminToolLink
             icon={DollarSign}
