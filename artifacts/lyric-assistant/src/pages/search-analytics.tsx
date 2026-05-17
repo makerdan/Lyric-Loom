@@ -34,6 +34,8 @@ interface AnalyticsData {
     avgZeroClickPct: number;
     avgReformulationPct: number;
     dataSpanDays: number;
+    precision1: number;
+    feedbackCoverage: number;
   };
   mrrByDay: DayPoint[];
   zeroClickByDay: DayPoint[];
@@ -713,6 +715,8 @@ export default function SearchAnalyticsPage() {
   const mrrWarn = summary.avgMrr > 0 && summary.avgMrr < 0.3;
   const zeroClickWarn = summary.avgZeroClickPct > 40;
   const reformWarn = summary.avgReformulationPct > 15;
+  const precision1Warn = summary.precision1 > 0 && summary.precision1 < 0.3;
+  const feedbackCoverageWarn = summary.totalSearches > 0 && summary.feedbackCoverage < 0.3;
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 pb-[50vh] space-y-8">
@@ -765,7 +769,7 @@ export default function SearchAnalyticsPage() {
       </div>
 
       {/* Summary stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
         <StatCard label="Total searches" value={summary.totalSearches.toLocaleString()} />
         <StatCard
           label="Avg MRR"
@@ -784,6 +788,18 @@ export default function SearchAnalyticsPage() {
           value={`${summary.avgReformulationPct.toFixed(1)}%`}
           target="≤ 15%"
           warn={reformWarn}
+        />
+        <StatCard
+          label="Precision@1"
+          value={summary.precision1.toFixed(3)}
+          target="≥ 0.300"
+          warn={precision1Warn}
+        />
+        <StatCard
+          label="Feedback coverage"
+          value={`${(summary.feedbackCoverage * 100).toFixed(1)}%`}
+          target="≥ 30%"
+          warn={feedbackCoverageWarn}
         />
       </div>
 

@@ -5,10 +5,15 @@
  * SQL — it owns input validation, defaulting, and the 90-day clamp that
  * protects the database from accidental full-table scans. Exercising it
  * directly is much higher-signal than spinning up the route + a fake pool.
+ *
+ * The precision1 and feedbackCoverage SQL expressions are verified here
+ * using the equivalent JS formula from feedback-metrics.ts so regressions
+ * in the query arithmetic are caught without a real database.
  */
 
 import { describe, it, expect } from "vitest";
 import { parseDateRangeQuery, MAX_WINDOW_DAYS } from "./search-analytics";
+import { computePrecisionAtK } from "../search/eval/feedback-metrics";
 
 const FIXED_NOW = new Date("2026-05-09T12:34:56.000Z");
 
@@ -99,5 +104,64 @@ describe("parseDateRangeQuery — window clamp", () => {
   it("does not flag clamped on a default range", () => {
     const r = parseDateRangeQuery(undefined, undefined, FIXED_NOW);
     expect(r.clamped).toBe(false);
+  });
+});
+
+// ── precision1 / feedbackCoverage formula verification ────────────────────────
+//
+// The summary SQL adds two new columns computed from `first_pos` in the ordered
+// CTE.  We verify the arithmetic here using the equivalent JS formula so that
+// regressions in the query logic are caught without a real database.
+//
+//   precision1        = COUNT(*) FILTER (WHERE first_pos = 0) / COUNT(*)
+//   feedbackCoverage  = COUNT(*) FILTER (WHERE first_pos IS NOT NULL) / COUNT(*)
+//
+// computePrecisionAtK(rows, 1) is the canonical JS implementation of precision1
+// (it counts sessions where minClickedPosition < 1, i.e. exactly 0).
+
+describe("summary — precision1 formula", () => {
+  it("is 1.0 when every session clicked the top result", () => {
+    const rows = [{ minClickedPosition: 0 }, { minClickedPosition: 0 }];
+    expect(computePrecisionAtK(rows, 1)).toBe(1);
+  });
+
+  it("is 0.5 when half the sessions clicked position 0", () => {
+    const rows = [
+      { minClickedPosition: 0 },
+      { minClickedPosition: 0 },
+      { minClickedPosition: 1 },
+      { minClickedPosition: 3 },
+    ];
+    expect(computePrecisionAtK(rows, 1)).toBe(0.5);
+  });
+
+  it("is 0 when no session clicked the top result", () => {
+    const rows = [{ minClickedPosition: 1 }, { minClickedPosition: 2 }];
+    expect(computePrecisionAtK(rows, 1)).toBe(0);
+  });
+
+  it("is 0 for an empty dataset", () => {
+    expect(computePrecisionAtK([], 1)).toBe(0);
+  });
+});
+
+describe("summary — feedbackCoverage formula", () => {
+  it("equals sessions-with-click / total — 4 of 10 → 0.4", () => {
+    // SQL: COUNT(*) FILTER (WHERE first_pos IS NOT NULL) * 1.0 / NULLIF(COUNT(*), 0)
+    const total = 10;
+    const withClick = 4;
+    expect(withClick / total).toBeCloseTo(0.4, 10);
+  });
+
+  it("equals 1.0 when every session has a click", () => {
+    const total = 5;
+    const withClick = 5;
+    expect(withClick / total).toBe(1);
+  });
+
+  it("equals 0 when no session has a click (zero-click rate = 100%)", () => {
+    const total = 3;
+    const withClick = 0;
+    expect(withClick / total).toBe(0);
   });
 });

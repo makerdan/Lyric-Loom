@@ -278,6 +278,8 @@ router.get("/admin/search-analytics", requireAdmin, async (req, res) => {
         avg_zero_click_pct: string | null;
         avg_reformulation_pct: string | null;
         data_span_days: string | null;
+        precision1: string | null;
+        feedback_coverage: string | null;
       }>(
         `
         WITH fc AS (
@@ -321,7 +323,15 @@ router.get("/admin/search-analytics", requireAdmin, async (req, res) => {
           ROUND(
             EXTRACT(EPOCH FROM (MAX(created_at) - MIN(created_at))) / 86400.0,
             1
-          )::text                                                            AS data_span_days
+          )::text                                                            AS data_span_days,
+          ROUND(
+            (COUNT(*) FILTER (WHERE first_pos = 0) * 1.0 / NULLIF(COUNT(*), 0))::numeric,
+            4
+          )::text                                                            AS precision1,
+          ROUND(
+            (COUNT(*) FILTER (WHERE first_pos IS NOT NULL) * 1.0 / NULLIF(COUNT(*), 0))::numeric,
+            4
+          )::text                                                            AS feedback_coverage
         FROM ordered
         `,
         [fromTs, toTs],
@@ -341,6 +351,8 @@ router.get("/admin/search-analytics", requireAdmin, async (req, res) => {
         avgZeroClickPct: parseFloat(s?.avg_zero_click_pct ?? "0") || 0,
         avgReformulationPct: parseFloat(s?.avg_reformulation_pct ?? "0") || 0,
         dataSpanDays: parseFloat(s?.data_span_days ?? "0") || 0,
+        precision1: parseFloat(s?.precision1 ?? "0") || 0,
+        feedbackCoverage: parseFloat(s?.feedback_coverage ?? "0") || 0,
       },
       mrrByDay: dailyResult.rows.map((r) => ({
         date: r.day,
