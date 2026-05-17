@@ -676,6 +676,39 @@ describe("inferGenre — keyword-to-genre mapping", () => {
   it("returns unknown when no genre keywords match", () => {
     expect(inferGenre(["happy", "bright"])).toBe("unknown");
   });
+  it("detects reggaeton from 'dembow' keyword", () => {
+    expect(inferGenre(["dembow", "latin urban"])).toBe("reggaeton");
+  });
+  it("detects reggaeton from 'perreo' keyword", () => {
+    expect(inferGenre(["perreo", "flow"])).toBe("reggaeton");
+  });
+  it("detects k-pop from 'kpop' keyword", () => {
+    expect(inferGenre(["kpop", "idol"])).toBe("k-pop");
+  });
+  it("detects k-pop from 'k-pop' keyword", () => {
+    expect(inferGenre(["k-pop", "comeback"])).toBe("k-pop");
+  });
+  it("detects jazz from 'bebop' keyword", () => {
+    expect(inferGenre(["bebop", "swing"])).toBe("jazz");
+  });
+  it("detects jazz from 'jazz' keyword", () => {
+    expect(inferGenre(["jazz", "improvisation"])).toBe("jazz");
+  });
+  it("detects blues from 'blues' keyword", () => {
+    expect(inferGenre(["blues", "delta"])).toBe("blues");
+  });
+  it("detects blues from 'twelve-bar' keyword", () => {
+    expect(inferGenre(["twelve-bar", "slide guitar"])).toBe("blues");
+  });
+  it("detects edm from 'rave' keyword", () => {
+    expect(inferGenre(["rave", "festival"])).toBe("edm");
+  });
+  it("detects edm from 'edm' keyword", () => {
+    expect(inferGenre(["edm", "bass drop"])).toBe("edm");
+  });
+  it("detects edm from 'trance' keyword", () => {
+    expect(inferGenre(["trance", "electronic"])).toBe("edm");
+  });
 });
 
 describe("isGenreWord — genre vocabulary membership", () => {
@@ -696,6 +729,57 @@ describe("isGenreWord — genre vocabulary membership", () => {
   });
   it("unknown genre always returns false", () => {
     expect(isGenreWord("hustle", "unknown")).toBe(false);
+  });
+  it("'perreo' is a reggaeton word", () => {
+    expect(isGenreWord("perreo", "reggaeton")).toBe(true);
+  });
+  it("'dembow' is a reggaeton word", () => {
+    expect(isGenreWord("dembow", "reggaeton")).toBe(true);
+  });
+  it("'fuego' is a reggaeton word", () => {
+    expect(isGenreWord("fuego", "reggaeton")).toBe(true);
+  });
+  it("'idol' is a k-pop word", () => {
+    expect(isGenreWord("idol", "k-pop")).toBe(true);
+  });
+  it("'debut' is a k-pop word", () => {
+    expect(isGenreWord("debut", "k-pop")).toBe(true);
+  });
+  it("'maknae' is a k-pop word", () => {
+    expect(isGenreWord("maknae", "k-pop")).toBe(true);
+  });
+  it("'bebop' is a jazz word", () => {
+    expect(isGenreWord("bebop", "jazz")).toBe(true);
+  });
+  it("'saxophone' is a jazz word", () => {
+    expect(isGenreWord("saxophone", "jazz")).toBe(true);
+  });
+  it("'scat' is a jazz word", () => {
+    expect(isGenreWord("scat", "jazz")).toBe(true);
+  });
+  it("'holler' is a blues word", () => {
+    expect(isGenreWord("holler", "blues")).toBe(true);
+  });
+  it("'bottleneck' is a blues word", () => {
+    expect(isGenreWord("bottleneck", "blues")).toBe(true);
+  });
+  it("'crossroads' is a blues word", () => {
+    expect(isGenreWord("crossroads", "blues")).toBe(true);
+  });
+  it("'drop' is an edm word", () => {
+    expect(isGenreWord("drop", "edm")).toBe(true);
+  });
+  it("'strobe' is an edm word", () => {
+    expect(isGenreWord("strobe", "edm")).toBe(true);
+  });
+  it("'bassline' is an edm word", () => {
+    expect(isGenreWord("bassline", "edm")).toBe(true);
+  });
+  it("'perreo' is not a jazz word", () => {
+    expect(isGenreWord("perreo", "jazz")).toBe(false);
+  });
+  it("'idol' is not a blues word", () => {
+    expect(isGenreWord("idol", "blues")).toBe(false);
   });
 });
 

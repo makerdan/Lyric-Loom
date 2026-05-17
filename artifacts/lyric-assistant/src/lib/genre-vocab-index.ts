@@ -7,11 +7,43 @@
  *  3. Classify word frequency tier for frequencyFit scoring.
  */
 
-export type Genre = "hip-hop" | "country" | "folk" | "pop" | "r&b" | "rock" | "unknown";
+export type Genre =
+  | "hip-hop"
+  | "country"
+  | "folk"
+  | "pop"
+  | "r&b"
+  | "rock"
+  | "reggaeton"
+  | "k-pop"
+  | "jazz"
+  | "blues"
+  | "edm"
+  | "unknown";
 
 // ── Genre inference ───────────────────────────────────────────────────────────
 
 const GENRE_KEYWORD_MAP: Array<[string, Genre]> = [
+  // ── Niche genres first to prevent substring collisions with broader labels ──
+  ["reggaeton", "reggaeton"],
+  ["reggaetón", "reggaeton"],
+  ["dembow", "reggaeton"],
+  ["perreo", "reggaeton"],
+  ["latin trap", "reggaeton"],
+  ["latin urban", "reggaeton"],
+  ["k-pop", "k-pop"],
+  ["kpop", "k-pop"],
+  ["korean pop", "k-pop"],
+  ["idol pop", "k-pop"],
+  ["j-pop", "k-pop"],
+  ["bebop", "jazz"],
+  ["big band", "jazz"],
+  ["delta blues", "blues"],
+  ["twelve-bar", "blues"],
+  ["12-bar", "blues"],
+  ["house music", "edm"],
+  ["dance music", "edm"],
+  // ── Established genres ──────────────────────────────────────────────────────
   ["hip-hop", "hip-hop"],
   ["hip hop", "hip-hop"],
   ["hiphop", "hip-hop"],
@@ -38,6 +70,11 @@ const GENRE_KEYWORD_MAP: Array<[string, Genre]> = [
   ["singer-songwriter", "folk"],
   ["fingerpicking", "folk"],
   ["indie folk", "folk"],
+  ["k-pop", "k-pop"],
+  ["kpop", "k-pop"],
+  ["korean pop", "k-pop"],
+  ["idol pop", "k-pop"],
+  ["j-pop", "k-pop"],
   ["pop", "pop"],
   ["radio", "pop"],
   ["mainstream", "pop"],
@@ -63,6 +100,16 @@ const GENRE_KEYWORD_MAP: Array<[string, Genre]> = [
   ["hard rock", "rock"],
   ["classic rock", "rock"],
   ["grunge", "rock"],
+  ["jazz", "jazz"],
+  ["bop", "jazz"],
+  ["swing", "jazz"],
+  ["blues", "blues"],
+  ["edm", "edm"],
+  ["electronic", "edm"],
+  ["techno", "edm"],
+  ["trance", "edm"],
+  ["dubstep", "edm"],
+  ["rave", "edm"],
 ];
 
 export function inferGenre(styleKeywords: string[]): Genre {
@@ -95,6 +142,11 @@ const GENRE_VOCAB: Record<Genre, ReadonlySet<string>> = {
   pop: new Set(_genreVocabRaw["pop"] ?? []),
   "r&b": new Set(_genreVocabRaw["r&b"] ?? []),
   rock: new Set(_genreVocabRaw["rock"] ?? []),
+  reggaeton: new Set(_genreVocabRaw["reggaeton"] ?? []),
+  "k-pop": new Set(_genreVocabRaw["k-pop"] ?? []),
+  jazz: new Set(_genreVocabRaw["jazz"] ?? []),
+  blues: new Set(_genreVocabRaw["blues"] ?? []),
+  edm: new Set(_genreVocabRaw["edm"] ?? []),
   unknown: new Set(),
 };
 
