@@ -1282,6 +1282,12 @@ export function WorkspacePage() {
                     setCutItem(null);
                     announceRef.current?.("Cut cancelled");
                   }
+                  if ((e.ctrlKey || e.metaKey) && e.key === "v" && cutItem) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleDrop(null, cutItem);
+                    announceRef.current?.("Pasted to Unfiled");
+                  }
                 }}
               >
                 <SectionHeading
@@ -1313,6 +1319,12 @@ export function WorkspacePage() {
                   if (e.key === "Escape" && cutItem) {
                     setCutItem(null);
                     announceRef.current?.("Cut cancelled");
+                  }
+                  if ((e.ctrlKey || e.metaKey) && e.key === "v" && cutItem) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleDrop(null, cutItem);
+                    announceRef.current?.("Pasted to Unfiled");
                   }
                 }}
               >
@@ -1395,6 +1407,12 @@ export function WorkspacePage() {
                   if (e.key === "Escape" && cutItem) {
                     setCutItem(null);
                     announceRef.current?.("Cut cancelled");
+                  }
+                  if ((e.ctrlKey || e.metaKey) && e.key === "v" && cutItem) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleDrop(null, cutItem);
+                    announceRef.current?.("Pasted to Unfiled");
                   }
                 }}
               >
