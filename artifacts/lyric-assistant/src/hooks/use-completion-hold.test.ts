@@ -268,10 +268,9 @@ describe("useCompletionHold", () => {
 
   describe("custom holdMs and fadeMs", () => {
     it("respects a custom holdMs (200ms hold, 100ms fade)", () => {
-      const { result, rerender } = renderHook(
-        ({ done }) => useCompletionHold(done, 200, 100),
-        { initialProps: { done: false } },
-      );
+      const { result, rerender } = renderHook(({ done }) => useCompletionHold(done, 200, 100), {
+        initialProps: { done: false },
+      });
 
       act(() => {
         rerender({ done: true });
