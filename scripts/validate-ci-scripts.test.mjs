@@ -14,7 +14,7 @@ const CI_SCRIPTS = [
 ];
 
 const EXPECTED_GATE =
-  "pnpm run check:api-patch && pnpm run format:check && pnpm run lint && pnpm run typecheck";
+  "pnpm run check:api-patch && pnpm run check:watchdog-settings && pnpm run format:check && pnpm run lint && pnpm run typecheck";
 
 describe("CI scripts gate sequence", () => {
   it("all four validate:ci scripts exist in package.json", () => {
