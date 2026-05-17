@@ -154,9 +154,16 @@ function NewSongPanel({ onDone }: { onDone: () => void }) {
   const set = (key: keyof SongFormFields) => (val: string) =>
     setFields((prev) => ({ ...prev, [key]: val }));
 
-  const [styleBookmarks] = usePersistedBookmarks<{ id: number; keyword: string }>(
-    "lyric-loom-style-bookmarks",
-    "/api/settings/bookmarks",
+  const [styleBookmarks, setStyleBookmarks] = usePersistedBookmarks<{
+    id: number;
+    keyword: string;
+  }>("lyric-loom-style-bookmarks", "/api/settings/bookmarks");
+
+  const removeBookmark = useCallback(
+    (id: number) => {
+      setStyleBookmarks((prev) => prev.filter((bm) => bm.id !== id));
+    },
+    [setStyleBookmarks],
   );
 
   const appendBookmark = useCallback((keyword: string) => {
@@ -267,15 +274,28 @@ function NewSongPanel({ onDone }: { onDone: () => void }) {
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {styleBookmarks.map((bm) => (
-                    <button
+                    <span
                       key={bm.id}
-                      type="button"
-                      onClick={() => appendBookmark(bm.keyword)}
-                      title={`Add "${bm.keyword}" to keyword styles`}
-                      className="inline-flex items-center rounded-full px-2 py-0.5 text-xs border border-primary/25 bg-primary/10 text-primary hover:bg-primary/20 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-0.5 rounded-full text-xs border border-primary/25 bg-primary/10 text-primary"
                     >
-                      {bm.keyword}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => appendBookmark(bm.keyword)}
+                        title={`Add "${bm.keyword}" to keyword styles`}
+                        className="px-2 py-0.5 hover:bg-primary/20 rounded-l-full transition-colors cursor-pointer"
+                      >
+                        {bm.keyword}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeBookmark(bm.id)}
+                        title={`Remove "${bm.keyword}" bookmark`}
+                        aria-label={`Remove "${bm.keyword}" bookmark`}
+                        className="pr-1.5 pl-0.5 py-0.5 hover:bg-primary/20 rounded-r-full transition-colors cursor-pointer"
+                      >
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </span>
                   ))}
                 </div>
               </div>
