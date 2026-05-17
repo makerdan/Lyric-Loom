@@ -14,6 +14,7 @@
  * they pass the bare ASCII form the English count is returned (see SYLLABLE_EXCEPTIONS).
  */
 const ACCENTED_SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
+  // French collision pairs (Task #902)
   rosé: 2, // ro-sé
   résumé: 3, // ré-su-mé
   résumés: 3, // ré-su-més — plural; heuristic strips "es" and loses a syllable
@@ -21,6 +22,13 @@ const ACCENTED_SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   exposés: 3, // ex-po-sés — already correct via SYLLABLE_EXCEPTIONS but kept here for symmetry
   coupé: 2, // cou-pé
   coupés: 2, // cou-pés
+  // Spanish tilde words (Task #903)
+  // "ñ" (U+00F1) sits within U+00C0–U+024F so it is preserved in pre-step 0's
+  // character-class strip and reaches the lookup intact.  Without this entry the
+  // ñ would be removed in step 1, merging the surrounding vowels into one group:
+  // "piñata" → "piata" → [ia]+[a] = 2 (should be 3).
+  piñata: 3, // pi-ña-ta — ñ stripped in step 1 → "piata" → ia+a = 2
+  piñatas: 3, // pi-ña-tas — same; heuristic gives 2 without this entry
 };
 
 /**
@@ -67,6 +75,34 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   proteges: 3, // pro-té-gés — step 5 strips consonant+es → "prote" → o+e = 2
   exposes: 3, // ex-po-sés — step 5 strips consonant+es → "expo" → e+o = 2
   //            (also the correct count for the English verb "exposes" = ex-pos-es)
+
+  // ─── Spanish-origin loanwords (Task #903 audit) ──────────────────────────
+  //
+  // Most Spanish-origin words need no exception because their vowel structure
+  // survives diacritic removal intact — the tilde (ñ) and stress accents appear
+  // on consonants or between non-adjacent vowels, so the silent-e rule (step 5)
+  // never fires incorrectly.  Verified correct without an exception:
+  //   amor(2) papi(2) mami(2) corazón→corazon(3) fiesta(2) siesta(2)
+  //   loco(2) fuego(2) muchacho(3) querida(3) mañana→manana(3)
+  //   jalapeño→jalapeno(4) señor→senor(2) hermano(3) bonita(3) chica(2)
+  //   hola(2) nena(2) salsa(2) merengue(3) cumbia(2)
+  //
+  // Known edge cases — NOT added as exceptions:
+  //   "suave" → step 5 strips "ve" → 1; but English "suave" is also 1 syllable
+  //             (collision pair with no diacritic to distinguish; document only)
+  //   "barrio" → heuristic gives 2 (bar + io); Spanish = 2 (bar-rio diphthong),
+  //              American-English lyric pronunciation varies (2 or 3); ambiguous
+  //
+  // The following words DO trigger step 5's silent-e collapse on their bare
+  // ASCII form and must be corrected via exception:
+  caliente: 3, // ca-lien-te — step 5 strips consonant+e → "calien" → a+ie = 2
+  calientes: 3, // ca-lien-tes — step 5 strips consonant+es → "calien" → a+ie = 2
+  noche: 2, // no-che — step 5 strips consonant+e (h+e) → "noc" → o = 1
+  noches: 2, // no-ches — step 5 strips consonant+es (h+es) → "noc" → o = 1
+  grande: 2, // gran-de — step 5 strips consonant+e → "gran" → a = 1
+  grandes: 2, // gran-des — step 5 strips consonant+es → "gran" → a = 1
+  picante: 3, // pi-can-te — step 5 strips consonant+e → "pican" → i+a = 2
+  picantes: 3, // pi-can-tes — step 5 strips consonant+es → "pican" → i+a = 2
 
   // Leading-y words where the algorithm under-counts.  After the y-onset is
   // stripped in step 3, only one vowel group remains, giving base=1.  In

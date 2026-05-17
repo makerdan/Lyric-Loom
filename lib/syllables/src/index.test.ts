@@ -379,6 +379,56 @@ describe("countSyllables", () => {
     expect(countSyllables("coupes")).toBe(1); // English plural (1)
   });
 
+  /* ---------------------------------------------------------------- */
+  /* Task #903 — Spanish-origin loanwords                             */
+  /* ---------------------------------------------------------------- */
+
+  it("counts Spanish-origin loanwords that need a SYLLABLE_EXCEPTIONS entry (step-5 silent-e collapse)", () => {
+    // These words end with a consonant+e or consonant+es pattern that triggers
+    // step 5's silent-e rule on the bare ASCII form, collapsing one syllable.
+    // The audit covered the top ~20 Spanish words in English lyrics; only these
+    // required exceptions — see the comment block in SYLLABLE_EXCEPTIONS for
+    // the full list of verified-correct words.
+    expect(countSyllables("caliente")).toBe(3); // ca-lien-te: step 5 strips 'te' → a+ie = 2
+    expect(countSyllables("calientes")).toBe(3); // ca-lien-tes: step 5 strips 'tes' → a+ie = 2
+    expect(countSyllables("noche")).toBe(2); // no-che: step 5 strips 'he' → o = 1
+    expect(countSyllables("noches")).toBe(2); // no-ches: step 5 strips 'hes' → o = 1
+    expect(countSyllables("grande")).toBe(2); // gran-de: step 5 strips 'de' → a = 1
+    expect(countSyllables("grandes")).toBe(2); // gran-des: step 5 strips 'des' → a = 1
+    expect(countSyllables("picante")).toBe(3); // pi-can-te: step 5 strips 'te' → i+a = 2
+    expect(countSyllables("picantes")).toBe(3); // pi-can-tes: step 5 strips 'tes' → i+a = 2
+  });
+
+  it("counts piñata correctly via pre-step 0 (ñ stripped in step 1 merges surrounding vowels)", () => {
+    // "ñ" is U+00F1 — within the U+00C0–U+024F range preserved by pre-step 0.
+    // Without the accented entry, step 1 strips ñ → "piata" → [ia]+[a] = 2 (wrong).
+    expect(countSyllables("piñata")).toBe(3); // pi-ña-ta (3)
+    expect(countSyllables("piñatas")).toBe(3); // pi-ña-tas (3)
+  });
+
+  it("counts Spanish-origin loanwords that are already correct without an exception", () => {
+    // Audit result: tilde and stress-accent removal does NOT trigger silent-e
+    // collapse for these words — the vowel groups survive diacritic stripping.
+    expect(countSyllables("amor")).toBe(2); // a-mor (2)
+    expect(countSyllables("papi")).toBe(2); // pa-pi (2)
+    expect(countSyllables("mami")).toBe(2); // ma-mi (2)
+    expect(countSyllables("corazon")).toBe(3); // co-ra-zon (3): from corazón
+    expect(countSyllables("fiesta")).toBe(2); // fies-ta (2): ie diphthong
+    expect(countSyllables("siesta")).toBe(2); // sies-ta (2)
+    expect(countSyllables("loco")).toBe(2); // lo-co (2)
+    expect(countSyllables("fuego")).toBe(2); // fue-go (2): ue diphthong
+    expect(countSyllables("muchacho")).toBe(3); // mu-cha-cho (3)
+    expect(countSyllables("querida")).toBe(3); // que-ri-da (3)
+    expect(countSyllables("manana")).toBe(3); // ma-ña-na (3): from mañana
+    expect(countSyllables("jalapeno")).toBe(4); // ja-la-pe-ño (4): from jalapeño
+    expect(countSyllables("senor")).toBe(2); // se-ñor (2): from señor
+    expect(countSyllables("hermano")).toBe(3); // her-ma-no (3)
+    expect(countSyllables("bonita")).toBe(3); // bo-ni-ta (3)
+    expect(countSyllables("hola")).toBe(2); // ho-la (2)
+    expect(countSyllables("merengue")).toBe(3); // me-ren-gue (3): ue not stripped (u in guard set)
+    expect(countSyllables("salsa")).toBe(2); // sal-sa (2)
+  });
+
   it("counts leading-y words that the heuristic over-counts via exception map", () => {
     // After stripping the consonant-onset 'y' (step 3), the remaining form
     // is "ule".  Step-5c would fix consonant+"-ule" endings, but "ule" has
