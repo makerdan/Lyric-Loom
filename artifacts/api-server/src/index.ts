@@ -16,6 +16,7 @@
  *        - Hits cleanup        — hourly purge of stale injection_hits rows
  *        - Pass log cleanup    — daily trim of old indexer_pass_log rows (30-day window)
  *        - Offender pass log cleanup — daily trim of old offender_cleanup_log rows (90-day window)
+ *        - Hits pass log cleanup    — daily trim of old hits_cleanup_log rows (90-day window)
  *        - Tag indexer worker  — indexes lyrics for semantic search
  *        - Pricing staleness alerter — warns before CI-fail staleness deadline
  *
@@ -40,6 +41,7 @@ import {
 } from "./lib/injection-hits-cleanup-scheduler";
 import { startPassLogCleanupScheduler } from "./lib/indexer-pass-log-cleanup-scheduler";
 import { startOffenderPassLogCleanupScheduler } from "./lib/offender-pass-log-cleanup-scheduler";
+import { startHitsPassLogCleanupScheduler } from "./lib/hits-pass-log-cleanup-scheduler";
 import { startTagIndexerWorker } from "./indexer/worker";
 import { initSpikeSettings, startSpikeScanScheduler } from "./lib/spend-spike-alerter";
 import { startPricingStalenessScheduler } from "./lib/pricing-staleness-alerter";
@@ -92,6 +94,7 @@ applyCustomMigrations()
         startHitsCleanupScheduler(undefined, defaultHitsCleanupInsertLog);
         startPassLogCleanupScheduler();
         startOffenderPassLogCleanupScheduler();
+        startHitsPassLogCleanupScheduler();
         startTagIndexerWorker();
         startSpikeScanScheduler();
         startPricingStalenessScheduler();
