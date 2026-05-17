@@ -49,7 +49,6 @@ import { getListSongsQueryKey } from "@workspace/api-client-react";
 
 const VARIANT_FORGE_LOAD_KEY = "lyric-loom-variant-forge-load";
 const VARIANT_FORGE_SECTION_KEY = "lyric-loom-variant-forge-section";
-const VARIANT_FORGE_GENRE_OVERRIDE_KEY = "lyric-loom-variant-forge-genre-override";
 
 const ALL_GENRES: Genre[] = [
   "hip-hop",
@@ -1221,9 +1220,6 @@ export function VariantForgePage() {
                       onClick={() => {
                         setGenreOverride("auto");
                         setGenreDropdownOpen(false);
-                        try {
-                          sessionStorage.removeItem(VARIANT_FORGE_GENRE_OVERRIDE_KEY);
-                        } catch {}
                       }}
                       className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-accent transition-colors ${
                         genreOverride === "auto" ? "font-semibold text-primary" : "text-foreground"
@@ -1239,9 +1235,6 @@ export function VariantForgePage() {
                         onClick={() => {
                           setGenreOverride(g);
                           setGenreDropdownOpen(false);
-                          try {
-                            sessionStorage.setItem(VARIANT_FORGE_GENRE_OVERRIDE_KEY, g);
-                          } catch {}
                         }}
                         className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-accent transition-colors ${
                           genreOverride === g ? "font-semibold text-primary" : "text-foreground"
