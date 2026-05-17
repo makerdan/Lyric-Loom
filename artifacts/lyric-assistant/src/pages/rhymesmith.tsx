@@ -35,6 +35,7 @@ import {
   type RhymeCachePayload,
 } from "@/lib/rhyme-cache";
 import { useRhymeWorker } from "@/hooks/use-rhyme-worker";
+import { usePrefetchRhymes } from "@/hooks/use-prefetch-rhymes";
 import { parseLyrics } from "@/lib/lyric-parser";
 import { analyzeSingability, type SingabilityIssue } from "@/lib/singability-engine";
 import { SingabilityPanel } from "@/components/singability-panel";
@@ -380,6 +381,8 @@ export default function RhymeSmithPage() {
   const { compute } = useRhymeWorker();
 
   const [lyrics, setLyrics] = useState("");
+
+  usePrefetchRhymes(lyrics);
   const [songTitle, setSongTitle] = useState<string | undefined>();
   const [styleKeywords, setStyleKeywords] = useState<string[]>([]);
   const [genreOverride, setGenreOverride] = useState<Genre | "auto">("auto");
