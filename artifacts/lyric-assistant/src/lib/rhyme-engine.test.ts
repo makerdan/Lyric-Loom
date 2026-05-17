@@ -9,7 +9,7 @@
  *  E. RhymeSmithToolkit — full toolkit shape, assonance/consonance fields present
  *  F. getPhonemeKey — downstream consumer regression (deconstructor / song-overview)
  *  G. Genre bias — inferGenre, isGenreWord, thematicFit boosting
- *  H. Cross-category deduplication — no word appears in more than one bucket
+ *  H. Cross-category deduplication — perfect bucket is disjoint from all others
  *  I. frequencyFit and prosodyFit scoring — computeFrequencyFit, getFrequencyTier, total formula
  *  J. computeRhymeSchemePreservation — ratio scoring for rhyme-scheme fidelity
  */
@@ -17,7 +17,6 @@
 import { describe, it, expect } from "vitest";
 import {
   RhymeSmithToolkit,
-  getEndSoundGroup,
   getPhonemeKey,
   stemForRhyme,
   inferGenre,
@@ -497,25 +496,6 @@ describe("getPhonemeKey — consistent keys for downstream consumers", () => {
 });
 
 /* ─────────────────────────────────────────────────────────────────────────── */
-/* Legacy fallback — getEndSoundGroup still operates for unknown words          */
-/* ─────────────────────────────────────────────────────────────────────────── */
-
-describe("getEndSoundGroup — legacy fallback still works", () => {
-  it("maps '-ight' words to AIT group", () => {
-    expect(getEndSoundGroup("light")).toBe("AIT");
-    expect(getEndSoundGroup("night")).toBe("AIT");
-  });
-  it("maps '-ing' words to ING group", () => {
-    expect(getEndSoundGroup("sing")).toBe("ING");
-    expect(getEndSoundGroup("ring")).toBe("ING");
-  });
-  it("maps '-ation' to ATION group", () => {
-    expect(getEndSoundGroup("salvation")).toBe("ATION");
-    expect(getEndSoundGroup("creation")).toBe("ATION");
-  });
-});
-
-/* ─────────────────────────────────────────────────────────────────────────── */
 /* G. Genre bias — hip-hop vocabulary boosting                                  */
 /* ─────────────────────────────────────────────────────────────────────────── */
 
@@ -606,15 +586,15 @@ describe("Genre bias — thematicFit boosted for genre words in getToolkit()", (
 describe("RhymeSmithToolkit.getToolkit — cross-category deduplication", () => {
   const toolkit = new RhymeSmithToolkit();
 
-  it("no word appears in more than one category", () => {
+  it("perfect rhymes do not appear in any other category", () => {
+    // Slant is the union of assonance and consonance, so those buckets may
+    // overlap with each other — but no word in perfect should appear
+    // elsewhere.
     const r = toolkit.getToolkit("the light fades at night", "light");
-    const buckets = [r.perfect, r.slant, r.multisyllabic, r.internal, r.assonance, r.consonance];
-    const seen = new Set<string>();
-    for (const bucket of buckets) {
-      for (const s of bucket) {
-        expect(seen.has(s.word)).toBe(false);
-        seen.add(s.word);
-      }
+    const perfectWords = new Set(r.perfect.map((s) => s.word));
+    const others = [...r.slant, ...r.multisyllabic, ...r.internal, ...r.assonance, ...r.consonance];
+    for (const s of others) {
+      expect(perfectWords.has(s.word)).toBe(false);
     }
   });
 
@@ -635,6 +615,23 @@ describe("RhymeSmithToolkit.getToolkit — cross-category deduplication", () => 
     const r = toolkit.getToolkit("I dream by the stream", "dream");
     const total = r.perfect.length + r.slant.length + r.assonance.length + r.consonance.length;
     expect(total).toBeGreaterThan(0);
+  });
+
+  it("multisyllabic is non-empty for words with 3+ syllable rhymes", () => {
+    // "nation" has many -ation rhymes (generation, celebration, etc.)
+    const r = toolkit.getToolkit("", "nation");
+    expect(r.multisyllabic.length).toBeGreaterThan(0);
+    for (const s of r.multisyllabic) {
+      expect(s.syllables).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("multisyllabic words do not appear in the perfect bucket", () => {
+    const r = toolkit.getToolkit("", "nation");
+    const perfectSet = new Set(r.perfect.map((s) => s.word));
+    for (const s of r.multisyllabic) {
+      expect(perfectSet.has(s.word)).toBe(false);
+    }
   });
 });
 
