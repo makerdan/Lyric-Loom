@@ -1079,6 +1079,28 @@ export interface SearchClickRequest {
 }
 
 /**
+ * Explicit relevance feedback: the user opened a song at a specific rank in a search result list.  rank is 0-indexed (0 = top result).
+
+ */
+export interface SearchFeedbackRequest {
+  /**
+   * Stringified bigint id returned in SearchResponse._telemetry.
+   * @pattern ^[0-9]+$
+   */
+  searchEventId: string;
+  /**
+   * The id of the song the user opened.
+   * @minimum 1
+   */
+  clickedSongId: number;
+  /**
+   * 0-indexed position of the opened song in the result list.
+   * @minimum 0
+   */
+  rank: number;
+}
+
+/**
  * Studio draft state to persist for the current user.
  */
 export type StudioAutosavePutRequestPayload = { [key: string]: unknown };

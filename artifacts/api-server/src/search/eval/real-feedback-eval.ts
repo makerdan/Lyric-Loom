@@ -108,15 +108,13 @@ const totalRes = await pool.query<{ total: string }>(
 );
 const totalSessions = parseInt(totalRes.rows[0]?.total ?? "0", 10);
 
-// ── 2. Per-session minimum clicked position (action='open') ──────────────────
+// ── 2. Per-session minimum rank from search_feedback ─────────────────────────
 
 const feedbackRes = await pool.query<{ min_clicked_position: string }>(
-  `SELECT MIN(c.position) AS min_clicked_position
-     FROM search_event e
-     JOIN search_event_click c ON c.search_event_id = e.id
-    WHERE c.action      = 'open'
-      AND c.position    IS NOT NULL
-      AND e.created_at >= NOW() - ($1 || ' days')::interval
+  `SELECT MIN(f.rank) AS min_clicked_position
+     FROM search_feedback f
+     JOIN search_event e ON e.id = f.search_event_id
+    WHERE e.created_at >= NOW() - ($1 || ' days')::interval
     GROUP BY e.id`,
   [days],
 );

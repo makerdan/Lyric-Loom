@@ -2051,6 +2051,31 @@ export const LogSearchClickEventBody = zod.object({
 });
 
 /**
+ * Called when the user opens a song that appeared in a search result. Persists the search event id, the opened song id, and the 0-indexed rank so that Precision@1 and MRR can be computed offline by the real-feedback eval script.
+
+ * @summary Record explicit relevance feedback for a search result
+ */
+export const logSearchFeedbackEventBodySearchEventIdRegExp = new RegExp("^[0-9]+$");
+
+export const logSearchFeedbackEventBodyRankMin = 0;
+
+export const LogSearchFeedbackEventBody = zod
+  .object({
+    searchEventId: zod
+      .string()
+      .regex(logSearchFeedbackEventBodySearchEventIdRegExp)
+      .describe("Stringified bigint id returned in SearchResponse._telemetry."),
+    clickedSongId: zod.number().min(1).describe("The id of the song the user opened."),
+    rank: zod
+      .number()
+      .min(logSearchFeedbackEventBodyRankMin)
+      .describe("0-indexed position of the opened song in the result list."),
+  })
+  .describe(
+    "Explicit relevance feedback: the user opened a song at a specific rank in a search result list.  rank is 0-indexed (0 = top result).\n",
+  );
+
+/**
  * @summary Get the current user's Studio autosave draft
  */
 export const GetStudioAutosaveResponse = zod.object({

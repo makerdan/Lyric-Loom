@@ -1592,6 +1592,38 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /search/feedback:
+    post:
+      operationId: logSearchFeedbackEvent
+      tags: [search]
+      summary: Record explicit relevance feedback for a search result
+      description: >
+        Called when the user opens a song that appeared in a search result.
+        Persists the search event id, the opened song id, and the 0-indexed
+        rank so that Precision@1 and MRR can be computed offline by the
+        real-feedback eval script.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SearchFeedbackRequest"
+      responses:
+        "204":
+          description: Feedback recorded
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /autosave/studio:
     get:
       operationId: getStudioAutosave
@@ -3910,6 +3942,29 @@ components:
         - searchEventId
         - songId
         - action
+
+    SearchFeedbackRequest:
+      type: object
+      description: >
+        Explicit relevance feedback: the user opened a song at a specific rank
+        in a search result list.  rank is 0-indexed (0 = top result).
+      properties:
+        searchEventId:
+          type: string
+          pattern: "^[0-9]+$"
+          description: Stringified bigint id returned in SearchResponse._telemetry.
+        clickedSongId:
+          type: integer
+          minimum: 1
+          description: The id of the song the user opened.
+        rank:
+          type: integer
+          minimum: 0
+          description: 0-indexed position of the opened song in the result list.
+      required:
+        - searchEventId
+        - clickedSongId
+        - rank
 
     StudioAutosavePutRequest:
       type: object

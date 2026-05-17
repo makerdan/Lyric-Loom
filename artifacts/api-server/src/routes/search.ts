@@ -434,6 +434,27 @@ router.post("/search/similar", validateBody(SimilarBodySchema), async (req, res)
   });
 });
 
+// ── POST /api/search/feedback ────────────────────────────────────────────────
+
+const FeedbackBodySchema = z.object({
+  searchEventId: z
+    .string()
+    .regex(/^\d+$/, "searchEventId must be a numeric string")
+    .transform((v) => BigInt(v)),
+  clickedSongId: z.number().int().positive(),
+  rank: z.number().int().min(0),
+});
+
+router.post("/search/feedback", requireAuth, validateBody(FeedbackBodySchema), async (req, res) => {
+  const body = req.body as z.infer<typeof FeedbackBodySchema>;
+  await pool.query(
+    `INSERT INTO search_feedback (search_event_id, clicked_song_id, rank)
+     VALUES ($1, $2, $3)`,
+    [body.searchEventId, body.clickedSongId, body.rank],
+  );
+  res.status(204).send();
+});
+
 // ── POST /api/search/click ───────────────────────────────────────────────────
 
 const ClickBodySchema = z.object({

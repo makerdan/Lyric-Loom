@@ -47,6 +47,7 @@ import {
   getListRecentSongsQueryKey,
   getExportSongUrl,
   logSearchClickEvent,
+  logSearchFeedbackEvent,
   type SavedSong,
   type SavedSongSummary,
   type SavedSongList,
@@ -387,6 +388,14 @@ function postSearchClick(
   }).catch(() => {});
 }
 
+function postSearchFeedback(searchEventId: string, clickedSongId: number, rank: number): void {
+  void logSearchFeedbackEvent({
+    searchEventId,
+    clickedSongId,
+    rank,
+  }).catch(() => {});
+}
+
 export function SongCardFull({
   song,
   onMoveRequest,
@@ -662,6 +671,9 @@ export function SongCardFull({
       const full = await ensureFullSong();
       if (searchEventId) {
         postSearchClick(searchEventId, song.id, "open", searchPosition ?? null);
+        if (searchPosition != null) {
+          postSearchFeedback(searchEventId, song.id, searchPosition);
+        }
       }
       setStudioLoadPayload(buildStudioPayload(full));
       touchMutation.mutate({ id: song.id });

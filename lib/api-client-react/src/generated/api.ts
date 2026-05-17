@@ -63,6 +63,7 @@ import type {
   SavedSongList,
   SavedSongSummary,
   SearchClickRequest,
+  SearchFeedbackRequest,
   SearchRequest,
   SearchResponse,
   SearchStatusResponse,
@@ -4008,6 +4009,92 @@ export const useLogSearchClickEvent = <
   TContext
 > => {
   return useMutation(getLogSearchClickEventMutationOptions(options));
+};
+
+/**
+ * Called when the user opens a song that appeared in a search result. Persists the search event id, the opened song id, and the 0-indexed rank so that Precision@1 and MRR can be computed offline by the real-feedback eval script.
+
+ * @summary Record explicit relevance feedback for a search result
+ */
+export const getLogSearchFeedbackEventUrl = () => {
+  return `/api/search/feedback`;
+};
+
+export const logSearchFeedbackEvent = async (
+  searchFeedbackRequest: SearchFeedbackRequest,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getLogSearchFeedbackEventUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(searchFeedbackRequest),
+  });
+};
+
+export const getLogSearchFeedbackEventMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof logSearchFeedbackEvent>>,
+    TError,
+    { data: BodyType<SearchFeedbackRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof logSearchFeedbackEvent>>,
+  TError,
+  { data: BodyType<SearchFeedbackRequest> },
+  TContext
+> => {
+  const mutationKey = ["logSearchFeedbackEvent"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof logSearchFeedbackEvent>>,
+    { data: BodyType<SearchFeedbackRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return logSearchFeedbackEvent(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LogSearchFeedbackEventMutationResult = NonNullable<
+  Awaited<ReturnType<typeof logSearchFeedbackEvent>>
+>;
+export type LogSearchFeedbackEventMutationBody = BodyType<SearchFeedbackRequest>;
+export type LogSearchFeedbackEventMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Record explicit relevance feedback for a search result
+ */
+export const useLogSearchFeedbackEvent = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof logSearchFeedbackEvent>>,
+    TError,
+    { data: BodyType<SearchFeedbackRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof logSearchFeedbackEvent>>,
+  TError,
+  { data: BodyType<SearchFeedbackRequest> },
+  TContext
+> => {
+  return useMutation(getLogSearchFeedbackEventMutationOptions(options));
 };
 
 /**

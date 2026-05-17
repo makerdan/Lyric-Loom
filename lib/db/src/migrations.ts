@@ -8436,4 +8436,36 @@ export async function applyCustomMigrations(): Promise<void> {
     CREATE INDEX IF NOT EXISTS offender_cleanup_log_recorded_at_idx
       ON offender_cleanup_log (recorded_at)
   `);
+
+  // ───────── Search Feedback (Task #932) ─────────────────────────────────
+  // Captures explicit "user opened this result at this rank" signals
+  // emitted by the frontend when a user navigates to a song from a search
+  // result page.  Unlike search_event_click (which records every action
+  // type), search_feedback is dedicated to the relevance signal:
+  //   rank 0 = top result, rank 1 = second result, etc.
+  //
+  // This table is the input for real-feedback-eval.ts which computes
+  // Precision@1 and MRR from real user behaviour to guide weight tuning.
+  //
+  // Down migration (NOT run automatically — keep for reference):
+  //   DROP TABLE IF EXISTS search_feedback;
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS search_feedback (
+      id              bigserial    PRIMARY KEY,
+      search_event_id bigint       NOT NULL
+        REFERENCES search_event(id) ON DELETE CASCADE,
+      clicked_song_id integer      NOT NULL,
+      rank            integer      NOT NULL
+        CONSTRAINT search_feedback_rank_nneg CHECK (rank >= 0),
+      recorded_at     timestamptz  NOT NULL DEFAULT now()
+    )
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS search_feedback_search_event_id_idx
+      ON search_feedback (search_event_id)
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS search_feedback_recorded_at_idx
+      ON search_feedback (recorded_at)
+  `);
 }
