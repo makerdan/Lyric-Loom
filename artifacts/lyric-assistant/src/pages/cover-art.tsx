@@ -170,7 +170,7 @@ function GenerateTab() {
   const [selectedSongId, setSelectedSongId] = useState<number | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  const { data: songsData, isLoading: songsLoading } = useListSongs({ limit: 200, view: "active" });
+  const { data: songsData, isLoading: songsLoading } = useListSongs({ limit: 500, view: "active" });
   const songs = useMemo(() => songsData?.items ?? [], [songsData]);
 
   const { data: selectedSong, isFetching: songDetailFetching } = useGetSong(selectedSongId ?? 0, {
@@ -342,7 +342,7 @@ function GenerateTab() {
                   variant="outline"
                   role="combobox"
                   aria-expanded={pickerOpen}
-                  disabled={songsLoading && songs.length === 0}
+                  disabled={songsLoading || songs.length === 0}
                   className="w-full justify-between text-sm font-normal"
                 >
                   <span className="truncate">
