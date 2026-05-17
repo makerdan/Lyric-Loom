@@ -96,6 +96,30 @@ import { SunoLinksEditor } from "@/components/workspace/SunoLinksEditor";
 import { usePersistedBookmarks } from "@/hooks/use-persisted-bookmarks";
 
 /* ------------------------------------------------------------------ */
+/* Search filter chips                                                  */
+/* ------------------------------------------------------------------ */
+
+const SEARCH_FILTER_CHIPS = [
+  { token: "is:idea", label: "Ideas" },
+  { token: "is:song", label: "Songs" },
+  { token: "is:starred", label: "Starred" },
+  { token: "is:unfinished", label: "Unfinished" },
+  { token: "last:7d", label: "Last 7 days" },
+] as const;
+
+function hasFilterToken(query: string, token: string): boolean {
+  return query.split(/\s+/).includes(token);
+}
+
+function toggleFilterToken(query: string, token: string): string {
+  const parts = query.split(/\s+/).filter(Boolean);
+  if (parts.includes(token)) {
+    return parts.filter((p) => p !== token).join(" ");
+  }
+  return [...parts, token].join(" ");
+}
+
+/* ------------------------------------------------------------------ */
 /* Helpers                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -457,6 +481,7 @@ export function WorkspacePage() {
   /* Search / sort */
   const [searchQuery, setSearchQuery] = useState("");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
+  const [searchInputFocused, setSearchInputFocused] = useState(false);
 
   /* Ideas filter & dialog */
   const [ideaFilter, setIdeaFilter] = useState(false);
@@ -1109,54 +1134,87 @@ export function WorkspacePage() {
 
         {/* ---- Search + Sort + Collapse/Expand ---- */}
         {!isLoading && (
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-              <Input
-                type="search"
-                placeholder="Search unfiled songs…"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 h-9 text-sm"
-              />
-            </div>
-            <Button
-              variant={ideaFilter ? "default" : "outline"}
-              size="sm"
-              className="h-9 gap-1.5 shrink-0"
-              onClick={() => setIdeaFilter((v) => !v)}
-              title={ideaFilter ? "Showing ideas only — click to clear" : "Filter to ideas only"}
-            >
-              <Lightbulb className="w-3.5 h-3.5" />
-              <span className="text-xs">Ideas</span>
-            </Button>
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+                <Input
+                  type="search"
+                  placeholder="Search songs… or use filters below"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onFocus={() => setSearchInputFocused(true)}
+                  onBlur={() => setSearchInputFocused(false)}
+                  className="pl-8 h-9 text-sm"
+                />
+              </div>
+              <Button
+                variant={ideaFilter ? "default" : "outline"}
+                size="sm"
+                className="h-9 gap-1.5 shrink-0"
+                onClick={() => setIdeaFilter((v) => !v)}
+                title={ideaFilter ? "Showing ideas only — click to clear" : "Filter to ideas only"}
+              >
+                <Lightbulb className="w-3.5 h-3.5" />
+                <span className="text-xs">Ideas</span>
+              </Button>
 
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-9 gap-1.5 shrink-0"
-              onClick={() => setSortOrder((o) => (o === "newest" ? "oldest" : "newest"))}
-            >
-              <ArrowUpDown className="w-3.5 h-3.5" />
-              <span className="text-xs">{sortOrder === "newest" ? "Newest" : "Oldest"}</span>
-            </Button>
-            {folders.length > 0 && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-9 gap-1.5 shrink-0">
-                    <ChevronsUpDown className="w-3.5 h-3.5" />
-                    <span className="text-xs">All Folders</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => setExpandAllTick((n) => n + 1)}>
-                    Expand All
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setCollapseAllTick((n) => n + 1)}>
-                    Collapse All
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 gap-1.5 shrink-0"
+                onClick={() => setSortOrder((o) => (o === "newest" ? "oldest" : "newest"))}
+              >
+                <ArrowUpDown className="w-3.5 h-3.5" />
+                <span className="text-xs">{sortOrder === "newest" ? "Newest" : "Oldest"}</span>
+              </Button>
+              {folders.length > 0 && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-9 gap-1.5 shrink-0">
+                      <ChevronsUpDown className="w-3.5 h-3.5" />
+                      <span className="text-xs">All Folders</span>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => setExpandAllTick((n) => n + 1)}>
+                      Expand All
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setCollapseAllTick((n) => n + 1)}>
+                      Collapse All
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </div>
+            {/* ---- Search Filter Chips ---- */}
+            {(searchInputFocused ||
+              !searchQuery.trim() ||
+              SEARCH_FILTER_CHIPS.some(({ token }) => hasFilterToken(searchQuery, token))) && (
+              <div className="flex flex-wrap gap-1.5">
+                {SEARCH_FILTER_CHIPS.map(({ token, label }) => {
+                  const active = hasFilterToken(searchQuery, token);
+                  return (
+                    <button
+                      key={token}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        setSearchQuery((q) => toggleFilterToken(q, token));
+                      }}
+                      className={[
+                        "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium border transition-colors",
+                        active
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-muted/60 text-muted-foreground border-transparent hover:bg-muted hover:text-foreground",
+                      ].join(" ")}
+                    >
+                      {label}
+                      {active && <X className="w-3 h-3 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </div>
         )}
