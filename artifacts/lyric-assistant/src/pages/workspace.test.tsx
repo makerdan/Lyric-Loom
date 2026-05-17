@@ -121,6 +121,7 @@ vi.mock("@workspace/api-client-react", () => ({
   getListStarredSongsQueryKey: () => ["starred"],
   getListRecentSongsQueryKey: () => ["recent"],
   getExportFolderUrl: (id: number) => `/api/folders/${id}/export`,
+  useImportSongs: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 // Expose a delete-trigger button per folder so tests can open the AlertDialog

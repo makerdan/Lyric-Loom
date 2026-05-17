@@ -51,6 +51,7 @@ vi.mock("@workspace/api-client-react", () => ({
   getListStarredSongsQueryKey: () => ["starred"],
   getListRecentSongsQueryKey: () => ["recent"],
   getExportFolderUrl: () => "/export",
+  useImportSongs: () => ({ mutate: vi.fn(), isPending: false }),
 
   // TermsPage
   useGetTerms: () => ({ data: { terms: [] }, isLoading: false, isError: false }),

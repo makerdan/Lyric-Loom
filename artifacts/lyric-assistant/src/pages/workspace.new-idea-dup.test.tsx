@@ -54,6 +54,7 @@ vi.mock("@workspace/api-client-react", () => ({
   getListStarredSongsQueryKey: () => ["starred"],
   getListRecentSongsQueryKey: () => ["recent"],
   getExportFolderUrl: (id: number) => `/api/folders/${id}/export`,
+  useImportSongs: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@/components/workspace/FolderTree", () => ({
