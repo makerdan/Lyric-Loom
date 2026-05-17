@@ -826,6 +826,9 @@ export function WorkspacePage() {
   const [collapseAllTick, setCollapseAllTick] = useState(0);
   const [expandAllTick, setExpandAllTick] = useState(0);
 
+  /* Keyboard cut-and-paste state for folder tree items */
+  const [cutItem, setCutItem] = useState<{ type: "song" | "folder"; id: number } | null>(null);
+
   /* Semantic search availability — polled every 60 s so the banner
      disappears automatically if the server is fixed and restarted. */
   const { data: searchStatusData } = useGetSearchStatus({
@@ -1047,12 +1050,16 @@ export function WorkspacePage() {
     if (!source) return;
     if (source.type === "song") {
       toast({ title: "Song moved" });
-      moveSongMutation.mutate({ id: source.id, data: { folderId: targetFolderId } });
+      moveSongMutation.mutate(
+        { id: source.id, data: { folderId: targetFolderId } },
+        { onSuccess: () => setCutItem(null) },
+      );
     } else {
       updateFolderMutation.mutate(
         { id: source.id, data: { parentId: targetFolderId } },
         {
           onSuccess: () => {
+            setCutItem(null);
             toast({ title: "Folder moved" });
             invalidateAll();
           },
@@ -1375,7 +1382,15 @@ export function WorkspacePage() {
                   <span className="text-sm font-semibold">My Folders</span>
                   <span className="text-xs text-muted-foreground">({folders.length})</span>
                 </div>
-                <div className="border border-border rounded-lg p-2 bg-card/30">
+                <div
+                  className="border border-border rounded-lg p-2 bg-card/30"
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape" && cutItem) {
+                      setCutItem(null);
+                      announceRef.current?.("Cut cancelled");
+                    }
+                  }}
+                >
                   <FolderTree
                     folders={folders}
                     songs={activeSongs}
@@ -1387,7 +1402,8 @@ export function WorkspacePage() {
                     collapseAll={collapseAllTick}
                     expandAll={expandAllTick}
                     announceRef={announceRef}
-                    cutItemId={null}
+                    cutItemId={cutItem}
+                    onCut={setCutItem}
                     onPaste={handleDrop}
                   />
                 </div>

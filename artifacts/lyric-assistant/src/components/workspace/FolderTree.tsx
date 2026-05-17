@@ -35,6 +35,7 @@ export interface FolderTreeProps {
   expandAll: number;
   announceRef: React.RefObject<((msg: string) => void) | null>;
   cutItemId?: { type: "song" | "folder"; id: number } | null;
+  onCut?: (item: { type: "song" | "folder"; id: number }) => void;
   onPaste?: (
     targetFolderId: number | null,
     source?: { type: "song" | "folder"; id: number },
@@ -59,6 +60,7 @@ export function FolderTree({
   expandAll,
   announceRef,
   cutItemId,
+  onCut,
   onPaste,
 }: FolderTreeProps) {
   const [expanded, setExpanded] = useState<Record<number, boolean>>(loadExpanded);
@@ -157,6 +159,14 @@ export function FolderTree({
     const NAV_KEYS = new Set(["ArrowDown", "ArrowUp", "ArrowLeft", "Enter", " ", "Home", "End"]);
     if (NAV_KEYS.has(e.key)) {
       e.stopPropagation();
+    }
+
+    if ((e.ctrlKey || e.metaKey) && e.key === "x") {
+      e.preventDefault();
+      e.stopPropagation();
+      onCut?.({ type: "song", id: _song.id });
+      announceRef.current?.(`${_song.songTitle.split("\n")[0] || "Song"} ready to paste`);
+      return;
     }
 
     if (e.key === "ArrowDown") {
@@ -278,28 +288,31 @@ export function FolderTree({
         {isOpen && (
           <div role="group">
             {children.map((child) => renderFolder(child, depth + 1))}
-            {folderSongs.map((song) => (
-              <div
-                key={song.id}
-                role="treeitem"
-                aria-selected={false}
-                tabIndex={songKey(song.id) === effectiveRovingKey ? 0 : -1}
-                style={{ paddingLeft: `${8 + (depth + 1) * 16}px` }}
-                className="outline-none"
-                onFocus={(e) => {
-                  if (e.target === e.currentTarget) setRovingItemKey(songKey(song.id));
-                }}
-                onKeyDown={(e) => handleSongKeyDown(e, song)}
-                draggable
-                onDragStart={(e) => {
-                  e.dataTransfer.effectAllowed = "move";
-                  setDragState({ type: "song", id: song.id, folderId: folder.id });
-                }}
-                onDragEnd={() => setDragState(null)}
-              >
-                {renderSong(song, folder.id)}
-              </div>
-            ))}
+            {folderSongs.map((song) => {
+              const isSongCut = cutItemId?.type === "song" && cutItemId.id === song.id;
+              return (
+                <div
+                  key={song.id}
+                  role="treeitem"
+                  aria-selected={false}
+                  tabIndex={songKey(song.id) === effectiveRovingKey ? 0 : -1}
+                  style={{ paddingLeft: `${8 + (depth + 1) * 16}px` }}
+                  className={`outline-none ${isSongCut ? "opacity-50" : ""}`}
+                  onFocus={(e) => {
+                    if (e.target === e.currentTarget) setRovingItemKey(songKey(song.id));
+                  }}
+                  onKeyDown={(e) => handleSongKeyDown(e, song)}
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = "move";
+                    setDragState({ type: "song", id: song.id, folderId: folder.id });
+                  }}
+                  onDragEnd={() => setDragState(null)}
+                >
+                  {renderSong(song, folder.id)}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
@@ -331,8 +344,26 @@ export function FolderTree({
       "End",
       "ContextMenu",
     ]);
-    if (OWNED_KEYS.has(e.key) || (e.shiftKey && e.key === "F10")) {
+    const isCutKey = (e.ctrlKey || e.metaKey) && e.key === "x";
+    const isPasteKey = (e.ctrlKey || e.metaKey) && e.key === "v";
+    if (OWNED_KEYS.has(e.key) || (e.shiftKey && e.key === "F10") || isCutKey || isPasteKey) {
       e.stopPropagation();
+    }
+
+    if (isCutKey) {
+      e.preventDefault();
+      onCut?.({ type: "folder", id: folder.id });
+      announceRef.current?.(`${folder.name} ready to paste`);
+      return;
+    }
+
+    if (isPasteKey) {
+      e.preventDefault();
+      if (cutItemId) {
+        onPaste?.(folder.id, cutItemId);
+        announceRef.current?.(`Moved into ${folder.name}`);
+      }
+      return;
     }
 
     if (e.key === "ArrowRight") {
@@ -400,27 +431,30 @@ export function FolderTree({
       }}
     >
       {rootFolders.map((folder) => renderFolder(folder))}
-      {rootSongs.map((song) => (
-        <div
-          key={song.id}
-          role="treeitem"
-          aria-selected={false}
-          tabIndex={songKey(song.id) === effectiveRovingKey ? 0 : -1}
-          className="outline-none"
-          onFocus={(e) => {
-            if (e.target === e.currentTarget) setRovingItemKey(songKey(song.id));
-          }}
-          onKeyDown={(e) => handleSongKeyDown(e, song)}
-          draggable
-          onDragStart={(e) => {
-            e.dataTransfer.effectAllowed = "move";
-            setDragState({ type: "song", id: song.id, folderId: null });
-          }}
-          onDragEnd={() => setDragState(null)}
-        >
-          {renderSong(song, null)}
-        </div>
-      ))}
+      {rootSongs.map((song) => {
+        const isSongCut = cutItemId?.type === "song" && cutItemId.id === song.id;
+        return (
+          <div
+            key={song.id}
+            role="treeitem"
+            aria-selected={false}
+            tabIndex={songKey(song.id) === effectiveRovingKey ? 0 : -1}
+            className={`outline-none ${isSongCut ? "opacity-50" : ""}`}
+            onFocus={(e) => {
+              if (e.target === e.currentTarget) setRovingItemKey(songKey(song.id));
+            }}
+            onKeyDown={(e) => handleSongKeyDown(e, song)}
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.effectAllowed = "move";
+              setDragState({ type: "song", id: song.id, folderId: null });
+            }}
+            onDragEnd={() => setDragState(null)}
+          >
+            {renderSong(song, null)}
+          </div>
+        );
+      })}
 
       {dragState && dragState.folderId !== null && (
         <div
