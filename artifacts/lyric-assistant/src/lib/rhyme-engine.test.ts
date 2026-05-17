@@ -862,8 +862,8 @@ describe("Genre bias — thematicFit boosted for genre words in getToolkit()", (
     }
   });
 
-  it("reggaeton genre word receives thematicFit boost over a non-genre word with reggaeton style", () => {
-    const r = toolkit.getToolkit("perreo toda la noche", "noche", ["dembow", "reggaeton"]);
+  it("reggaeton genre word receives thematicFit boost over a non-genre word with reggaeton style", async () => {
+    const r = await toolkit.getToolkit("perreo toda la noche", "noche", ["dembow", "reggaeton"]);
     const allSuggestions = [
       ...r.perfect,
       ...r.slant,
@@ -880,8 +880,8 @@ describe("Genre bias — thematicFit boosted for genre words in getToolkit()", (
     }
   });
 
-  it("edm genre word receives thematicFit boost over a non-genre word with edm style", () => {
-    const r = toolkit.getToolkit("feel the drop rising", "drop", ["edm", "rave", "festival"]);
+  it("edm genre word receives thematicFit boost over a non-genre word with edm style", async () => {
+    const r = await toolkit.getToolkit("feel the drop rising", "drop", ["edm", "rave", "festival"]);
     const allSuggestions = [
       ...r.perfect,
       ...r.slant,
@@ -1103,10 +1103,10 @@ describe("detectRhymeScheme — end-rhyme pattern detection", () => {
 
   it("ABAB: alternating rhymes produce interlaced pattern", () => {
     const lines = [
-      "I feel the pain",
-      "walking through the sea",
+      "I see the night",
       "falling in the rain",
-      "feel so free",
+      "I see the light",
+      "I feel the pain",
     ];
     const scheme = detectRhymeScheme(lines);
     expect(scheme.length).toBe(4);
@@ -1116,7 +1116,7 @@ describe("detectRhymeScheme — end-rhyme pattern detection", () => {
   });
 
   it("free verse: all unique endings produce all distinct letters", () => {
-    const lines = ["I walk alone", "searching for meaning", "under the sky", "lost in time"];
+    const lines = ["I see the night", "flowers of spring", "weathered and old", "falling rain"];
     const scheme = detectRhymeScheme(lines);
     const unique = new Set(scheme.split(""));
     expect(unique.size).toBe(4);

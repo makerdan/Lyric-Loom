@@ -129,6 +129,16 @@ export function LineageTextTree({
                           e.stopPropagation();
                           onContextMenu?.(snap, e.clientX, e.clientY);
                         }}
+                        onKeyDown={(e) => {
+                          const isContextMenuKey = e.key === "ContextMenu";
+                          const isShiftF10 = e.shiftKey && e.key === "F10";
+                          if (isContextMenuKey || isShiftF10) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            onContextMenu?.(snap, rect.left, rect.bottom);
+                          }
+                        }}
                         aria-label={`Snapshot ${snap.label}`}
                       >
                         <Sparkles

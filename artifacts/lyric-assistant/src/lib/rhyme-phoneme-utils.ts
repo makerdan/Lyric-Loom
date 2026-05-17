@@ -103,7 +103,7 @@ export function detectRhymeScheme(lines: string[]): string {
     if (!line.trim() || isHeader(line)) continue;
     const word = lastWord(line);
     if (!word) continue;
-    const key = getPhonemeKey(word) || word.slice(-3);
+    const key = spellingRhymeKey(word);
     if (!key) continue;
     if (!(key in keyToLetter)) {
       const letter =
