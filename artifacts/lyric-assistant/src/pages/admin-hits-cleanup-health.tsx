@@ -1,7 +1,16 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@clerk/react";
 import { Link } from "wouter";
-import { Zap, Clock, Trash2, BarChart2, Loader2, ShieldAlert, RefreshCw } from "lucide-react";
+import {
+  Zap,
+  Clock,
+  Trash2,
+  BarChart2,
+  Loader2,
+  ShieldAlert,
+  RefreshCw,
+  Database,
+} from "lucide-react";
 
 interface HitsCleanupLive {
   lastRunAt: string | null;
@@ -19,6 +28,17 @@ interface HitsCleanupPassRecord {
 interface HitsCleanupStatsResponse {
   live: HitsCleanupLive;
   history: HitsCleanupPassRecord[];
+}
+
+interface PassLogLive {
+  lastRunAt: string | null;
+  lastDeletedCount: number;
+  deletedTotal: number;
+}
+
+interface PassLogStatsResponse {
+  live: PassLogLive;
+  retentionDays: number;
 }
 
 function formatDuration(ms: number): string {
@@ -69,6 +89,7 @@ function StatCard({
 export default function AdminHitsCleanupHealthPage() {
   const { getToken } = useAuth();
   const [data, setData] = useState<HitsCleanupStatsResponse | null>(null);
+  const [passLogData, setPassLogData] = useState<PassLogStatsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorKind, setErrorKind] = useState<"forbidden" | "server" | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -82,23 +103,35 @@ export default function AdminHitsCleanupHealthPage() {
     (async () => {
       try {
         const token = await getToken();
-        const res = await fetch("/api/admin/hits-cleanup/stats", {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
+        const headers: Record<string, string> = {};
+        if (token) headers["Authorization"] = `Bearer ${token}`;
+
+        const [hitsRes, passLogRes] = await Promise.all([
+          fetch("/api/admin/hits-cleanup/stats", { headers }),
+          fetch("/api/admin/hits-pass-log-cleanup/stats", { headers }),
+        ]);
+
         if (cancelled) return;
-        if (res.status === 403 || res.status === 401) {
+
+        if (hitsRes.status === 403 || hitsRes.status === 401) {
           setErrorKind("forbidden");
           setLoading(false);
           return;
         }
-        if (!res.ok) {
+        if (!hitsRes.ok || !passLogRes.ok) {
           setErrorKind("server");
           setLoading(false);
           return;
         }
-        const json = (await res.json()) as HitsCleanupStatsResponse;
+
+        const [hitsJson, passLogJson] = await Promise.all([
+          hitsRes.json() as Promise<HitsCleanupStatsResponse>,
+          passLogRes.json() as Promise<PassLogStatsResponse>,
+        ]);
+
         if (cancelled) return;
-        setData(json);
+        setData(hitsJson);
+        setPassLogData(passLogJson);
         setLastFetched(new Date());
       } catch {
         if (!cancelled) setErrorKind("server");
@@ -114,6 +147,7 @@ export default function AdminHitsCleanupHealthPage() {
 
   const live = data?.live;
   const history = data?.history ?? [];
+  const passLogLive = passLogData?.live;
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 space-y-6">
@@ -243,6 +277,50 @@ export default function AdminHitsCleanupHealthPage() {
             </div>
           )}
         </>
+      )}
+
+      {passLogLive !== undefined && !errorKind && (
+        <div className="space-y-4">
+          <div>
+            <h2 className="text-base font-semibold text-white flex items-center gap-2">
+              <Database className="w-4 h-4 text-[hsl(250_100%_65%)]" />
+              Pass-log retention
+            </h2>
+            <p className="mt-1 text-xs text-[hsl(240_5%_50%)]">
+              Tracks the scheduler that prunes old rows from{" "}
+              <code className="font-mono text-[hsl(240_5%_65%)]">hits_cleanup_log</code> itself
+              {passLogData?.retentionDays != null && (
+                <> (retains the last {passLogData.retentionDays} days)</>
+              )}
+              .
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <StatCard
+              icon={Clock}
+              label="Last run"
+              value={passLogLive.lastRunAt ? formatDateTime(passLogLive.lastRunAt) : "Not yet run"}
+              sub={
+                passLogLive.lastRunAt
+                  ? "most recent pass-log cleanup"
+                  : "server just started or no pass yet"
+              }
+              accent={passLogLive.lastRunAt ? "text-[hsl(250_100%_65%)]" : "text-[hsl(240_5%_45%)]"}
+            />
+            <StatCard
+              icon={Trash2}
+              label="Last pass deleted"
+              value={passLogLive.lastDeletedCount.toLocaleString()}
+              sub="log rows removed in the most recent pass"
+            />
+            <StatCard
+              icon={BarChart2}
+              label="Total deleted (session)"
+              value={passLogLive.deletedTotal.toLocaleString()}
+              sub="cumulative since server last started"
+            />
+          </div>
+        </div>
       )}
 
       {lastFetched && (
