@@ -276,16 +276,60 @@ function decorate(
   };
 }
 
+/** Shape of the raw response from /api/local-rhymes — used for the in-memory cache. */
+type LocalRhymesApiResult = {
+  perfect: string[];
+  assonance: string[];
+  consonance: string[];
+  internal: string[];
+  homophones?: string[];
+  perfectAlt?: Record<string, string>;
+  assonanceAlt?: Record<string, string>;
+  consonanceAlt?: Record<string, string>;
+};
+
 /** The main rhyme toolkit entry point — instantiate once and reuse. */
 export class RhymeSmithToolkit {
+  /**
+   * Time-to-live (ms) for in-memory /api/local-rhymes response cache entries.
+   * Exported so tests can override via vi.spyOn / vi.stubEnv or read the value
+   * without duplicating the constant.
+   */
+  static readonly CACHE_TTL_MS = 60_000;
+
+  /**
+   * In-memory cache for /api/local-rhymes API responses, keyed by the
+   * normalised target word.  Shared across all toolkit instances within a
+   * browser session so a word looked up in one component is immediately
+   * available to another without a second round-trip.
+   */
+  private static _apiCache = new Map<string, { data: LocalRhymesApiResult; expiresAt: number }>();
+
+  /**
+   * Evict all expired entries from the in-memory cache.
+   * Called automatically after every cache write to prevent unbounded growth.
+   */
+  private static _pruneApiCache(): void {
+    const now = Date.now();
+    for (const [key, entry] of RhymeSmithToolkit._apiCache) {
+      if (now >= entry.expiresAt) {
+        RhymeSmithToolkit._apiCache.delete(key);
+      }
+    }
+  }
+
   /**
    * Build a full `RhymeToolkitResult` for `targetWord` in the context of
    * `lineText` and the lyric's `styleKeywords`.
    *
    * Raw phoneme lookups (perfect, assonance, consonance, internal rhymes) are
    * fetched from the API server so the 3.18 MB phoneme dictionary is never
-   * bundled into the browser. Suitability scoring (syllable matching, genre
-   * vocabulary, emotional tone) is applied locally after the fetch.
+   * bundled into the browser.  Responses are cached in memory by word for
+   * {@link CACHE_TTL_MS} milliseconds so repeated lookups for the same word
+   * return immediately without a network round-trip.
+   *
+   * Suitability scoring (syllable matching, genre vocabulary, emotional tone)
+   * is applied locally after the fetch.
    *
    * Results are capped after ranking:
    *   perfect       → 25 entries
@@ -316,26 +360,27 @@ export class RhymeSmithToolkit {
       plainSynonyms: [],
     };
 
-    let apiResult: {
-      perfect: string[];
-      assonance: string[];
-      consonance: string[];
-      internal: string[];
-      homophones?: string[];
-      perfectAlt?: Record<string, string>;
-      assonanceAlt?: Record<string, string>;
-      consonanceAlt?: Record<string, string>;
-    };
-    try {
-      const resp = await fetch("/api/local-rhymes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ word: cleanTarget, lineText }),
+    let apiResult: LocalRhymesApiResult;
+    const cached = RhymeSmithToolkit._apiCache.get(cleanTarget);
+    if (cached && Date.now() < cached.expiresAt) {
+      apiResult = cached.data;
+    } else {
+      try {
+        const resp = await fetch("/api/local-rhymes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ word: cleanTarget, lineText }),
+        });
+        if (!resp.ok) return empty;
+        apiResult = (await resp.json()) as LocalRhymesApiResult;
+      } catch {
+        return empty;
+      }
+      RhymeSmithToolkit._apiCache.set(cleanTarget, {
+        data: apiResult,
+        expiresAt: Date.now() + RhymeSmithToolkit.CACHE_TTL_MS,
       });
-      if (!resp.ok) return empty;
-      apiResult = (await resp.json()) as typeof apiResult;
-    } catch {
-      return empty;
+      RhymeSmithToolkit._pruneApiCache();
     }
 
     // ── Perfect rhymes ────────────────────────────────────────────────
