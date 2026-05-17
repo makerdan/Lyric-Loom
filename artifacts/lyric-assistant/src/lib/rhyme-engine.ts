@@ -95,6 +95,12 @@ export interface RhymeToolkitResult {
   rhymingSynonyms: RhymeSuggestion[];
   /** Plain synonyms with no rhyme constraint — filled by AI enrichment. */
   plainSynonyms: RhymeSuggestion[];
+  /**
+   * True when the API server was unreachable and the result was served from an
+   * expired (stale) cache entry rather than a fresh network response.
+   * Absent (or false) in all other cases.
+   */
+  fromStaleCache?: boolean;
 }
 
 /** Shape of the AI enrichment payload returned by the server route. */
@@ -360,6 +366,7 @@ export class RhymeSmithToolkit {
     };
 
     let apiResult: LocalRhymesApiResult;
+    let fromStaleCache = false;
     const cached = RhymeSmithToolkit._apiCache.get(cleanTarget);
     if (cached && Date.now() < cached.expiresAt) {
       apiResult = cached.data;
@@ -371,26 +378,48 @@ export class RhymeSmithToolkit {
           body: JSON.stringify({ word: cleanTarget, lineText }),
         });
         if (!resp.ok) {
+          if (cached) {
+            // eslint-disable-next-line no-console
+            console.warn(
+              `[rhyme-engine] /api/local-rhymes returned ${resp.status} for "${cleanTarget}" — serving stale cache`,
+            );
+            apiResult = cached.data;
+            fromStaleCache = true;
+          } else {
+            // eslint-disable-next-line no-console
+            console.warn(
+              `[rhyme-engine] /api/local-rhymes returned ${resp.status} for "${cleanTarget}" — falling back to empty suggestions`,
+            );
+            return empty;
+          }
+        } else {
+          apiResult = (await resp.json()) as LocalRhymesApiResult;
+        }
+      } catch (err) {
+        if (cached) {
           // eslint-disable-next-line no-console
           console.warn(
-            `[rhyme-engine] /api/local-rhymes returned ${resp.status} for "${cleanTarget}" — falling back to empty suggestions`,
+            `[rhyme-engine] /api/local-rhymes unreachable for "${cleanTarget}" — serving stale cache`,
+            err,
+          );
+          apiResult = cached.data;
+          fromStaleCache = true;
+        } else {
+          // eslint-disable-next-line no-console
+          console.warn(
+            `[rhyme-engine] /api/local-rhymes unreachable for "${cleanTarget}" — falling back to empty suggestions`,
+            err,
           );
           return empty;
         }
-        apiResult = (await resp.json()) as LocalRhymesApiResult;
-      } catch (err) {
-        // eslint-disable-next-line no-console
-        console.warn(
-          `[rhyme-engine] /api/local-rhymes unreachable for "${cleanTarget}" — falling back to empty suggestions`,
-          err,
-        );
-        return empty;
       }
-      RhymeSmithToolkit._apiCache.set(cleanTarget, {
-        data: apiResult,
-        expiresAt: Date.now() + RhymeSmithToolkit.CACHE_TTL_MS,
-      });
-      RhymeSmithToolkit._pruneApiCache();
+      if (!fromStaleCache) {
+        RhymeSmithToolkit._apiCache.set(cleanTarget, {
+          data: apiResult,
+          expiresAt: Date.now() + RhymeSmithToolkit.CACHE_TTL_MS,
+        });
+        RhymeSmithToolkit._pruneApiCache();
+      }
     }
 
     // ── Perfect rhymes ────────────────────────────────────────────────
@@ -464,6 +493,7 @@ export class RhymeSmithToolkit {
       homophones: rank(homophoneWords),
       rhymingSynonyms: [],
       plainSynonyms: [],
+      ...(fromStaleCache ? { fromStaleCache: true } : {}),
     };
   }
 }
