@@ -675,25 +675,27 @@ describe("alternate pronunciations — word appears in secondary bucket", () => 
     // "either" itself is excluded; words from its primary IY bucket are returned
   });
 
-  it("getPerfectRhymes('route') returns primary-pronunciation bucket (UW)", () => {
-    // route's primary pronunciation is UWT — results should include boot/suit/shoot
+  it("getPerfectRhymes('route') unions all pronunciation buckets (UW + AW)", () => {
+    // route has two pronunciations: UWT (boot/suit/shoot) and AWT (shout/doubt)
+    // Task #967: getPerfectRhymes now unions all buckets, so both sets appear
     const rhymes = getPerfectRhymes("route");
     expect(rhymes).toContain("boot");
     expect(rhymes).toContain("suit");
     expect(rhymes).toContain("shoot");
-    // AWT words (shout/doubt) should NOT appear in route's own perfect rhymes
-    expect(rhymes).not.toContain("shout");
-    expect(rhymes).not.toContain("doubt");
+    // AWT words (shout/doubt) DO appear because the union includes all buckets
+    expect(rhymes).toContain("shout");
+    expect(rhymes).toContain("doubt");
   });
 
-  it("getPerfectRhymes('read') returns primary-pronunciation bucket (EH)", () => {
-    // read's primary pronunciation is EHD — results should include bed/red/said
+  it("getPerfectRhymes('read') unions all pronunciation buckets (EH + IY)", () => {
+    // read has two pronunciations: EHD (bed/red) and IYD (seed/need)
+    // Task #967: getPerfectRhymes now unions all buckets, so both sets appear
     const rhymes = getPerfectRhymes("read");
     expect(rhymes).toContain("bed");
     expect(rhymes).toContain("red");
-    // IYD words (seed/need) should NOT appear in read's own perfect rhymes
-    expect(rhymes).not.toContain("seed");
-    expect(rhymes).not.toContain("need");
+    // IYD words (seed/need) DO appear because the union includes all buckets
+    expect(rhymes).toContain("seed");
+    expect(rhymes).toContain("need");
   });
 });
 
