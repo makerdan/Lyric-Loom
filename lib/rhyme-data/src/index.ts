@@ -28,7 +28,7 @@
  *                             grammatical ending to filter suggestions.
  */
 
-import { PHONEME_DATA } from "./phoneme-data";
+import { PHONEME_DATA, PHONEME_ALT_PRIMARY } from "./phoneme-data";
 export { stemForRhyme, type StemResult } from "./stemmer";
 import { stemForRhyme } from "./stemmer";
 
@@ -54,6 +54,11 @@ for (const [key, words] of Object.entries(PHONEME_DATA)) {
 
   for (const word of words) {
     const w = word.toLowerCase();
+    // Note: a word with alternate pronunciations appears in multiple buckets.
+    // We set all maps here (letting later keys overwrite) and then fix up the
+    // primary key below using PHONEME_ALT_PRIMARY.  The assonanceMap and
+    // consonanceMap intentionally accumulate the word in ALL of its buckets so
+    // it surfaces as a rhyme candidate for any of its valid pronunciations.
     wordToPerfectKey.set(w, key);
 
     wordToAssonanceKey.set(w, vowelKey);
@@ -65,6 +70,25 @@ for (const [key, words] of Object.entries(PHONEME_DATA)) {
       if (!consonanceMap.has(consonantKey)) consonanceMap.set(consonantKey, new Set());
       consonanceMap.get(consonantKey)!.add(w);
     }
+  }
+}
+
+// Restore primary-pronunciation keys for words with alternate pronunciations.
+// PHONEME_DATA keys are sorted alphabetically, so the iteration above may have
+// overwritten a word's primary key with a later-alphabet alternate key (e.g.
+// "read" primary = EHD but alternate = IYD, and IYD > EHD alphabetically).
+// PHONEME_ALT_PRIMARY records the correct primary key for each such word.
+for (const [word, primaryKey] of Object.entries(PHONEME_ALT_PRIMARY)) {
+  const w = word.toLowerCase();
+  wordToPerfectKey.set(w, primaryKey);
+
+  const vowelKey = primaryKey.slice(0, 2);
+  const consonantKey = primaryKey.slice(2);
+  wordToAssonanceKey.set(w, vowelKey);
+  if (consonantKey) {
+    wordToConsonanceKey.set(w, consonantKey);
+  } else {
+    wordToConsonanceKey.delete(w);
   }
 }
 

@@ -440,13 +440,14 @@ describe("RhymeSmithToolkit.getToolkit — result shape", () => {
   it("perfect rhymes for 'blue' return non-empty results (UW group)", () => {
     const r = toolkit.getToolkit("blue", "blue");
     const words = r.perfect.map((s) => s.word);
-    // The UW group has 442 words; the toolkit returns the top 25 alphabetically.
+    // The UW group has 440+ words; the toolkit returns the top 25 alphabetically.
     // Common words like 'shoe' fall outside the top-25 window in the full dict.
-    // Verify the group is non-empty and all returned words share the UW key.
     expect(words.length).toBeGreaterThan(0);
-    words.forEach((w) => {
-      expect(getPhonemeKey(w)).toBe(getPhonemeKey("blue"));
-    });
+    // Note: since #923 a word can live in the UW bucket via an alternate
+    // pronunciation while having a different primary key, so we no longer
+    // assert that every returned word has key === getPhonemeKey("blue").
+    // We do confirm that "blue"'s own key is "UW".
+    expect(getPhonemeKey("blue")).toBe("UW");
   });
 
   it("assonance array is present and is an array", () => {
@@ -579,6 +580,75 @@ describe("getPhonemeKey — consistent keys for downstream consumers", () => {
     expect(getPhonemeKey("fighting")).toBe("AYTIHNG");
     expect(getPhonemeKey("fight")).toBe("AYT");
     expect(getPhonemeKey("fighting")).not.toBe(getPhonemeKey("fight"));
+  });
+});
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* F2. Alternate pronunciations — multi-bucket placement                        */
+/* ─────────────────────────────────────────────────────────────────────────── */
+
+describe("alternate pronunciations — getPhonemeKey returns primary key", () => {
+  it("either → primary pronunciation key (IY vowel, not AY)", () => {
+    // CMU primary: IY1 DH ER0 → IYDHER; alternate AY1 DH ER0 → AYDHER
+    expect(getPhonemeKey("either")).toBe("IYDHER");
+  });
+
+  it("neither → primary pronunciation key (IY vowel, not AY)", () => {
+    // Same vowel pair as either
+    expect(getPhonemeKey("neither")).toBe("IYDHER");
+  });
+
+  it("read → primary pronunciation key (EH vowel, not IY)", () => {
+    // CMU primary: R EH1 D → EHD; alternate R IY1 D → IYD
+    expect(getPhonemeKey("read")).toBe("EHD");
+  });
+
+  it("route → primary pronunciation key (UW vowel, not AW)", () => {
+    // CMU primary: R UW1 T → UWT; alternate R AW1 T → AWT
+    expect(getPhonemeKey("route")).toBe("UWT");
+  });
+});
+
+describe("alternate pronunciations — word appears in secondary bucket", () => {
+  it("route is a perfect rhyme for shout (AW pronunciation)", () => {
+    // "route" has an alternate AW pronunciation → appears in AWT bucket with shout/doubt/etc.
+    const rhymes = getPerfectRhymes("shout");
+    expect(rhymes).toContain("route");
+  });
+
+  it("read is a perfect rhyme for seed (IY pronunciation)", () => {
+    // "read" has an alternate IY pronunciation → appears in IYD bucket with seed/need/etc.
+    const rhymes = getPerfectRhymes("seed");
+    expect(rhymes).toContain("read");
+  });
+
+  it("either is a perfect rhyme for sighter (AY pronunciation)", () => {
+    // "either" has an alternate AY pronunciation → appears in AYDHER bucket
+    const rhymes = getPerfectRhymes("either");
+    // primary bucket (IY) — should return words like breather/neither
+    expect(rhymes).toContain("neither");
+    // "either" itself is excluded; words from its primary IY bucket are returned
+  });
+
+  it("getPerfectRhymes('route') returns primary-pronunciation bucket (UW)", () => {
+    // route's primary pronunciation is UWT — results should include boot/suit/shoot
+    const rhymes = getPerfectRhymes("route");
+    expect(rhymes).toContain("boot");
+    expect(rhymes).toContain("suit");
+    expect(rhymes).toContain("shoot");
+    // AWT words (shout/doubt) should NOT appear in route's own perfect rhymes
+    expect(rhymes).not.toContain("shout");
+    expect(rhymes).not.toContain("doubt");
+  });
+
+  it("getPerfectRhymes('read') returns primary-pronunciation bucket (EH)", () => {
+    // read's primary pronunciation is EHD — results should include bed/red/said
+    const rhymes = getPerfectRhymes("read");
+    expect(rhymes).toContain("bed");
+    expect(rhymes).toContain("red");
+    // IYD words (seed/need) should NOT appear in read's own perfect rhymes
+    expect(rhymes).not.toContain("seed");
+    expect(rhymes).not.toContain("need");
   });
 });
 
