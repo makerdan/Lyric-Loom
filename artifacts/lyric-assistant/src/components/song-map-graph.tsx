@@ -781,6 +781,7 @@ export function SongMapGraph({
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
+                        dismissHint();
                         handleClick(node);
                       }
                       if (e.key === "ContextMenu" && songId) {

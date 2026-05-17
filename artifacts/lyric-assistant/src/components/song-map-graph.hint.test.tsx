@@ -95,4 +95,27 @@ describe("Song Map right-click discoverability hint", () => {
     renderGraph(1);
     expect(screen.getByText(/long-press on touch/i)).toBeTruthy();
   });
+
+  it("hides the hint when a node is selected with Enter", () => {
+    renderGraph(1);
+    expect(screen.getByTestId("song-map-hint")).toBeTruthy();
+    const node = screen.getAllByRole("button", { name: /verse 1/i })[0];
+    fireEvent.keyDown(node, { key: "Enter" });
+    expect(screen.queryByTestId("song-map-hint")).toBeNull();
+  });
+
+  it("hides the hint when a node is selected with Space", () => {
+    renderGraph(1);
+    expect(screen.getByTestId("song-map-hint")).toBeTruthy();
+    const node = screen.getAllByRole("button", { name: /verse 1/i })[0];
+    fireEvent.keyDown(node, { key: " " });
+    expect(screen.queryByTestId("song-map-hint")).toBeNull();
+  });
+
+  it("persists dismissal to localStorage when a node is selected with Enter", () => {
+    renderGraph(1);
+    const node = screen.getAllByRole("button", { name: /verse 1/i })[0];
+    fireEvent.keyDown(node, { key: "Enter" });
+    expect(localStorage.getItem(HINT_KEY)).toBe("1");
+  });
 });
