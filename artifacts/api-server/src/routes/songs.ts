@@ -410,7 +410,8 @@ router.post("/songs/import", validateBody(ImportSongsBodySchema), async (req, re
 
   if (batches.length > 0) {
     try {
-      await db.transaction(async (tx) => {
+      const txImported = await db.transaction(async (tx) => {
+        const rows: ReturnType<typeof formatSong>[] = [];
         for (const { songs } of batches) {
           for (const song of songs) {
             const [row] = await tx
@@ -442,10 +443,14 @@ router.post("/songs/import", validateBody(ImportSongsBodySchema), async (req, re
               });
             }
 
-            imported.push(formatSong(row, 1));
+            rows.push(formatSong(row, 1));
           }
         }
+        return rows;
       });
+      // Only append after the transaction commits — a rollback must not
+      // leave stale rows in `imported`.
+      imported.push(...txImported);
     } catch (err) {
       const dbError = err instanceof Error ? err.message : "Database error";
       for (const { filename } of batches) {
