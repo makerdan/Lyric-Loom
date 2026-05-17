@@ -417,6 +417,55 @@ describe("CommandPalette — song search bar", () => {
   });
 
   /* ---------------------------------------------------------------- */
+  /* 6b. Filter chips                                                   */
+  /* ---------------------------------------------------------------- */
+
+  it("shows filter chips when the query is empty", () => {
+    renderPalette();
+    expect(screen.getByRole("button", { name: /ideas/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /songs/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /starred/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /unfinished/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /last 7 days/i })).toBeInTheDocument();
+  });
+
+  it("hides filter chips when a non-filter text query is typed with no active chips", () => {
+    renderPalette();
+    typeQuery("hello");
+    expect(screen.queryByRole("button", { name: /ideas/i })).not.toBeInTheDocument();
+  });
+
+  it("clicking a chip appends its token to the query", () => {
+    renderPalette();
+    const chip = screen.getByRole("button", { name: /starred/i });
+    fireEvent.mouseDown(chip);
+    expect(getSearchInput()).toHaveValue("is:starred");
+  });
+
+  it("shows a dismiss × on an active chip", () => {
+    renderPalette();
+    fireEvent.mouseDown(screen.getByRole("button", { name: /ideas/i }));
+    const activeChip = screen.getByRole("button", { name: /ideas/i });
+    expect(activeChip.querySelector("svg")).toBeInTheDocument();
+  });
+
+  it("clicking an active chip removes its token from the query", () => {
+    renderPalette();
+    const chip = () => screen.getByRole("button", { name: /unfinished/i });
+    fireEvent.mouseDown(chip());
+    expect(getSearchInput()).toHaveValue("is:unfinished");
+    fireEvent.mouseDown(chip());
+    expect(getSearchInput()).toHaveValue("");
+  });
+
+  it("keeps chips visible when a filter chip is active alongside a text query", () => {
+    renderPalette();
+    fireEvent.mouseDown(screen.getByRole("button", { name: /starred/i }));
+    typeQuery("is:starred love");
+    expect(screen.getByRole("button", { name: /starred/i })).toBeInTheDocument();
+  });
+
+  /* ---------------------------------------------------------------- */
   /* 7. In-flight response after close does not repopulate results     */
   /* ---------------------------------------------------------------- */
 
