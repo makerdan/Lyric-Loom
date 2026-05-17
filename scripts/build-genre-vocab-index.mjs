@@ -100,9 +100,6 @@ const GENRE_VOCAB = {
     "slack",
     "knack",
     "plaque",
-    "hustle",
-    "grind",
-    "swagger",
     "ambition",
     "mission",
     "vision",
@@ -143,7 +140,6 @@ const GENRE_VOCAB = {
     "anticipation",
     "realization",
     "resurrection",
-    "resurrection",
     "invocation",
     "proclamation",
     "carnivore",
@@ -175,7 +171,6 @@ const GENRE_VOCAB = {
     "seeker",
     "weaker",
     "sneaker",
-    "speaker",
     "tweaker",
   ],
 
@@ -252,8 +247,6 @@ const GENRE_VOCAB = {
     "pedal",
     "steel",
     "dobro",
-    "pickup",
-    "porch",
     "swing",
     "wrap",
     "around",
@@ -281,16 +274,13 @@ const GENRE_VOCAB = {
     "downpour",
     "tornado",
     "drought",
-    "harvest",
     "autumn",
     "winter",
     "springtime",
     "summertime",
     "bittersweet",
     "heartbreak",
-    "lonesome",
     "yearning",
-    "longing",
     "missing",
     "leaving",
     "staying",
@@ -376,7 +366,6 @@ const GENRE_VOCAB = {
     "thorn",
     "briar",
     "fallow",
-    "meadow",
     "foxglove",
     "heather",
     "clover",
@@ -426,7 +415,6 @@ const GENRE_VOCAB = {
     "flax",
     "hemp",
     "fleece",
-    "shepherd",
     "shepherd",
     "miller",
     "weaver",
@@ -514,7 +502,6 @@ const GENRE_VOCAB = {
     "shimmer",
     "glimmer",
     "glisten",
-    "sparkle",
     "twinkle",
     "dazzle",
     "hypnotic",
@@ -532,22 +519,18 @@ const GENRE_VOCAB = {
     "rhythmic",
     "energetic",
     "eclectic",
-    "electric",
     "authentic",
     "empathetic",
     "synthetic",
     "aesthetic",
     "prophetic",
-    "magnetic",
     "kinetic",
     "frenetic",
     "pathetic",
     "poetic",
     "phonetic",
-    "synthetic",
     "geometric",
     "symmetric",
-    "eccentric",
     "eccentric",
     "obsession",
     "confession",
@@ -621,7 +604,6 @@ const GENRE_VOCAB = {
     "flawless",
     "boundless",
     "effortless",
-    "devotion",
     "emotion",
     "commotion",
     "ocean",
@@ -660,16 +642,10 @@ const GENRE_VOCAB = {
     "loveable",
     "precious",
     "gorgeous",
-    "flawless",
-    "timeless",
     "priceless",
-    "endless",
     "seamless",
-    "breathless",
     "helpless",
     "fearless",
-    "restless",
-    "restless",
     "careless",
     "blameless",
     "shameless",
@@ -679,7 +655,6 @@ const GENRE_VOCAB = {
     "faceless",
     "traceless",
     "clueless",
-    "speechless",
     "heartless",
     "lifeless",
     "loveless",
@@ -778,7 +753,6 @@ const GENRE_VOCAB = {
     "awestruck",
     "lovestruck",
     "quickstruck",
-    "lightning",
     "deafening",
     "overwhelming",
     "devastating",
@@ -1026,6 +1000,24 @@ const GENRE_VOCAB = {
 
   unknown: [],
 };
+
+// ── Duplicate guard ───────────────────────────────────────────────────────────
+// Fail fast so accidental re-introductions of duplicate words are caught
+// during build time rather than silently inflating word counts at runtime.
+let hasDuplicates = false;
+for (const [genre, words] of Object.entries(GENRE_VOCAB)) {
+  const seen = new Set();
+  for (const word of words) {
+    if (seen.has(word)) {
+      console.warn(`[build-genre-vocab-index] DUPLICATE in "${genre}": "${word}"`);
+      hasDuplicates = true;
+    }
+    seen.add(word);
+  }
+}
+if (hasDuplicates) {
+  process.exit(1);
+}
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const outPath = join(__dirname, "../artifacts/lyric-assistant/src/lib/genre-vocab-index.json");
