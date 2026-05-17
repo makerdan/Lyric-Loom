@@ -16,6 +16,9 @@ import {
   AlertOctagon,
   ChevronRight,
   Zap,
+  FlaskConical,
+  CheckCircle2,
+  XCircle,
 } from "lucide-react";
 import { ROUTES } from "@/lib/app-routes";
 
@@ -37,6 +40,25 @@ interface OffenderCleanupPassRecord {
 interface OffenderCleanupStatsResponse {
   live: OffenderCleanupLive;
   history: OffenderCleanupPassRecord[];
+}
+
+// ── Search eval types ─────────────────────────────────────────────────────────
+
+interface SearchEvalSummary {
+  passed: number;
+  failed: number;
+  total: number;
+}
+
+interface SearchEvalResponse {
+  summary: SearchEvalSummary;
+  weights: {
+    ftsWithoutVector: number;
+    tagWeight: number;
+    ftsWithVector: number;
+    vectorWeight: number;
+    starBonus: number;
+  };
 }
 
 // ── Hits cleanup types ────────────────────────────────────────────────────────
@@ -458,6 +480,146 @@ function HitsCleanupCard({
   );
 }
 
+// ── Search quality card ───────────────────────────────────────────────────────
+
+function SearchQualityCard({
+  getToken,
+  refreshKey,
+}: {
+  getToken: () => Promise<string | null>;
+  refreshKey: number;
+}) {
+  const [, navigate] = useLocation();
+  const [summary, setSummary] = useState<SearchEvalSummary | null>(null);
+  const [weights, setWeights] = useState<SearchEvalResponse["weights"] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(false);
+
+    (async () => {
+      try {
+        const token = await getToken();
+        const res = await fetch("/api/admin/search-eval", {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (cancelled) return;
+        if (!res.ok) {
+          setError(true);
+          setLoading(false);
+          return;
+        }
+        const json = (await res.json()) as SearchEvalResponse;
+        if (cancelled) return;
+        setSummary(json.summary);
+        setWeights(json.weights);
+      } catch {
+        if (!cancelled) setError(true);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [getToken, refreshKey]);
+
+  const allPass = summary && summary.failed === 0;
+
+  return (
+    <div className="rounded-xl border border-[hsl(240_10%_15%)] bg-[hsl(240_10%_8%)] overflow-hidden">
+      <div className="px-5 py-3.5 border-b border-[hsl(240_10%_13%)] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-sm font-medium text-white">
+          <FlaskConical className="w-4 h-4 text-[hsl(250_100%_65%)]" />
+          Search Quality
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate(ROUTES.ADMIN_SEARCH_EVAL)}
+          className="text-xs text-[hsl(250_100%_65%)] hover:text-[hsl(250_100%_75%)] transition-colors"
+        >
+          View details →
+        </button>
+      </div>
+
+      <div className="px-5 py-4 space-y-4">
+        {loading && (
+          <div className="flex items-center gap-2 text-[hsl(240_5%_55%)] text-sm py-2">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            Running eval…
+          </div>
+        )}
+
+        {error && !loading && (
+          <div className="flex items-center gap-2 text-[hsl(0_84%_65%)] text-sm py-2">
+            <AlertOctagon className="w-3.5 h-3.5 shrink-0" />
+            Failed to run eval harness.
+          </div>
+        )}
+
+        {summary && !error && (
+          <div className="flex items-center gap-3">
+            {allPass ? (
+              <CheckCircle2 className="w-5 h-5 text-[hsl(142_71%_50%)] shrink-0" />
+            ) : (
+              <XCircle className="w-5 h-5 text-[hsl(0_84%_60%)] shrink-0" />
+            )}
+            <div>
+              <span className="text-lg font-semibold text-white">
+                {summary.passed}/{summary.total}
+              </span>
+              <span className="ml-1.5 text-sm text-[hsl(240_5%_50%)]">cases pass</span>
+              {summary.failed > 0 && (
+                <span className="ml-2 text-xs text-[hsl(0_84%_60%)]">
+                  ({summary.failed} failing)
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {weights && !error && (
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            <span className="text-xs text-[hsl(240_5%_40%)]">
+              FTS{" "}
+              <span className="text-[hsl(240_5%_60%)] font-mono">
+                {weights.ftsWithoutVector.toFixed(2)}
+              </span>
+              {" / "}
+              <span className="text-[hsl(240_5%_60%)] font-mono">
+                {weights.ftsWithVector.toFixed(2)}
+              </span>
+              <span className="ml-1 text-[hsl(240_5%_35%)]">(w/o · w/ vec)</span>
+            </span>
+            <span className="text-xs text-[hsl(240_5%_40%)]">
+              Vec{" "}
+              <span className="text-[hsl(240_5%_60%)] font-mono">
+                {weights.vectorWeight.toFixed(2)}
+              </span>
+            </span>
+            <span className="text-xs text-[hsl(240_5%_40%)]">
+              Tag{" "}
+              <span className="text-[hsl(240_5%_60%)] font-mono">
+                {weights.tagWeight.toFixed(2)}
+              </span>
+            </span>
+            <span className="text-xs text-[hsl(240_5%_40%)]">
+              ★{" "}
+              <span className="text-[hsl(240_5%_60%)] font-mono">
+                {weights.starBonus.toFixed(2)}
+              </span>
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function AdminDashboardPage() {
@@ -488,6 +650,7 @@ export default function AdminDashboardPage() {
       {/* ── Live stat cards ── */}
       <OffenderCleanupCard getToken={getToken} refreshKey={refreshKey} />
       <HitsCleanupCard getToken={getToken} refreshKey={refreshKey} />
+      <SearchQualityCard getToken={getToken} refreshKey={refreshKey} />
 
       {/* ── Admin tool links ── */}
       <div className="space-y-2">
@@ -524,6 +687,12 @@ export default function AdminDashboardPage() {
             label="AI Costs"
             description="Token usage, estimated spend, and spend-spike alert settings"
             href={ROUTES.ADMIN_COSTS}
+          />
+          <AdminToolLink
+            icon={FlaskConical}
+            label="Search Quality"
+            description="Eval harness pass/fail results and derived weight snapshot"
+            href={ROUTES.ADMIN_SEARCH_EVAL}
           />
           <AdminToolLink
             icon={Search}

@@ -40,6 +40,7 @@ export const ROUTES = {
   ADMIN_COSTS: "/admin/costs",
   ADMIN_OFFENDER_CLEANUP_HEALTH: "/admin/offender-cleanup-health",
   ADMIN_HITS_CLEANUP_HEALTH: "/admin/hits-cleanup-health",
+  ADMIN_SEARCH_EVAL: "/admin/search-eval",
   ADMIN_DASHBOARD: "/admin",
 } as const;
 
@@ -167,6 +168,12 @@ export const PROTECTED_ROUTE_CONFIG: ProtectedRouteConfig[] = [
   {
     path: ROUTES.ADMIN_HITS_CLEANUP_HEALTH,
     component: lazy(() => import("@/pages/admin-hits-cleanup-health")),
+    sidebar: false,
+    adminOnly: true,
+  },
+  {
+    path: ROUTES.ADMIN_SEARCH_EVAL,
+    component: lazy(() => import("@/pages/admin-search-eval")),
     sidebar: false,
     adminOnly: true,
   },

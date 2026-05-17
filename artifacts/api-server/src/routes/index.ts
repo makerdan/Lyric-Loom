@@ -33,6 +33,7 @@ import adminIndexerHealthRouter from "./admin-indexer-health";
 import adminAutosaveHealthRouter from "./admin-autosave-health";
 import adminOffenderCleanupHealthRouter from "./admin-offender-cleanup-health";
 import adminHitsCleanupHealthRouter from "./admin-hits-cleanup-health";
+import adminSearchEvalRouter from "./admin-search-eval";
 import costAlertSettingsRouter from "./cost-alert-settings";
 import exportRouter from "./export";
 
@@ -80,6 +81,7 @@ router.use(adminIndexerHealthRouter);
 router.use(adminAutosaveHealthRouter);
 router.use(adminOffenderCleanupHealthRouter);
 router.use(adminHitsCleanupHealthRouter);
+router.use(adminSearchEvalRouter);
 router.use(costAlertSettingsRouter);
 router.use(exportRouter);
 
