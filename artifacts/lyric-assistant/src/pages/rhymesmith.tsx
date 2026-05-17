@@ -737,6 +737,7 @@ export default function RhymeSmithPage() {
         emotionalTone: item.emotionalTone,
         total: item.syllableMatch + item.thematicFit + item.emotionalTone,
       },
+      ...(item.matchedAs ? { matchedAs: item.matchedAs } : {}),
     }));
   }, [aiResult]);
 
@@ -751,6 +752,7 @@ export default function RhymeSmithPage() {
         emotionalTone: item.emotionalTone,
         total: item.syllableMatch + item.thematicFit + item.emotionalTone,
       },
+      ...(item.matchedAs ? { matchedAs: item.matchedAs } : {}),
     }));
   }, [aiResult]);
 

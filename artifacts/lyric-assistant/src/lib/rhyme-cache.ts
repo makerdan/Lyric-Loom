@@ -18,6 +18,12 @@ interface AiOverrideItem {
   syllableMatch: number;
   thematicFit: number;
   emotionalTone: number;
+  /**
+   * When the suggestion was matched via an alternate pronunciation, the short
+   * representative word from that bucket (e.g. "led").  Mirrors the same
+   * field on RhymeSuggestion so the UI can show the /word/ badge.
+   */
+  matchedAs?: string;
 }
 
 export interface RhymeCachePayload {
