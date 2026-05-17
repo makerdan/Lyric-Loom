@@ -429,19 +429,38 @@ function readOriginSongId(): number | null {
   }
 }
 
-function getForgeStateKey(songId: number | null): string {
-  return songId != null ? `${VARIANT_FORGE_STATE_KEY}-${songId}` : VARIANT_FORGE_STATE_KEY;
+function readSectionLabel(): string | null {
+  try {
+    return sessionStorage.getItem(VARIANT_FORGE_SECTION_KEY) || null;
+  } catch {
+    return null;
+  }
 }
 
-function saveForgeState(state: PersistedForgeState, songId: number | null): void {
+function getForgeStateKey(songId: number | null, section: string | null): string {
+  if (songId != null && section) {
+    const safeSection = section.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 40);
+    return `${VARIANT_FORGE_STATE_KEY}-${songId}-${safeSection}`;
+  }
+  if (songId != null) {
+    return `${VARIANT_FORGE_STATE_KEY}-${songId}`;
+  }
+  return VARIANT_FORGE_STATE_KEY;
+}
+
+function computeForgeKey(): string {
+  return getForgeStateKey(readOriginSongId(), readSectionLabel());
+}
+
+function saveForgeState(state: PersistedForgeState, key: string): void {
   try {
-    sessionStorage.setItem(getForgeStateKey(songId), JSON.stringify(state));
+    sessionStorage.setItem(key, JSON.stringify(state));
   } catch {}
 }
 
-function loadForgeState(songId: number | null): PersistedForgeState | null {
+function loadForgeState(key: string): PersistedForgeState | null {
   try {
-    const raw = sessionStorage.getItem(getForgeStateKey(songId));
+    const raw = sessionStorage.getItem(key);
     if (!raw) return null;
     return JSON.parse(raw) as PersistedForgeState;
   } catch {
@@ -449,9 +468,9 @@ function loadForgeState(songId: number | null): PersistedForgeState | null {
   }
 }
 
-function clearForgeState(songId: number | null): void {
+function clearForgeState(key: string): void {
   try {
-    sessionStorage.removeItem(getForgeStateKey(songId));
+    sessionStorage.removeItem(key);
   } catch {}
 }
 
@@ -527,10 +546,15 @@ export function VariantForgePage() {
   const queryClient = useQueryClient();
   const { announce, liveRegionProps } = useAnnouncer();
 
+  // Freeze the per-section storage key at first mount, BEFORE the sectionLabel
+  // useState initializer removes the session-storage section key. This ensures
+  // the key is scoped to the exact song+section the user navigated from.
+  const forgeKeyRef = useRef<string>(computeForgeKey());
+
   const [originSongId] = useState<number | null>(() => readOriginSongId());
 
   const [inputText, setInputText] = useState<string>(() => {
-    const persisted = loadForgeState(readOriginSongId());
+    const persisted = loadForgeState(forgeKeyRef.current);
     if (persisted) return persisted.inputText;
     return readSessionStorage(VARIANT_FORGE_LOAD_KEY);
   });
@@ -544,20 +568,20 @@ export function VariantForgePage() {
     }
   });
   const [selectedFlavorIds, setSelectedFlavorIds] = useState<Set<string>>(() => {
-    const persisted = loadForgeState(readOriginSongId());
+    const persisted = loadForgeState(forgeKeyRef.current);
     if (persisted) return new Set(persisted.selectedFlavorIds);
     return new Set(ALL_FLAVORS.map((f) => f.id));
   });
   const [customFlavor, setCustomFlavor] = useState<string>(() => {
-    const persisted = loadForgeState(readOriginSongId());
+    const persisted = loadForgeState(forgeKeyRef.current);
     return persisted?.customFlavor ?? "";
   });
   const [variants, setVariants] = useState<VariantCard[]>(() => {
-    const persisted = loadForgeState(readOriginSongId());
+    const persisted = loadForgeState(forgeKeyRef.current);
     return persisted?.variants ?? [];
   });
   const [checkedLines, setCheckedLines] = useState<Record<string, Set<number>>>(() => {
-    const persisted = loadForgeState(readOriginSongId());
+    const persisted = loadForgeState(forgeKeyRef.current);
     if (!persisted) return {};
     return Object.fromEntries(
       Object.entries(persisted.checkedLines).map(([k, v]) => [k, new Set(v)]),
@@ -566,11 +590,11 @@ export function VariantForgePage() {
   const [savingFlavor, setSavingFlavor] = useState<string | null>(null);
   const [copiedMerge, setCopiedMerge] = useState(false);
   const [hasGenerated, setHasGenerated] = useState<boolean>(() => {
-    const persisted = loadForgeState(readOriginSongId());
+    const persisted = loadForgeState(forgeKeyRef.current);
     return persisted?.hasGenerated ?? false;
   });
   const [schemeLocked, setSchemeLocked] = useState<boolean>(() => {
-    const persisted = loadForgeState(readOriginSongId());
+    const persisted = loadForgeState(forgeKeyRef.current);
     return persisted?.schemeLocked ?? false;
   });
   const [partialFailure, setPartialFailure] = useState(false);
@@ -596,7 +620,7 @@ export function VariantForgePage() {
         hasGenerated,
         schemeLocked,
       },
-      originSongId,
+      forgeKeyRef.current,
     );
   }, [
     inputText,
@@ -606,11 +630,10 @@ export function VariantForgePage() {
     checkedLines,
     hasGenerated,
     schemeLocked,
-    originSongId,
   ]);
 
   const handleClear = () => {
-    clearForgeState(originSongId);
+    clearForgeState(forgeKeyRef.current);
     setInputText("");
     setSectionLabel("");
     setSelectedFlavorIds(new Set(ALL_FLAVORS.map((f) => f.id)));

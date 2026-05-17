@@ -544,4 +544,39 @@ describe("Variant Forge — scheme lock (task #925)", () => {
       darkerCard.compareDocumentPosition(metaphoricalCard) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
+
+  it("scheme lock is isolated per section — locking in Verse 1 does not auto-lock Chorus", () => {
+    const LENS_LOAD_KEY = "lyric-loom-lens-load";
+    const SECTION_KEY = "lyric-loom-variant-forge-section";
+    const FORGE_STATE_BASE = "lyric-loom-variant-forge-state";
+
+    sessionStorage.setItem(LENS_LOAD_KEY, JSON.stringify({ id: 42 }));
+
+    // --- Session 1: Verse 1 — lock the scheme ---
+    sessionStorage.setItem(SECTION_KEY, "Verse 1");
+    const { unmount: unmount1 } = render(<VariantForgePage />);
+
+    const textarea1 = screen.getByPlaceholderText(/paste your lyrics here/i);
+    fireEvent.change(textarea1, { target: { value: RHYMING_INPUT } });
+    const toggle1 = screen.getByTestId("scheme-lock-toggle");
+    fireEvent.click(toggle1);
+    expect(toggle1).toHaveAttribute("aria-pressed", "true");
+
+    // The persisted state should be under the Verse 1 scoped key.
+    expect(sessionStorage.getItem(`${FORGE_STATE_BASE}-42-Verse_1`)).not.toBeNull();
+
+    unmount1();
+
+    // --- Session 2: Chorus — lock must be off ---
+    sessionStorage.setItem(SECTION_KEY, "Chorus");
+    render(<VariantForgePage />);
+
+    // Toggle is hidden until rhyming input is entered — type first, then query.
+    const textarea2 = screen.getByPlaceholderText(/paste your lyrics here/i);
+    fireEvent.change(textarea2, { target: { value: RHYMING_INPUT } });
+
+    const toggle2 = screen.getByTestId("scheme-lock-toggle");
+    expect(toggle2).toHaveAttribute("aria-pressed", "false");
+    expect(toggle2).toHaveTextContent(/lock scheme/i);
+  });
 });
