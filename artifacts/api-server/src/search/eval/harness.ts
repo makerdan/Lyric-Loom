@@ -27,9 +27,9 @@ import type { QueryPlan } from "../classify.js";
 
 const NO_COLOR = Boolean(process.env.NO_COLOR);
 const green = (s: string) => (NO_COLOR ? s : `\x1b[32m${s}\x1b[0m`);
-const red   = (s: string) => (NO_COLOR ? s : `\x1b[31m${s}\x1b[0m`);
-const bold  = (s: string) => (NO_COLOR ? s : `\x1b[1m${s}\x1b[0m`);
-const dim   = (s: string) => (NO_COLOR ? s : `\x1b[2m${s}\x1b[0m`);
+const red = (s: string) => (NO_COLOR ? s : `\x1b[31m${s}\x1b[0m`);
+const bold = (s: string) => (NO_COLOR ? s : `\x1b[1m${s}\x1b[0m`);
+const dim = (s: string) => (NO_COLOR ? s : `\x1b[2m${s}\x1b[0m`);
 
 // ── Weight derivation via one-shot merge() probes ─────────────────────────────
 // Rather than hardcoding constants (which would drift as merge.ts is updated),
@@ -56,13 +56,8 @@ function simplePlan(overrides: Partial<QueryPlan>): QueryPlan {
 
 // fts-only (without vector): score = WEIGHTS_WITHOUT_VECTOR.fts * 1.0
 const ftsOnlyScore =
-  merge(
-    [probeRow()],
-    [{ songId: 1, ftsScore: 1.0 }],
-    [],
-    [],
-    simplePlan({ useFts: true }),
-  )[0]?.score ?? NaN;
+  merge([probeRow()], [{ songId: 1, ftsScore: 1.0 }], [], [], simplePlan({ useFts: true }))[0]
+    ?.score ?? NaN;
 
 // tag-only (without vector): score = WEIGHTS_WITHOUT_VECTOR.tag * 1.0
 const tagOnlyScore =
@@ -88,13 +83,8 @@ const starBonus =
 
 // vector-only score (with vector): score = WEIGHTS_WITH_VECTOR.vector * 1.0
 const vecOnlyScore =
-  merge(
-    [probeRow()],
-    [],
-    [],
-    [{ songId: 1, vectorScore: 1.0 }],
-    simplePlan({ useVector: true }),
-  )[0]?.score ?? NaN;
+  merge([probeRow()], [], [], [{ songId: 1, vectorScore: 1.0 }], simplePlan({ useVector: true }))[0]
+    ?.score ?? NaN;
 
 // fts + vector (both = 1.0): score = fts_w * 1 + vec_w * 1
 const ftsAndVecScore =

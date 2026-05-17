@@ -49,6 +49,8 @@ interface ScoredTerm {
 /** Stable key used to track the Top Picks section in the openSections set. */
 const TOP_PICKS_KEY = "__top_picks__";
 
+const OPEN_SECTIONS_STORAGE_KEY = "style-discovery:openSections";
+
 const ELEMENT_TYPE_ORDER = [
   "Genre",
   "Style",
@@ -434,7 +436,18 @@ export default function StyleDiscoveryPage() {
   const [quotaExceeded, setQuotaExceeded] = useState<QuotaExceededDetail | null>(null);
   const [pendingRemovals, setPendingRemovals] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
-  const [openSections, setOpenSections] = useState<Set<string>>(new Set([TOP_PICKS_KEY]));
+  const [openSections, setOpenSections] = useState<Set<string>>(() => {
+    try {
+      const stored = localStorage.getItem(OPEN_SECTIONS_STORAGE_KEY);
+      if (stored) {
+        const parsed: unknown = JSON.parse(stored);
+        if (Array.isArray(parsed)) return new Set<string>(parsed as string[]);
+      }
+    } catch {
+      // ignore malformed data
+    }
+    return new Set([TOP_PICKS_KEY]);
+  });
   const [tierFilters, setTierFilters] = useState<Record<string, string>>({});
   const [fetchKey, setFetchKey] = useState(0);
   const [hasFailed, setHasFailed] = useState(false);
@@ -734,6 +747,11 @@ export default function StyleDiscoveryPage() {
       const next = new Set(prev);
       if (next.has(type)) next.delete(type);
       else next.add(type);
+      try {
+        localStorage.setItem(OPEN_SECTIONS_STORAGE_KEY, JSON.stringify([...next]));
+      } catch {
+        // ignore storage errors (e.g. private-browsing quota)
+      }
       return next;
     });
   };
