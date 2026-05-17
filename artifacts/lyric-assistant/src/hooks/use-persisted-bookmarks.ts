@@ -220,6 +220,67 @@ export function usePersistedBookmarks<T extends { id: number }>(
     };
   }, [bookmarked, serverEndpoint, storageKey, loadedKey]);
 
+  // ── Flush on page hide / unload ───────────────────────────────────────────
+  // If the tab is closed or navigated away while the 800 ms debounce is still
+  // running, the scheduled PUT will never fire.  This effect catches that
+  // window by listening to `visibilitychange` (hidden) and `beforeunload`.
+  // Both handlers call the same `flush` function which:
+  //   1. Cancels any pending debounce timer and promotes the current in-memory
+  //      bookmarks to `pendingSnapshotRef` if they differ from the server's
+  //      last-known state.
+  //   2. Calls `navigator.sendBeacon` with whatever snapshot is pending — the
+  //      browser queues the request so it survives tab closure.
+  // We intentionally do NOT clear `pendingSnapshotRef` here because we can't
+  // know whether the beacon was accepted; the "online" retry on the next
+  // session start will confirm success and clear it then.
+  useEffect(() => {
+    if (!serverEndpoint) return;
+
+    const flush = () => {
+      // If the debounce timer is still running, cancel it and decide whether
+      // the current in-memory state needs to be sent at all.
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+
+        if (lastServerStateRef.current !== null) {
+          const current = bookmarkedRef.current;
+          if (JSON.stringify(lastServerStateRef.current) !== JSON.stringify(current)) {
+            // Promote to pending so the beacon below picks it up.
+            pendingSnapshotRef.current = current;
+          }
+        }
+      }
+
+      const snapshot = pendingSnapshotRef.current;
+      if (snapshot === null) return;
+
+      // `keepalive: true` tells the browser to complete the request even after
+      // the page is unloaded — equivalent to sendBeacon but supports PUT and
+      // arbitrary headers. The promise is intentionally not awaited; the
+      // browser queues the write and we cannot read the response at unload
+      // time anyway.
+      fetch(serverEndpoint, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookmarks: snapshot }),
+        keepalive: true,
+      });
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+
+    window.addEventListener("beforeunload", flush);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener("beforeunload", flush);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [serverEndpoint]);
+
   // ── Auto-retry on reconnect ────────────────────────────────────────────────
   useEffect(() => {
     if (!serverEndpoint) return;
