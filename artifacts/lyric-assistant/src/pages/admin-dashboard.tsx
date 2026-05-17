@@ -26,9 +26,16 @@ interface OffenderCleanupLive {
   deletedTotal: number;
 }
 
+interface OffenderCleanupPassRecord {
+  id: number;
+  recordedAt: string;
+  deletedCount: number;
+  durationMs: number;
+}
+
 interface OffenderCleanupStatsResponse {
   live: OffenderCleanupLive;
-  history: unknown[];
+  history: OffenderCleanupPassRecord[];
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -42,6 +49,15 @@ function formatDateTime(iso: string): string {
     minute: "2-digit",
     second: "2-digit",
   });
+}
+
+function formatDuration(ms: number): string {
+  if (ms < 1000) return `${ms}ms`;
+  const s = ms / 1000;
+  if (s < 60) return `${s.toFixed(1)}s`;
+  const m = Math.floor(s / 60);
+  const rem = (s % 60).toFixed(0);
+  return `${m}m ${rem}s`;
 }
 
 // ── Shared sub-components ────────────────────────────────────────────────────
@@ -110,6 +126,7 @@ function OffenderCleanupCard({
 }) {
   const [, navigate] = useLocation();
   const [live, setLive] = useState<OffenderCleanupLive | null>(null);
+  const [history, setHistory] = useState<OffenderCleanupPassRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -133,6 +150,7 @@ function OffenderCleanupCard({
         const json = (await res.json()) as OffenderCleanupStatsResponse;
         if (cancelled) return;
         setLive(json.live);
+        setHistory(json.history ?? []);
       } catch {
         if (!cancelled) setError(true);
       } finally {
@@ -161,7 +179,7 @@ function OffenderCleanupCard({
         </button>
       </div>
 
-      <div className="px-5 py-4">
+      <div className="px-5 py-4 space-y-5">
         {loading && (
           <div className="flex items-center gap-2 text-[hsl(240_5%_55%)] text-sm py-2">
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -198,6 +216,60 @@ function OffenderCleanupCard({
               sub="cumulative this session"
             />
           </div>
+        )}
+
+        {!loading && !error && history.length > 0 && (
+          <div className="rounded-lg border border-[hsl(240_10%_13%)] overflow-hidden">
+            <div className="px-4 py-2 border-b border-[hsl(240_10%_13%)] flex items-center justify-between">
+              <span className="text-xs font-medium text-[hsl(240_5%_50%)] uppercase tracking-wider">
+                Pass history
+              </span>
+              <span className="text-xs text-[hsl(240_5%_40%)]">
+                {history.length} {history.length === 1 ? "entry" : "entries"}, newest first
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-[hsl(240_10%_13%)]">
+                    <th className="px-4 py-2 text-left text-xs font-medium text-[hsl(240_5%_40%)] uppercase tracking-wider">
+                      Recorded at
+                    </th>
+                    <th className="px-4 py-2 text-right text-xs font-medium text-[hsl(240_5%_40%)] uppercase tracking-wider">
+                      Deleted
+                    </th>
+                    <th className="px-4 py-2 text-right text-xs font-medium text-[hsl(240_5%_40%)] uppercase tracking-wider">
+                      Duration
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.map((row, i) => (
+                    <tr
+                      key={row.id}
+                      className={i % 2 === 0 ? "bg-[hsl(240_10%_8%)]" : "bg-[hsl(240_10%_6%)]"}
+                    >
+                      <td className="px-4 py-2 text-[hsl(240_5%_65%)] text-xs">
+                        {formatDateTime(row.recordedAt)}
+                      </td>
+                      <td className="px-4 py-2 text-right text-white font-mono text-xs">
+                        {row.deletedCount.toLocaleString()}
+                      </td>
+                      <td className="px-4 py-2 text-right text-[hsl(240_5%_50%)] font-mono text-xs">
+                        {formatDuration(row.durationMs)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {!loading && !error && live && history.length === 0 && (
+          <p className="text-xs text-[hsl(240_5%_40%)] text-center py-1">
+            No pass history recorded yet.
+          </p>
         )}
       </div>
     </div>
