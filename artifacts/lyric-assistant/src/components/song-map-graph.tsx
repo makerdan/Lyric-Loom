@@ -785,6 +785,7 @@ export function SongMapGraph({
                       }
                       if (e.key === "ContextMenu" && songId) {
                         e.preventDefault();
+                        dismissHint();
                         setContextMenu({ x: 0, y: 0 });
                       }
                     }}
