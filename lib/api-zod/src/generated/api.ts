@@ -1847,6 +1847,13 @@ export const GenerateVariantsBody = zod.object({
     .describe(
       'Detected rhyme scheme string (e.g. \"ABAB\") to enforce during generation. When provided, each flavor\'s AI prompt is explicitly instructed to preserve this exact scheme. Lines sharing the same letter must end-rhyme.\n',
     ),
+  genreHint: zod
+    .string()
+    .max(50)
+    .optional()
+    .describe(
+      "Optional genre hint (e.g. \"pop\", \"hip-hop\") inferred from the song's style keywords or manually overridden by the writer. When provided, each flavor's AI prompt receives a genre context note to guide vocabulary, rhythm, and imagery.\n",
+    ),
 });
 
 export const GenerateVariantsResponse = zod.object({

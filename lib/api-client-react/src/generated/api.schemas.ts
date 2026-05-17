@@ -793,6 +793,10 @@ export interface VariantForgeRequest {
   /** Detected rhyme scheme string (e.g. "ABAB") to enforce during generation. When provided, each flavor's AI prompt is explicitly instructed to preserve this exact scheme. Lines sharing the same letter must end-rhyme.
    */
   lockedScheme?: string;
+  /** Optional genre hint (e.g. "pop", "hip-hop") inferred from the song's style keywords or manually overridden by the writer. When provided, each flavor's AI prompt receives a genre context note to guide vocabulary, rhythm, and imagery.
+   * @maxLength 50
+   */
+  genreHint?: string;
 }
 
 export interface VariantForgeResponse {

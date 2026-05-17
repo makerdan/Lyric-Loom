@@ -3510,6 +3510,13 @@ components:
             Detected rhyme scheme string (e.g. "ABAB") to enforce during generation.
             When provided, each flavor's AI prompt is explicitly instructed to preserve
             this exact scheme. Lines sharing the same letter must end-rhyme.
+        genreHint:
+          type: string
+          maxLength: 50
+          description: >
+            Optional genre hint (e.g. "pop", "hip-hop") inferred from the song's style
+            keywords or manually overridden by the writer. When provided, each flavor's
+            AI prompt receives a genre context note to guide vocabulary, rhythm, and imagery.
       required:
         - lines
 

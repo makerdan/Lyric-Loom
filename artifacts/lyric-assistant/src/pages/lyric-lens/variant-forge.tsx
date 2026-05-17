@@ -21,11 +21,14 @@ import {
   Sparkles,
   Lock,
   LockOpen,
+  Music,
+  ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { computeRhymeSchemePreservation, detectRhymeScheme } from "@/lib/rhyme-phoneme-utils";
+import { inferGenres, type Genre } from "@/lib/rhyme-engine";
 import { useToast } from "@/hooks/use-toast";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 import {
@@ -46,6 +49,31 @@ import { getListSongsQueryKey } from "@workspace/api-client-react";
 
 const VARIANT_FORGE_LOAD_KEY = "lyric-loom-variant-forge-load";
 const VARIANT_FORGE_SECTION_KEY = "lyric-loom-variant-forge-section";
+const VARIANT_FORGE_GENRE_OVERRIDE_KEY = "lyric-loom-variant-forge-genre-override";
+
+const ALL_GENRES: Genre[] = [
+  "hip-hop",
+  "country",
+  "folk",
+  "pop",
+  "r&b",
+  "rock",
+  "reggaeton",
+  "k-pop",
+  "jazz",
+  "blues",
+  "edm",
+];
+
+function formatGenreLabel(g: Genre | "auto"): string {
+  if (g === "auto") return "Auto";
+  if (g === "r&b") return "R&B";
+  if (g === "k-pop") return "K-pop";
+  if (g === "edm") return "EDM";
+  if (g === "hip-hop") return "Hip-hop";
+  return g.charAt(0).toUpperCase() + g.slice(1);
+}
+
 const LENS_LOAD_KEY = "lyric-loom-lens-load";
 // Shared fallback key — Variant Forge writes here so newly-opened Studio tabs
 // can pick it up. Already-open Studio tabs receive the data via BroadcastChannel.
@@ -416,6 +444,7 @@ interface PersistedForgeState {
   checkedLines: Record<string, number[]>;
   hasGenerated: boolean;
   schemeLocked: boolean;
+  genreOverride?: Genre | "auto";
 }
 
 function readOriginSongId(): number | null {
@@ -479,6 +508,21 @@ function readSessionStorage(key: string): string {
     return sessionStorage.getItem(key) ?? "";
   } catch {
     return "";
+  }
+}
+
+function readStyleKeywordsFromSession(): string[] {
+  try {
+    const raw = readAutoSaveRaw();
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as { outputs?: { keywordStyles?: string } };
+    const kw = parsed.outputs?.keywordStyles ?? "";
+    return kw
+      .split(",")
+      .map((k) => k.trim())
+      .filter(Boolean);
+  } catch {
+    return [];
   }
 }
 
@@ -600,6 +644,12 @@ export function VariantForgePage() {
   const [partialFailure, setPartialFailure] = useState(false);
   const [fallbackModel, setFallbackModel] = useState<string | null>(null);
   const [quotaExceeded, setQuotaExceeded] = useState<QuotaExceededDetail | null>(null);
+  const [genreOverride, setGenreOverride] = useState<Genre | "auto">(() => {
+    const persisted = loadForgeState(forgeKeyRef.current);
+    return persisted?.genreOverride ?? "auto";
+  });
+  const [genreDropdownOpen, setGenreDropdownOpen] = useState(false);
+  const genreDropdownRef = useRef<HTMLDivElement>(null);
 
   // Variant Forge dirty tracking — guard navigation when the user has either
   // edited the input lyrics away from what was loaded or already generated
@@ -608,6 +658,9 @@ export function VariantForgePage() {
   // any drift from the baseline (including deletions to "") counts as dirty.
   const inputBaselineRef = useRef<string>(inputText);
   useUnsavedChangesGuard(hasGenerated || inputText !== inputBaselineRef.current, "Variant Forge");
+
+  const styleKeywords = useMemo(() => readStyleKeywordsFromSession(), []);
+  const detectedGenres = useMemo(() => inferGenres(styleKeywords), [styleKeywords]);
 
   useEffect(() => {
     saveForgeState(
@@ -619,6 +672,7 @@ export function VariantForgePage() {
         checkedLines: Object.fromEntries(Object.entries(checkedLines).map(([k, v]) => [k, [...v]])),
         hasGenerated,
         schemeLocked,
+        genreOverride,
       },
       forgeKeyRef.current,
     );
@@ -630,6 +684,7 @@ export function VariantForgePage() {
     checkedLines,
     hasGenerated,
     schemeLocked,
+    genreOverride,
   ]);
 
   const handleClear = () => {
@@ -644,6 +699,7 @@ export function VariantForgePage() {
     setPartialFailure(false);
     setQuotaExceeded(null);
     setSchemeLocked(false);
+    setGenreOverride("auto");
     inputBaselineRef.current = "";
   };
 
@@ -754,12 +810,14 @@ export function VariantForgePage() {
     // but that is intentionally avoided by passing an empty array — instead we rely
     // on the backend's fallback only when flavorIds is omitted altogether).
     const flavorIds = [...selectedFlavorIds] as VariantForgeRequestFlavorIdsItem[];
+    const activeGenre = genreOverride !== "auto" ? genreOverride : (detectedGenres[0] ?? null);
     generateVariants({
       data: {
         lines,
         ...(flavorIds.length > 0 ? { flavorIds } : {}),
         ...(hasCustom ? { customFlavor: customFlavor.trim() } : {}),
         ...(schemeLocked && detectedScheme ? { lockedScheme: detectedScheme } : {}),
+        ...(activeGenre ? { genreHint: activeGenre } : {}),
       },
     });
   };
@@ -847,6 +905,24 @@ export function VariantForgePage() {
   }, [variants, originalLines]);
 
   const detectedScheme = useMemo(() => detectRhymeScheme(originalLines), [originalLines]);
+
+  useEffect(() => {
+    if (!genreDropdownOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setGenreDropdownOpen(false);
+    };
+    const handleClick = (e: MouseEvent) => {
+      if (genreDropdownRef.current && !genreDropdownRef.current.contains(e.target as Node)) {
+        setGenreDropdownOpen(false);
+      }
+    };
+    document.addEventListener("keydown", handleKey);
+    document.addEventListener("mousedown", handleClick);
+    return () => {
+      document.removeEventListener("keydown", handleKey);
+      document.removeEventListener("mousedown", handleClick);
+    };
+  }, [genreDropdownOpen]);
 
   const schemeHasRhymes = useMemo(() => {
     if (!detectedScheme) return false;
@@ -1097,6 +1173,87 @@ export function VariantForgePage() {
                 </button>
               </div>
             )}
+
+            {/* Genre chip */}
+            <div className="flex items-center gap-2 rounded-lg border border-border bg-card/30 px-3 py-2">
+              <Music className="w-3.5 h-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
+              <span className="text-[11px] text-muted-foreground">Genre:</span>
+              <code
+                className="text-[11px] font-mono font-bold text-primary tracking-widest"
+                data-testid="detected-genre-badge"
+              >
+                {genreOverride !== "auto"
+                  ? formatGenreLabel(genreOverride)
+                  : detectedGenres[0]
+                    ? formatGenreLabel(detectedGenres[0])
+                    : "auto"}
+              </code>
+              <div className="flex-1" />
+              <div className="relative" ref={genreDropdownRef}>
+                <button
+                  onClick={() => setGenreDropdownOpen((prev) => !prev)}
+                  className={`flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                    genreOverride !== "auto"
+                      ? "border-primary/50 bg-primary/15 text-primary hover:bg-primary/20"
+                      : "border-border text-muted-foreground hover:border-foreground/30"
+                  }`}
+                  aria-expanded={genreDropdownOpen}
+                  aria-haspopup="listbox"
+                  aria-label={
+                    genreOverride !== "auto"
+                      ? `Genre override: ${formatGenreLabel(genreOverride)} — click to change`
+                      : "Override genre — click to select"
+                  }
+                  data-testid="genre-override-trigger"
+                >
+                  {genreOverride !== "auto" ? formatGenreLabel(genreOverride) : "Override"}
+                  <ChevronDown className="w-3 h-3" aria-hidden="true" />
+                </button>
+                {genreDropdownOpen && (
+                  <div
+                    className="absolute right-0 top-full mt-1 z-20 min-w-[120px] rounded-lg border border-border bg-popover shadow-lg py-1"
+                    role="listbox"
+                    aria-label="Select genre override"
+                  >
+                    <button
+                      role="option"
+                      aria-selected={genreOverride === "auto"}
+                      onClick={() => {
+                        setGenreOverride("auto");
+                        setGenreDropdownOpen(false);
+                        try {
+                          sessionStorage.removeItem(VARIANT_FORGE_GENRE_OVERRIDE_KEY);
+                        } catch {}
+                      }}
+                      className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-accent transition-colors ${
+                        genreOverride === "auto" ? "font-semibold text-primary" : "text-foreground"
+                      }`}
+                    >
+                      Auto-detect
+                    </button>
+                    {ALL_GENRES.map((g) => (
+                      <button
+                        key={g}
+                        role="option"
+                        aria-selected={genreOverride === g}
+                        onClick={() => {
+                          setGenreOverride(g);
+                          setGenreDropdownOpen(false);
+                          try {
+                            sessionStorage.setItem(VARIANT_FORGE_GENRE_OVERRIDE_KEY, g);
+                          } catch {}
+                        }}
+                        className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-accent transition-colors ${
+                          genreOverride === g ? "font-semibold text-primary" : "text-foreground"
+                        }`}
+                      >
+                        {formatGenreLabel(g)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
 
             {/* Flavor groups */}
             <div className="space-y-3">
