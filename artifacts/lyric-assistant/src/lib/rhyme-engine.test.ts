@@ -263,6 +263,59 @@ describe("getPerfectRhymes — OWLD group (cold / hold / fold)", () => {
   it("gold is in the group", () => expect(getPerfectRhymes("cold")).toContain("gold"));
 });
 
+describe("getPerfectRhymes — EYL group (sail / tail / trail / mail)", () => {
+  it("sail rhymes with tail", () => expect(getPerfectRhymes("sail")).toContain("tail"));
+  it("trail is in the group", () => expect(getPerfectRhymes("sail")).toContain("trail"));
+  it("mail is in the group", () => expect(getPerfectRhymes("tail")).toContain("mail"));
+  it("fail is in the group", () => expect(getPerfectRhymes("sail")).toContain("fail"));
+  it("prevail is in the group", () => expect(getPerfectRhymes("tail")).toContain("prevail"));
+});
+
+describe("getPerfectRhymes — EYS group (face / base / case / chase)", () => {
+  it("face rhymes with base", () => expect(getPerfectRhymes("face")).toContain("base"));
+  it("case is in the group", () => expect(getPerfectRhymes("face")).toContain("case"));
+  it("chase is in the group", () => expect(getPerfectRhymes("base")).toContain("chase"));
+  it("place is in the group", () => expect(getPerfectRhymes("face")).toContain("place"));
+  it("embrace is in the group", () => expect(getPerfectRhymes("face")).toContain("embrace"));
+});
+
+describe("getPerfectRhymes — EYV group (wave / cave / brave / gave)", () => {
+  it("wave rhymes with cave", () => expect(getPerfectRhymes("wave")).toContain("cave"));
+  it("brave is in the group", () => expect(getPerfectRhymes("wave")).toContain("brave"));
+  it("gave is in the group", () => expect(getPerfectRhymes("cave")).toContain("gave"));
+  it("crave is in the group", () => expect(getPerfectRhymes("wave")).toContain("crave"));
+  it("behave is in the group", () => expect(getPerfectRhymes("wave")).toContain("behave"));
+});
+
+describe("getPerfectRhymes — AARM group (arm / farm / charm / harm)", () => {
+  it("arm rhymes with farm", () => expect(getPerfectRhymes("arm")).toContain("farm"));
+  it("charm is in the group", () => expect(getPerfectRhymes("arm")).toContain("charm"));
+  it("harm is in the group", () => expect(getPerfectRhymes("farm")).toContain("harm"));
+  it("alarm is in the group", () => expect(getPerfectRhymes("arm")).toContain("alarm"));
+});
+
+describe("getPerfectRhymes — AHNG group (lung / sung / hung / young)", () => {
+  it("lung rhymes with sung", () => expect(getPerfectRhymes("lung")).toContain("sung"));
+  it("hung is in the group", () => expect(getPerfectRhymes("lung")).toContain("hung"));
+  it("young is in the group", () => expect(getPerfectRhymes("sung")).toContain("young"));
+  it("among is in the group", () => expect(getPerfectRhymes("lung")).toContain("among"));
+});
+
+describe("getPerfectRhymes — AHNGK group (trunk / drunk / bunk / chunk)", () => {
+  it("trunk rhymes with drunk", () => expect(getPerfectRhymes("trunk")).toContain("drunk"));
+  it("bunk is in the group", () => expect(getPerfectRhymes("trunk")).toContain("bunk"));
+  it("chunk is in the group", () => expect(getPerfectRhymes("drunk")).toContain("chunk"));
+  it("funk is in the group", () => expect(getPerfectRhymes("trunk")).toContain("funk"));
+  it("debunk is in the group", () => expect(getPerfectRhymes("trunk")).toContain("debunk"));
+});
+
+describe("getPerfectRhymes — EHLT group (belt / felt / melt / dealt)", () => {
+  it("belt rhymes with felt", () => expect(getPerfectRhymes("belt")).toContain("felt"));
+  it("melt is in the group", () => expect(getPerfectRhymes("belt")).toContain("melt"));
+  it("dealt is in the group", () => expect(getPerfectRhymes("felt")).toContain("dealt"));
+  it("knelt is in the group", () => expect(getPerfectRhymes("belt")).toContain("knelt"));
+});
+
 describe("getPerfectRhymes — suffix-matching bucket ordering", () => {
   it("fighting surfaces -ing rhymes before base-form rhymes", () => {
     const results = getPerfectRhymes("fighting");
@@ -410,6 +463,40 @@ describe("RhymeSmithToolkit.getToolkit — result shape", () => {
     const r = toolkit.getToolkit("light", "light");
     expect(r.rhymingSynonyms).toHaveLength(0);
     expect(r.plainSynonyms).toHaveLength(0);
+  });
+
+  it("perfect rhymes for 'face' include 'base' (EYS group — new bucket smoke test)", () => {
+    const r = toolkit.getToolkit("face", "face");
+    const words = r.perfect.map((s) => s.word);
+    expect(words).toContain("base");
+  });
+
+  it("perfect rhymes for 'wave' include 'cave' (EYV group — new bucket smoke test)", () => {
+    const r = toolkit.getToolkit("wave", "wave");
+    const words = r.perfect.map((s) => s.word);
+    expect(words).toContain("cave");
+  });
+
+  it("perfect rhymes for 'call' include 'fall' (AOL group — new bucket smoke test)", () => {
+    const r = toolkit.getToolkit("call", "call");
+    const words = r.perfect.map((s) => s.word);
+    expect(words).toContain("fall");
+  });
+
+  it("perfect rhymes for 'road' include 'code' (OWD group — new bucket smoke test)", () => {
+    const r = toolkit.getToolkit("road", "road");
+    const words = r.perfect.map((s) => s.word);
+    expect(words).toContain("code");
+  });
+
+  it("assonance for 'face' is non-empty (EYS group surfaces assonance)", () => {
+    const r = toolkit.getToolkit("face", "face");
+    expect(r.assonance.length).toBeGreaterThan(0);
+  });
+
+  it("assonance for 'wave' is non-empty (EYV group surfaces assonance)", () => {
+    const r = toolkit.getToolkit("wave", "wave");
+    expect(r.assonance.length).toBeGreaterThan(0);
   });
 
   it("each suggestion has word, syllables, and suitability", () => {
