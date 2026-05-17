@@ -15,6 +15,7 @@ import {
   Sparkles,
   Info,
   Clock,
+  Volume2,
 } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -199,16 +200,41 @@ function SuggestionCard({
           </Tooltip>
         )}
         {suggestion.matchedAs && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="text-[10px] text-amber-400/70 bg-amber-500/10 border border-amber-500/20 rounded px-1 py-0.5 cursor-default select-none leading-none italic">
-                /{suggestion.matchedAs}/
-              </span>
-            </TooltipTrigger>
-            <TooltipContent side="top" className="text-xs max-w-[220px]">
-              Matched via alternate pronunciation — sounds like &ldquo;{suggestion.matchedAs}&rdquo;
-            </TooltipContent>
-          </Tooltip>
+          <>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="text-[10px] text-amber-400/70 bg-amber-500/10 border border-amber-500/20 rounded px-1 py-0.5 cursor-default select-none leading-none italic">
+                  /{suggestion.matchedAs}/
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="text-xs max-w-[220px]">
+                Matched via alternate pronunciation — sounds like &ldquo;{suggestion.matchedAs}
+                &rdquo;
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={`Hear pronunciation of ${suggestion.matchedAs}`}
+                  className="inline-flex items-center justify-center w-4 h-4 rounded text-amber-400/60 hover:text-amber-400 hover:bg-amber-500/10 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-400/50"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (!window.speechSynthesis) return;
+                    window.speechSynthesis.cancel();
+                    const utt = new SpeechSynthesisUtterance(suggestion.matchedAs);
+                    utt.rate = 0.85;
+                    window.speechSynthesis.speak(utt);
+                  }}
+                >
+                  <Volume2 className="w-3 h-3" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="text-xs">
+                Hear pronunciation
+              </TooltipContent>
+            </Tooltip>
+          </>
         )}
         <SuitabilityDots
           suitability={suggestion.suitability}
