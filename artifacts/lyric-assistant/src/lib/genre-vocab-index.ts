@@ -130,11 +130,17 @@ export function inferGenre(styleKeywords: string[]): Genre {
  *   ["happy", "bright"]      → ["unknown"]
  */
 export function inferGenres(styleKeywords: string[]): Genre[] {
-  const text = styleKeywords.join(" ").toLowerCase();
+  // Work on a mutable copy so matched substrings are erased before subsequent
+  // checks.  This prevents false positives like "kpop" triggering both "k-pop"
+  // AND "pop" (because "pop" is a substring of "kpop").
+  let text = styleKeywords.join(" ").toLowerCase();
   const found: Genre[] = [];
   for (const [kw, genre] of GENRE_KEYWORD_MAP) {
     if (text.includes(kw) && !found.includes(genre)) {
       found.push(genre);
+      // Erase all occurrences of the matched keyword so shorter aliases that
+      // are substrings of it (e.g. "pop" inside "kpop") cannot fire again.
+      text = text.split(kw).join(" ".repeat(kw.length));
       if (found.length === 2) break;
     }
   }
