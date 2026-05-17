@@ -28,7 +28,7 @@
  *                             grammatical ending to filter suggestions.
  */
 
-import { PHONEME_DATA, PHONEME_ALT_PRIMARY, PHONEME_HOMOPHONES } from "./phoneme-data";
+import { PHONEME_DATA, PHONEME_HOMOPHONES } from "./phoneme-data";
 export { stemForRhyme, type StemResult } from "./stemmer";
 import { stemForRhyme } from "./stemmer";
 
@@ -96,23 +96,58 @@ for (const [key, words] of Object.entries(PHONEME_DATA)) {
   }
 }
 
-// Restore primary-pronunciation keys for words with alternate pronunciations.
-// PHONEME_DATA keys are sorted alphabetically, so the iteration above may have
-// overwritten a word's primary key with a later-alphabet alternate key (e.g.
-// "read" primary = EHD but alternate = IYD, and IYD > EHD alphabetically).
-// PHONEME_ALT_PRIMARY records the correct primary key for each such word.
-for (const [word, primaryKey] of Object.entries(PHONEME_ALT_PRIMARY)) {
-  const w = word.toLowerCase();
-  wordToPerfectKey.set(w, primaryKey);
+/* ─── Lazy alt-primary overlay ─────────────────────────────────────────── */
 
-  const vowelKey = primaryKey.slice(0, 2);
-  const consonantKey = primaryKey.slice(2);
-  wordToAssonanceKey.set(w, vowelKey);
-  if (consonantKey) {
-    wordToConsonanceKey.set(w, consonantKey);
-  } else {
-    wordToConsonanceKey.delete(w);
+/**
+ * Whether PHONEME_ALT_PRIMARY has already been merged into the lookup maps.
+ * Guarded so the patch is applied at most once even if `loadAltPrimary` is
+ * called concurrently from multiple places.
+ */
+let _altPrimaryLoaded = false;
+let _altPrimaryLoading: Promise<void> | null = null;
+
+/**
+ * Patch the in-memory lookup maps with the alt-primary data.
+ * Exported for testing; prefer `loadAltPrimary()` in application code.
+ *
+ * PHONEME_DATA keys are sorted alphabetically, so the module-init loop may
+ * have overwritten a word's primary key with a later-alphabet alternate key
+ * (e.g. "read" primary = EHD but alternate = IYD, and IYD > EHD).
+ * PHONEME_ALT_PRIMARY records the correct primary key for each such word.
+ */
+export function applyAltPrimary(data: Record<string, string>): void {
+  if (_altPrimaryLoaded) return;
+  _altPrimaryLoaded = true;
+  for (const [word, primaryKey] of Object.entries(data)) {
+    const w = word.toLowerCase();
+    wordToPerfectKey.set(w, primaryKey);
+    const vowelKey = primaryKey.slice(0, 2);
+    const consonantKey = primaryKey.slice(2);
+    wordToAssonanceKey.set(w, vowelKey);
+    if (consonantKey) {
+      wordToConsonanceKey.set(w, consonantKey);
+    } else {
+      wordToConsonanceKey.delete(w);
+    }
   }
+}
+
+/**
+ * Asynchronously load the alternate-pronunciation primary-key overlay and
+ * merge it into the in-memory lookup maps.  Safe to call multiple times —
+ * the import and patch happen at most once.
+ *
+ * Callers that need guaranteed accuracy for words with alternate
+ * pronunciations should `await` this; others may fire-and-forget.
+ */
+export async function loadAltPrimary(): Promise<void> {
+  if (_altPrimaryLoaded) return;
+  if (_altPrimaryLoading) return _altPrimaryLoading;
+  _altPrimaryLoading = (async () => {
+    const { PHONEME_ALT_PRIMARY } = await import("./phoneme-alt-primary");
+    applyAltPrimary(PHONEME_ALT_PRIMARY);
+  })();
+  return _altPrimaryLoading;
 }
 
 /* ─── Helpers ──────────────────────────────────────────────────────────── */

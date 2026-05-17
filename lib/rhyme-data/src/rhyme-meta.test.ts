@@ -5,7 +5,7 @@
  * Run: pnpm vitest run --project api-server lib/rhyme-data/src/rhyme-meta.test.ts
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import {
   getPerfectRhymesWithMeta,
   getAssonanceRhymesWithMeta,
@@ -13,8 +13,11 @@ import {
   getPerfectRhymes,
   getAssonanceRhymes,
   getConsonanceRhymes,
+  loadAltPrimary,
   type RhymeMatch,
 } from "./index";
+
+beforeAll(() => loadAltPrimary());
 
 /* ─── helpers ──────────────────────────────────────────────────────────── */
 

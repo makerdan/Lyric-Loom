@@ -14,7 +14,7 @@
  *  J. computeRhymeSchemePreservation — ratio scoring for rhyme-scheme fidelity
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from "vitest";
 import {
   RhymeSmithToolkit,
   stemForRhyme,
@@ -32,6 +32,7 @@ import {
   getAssonanceRhymes,
   getConsonanceRhymes,
   getPhonemeKey,
+  loadAltPrimary,
 } from "@workspace/rhyme-data";
 
 /**
@@ -633,6 +634,8 @@ describe("getPhonemeKey — consistent keys for downstream consumers", () => {
 /* ─────────────────────────────────────────────────────────────────────────── */
 
 describe("alternate pronunciations — getPhonemeKey returns primary key", () => {
+  beforeAll(() => loadAltPrimary());
+
   it("either → primary pronunciation key (IY vowel, not AY)", () => {
     // CMU primary: IY1 DH ER0 → IYDHER; alternate AY1 DH ER0 → AYDHER
     expect(getPhonemeKey("either")).toBe("IYDHER");

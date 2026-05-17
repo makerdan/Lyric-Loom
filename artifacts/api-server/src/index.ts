@@ -45,6 +45,7 @@ import { startHitsPassLogCleanupScheduler } from "./lib/hits-pass-log-cleanup-sc
 import { startTagIndexerWorker } from "./indexer/worker";
 import { initSpikeSettings, startSpikeScanScheduler } from "./lib/spend-spike-alerter";
 import { startPricingStalenessScheduler } from "./lib/pricing-staleness-alerter";
+import { loadAltPrimary } from "@workspace/rhyme-data";
 // Port ownership: api-server owns 8080.
 // The "start" npm script hardcodes PORT=8080. To change this port, update
 // the "start" script in package.json and the Replit artifact config together.
@@ -98,6 +99,12 @@ applyCustomMigrations()
         startTagIndexerWorker();
         startSpikeScanScheduler();
         startPricingStalenessScheduler();
+        loadAltPrimary().catch((err: unknown) => {
+          logger.warn(
+            { err },
+            "Alt-primary pronunciation overlay failed to load — rhymes still work via primary keys",
+          );
+        });
       });
 
       server.on("error", (err: NodeJS.ErrnoException) => {
