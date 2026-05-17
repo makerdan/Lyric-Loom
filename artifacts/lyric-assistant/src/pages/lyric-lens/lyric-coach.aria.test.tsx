@@ -198,6 +198,33 @@ describe("Lyric Coach — aria-live region", () => {
 
     expect(region.textContent).toBe("");
   });
+
+  it("announces 'Switched — loading new analysis' when the song changes mid-analysis", async () => {
+    vi.useFakeTimers();
+
+    mockFetch.mockImplementation((url: string) => {
+      if (String(url).includes("/analyze")) {
+        return new Promise(() => {});
+      }
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ templates: [] }),
+      });
+    });
+
+    render(<LyricCoachPage />);
+
+    await vi.advanceTimersByTimeAsync(0);
+
+    const region = screen.getByTestId("lyric-coach-live-region");
+    const songSelect = screen.getByRole("combobox");
+
+    fireEvent.change(songSelect, { target: { value: "2" } });
+
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(region.textContent).toBe("Switched — loading new analysis");
+  });
 });
 
 /* ------------------------------------------------------------------ */

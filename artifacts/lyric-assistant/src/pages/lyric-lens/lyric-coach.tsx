@@ -667,11 +667,14 @@ export default function LyricCoachPage() {
     (songId: string) => {
       const n = Number(songId);
       if (Number.isFinite(n) && allSongs.some((s) => s.id === n)) {
+        if (isLoadingAnalysis) {
+          announceImmediate("Switched — loading new analysis");
+        }
         setSelectedSongId(n);
         setBracketStates([]);
       }
     },
-    [allSongs],
+    [allSongs, isLoadingAnalysis, announceImmediate],
   );
 
   const handleTextChange = useCallback((bracketIndex: number, text: string) => {
