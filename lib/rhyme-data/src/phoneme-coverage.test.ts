@@ -492,6 +492,117 @@ describe("Phoneme dictionary coverage — top-500 frequency-index words", () => 
   });
 });
 
+/* ─── Top-501–1000 frequency-index coverage ───────────────────────────────── */
+
+/**
+ * Words ranked 501–1000 by frequency (length >= 3) drawn from
+ * word-freq-index.json.  This extends the top-500 block above to catch
+ * songwriter-relevant terms (emotions, nature words, slang, compound forms)
+ * that appear in the second frequency tier before writers encounter gaps in
+ * production.
+ *
+ * If this test fails after a dictionary update, document known gaps with a
+ * comment above the word and add it to the `KNOWN_GAPS_501_1000` set below.
+ */
+const TOP_501_1000_CONTENT_WORDS: string[] = Object.entries(WORD_FREQ_INDEX)
+  .sort((a, b) => b[1] - a[1])
+  .filter(([w]) => w.length >= 3)
+  .slice(500, 1000)
+  .map(([w]) => w);
+
+/**
+ * Words in the 501–1000 band that the CMU dictionary genuinely does not
+ * contain and for which no spelling-heuristic fallback exists.  Document the
+ * reason so future maintainers know whether to add a dictionary entry or
+ * ignore it.
+ *
+ * 4 entries documented below — compound words, a genericised brand name, and
+ * informal slang absent from cmudict 0.7a.
+ */
+const KNOWN_GAPS_501_1000 = new Set<string>([
+  // compound words absent from CMU as single entries;
+  // their component stems ("sing"/"song", "fire"/"pit") resolve individually
+  "singsong", // compound: SING + SONG — not in cmudict 0.7a as one headword
+  "firepit", // compound: FIRE + PIT — not in cmudict 0.7a as one headword
+  // brand name / proper noun
+  "dobro", // genericised brand name for a resonator guitar; only DOBRO* proper-noun
+  //   variants appear in cmudict (e.g. DOBROWOLSKI)
+  // informal / slang — not in cmudict 0.7a
+  "rootsy", // informal adjective meaning raw/earthy; absent from standard CMU entries
+]);
+
+describe("Phoneme dictionary coverage — words ranked 501–1000", () => {
+  it("resolves every 501–1000 content word (length >= 3) to a non-empty phoneme key", () => {
+    const missing: string[] = [];
+    for (const word of TOP_501_1000_CONTENT_WORDS) {
+      if (KNOWN_GAPS_501_1000.has(word)) continue;
+      if (!getPhonemeKey(word)) {
+        missing.push(word);
+      }
+    }
+    expect(
+      missing,
+      `${missing.length} word(s) in the 501–1000 band returned an empty phoneme key — add them to the CMU dictionary or document them in KNOWN_GAPS_501_1000:\n  ${missing.join(", ")}`,
+    ).toEqual([]);
+  });
+
+  it("501–1000 word list contains exactly 500 entries", () => {
+    expect(TOP_501_1000_CONTENT_WORDS.length).toBe(500);
+  });
+});
+
+/* ─── Top-501–1000 snapshot drift detection ───────────────────────────────── */
+
+/**
+ * Guards against silent changes to word-freq-index.json shifting which words
+ * land in the 501–1000 band.
+ *
+ * When word-freq-index.json is intentionally updated and the band changes:
+ *   1. Verify the coverage test above still passes (or fix any new gaps).
+ *   2. Regenerate the snapshot:
+ *        node lib/rhyme-data/src/__snapshots__/update-top-1000-snapshot.js
+ *   3. Commit both word-freq-index.json and the updated snapshot together.
+ */
+describe("Top-501–1000 snapshot — drift detection", () => {
+  const SNAPSHOT_1000: { words: string[] } = _require("./__snapshots__/top-1000-words.snap.json");
+
+  it("501–1000 word list matches the committed snapshot (run update script to refresh)", () => {
+    const snapshotSet = new Set(SNAPSHOT_1000.words);
+    const currentSet = new Set(TOP_501_1000_CONTENT_WORDS);
+
+    const added = TOP_501_1000_CONTENT_WORDS.filter((w) => !snapshotSet.has(w));
+    const removed = SNAPSHOT_1000.words.filter((w) => !currentSet.has(w));
+
+    const hasDrift = added.length > 0 || removed.length > 0;
+
+    const diffMessage = [
+      `The 501–1000 word list has drifted from the committed snapshot.`,
+      `This usually means word-freq-index.json was updated.`,
+      ``,
+      added.length > 0
+        ? `  NEW entries now in 501–1000 (${added.length}): ${added.join(", ")}`
+        : null,
+      removed.length > 0
+        ? `  REMOVED entries no longer in 501–1000 (${removed.length}): ${removed.join(", ")}`
+        : null,
+      ``,
+      `To accept these changes:`,
+      `  1. Verify the phoneme-coverage test above still passes for the new words.`,
+      `  2. Regenerate the snapshot:`,
+      `       node lib/rhyme-data/src/__snapshots__/update-top-1000-snapshot.js`,
+      `  3. Commit both word-freq-index.json and the updated snapshot together.`,
+    ]
+      .filter((line) => line !== null)
+      .join("\n");
+
+    expect(hasDrift, diffMessage).toBe(false);
+  });
+
+  it("snapshot contains exactly 500 words", () => {
+    expect(SNAPSHOT_1000.words.length).toBe(500);
+  });
+});
+
 /* ─── Top-500 snapshot drift detection ────────────────────────────────────── */
 
 /**
