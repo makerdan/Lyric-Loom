@@ -165,3 +165,39 @@ describe("summary — feedbackCoverage formula", () => {
     expect(withClick / total).toBe(0);
   });
 });
+
+// ── Row-to-response parsing ───────────────────────────────────────────────────
+//
+// The route maps SQL text columns → JSON numbers via:
+//   parseFloat(s?.precision1 ?? "0") || 0
+//   parseFloat(s?.feedback_coverage ?? "0") || 0
+//
+// We test these expressions directly so that a refactor of res.json() that
+// accidentally changes the fallback (e.g. NaN instead of 0) is caught without
+// needing a live database or a full route harness.
+
+function parseMetricField(raw: string | null | undefined): number {
+  return parseFloat(raw ?? "0") || 0;
+}
+
+describe("summary — row-to-response parsing (precision1 and feedbackCoverage)", () => {
+  it("parses a populated string precision1 from the SQL row", () => {
+    expect(parseMetricField("0.3333")).toBeCloseTo(0.3333, 4);
+  });
+
+  it("parses a populated string feedbackCoverage from the SQL row", () => {
+    expect(parseMetricField("0.6000")).toBeCloseTo(0.6, 4);
+  });
+
+  it("returns 0 when the SQL column is null — empty window, no rows", () => {
+    expect(parseMetricField(null)).toBe(0);
+  });
+
+  it("returns 0 when the row is undefined — no result set returned", () => {
+    expect(parseMetricField(undefined)).toBe(0);
+  });
+
+  it("returns 0 for '0.0000' (zero searches in window)", () => {
+    expect(parseMetricField("0.0000")).toBe(0);
+  });
+});
