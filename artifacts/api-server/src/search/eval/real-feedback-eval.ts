@@ -2,8 +2,8 @@
 /**
  * Real-feedback evaluation script
  *
- * Reads actual user click feedback from the existing `search_event` +
- * `search_event_click` telemetry tables and reports Precision@1 and MRR.
+ * Reads relevance feedback rows from the `search_feedback` table and reports
+ * Precision@1, Precision@3, MRR, coverage, and a position histogram.
  * These metrics complement the synthetic harness (harness.ts) by grounding
  * weight-tuning decisions in observed user behaviour.
  *
@@ -14,26 +14,27 @@
  * --days N   Look-back window in days (1–90, default: 30).
  *
  * ── How feedback is collected ──────────────────────────────────────────────
- * No separate feedback table is needed: every time a user opens a song from
- * a search result the frontend calls POST /api/search/click with
- *   { searchEventId, songId, action: "open", position }
- * where `position` is the 0-indexed rank of the song in that result set.
- * This row is written to `search_event_click`.  Per search session the
- * minimum clicked `position` is taken as the feedback signal (the
- * highest-ranked result the user found relevant).
+ * Every time a user opens a song from a search result the frontend calls
+ * POST /api/search/feedback with { searchEventId, clickedSongId, rank }
+ * where `rank` is the 0-indexed position of the song in that result set.
+ * The backend authenticates the request, verifies the search_event belongs
+ * to the requesting user, and writes one row to `search_feedback`.
+ *
+ * Per search session the minimum `rank` across all feedback rows is taken
+ * as the relevance signal (the highest-ranked result the user found useful).
  *
  * ── Metrics ────────────────────────────────────────────────────────────────
- * Precision@1  Fraction of sessions where the user's first click was the
- *              top result (position = 0).  A perfect ranker scores 1.0.
+ * Precision@1  Fraction of sessions where the user opened the top result
+ *              (rank = 0).  A perfect ranker scores 1.0.
  *
- * Precision@3  Fraction of sessions where the user clicked a top-3 result.
+ * Precision@3  Fraction of sessions where the user opened a top-3 result.
  *
- * MRR          Mean Reciprocal Rank across sessions with at least one open
- *              click: mean(1 / (min_position + 1)).
+ * MRR          Mean Reciprocal Rank across feedback sessions:
+ *              mean(1 / (min_rank + 1)).
  *
- * Coverage     Fraction of search sessions that generated at least one "open"
- *              click.  Low coverage may indicate users giving up or a library
- *              too small to generate signal.
+ * Coverage     Fraction of search sessions that generated at least one
+ *              feedback row.  Low coverage may mean users are giving up or
+ *              the library is too small to produce signal.
  *
  * Exit code: 0 always — this is a reporting tool, not a pass/fail gate.
  */
