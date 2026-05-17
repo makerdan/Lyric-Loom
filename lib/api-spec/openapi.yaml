@@ -898,6 +898,43 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /songs/import:
+    post:
+      operationId: importSongs
+      tags: [songs]
+      summary: Bulk import songs from .txt, .md, or .json files
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportSongsBody"
+      responses:
+        "200":
+          description: Import completed — no songs were created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportSongsResponse"
+        "201":
+          description: At least one song was imported successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportSongsResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /folders:
     get:
       operationId: listFolders
@@ -2967,6 +3004,53 @@ components:
         - songFingerprint
         - sections
         - lines
+
+    ImportSongsFileEntry:
+      type: object
+      properties:
+        filename:
+          type: string
+        content:
+          type: string
+      required:
+        - filename
+        - content
+
+    ImportSongsBody:
+      type: object
+      properties:
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportSongsFileEntry"
+      required:
+        - files
+
+    ImportSongError:
+      type: object
+      properties:
+        filename:
+          type: string
+        error:
+          type: string
+      required:
+        - filename
+        - error
+
+    ImportSongsResponse:
+      type: object
+      properties:
+        imported:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavedSong"
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportSongError"
+      required:
+        - imported
+        - errors
 
     SavedSong:
       type: object

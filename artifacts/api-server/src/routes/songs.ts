@@ -197,6 +197,151 @@ export function songToText(song: typeof savedSongs.$inferSelect, fmt: "txt" | "m
   return parts.join("\n");
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// parseSongFile — convert raw text/md/json content into structured song data
+// ─────────────────────────────────────────────────────────────────────────────
+
+interface ParsedSong {
+  songTitle: string;
+  lyrics: string;
+  keywordStyles: string;
+  styleDescription: string;
+  notes: string;
+  sunoUrls: string[];
+}
+
+function trimBuffer(lines: string[]): string {
+  let start = 0;
+  while (start < lines.length && lines[start]!.trim() === "") start++;
+  let end = lines.length;
+  while (end > start && lines[end - 1]!.trim() === "") end--;
+  return lines.slice(start, end).join("\n");
+}
+
+function parseSongMd(content: string): ParsedSong {
+  const lines = content.split("\n");
+  let title = "";
+  const sections: Record<string, string[]> = {};
+  let currentSection = "";
+
+  for (const line of lines) {
+    if (!title && line.startsWith("# ")) {
+      title = line.slice(2).trim();
+    } else if (line.startsWith("## ")) {
+      currentSection = line.slice(3).trim().toLowerCase();
+      sections[currentSection] = [];
+    } else if (currentSection) {
+      sections[currentSection]!.push(line);
+    }
+  }
+
+  const extractSection = (key: string): string => trimBuffer(sections[key] ?? []);
+
+  let keywordStyles = extractSection("keyword styles");
+  keywordStyles = keywordStyles
+    .split("\n")
+    .filter((l) => l.trim() !== "```")
+    .join("\n")
+    .trim();
+
+  const sunoUrls = extractSection("suno links")
+    .split("\n")
+    .map((l) => l.trim().replace(/^-\s+/, ""))
+    .filter(Boolean);
+
+  return {
+    songTitle: title || "Untitled",
+    lyrics: extractSection("lyrics"),
+    keywordStyles,
+    styleDescription: extractSection("style description"),
+    notes: extractSection("notes"),
+    sunoUrls,
+  };
+}
+
+const TXT_SEP_CHAR = "─";
+const TXT_HEADERS = [
+  "KEYWORD STYLES",
+  "STYLE DESCRIPTION",
+  "LYRICS",
+  "NOTES",
+  "SUNO LINKS",
+] as const;
+type TxtHeader = (typeof TXT_HEADERS)[number];
+
+function parseSongTxt(content: string): ParsedSong {
+  const lines = content.split("\n");
+  const sepIdx = lines.findIndex((l) => l.startsWith(TXT_SEP_CHAR.repeat(10)));
+  const title = trimBuffer(sepIdx >= 0 ? lines.slice(0, sepIdx) : []);
+  const bodyLines = sepIdx >= 0 ? lines.slice(sepIdx + 1) : lines;
+
+  const sections: Partial<Record<TxtHeader, string[]>> = {};
+  let current: TxtHeader | null = null;
+
+  for (const line of bodyLines) {
+    const header = TXT_HEADERS.find((h) => line === `${h}:`);
+    if (header) {
+      current = header;
+      sections[current] = [];
+    } else if (current) {
+      sections[current]!.push(line);
+    }
+  }
+
+  const extractSection = (key: TxtHeader): string => trimBuffer(sections[key] ?? []);
+
+  const sunoUrls = extractSection("SUNO LINKS")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  return {
+    songTitle: title || "Untitled",
+    lyrics: extractSection("LYRICS"),
+    keywordStyles: extractSection("KEYWORD STYLES"),
+    styleDescription: extractSection("STYLE DESCRIPTION"),
+    notes: extractSection("NOTES"),
+    sunoUrls,
+  };
+}
+
+function parseSongJson(content: string): ParsedSong[] {
+  const raw: unknown = JSON.parse(content);
+  const arr = Array.isArray(raw) ? raw : [raw];
+  if (arr.length === 0) throw new Error("JSON file contains an empty array");
+
+  return arr.map((item, idx) => {
+    if (!item || typeof item !== "object") {
+      throw new Error(`Item at index ${idx} is not an object`);
+    }
+    const o = item as Record<string, unknown>;
+    return {
+      songTitle: String(o["songTitle"] ?? o["title"] ?? "").trim() || "Untitled",
+      lyrics: String(o["lyrics"] ?? ""),
+      keywordStyles: String(o["keywordStyles"] ?? ""),
+      styleDescription: String(o["styleDescription"] ?? ""),
+      notes: String(o["notes"] ?? ""),
+      sunoUrls: Array.isArray(o["sunoUrls"])
+        ? (o["sunoUrls"] as unknown[]).map(String).filter((s) => s.trim())
+        : [],
+    };
+  });
+}
+
+function parseSongFile(filename: string, content: string): ParsedSong[] {
+  const ext = filename.split(".").pop()?.toLowerCase() ?? "";
+  switch (ext) {
+    case "json":
+      return parseSongJson(content);
+    case "md":
+      return [parseSongMd(content)];
+    case "txt":
+      return [parseSongTxt(content)];
+    default:
+      throw new Error(`Unsupported file type ".${ext}". Expected .txt, .md, or .json`);
+  }
+}
+
 router.get("/songs/starred", async (req, res) => {
   const rows = await db
     .select()
@@ -228,6 +373,88 @@ router.get("/songs/recents", async (req, res) => {
     .limit(10);
   const branchCounts = await fetchBranchCounts(rows.map((r) => r.id));
   res.json(rows.map((r) => formatSongSummary(r, branchCounts.get(r.id))));
+});
+
+const ImportSongsBodySchema = z.object({
+  files: z
+    .array(
+      z.object({
+        filename: z.string().min(1).max(500),
+        content: z.string().max(5 * 1024 * 1024),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+
+router.post("/songs/import", validateBody(ImportSongsBodySchema), async (req, res) => {
+  const files = req.body.files as Array<{ filename: string; content: string }>;
+
+  type ParseBatch = { filename: string; songs: ParsedSong[] };
+  const batches: ParseBatch[] = [];
+  const errors: Array<{ filename: string; error: string }> = [];
+
+  for (const file of files) {
+    try {
+      const songs = parseSongFile(file.filename, file.content);
+      batches.push({ filename: file.filename, songs });
+    } catch (err) {
+      errors.push({
+        filename: file.filename,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  const imported: ReturnType<typeof formatSong>[] = [];
+
+  if (batches.length > 0) {
+    try {
+      await db.transaction(async (tx) => {
+        for (const { songs } of batches) {
+          for (const song of songs) {
+            const [row] = await tx
+              .insert(savedSongs)
+              .values({
+                userId: req.userId,
+                songTitle: song.songTitle,
+                lyrics: song.lyrics,
+                keywordStyles: song.keywordStyles,
+                styleDescription: song.styleDescription,
+                notes: song.notes,
+                excludeStyles: "",
+                sunoUrls: song.sunoUrls,
+              })
+              .returning();
+            if (!row) continue;
+
+            const [branch] = await tx
+              .insert(songBranches)
+              .values({ songId: row.id, name: "Main", isMain: true, snapshotCounter: 1 })
+              .returning();
+
+            if (branch) {
+              await tx.insert(songSnapshots).values({
+                branchId: branch.id,
+                sequenceNumber: 1,
+                label: "Snapshot #1 — Initial version",
+                lyrics: song.lyrics,
+              });
+            }
+
+            imported.push(formatSong(row, 1));
+          }
+        }
+      });
+    } catch (err) {
+      const dbError = err instanceof Error ? err.message : "Database error";
+      for (const { filename } of batches) {
+        errors.push({ filename, error: `Import failed: ${dbError}` });
+      }
+    }
+  }
+
+  res.status(imported.length > 0 ? 201 : 200).json({ imported, errors });
 });
 
 const ListSongsQuerySchema = z.object({

@@ -17,8 +17,10 @@ import {
   ArrowUpDown,
   ChevronsUpDown,
   Lightbulb,
+  Upload,
 } from "lucide-react";
 import { FilterChipTray, hasFilterToken, FILTER_CHIPS } from "@/components/FilterChipTray";
+import { ImportSongsDialog, type ImportSongsDialogHandle } from "@/components/ImportSongsDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
@@ -751,6 +753,7 @@ export function WorkspacePage() {
 
   /* Section open/close state */
   const [showNewForm, setShowNewForm] = useState(false);
+  const importDialogRef = useRef<ImportSongsDialogHandle>(null);
   const [starredOpen, setStarredOpen] = useState(true);
   const [recentOpen, setRecentOpen] = useState(true);
   const [unfiledOpen, setUnfiledOpen] = useState(true);
@@ -1092,6 +1095,16 @@ export function WorkspacePage() {
           <FolderOpen className="w-6 h-6 text-primary" />
           <h1 className="text-3xl font-bold tracking-tight">Song Library</h1>
           <div className="ml-auto flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-2"
+              onClick={() => importDialogRef.current?.trigger()}
+            >
+              <Upload className="w-4 h-4" />
+              Import
+            </Button>
+
             <Button
               size="sm"
               variant="outline"
@@ -1511,6 +1524,17 @@ export function WorkspacePage() {
 
       {/* New Idea Dialog */}
       <NewIdeaDialog open={showNewIdeaDialog} onClose={() => setShowNewIdeaDialog(false)} />
+
+      {/* Bulk Import Dialog */}
+      <ImportSongsDialog
+        ref={importDialogRef}
+        onSuccess={(count) => {
+          void queryClient.invalidateQueries({ queryKey: getListSongsQueryKey() });
+          toast({
+            title: `${count} song${count !== 1 ? "s" : ""} imported to your Song Library`,
+          });
+        }}
+      />
 
       {/* Move Song */}
       <MoveSongDialog
