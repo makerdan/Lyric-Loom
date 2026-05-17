@@ -790,6 +790,9 @@ export interface VariantForgeRequest {
    * @maxLength 300
    */
   customFlavor?: string;
+  /** Detected rhyme scheme string (e.g. "ABAB") to enforce during generation. When provided, each flavor's AI prompt is explicitly instructed to preserve this exact scheme. Lines sharing the same letter must end-rhyme.
+   */
+  lockedScheme?: string;
 }
 
 export interface VariantForgeResponse {

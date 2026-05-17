@@ -1841,6 +1841,12 @@ export const GenerateVariantsBody = zod.object({
     .describe(
       'Optional free-text instruction for a custom transformation flavor. When provided a \"Custom\" variant is prepended to the results.',
     ),
+  lockedScheme: zod
+    .string()
+    .optional()
+    .describe(
+      'Detected rhyme scheme string (e.g. \"ABAB\") to enforce during generation. When provided, each flavor\'s AI prompt is explicitly instructed to preserve this exact scheme. Lines sharing the same letter must end-rhyme.\n',
+    ),
 });
 
 export const GenerateVariantsResponse = zod.object({

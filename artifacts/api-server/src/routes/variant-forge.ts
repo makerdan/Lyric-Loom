@@ -91,6 +91,7 @@ const VariantForgeBodySchema = z.object({
     .min(1, "flavorIds must contain at least one valid flavor")
     .optional(),
   customFlavor: z.string().max(300).optional(),
+  lockedScheme: z.string().optional(),
 });
 
 const router = Router();
@@ -525,6 +526,12 @@ router.post(
       throw err;
     }
 
+    const lockedScheme = body.lockedScheme?.trim() || null;
+
+    const schemeInstruction = lockedScheme
+      ? `\n- LOCKED RHYME SCHEME: "${lockedScheme}". Lines that share the same letter in this scheme MUST end-rhyme with each other. This is a strict requirement — it overrides stylistic flexibility.`
+      : "";
+
     const systemPrompt = `You are an expert lyricist and songwriter. You will receive lyrics and a transformation instruction. Your job is to rewrite the lyrics according to that instruction, preserving the number of lines, the structure labels (e.g. [Verse 1], [Chorus]), and the rhyme scheme as closely as possible.
 
 Return ONLY a valid JSON object with this structure:
@@ -537,7 +544,7 @@ Rules:
 - "lines" must have the SAME number of entries as the input lines array
 - Preserve any bracket-wrapped section headers like [Verse 1] exactly as given
 - "thematicAlignment" is your self-assessment of how well the rewrite aligns thematically with the original (0=poor, 100=perfect)
-- Return ONLY valid JSON, no commentary`;
+- Return ONLY valid JSON, no commentary${schemeInstruction}`;
 
     const variants: Array<{
       flavorId: string;

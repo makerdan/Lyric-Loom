@@ -418,15 +418,30 @@ interface PersistedForgeState {
   schemeLocked: boolean;
 }
 
-function saveForgeState(state: PersistedForgeState): void {
+function readOriginSongId(): number | null {
   try {
-    sessionStorage.setItem(VARIANT_FORGE_STATE_KEY, JSON.stringify(state));
+    const raw = sessionStorage.getItem(LENS_LOAD_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { id?: number };
+    return parsed.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function getForgeStateKey(songId: number | null): string {
+  return songId != null ? `${VARIANT_FORGE_STATE_KEY}-${songId}` : VARIANT_FORGE_STATE_KEY;
+}
+
+function saveForgeState(state: PersistedForgeState, songId: number | null): void {
+  try {
+    sessionStorage.setItem(getForgeStateKey(songId), JSON.stringify(state));
   } catch {}
 }
 
-function loadForgeState(): PersistedForgeState | null {
+function loadForgeState(songId: number | null): PersistedForgeState | null {
   try {
-    const raw = sessionStorage.getItem(VARIANT_FORGE_STATE_KEY);
+    const raw = sessionStorage.getItem(getForgeStateKey(songId));
     if (!raw) return null;
     return JSON.parse(raw) as PersistedForgeState;
   } catch {
@@ -434,9 +449,9 @@ function loadForgeState(): PersistedForgeState | null {
   }
 }
 
-function clearForgeState(): void {
+function clearForgeState(songId: number | null): void {
   try {
-    sessionStorage.removeItem(VARIANT_FORGE_STATE_KEY);
+    sessionStorage.removeItem(getForgeStateKey(songId));
   } catch {}
 }
 
@@ -512,8 +527,10 @@ export function VariantForgePage() {
   const queryClient = useQueryClient();
   const { announce, liveRegionProps } = useAnnouncer();
 
+  const [originSongId] = useState<number | null>(() => readOriginSongId());
+
   const [inputText, setInputText] = useState<string>(() => {
-    const persisted = loadForgeState();
+    const persisted = loadForgeState(readOriginSongId());
     if (persisted) return persisted.inputText;
     return readSessionStorage(VARIANT_FORGE_LOAD_KEY);
   });
@@ -527,20 +544,20 @@ export function VariantForgePage() {
     }
   });
   const [selectedFlavorIds, setSelectedFlavorIds] = useState<Set<string>>(() => {
-    const persisted = loadForgeState();
+    const persisted = loadForgeState(readOriginSongId());
     if (persisted) return new Set(persisted.selectedFlavorIds);
     return new Set(ALL_FLAVORS.map((f) => f.id));
   });
   const [customFlavor, setCustomFlavor] = useState<string>(() => {
-    const persisted = loadForgeState();
+    const persisted = loadForgeState(readOriginSongId());
     return persisted?.customFlavor ?? "";
   });
   const [variants, setVariants] = useState<VariantCard[]>(() => {
-    const persisted = loadForgeState();
+    const persisted = loadForgeState(readOriginSongId());
     return persisted?.variants ?? [];
   });
   const [checkedLines, setCheckedLines] = useState<Record<string, Set<number>>>(() => {
-    const persisted = loadForgeState();
+    const persisted = loadForgeState(readOriginSongId());
     if (!persisted) return {};
     return Object.fromEntries(
       Object.entries(persisted.checkedLines).map(([k, v]) => [k, new Set(v)]),
@@ -548,22 +565,12 @@ export function VariantForgePage() {
   });
   const [savingFlavor, setSavingFlavor] = useState<string | null>(null);
   const [copiedMerge, setCopiedMerge] = useState(false);
-  const [originSongId] = useState<number | null>(() => {
-    try {
-      const raw = sessionStorage.getItem(LENS_LOAD_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as { id?: number };
-      return parsed.id ?? null;
-    } catch {
-      return null;
-    }
-  });
   const [hasGenerated, setHasGenerated] = useState<boolean>(() => {
-    const persisted = loadForgeState();
+    const persisted = loadForgeState(readOriginSongId());
     return persisted?.hasGenerated ?? false;
   });
   const [schemeLocked, setSchemeLocked] = useState<boolean>(() => {
-    const persisted = loadForgeState();
+    const persisted = loadForgeState(readOriginSongId());
     return persisted?.schemeLocked ?? false;
   });
   const [partialFailure, setPartialFailure] = useState(false);
@@ -579,15 +586,18 @@ export function VariantForgePage() {
   useUnsavedChangesGuard(hasGenerated || inputText !== inputBaselineRef.current, "Variant Forge");
 
   useEffect(() => {
-    saveForgeState({
-      inputText,
-      selectedFlavorIds: [...selectedFlavorIds],
-      customFlavor,
-      variants,
-      checkedLines: Object.fromEntries(Object.entries(checkedLines).map(([k, v]) => [k, [...v]])),
-      hasGenerated,
-      schemeLocked,
-    });
+    saveForgeState(
+      {
+        inputText,
+        selectedFlavorIds: [...selectedFlavorIds],
+        customFlavor,
+        variants,
+        checkedLines: Object.fromEntries(Object.entries(checkedLines).map(([k, v]) => [k, [...v]])),
+        hasGenerated,
+        schemeLocked,
+      },
+      originSongId,
+    );
   }, [
     inputText,
     selectedFlavorIds,
@@ -596,10 +606,11 @@ export function VariantForgePage() {
     checkedLines,
     hasGenerated,
     schemeLocked,
+    originSongId,
   ]);
 
   const handleClear = () => {
-    clearForgeState();
+    clearForgeState(originSongId);
     setInputText("");
     setSectionLabel("");
     setSelectedFlavorIds(new Set(ALL_FLAVORS.map((f) => f.id)));
@@ -725,6 +736,7 @@ export function VariantForgePage() {
         lines,
         ...(flavorIds.length > 0 ? { flavorIds } : {}),
         ...(hasCustom ? { customFlavor: customFlavor.trim() } : {}),
+        ...(schemeLocked && detectedScheme ? { lockedScheme: detectedScheme } : {}),
       },
     });
   };
