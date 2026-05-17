@@ -50,6 +50,7 @@ export const navItems: AppNavItem[] = [
     label: "Song Lineage",
     icon: GitBranch,
     exact: true,
+    independent: true,
     iconClassName: "text-amber-600 dark:text-amber-400",
   },
   {
@@ -63,30 +64,35 @@ export const navItems: AppNavItem[] = [
     href: "/lyric-lens/overview",
     label: "Song Overview",
     icon: BarChart3,
+    independent: true,
     iconClassName: "text-violet-600 dark:text-violet-400",
   },
   {
     href: "/lyric-lens/rhymesmith",
     label: "RhymeSmith Toolkit",
     icon: FlaskConical,
+    independent: true,
     iconClassName: "text-violet-600 dark:text-violet-400",
   },
   {
     href: "/lyric-lens/variant-forge",
     label: "Variant Forge",
     icon: GitBranch,
+    independent: true,
     iconClassName: "text-violet-600 dark:text-violet-400",
   },
   {
     href: "/lyric-lens/style-discovery",
     label: "Style Discovery",
     icon: Sparkles,
+    independent: true,
     iconClassName: "text-violet-600 dark:text-violet-400",
   },
   {
     href: "/lyric-lens/lyric-coach",
     label: "Lyric Coach",
     icon: GraduationCap,
+    independent: true,
     iconClassName: "text-violet-600 dark:text-violet-400",
   },
   {

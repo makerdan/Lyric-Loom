@@ -517,6 +517,9 @@ export function Layout({
               const isChild = isChildItem(navItems, item);
               const isParent = isParentItem(navItems, item);
               const groupCollapsed = isParent && !!collapsedGroups[item.href];
+              // Independent items are always visible and visually indented like
+              // children, but they are never hidden by a parent collapse toggle.
+              const isIndented = isChild || !!item.independent;
 
               if (isChild && !collapsed) {
                 const parentHref = getParentHref(navItems, item);
@@ -526,7 +529,7 @@ export function Layout({
               }
 
               return (
-                <div key={item.href} className={cn(!collapsed && isChild && "ml-3")}>
+                <div key={item.href} className={cn(!collapsed && isIndented && "ml-3")}>
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <div className="relative">
@@ -539,7 +542,7 @@ export function Layout({
                             "flex items-center rounded-md transition-colors",
                             collapsed
                               ? "justify-center w-10 h-10 mx-auto"
-                              : isChild
+                              : isIndented
                                 ? "gap-3 pl-4 pr-3 py-2 text-[15px] font-bold"
                                 : isParent
                                   ? "gap-3 pl-3 pr-8 py-2 text-[15px] font-bold"

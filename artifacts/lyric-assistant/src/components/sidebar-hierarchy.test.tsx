@@ -12,14 +12,14 @@ import { cn } from "@/lib/utils";
 describe("isChildItem — hierarchy detection", () => {
   const items: NavItem[] = navItems;
 
-  it("detects /lyric-lens/rhymesmith as a child of /lyric-lens", () => {
+  it("treats /lyric-lens/rhymesmith as independent — isChildItem returns false", () => {
     const item = items.find((i) => i.href === "/lyric-lens/rhymesmith")!;
-    expect(isChildItem(items, item)).toBe(true);
+    expect(isChildItem(items, item)).toBe(false);
   });
 
-  it("detects /lyric-lens/variant-forge as a child of /lyric-lens", () => {
+  it("treats /lyric-lens/variant-forge as independent — isChildItem returns false", () => {
     const item = items.find((i) => i.href === "/lyric-lens/variant-forge")!;
-    expect(isChildItem(items, item)).toBe(true);
+    expect(isChildItem(items, item)).toBe(false);
   });
 
   it("treats /studio as a non-child (top-level)", () => {
@@ -110,16 +110,22 @@ function SidebarNavFixture({
     <nav>
       {items.map((item) => {
         const child = isChildItem(items, item);
+        // Independent items are visually indented the same as children but
+        // are never hidden by a parent collapse toggle.
+        const indented = child || !!item.independent;
         return (
           <div
             key={item.href}
             data-testid={`nav-wrapper-${item.href.replace(/\//g, "-").replace(/^-/, "")}`}
-            className={cn(!collapsed && child && "ml-3 border-l border-border")}
+            className={cn(!collapsed && indented && "ml-3 border-l border-border")}
           >
             <a
               href={item.href}
               data-testid={`nav-link-${item.href.replace(/\//g, "-").replace(/^-/, "")}`}
-              className={cn("flex items-center rounded-md", child ? "pl-4 pr-3 py-2" : "px-3 py-2")}
+              className={cn(
+                "flex items-center rounded-md",
+                indented ? "pl-4 pr-3 py-2" : "px-3 py-2",
+              )}
             >
               {item.label}
             </a>
@@ -175,7 +181,7 @@ describe("Sidebar rendering — expanded sidebar", () => {
     expect(lyricLensWrapper.className).not.toContain("border-l");
   });
 
-  it("all three child items under /lyric-lens are indented", () => {
+  it("independent items under /lyric-lens are still visually indented (ml-3)", () => {
     const { getByTestId } = render(<SidebarNavFixture items={navItems} collapsed={false} />);
     const rhymesmithWrapper = getByTestId("nav-wrapper-lyric-lens-rhymesmith");
     const variantForgeWrapper = getByTestId("nav-wrapper-lyric-lens-variant-forge");
