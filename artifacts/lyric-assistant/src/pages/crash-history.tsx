@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@clerk/react";
+import { Link } from "wouter";
 import {
   AlertTriangle,
   Loader2,
@@ -288,6 +289,13 @@ export default function CrashHistoryPage() {
     <div className="max-w-5xl mx-auto px-4 py-8 pb-[50vh]" style={{ color: "hsl(0 0% 92%)" }}>
       <div className="flex items-center justify-between mb-6">
         <div>
+          <Link
+            href="/admin"
+            style={{ color: "hsl(240 5% 50%)", fontSize: "0.75rem" }}
+            className="inline-block hover:opacity-80 transition-opacity mb-2"
+          >
+            ← Admin Dashboard
+          </Link>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <AlertTriangle size={22} style={{ color: "hsl(38 95% 55%)" }} />
             Crash History

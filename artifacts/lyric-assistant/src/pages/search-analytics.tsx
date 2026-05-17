@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@clerk/react";
+import { Link } from "wouter";
 import { BarChart3, Loader2, ShieldAlert, TrendingUp, AlertTriangle } from "lucide-react";
 
 // ── API types ─────────────────────────────────────────────────────────────
@@ -719,6 +720,13 @@ export default function SearchAnalyticsPage() {
       <div className="flex items-center gap-3 flex-wrap">
         <BarChart3 size={22} style={{ color: "hsl(250 100% 65%)" }} />
         <div>
+          <Link
+            href="/admin"
+            style={{ color: "hsl(240 5% 50%)", fontSize: "0.75rem" }}
+            className="inline-block hover:opacity-80 transition-opacity mb-1"
+          >
+            ← Admin Dashboard
+          </Link>
           <h1 className="text-xl font-bold" style={{ color: "hsl(0 0% 96%)" }}>
             Search Analytics
           </h1>

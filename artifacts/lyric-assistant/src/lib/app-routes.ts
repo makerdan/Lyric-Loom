@@ -168,7 +168,7 @@ export const PROTECTED_ROUTE_CONFIG: ProtectedRouteConfig[] = [
   {
     path: ROUTES.ADMIN_DASHBOARD,
     component: lazy(() => import("@/pages/admin-dashboard")),
-    sidebar: false,
+    sidebar: true,
     adminOnly: true,
   },
 ];

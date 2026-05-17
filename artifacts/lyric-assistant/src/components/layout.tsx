@@ -12,9 +12,7 @@ import {
   PanelLeftOpen,
   Sun,
   Moon,
-  BarChart3,
-  AlertTriangle,
-  Database,
+  ShieldAlert,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUser, useClerk } from "@clerk/react";
@@ -164,35 +162,13 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
             </Link>
             {settings?.isAdmin && (
               <Link
-                href="/admin/search-analytics"
+                href="/admin"
                 className="flex items-center gap-2 px-3 py-2 text-[15px] font-bold text-foreground hover:bg-muted transition-colors"
                 onClick={() => setOpen(false)}
-                data-testid="nav-search-analytics-collapsed"
+                data-testid="nav-admin-collapsed"
               >
-                <BarChart3 className="w-4 h-4 text-muted-foreground" />
-                Analytics
-              </Link>
-            )}
-            {settings?.isAdmin && (
-              <Link
-                href="/admin/crash-history"
-                className="flex items-center gap-2 px-3 py-2 text-[15px] font-bold text-foreground hover:bg-muted transition-colors"
-                onClick={() => setOpen(false)}
-                data-testid="nav-crash-history-collapsed"
-              >
-                <AlertTriangle className="w-4 h-4 text-muted-foreground" />
-                Crash History
-              </Link>
-            )}
-            {settings?.isAdmin && (
-              <Link
-                href="/admin/autosave-health"
-                className="flex items-center gap-2 px-3 py-2 text-[15px] font-bold text-foreground hover:bg-muted transition-colors"
-                onClick={() => setOpen(false)}
-                data-testid="nav-autosave-health-collapsed"
-              >
-                <Database className="w-4 h-4 text-muted-foreground" />
-                Autosave Health
+                <ShieldAlert className="w-4 h-4 text-muted-foreground" />
+                Admin
               </Link>
             )}
             <button
@@ -256,35 +232,13 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
           </Link>
           {settings?.isAdmin && (
             <Link
-              href="/admin/search-analytics"
+              href="/admin"
               className="flex items-center gap-2 px-3 py-2 text-[15px] font-bold text-foreground hover:bg-muted transition-colors"
               onClick={() => setOpen(false)}
-              data-testid="nav-search-analytics"
+              data-testid="nav-admin"
             >
-              <BarChart3 className="w-4 h-4 text-muted-foreground" />
-              Search Analytics
-            </Link>
-          )}
-          {settings?.isAdmin && (
-            <Link
-              href="/admin/crash-history"
-              className="flex items-center gap-2 px-3 py-2 text-[15px] font-bold text-foreground hover:bg-muted transition-colors"
-              onClick={() => setOpen(false)}
-              data-testid="nav-crash-history"
-            >
-              <AlertTriangle className="w-4 h-4 text-muted-foreground" />
-              Crash History
-            </Link>
-          )}
-          {settings?.isAdmin && (
-            <Link
-              href="/admin/autosave-health"
-              className="flex items-center gap-2 px-3 py-2 text-[15px] font-bold text-foreground hover:bg-muted transition-colors"
-              onClick={() => setOpen(false)}
-              data-testid="nav-autosave-health"
-            >
-              <Database className="w-4 h-4 text-muted-foreground" />
-              Autosave Health
+              <ShieldAlert className="w-4 h-4 text-muted-foreground" />
+              Admin Dashboard
             </Link>
           )}
           <button
@@ -447,6 +401,8 @@ export function Layout({
   }, [onHelpOpen]);
 
   const { collapsed, setCollapsed, collapsedGroups, setCollapsedGroups } = useSidebarState();
+  const { data: settings } = useGetSettings();
+  const isAdmin = !!settings?.isAdmin;
 
   // Suppress the width transition on the very first paint so the sidebar
   // never animates from the default width to the persisted collapsed width.
@@ -513,6 +469,7 @@ export function Layout({
 
           <nav className="flex-1 py-6 px-2 space-y-1 overflow-y-auto">
             {navItems.map((item) => {
+              if (item.adminOnly && !isAdmin) return null;
               const isActive = isNavItemActive(item, location);
               const isChild = isChildItem(navItems, item);
               const isParent = isParentItem(navItems, item);

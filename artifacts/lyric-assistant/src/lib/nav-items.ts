@@ -11,6 +11,7 @@ import {
   Library,
   BookOpen,
   GraduationCap,
+  ShieldAlert,
 } from "lucide-react";
 import type { NavItem } from "./sidebar-hierarchy";
 
@@ -29,6 +30,8 @@ export interface AppNavItem extends NavItem {
    *   knowledge→ teal   (text-teal-600  dark:text-teal-400)
    */
   iconClassName: string;
+  /** If true, this item is only shown in the sidebar for admin users. */
+  adminOnly?: boolean;
 }
 
 export const navItems: AppNavItem[] = [
@@ -112,5 +115,12 @@ export const navItems: AppNavItem[] = [
     label: "Music Terms Database",
     icon: BookOpen,
     iconClassName: "text-teal-600 dark:text-teal-400",
+  },
+  {
+    href: "/admin",
+    label: "Admin Dashboard",
+    icon: ShieldAlert,
+    iconClassName: "text-zinc-500 dark:text-zinc-400",
+    adminOnly: true,
   },
 ];

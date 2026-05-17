@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { useAuth } from "@clerk/react";
+import { Link } from "wouter";
 import {
   DollarSign,
   Loader2,
@@ -1095,6 +1096,13 @@ export default function AdminCostsPage() {
       <div className="flex items-start gap-3 flex-wrap">
         <DollarSign size={22} style={{ color: "hsl(142 71% 55%)" }} />
         <div>
+          <Link
+            href="/admin"
+            style={{ color: "hsl(240 5% 50%)", fontSize: "0.75rem" }}
+            className="inline-block hover:opacity-80 transition-opacity mb-1"
+          >
+            ← Admin Dashboard
+          </Link>
           <h1 className="text-xl font-bold" style={{ color: "hsl(0 0% 96%)" }}>
             AI Cost Dashboard
           </h1>

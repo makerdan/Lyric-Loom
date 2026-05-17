@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@clerk/react";
+import { Link } from "wouter";
 import { ShieldX, Clock, Trash2, BarChart2, Loader2, ShieldAlert, RefreshCw } from "lucide-react";
 
 interface OffenderCleanupLive {
@@ -118,6 +119,12 @@ export default function AdminOffenderCleanupHealthPage() {
     <div className="mx-auto max-w-3xl px-4 py-8 space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
+          <Link
+            href="/admin"
+            className="inline-block text-xs text-[hsl(240_5%_50%)] hover:text-[hsl(240_5%_70%)] transition-colors mb-2"
+          >
+            ← Admin Dashboard
+          </Link>
           <h1 className="text-2xl font-bold text-white flex items-center gap-2">
             <ShieldX className="w-6 h-6 text-[hsl(250_100%_65%)]" />
             Offender Cleanup Health
