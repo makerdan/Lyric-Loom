@@ -207,9 +207,11 @@ export function VersionHistoryPanel({
             {snapshots.map((snap) => (
               <div
                 key={snap.id}
+                tabIndex={0}
                 className="rounded-md border border-border bg-background/50 p-3 space-y-2"
                 onContextMenu={(e) => {
                   e.preventDefault();
+                  (e.currentTarget as HTMLElement).focus();
                   const sid = snap.id;
                   if (snap.generationRecordId == null) {
                     setSnapshotContextMenu({

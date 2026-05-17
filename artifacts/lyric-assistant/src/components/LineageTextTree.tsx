@@ -127,6 +127,7 @@ export function LineageTextTree({
                         onContextMenu={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
+                          e.currentTarget.focus();
                           onContextMenu?.(snap, e.clientX, e.clientY);
                         }}
                         onKeyDown={(e) => {
