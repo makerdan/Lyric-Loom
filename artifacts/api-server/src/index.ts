@@ -32,6 +32,7 @@ import { startAutosaveCleanupScheduler } from "./lib/autosave-cleanup-scheduler"
 import {
   startOffenderCleanupScheduler,
   defaultOffenderCleanupInsertLog,
+  defaultFetchOffenderCleanupHistory,
 } from "./lib/injection-offender-cleanup-scheduler";
 import { startHitsCleanupScheduler } from "./lib/injection-hits-cleanup-scheduler";
 import { startPassLogCleanupScheduler } from "./lib/indexer-pass-log-cleanup-scheduler";
@@ -80,7 +81,11 @@ applyCustomMigrations()
         startModelProbeScheduler();
         startByokRevalidationScheduler();
         startAutosaveCleanupScheduler();
-        startOffenderCleanupScheduler(undefined, defaultOffenderCleanupInsertLog);
+        startOffenderCleanupScheduler(
+          undefined,
+          defaultOffenderCleanupInsertLog,
+          defaultFetchOffenderCleanupHistory,
+        );
         startHitsCleanupScheduler();
         startPassLogCleanupScheduler();
         startOffenderPassLogCleanupScheduler();

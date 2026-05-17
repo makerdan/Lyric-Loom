@@ -7,7 +7,10 @@ import {
   OFFENDER_CLEANUP_BOOT_DELAY_MS,
   OFFENDER_CLEANUP_INTERVAL_MS,
   OFFENDER_RETENTION_MS,
+  OFFENDER_CLEANUP_SPIKE_MULTIPLIER,
+  OFFENDER_CLEANUP_SPIKE_WINDOW,
   cleanupExpiredOffenders,
+  detectCleanupSpike,
 } from "./injection-offender-cleanup-scheduler";
 
 vi.mock("./logger", () => ({
@@ -356,5 +359,211 @@ describe("startOffenderCleanupScheduler", () => {
 
     await vi.advanceTimersByTimeAsync(OFFENDER_CLEANUP_INTERVAL_MS);
     expect(insertLog).toHaveBeenCalledTimes(2);
+  });
+
+  test("threads fetchHistory through to each scheduled run", async () => {
+    const cleanup = makeCleanup(2);
+    const fetchHistory = vi.fn().mockResolvedValue([1, 1, 1]);
+
+    startOffenderCleanupScheduler(cleanup, undefined, fetchHistory);
+
+    await vi.advanceTimersByTimeAsync(OFFENDER_CLEANUP_BOOT_DELAY_MS);
+    expect(fetchHistory).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(OFFENDER_CLEANUP_INTERVAL_MS);
+    expect(fetchHistory).toHaveBeenCalledTimes(2);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// detectCleanupSpike — pure unit tests
+// ---------------------------------------------------------------------------
+
+describe("detectCleanupSpike", () => {
+  test("returns false when recentCounts is empty", () => {
+    expect(detectCleanupSpike(100, [])).toBe(false);
+  });
+
+  test("returns false when deletedCount is 0", () => {
+    expect(detectCleanupSpike(0, [10, 10, 10])).toBe(false);
+  });
+
+  test("returns false when rolling average is 0 (all-zero history)", () => {
+    expect(detectCleanupSpike(50, [0, 0, 0, 0])).toBe(false);
+  });
+
+  test("returns false when deletedCount is below the spike threshold", () => {
+    // avg = 10, multiplier = 5 → threshold = 50; 49 < 50
+    expect(detectCleanupSpike(49, [10, 10, 10], 5)).toBe(false);
+  });
+
+  test("returns true when deletedCount equals the spike threshold exactly", () => {
+    // avg = 10, multiplier = 5 → threshold = 50; 50 >= 50
+    expect(detectCleanupSpike(50, [10, 10, 10], 5)).toBe(true);
+  });
+
+  test("returns true when deletedCount exceeds the spike threshold", () => {
+    // avg = 10, multiplier = 5 → threshold = 50; 100 >= 50
+    expect(detectCleanupSpike(100, [10, 10, 10], 5)).toBe(true);
+  });
+
+  test("uses the default OFFENDER_CLEANUP_SPIKE_MULTIPLIER when multiplier is omitted", () => {
+    const avg = 10;
+    const atThreshold = avg * OFFENDER_CLEANUP_SPIKE_MULTIPLIER;
+    expect(detectCleanupSpike(atThreshold, [avg, avg, avg])).toBe(true);
+    expect(detectCleanupSpike(atThreshold - 1, [avg, avg, avg])).toBe(false);
+  });
+
+  test("computes average correctly across a mixed history", () => {
+    // avg = (2 + 4 + 6 + 8) / 4 = 5; 5× = 25
+    expect(detectCleanupSpike(25, [2, 4, 6, 8], 5)).toBe(true);
+    expect(detectCleanupSpike(24, [2, 4, 6, 8], 5)).toBe(false);
+  });
+
+  test("uses the full OFFENDER_CLEANUP_SPIKE_WINDOW worth of history", () => {
+    // Build a window-sized history of all 2s → avg = 2 → threshold = 10
+    const history = Array<number>(OFFENDER_CLEANUP_SPIKE_WINDOW).fill(2);
+    expect(detectCleanupSpike(10, history)).toBe(true);
+    expect(detectCleanupSpike(9, history)).toBe(false);
+  });
+
+  test("works with a single-element history", () => {
+    // avg = 4 → threshold = 20 with multiplier 5
+    expect(detectCleanupSpike(20, [4], 5)).toBe(true);
+    expect(detectCleanupSpike(19, [4], 5)).toBe(false);
+  });
+
+  test("returns false for deletedCount=1 against all-zero history regardless of multiplier", () => {
+    expect(detectCleanupSpike(1, [0, 0, 0], 1)).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// runOffenderCleanupOnce — spike alert integration
+// ---------------------------------------------------------------------------
+
+describe("runOffenderCleanupOnce spike detection", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetOffenderCleanupStats();
+  });
+
+  test("emits logger.warn when deletedCount exceeds the spike threshold", async () => {
+    // avg = 10 × 5 = 50; deletedCount = 60 → spike
+    const history = Array<number>(10).fill(10);
+    const fetchHistory = vi.fn().mockResolvedValue(history);
+    const cleanup = makeCleanup(60);
+
+    await runOffenderCleanupOnce(cleanup, undefined, fetchHistory);
+
+    expect(logger.warn).toHaveBeenCalledOnce();
+    const [meta, msg] = (logger.warn as ReturnType<typeof vi.fn>).mock.calls[0] as [
+      {
+        deletedCount: number;
+        rollingAvg: number;
+        ratio: number;
+        spikeMultiplier: number;
+        historyWindow: number;
+      },
+      string,
+    ];
+    expect(meta.deletedCount).toBe(60);
+    expect(meta.rollingAvg).toBe(10);
+    expect(meta.spikeMultiplier).toBe(OFFENDER_CLEANUP_SPIKE_MULTIPLIER);
+    expect(meta.historyWindow).toBe(10);
+    expect(msg).toMatch(/spike detected/);
+  });
+
+  test("does NOT emit logger.warn when deletedCount is below threshold", async () => {
+    // avg = 10 × 5 = 50; deletedCount = 49 → no spike
+    const history = Array<number>(10).fill(10);
+    const fetchHistory = vi.fn().mockResolvedValue(history);
+    const cleanup = makeCleanup(49);
+
+    await runOffenderCleanupOnce(cleanup, undefined, fetchHistory);
+
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  test("does NOT emit logger.warn when fetchHistory is omitted", async () => {
+    const cleanup = makeCleanup(9999);
+    await runOffenderCleanupOnce(cleanup);
+
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  test("does NOT emit logger.warn when history is empty (no baseline)", async () => {
+    const fetchHistory = vi.fn().mockResolvedValue([]);
+    const cleanup = makeCleanup(9999);
+
+    await runOffenderCleanupOnce(cleanup, undefined, fetchHistory);
+
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  test("does NOT emit logger.warn when all history counts are zero", async () => {
+    const fetchHistory = vi.fn().mockResolvedValue([0, 0, 0, 0]);
+    const cleanup = makeCleanup(100);
+
+    await runOffenderCleanupOnce(cleanup, undefined, fetchHistory);
+
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  test("fetchHistory is called before insertLog so it excludes the current pass", async () => {
+    const callOrder: string[] = [];
+    const fetchHistory = vi.fn().mockImplementation(async () => {
+      callOrder.push("fetchHistory");
+      return [10, 10, 10];
+    });
+    const insertLog = vi.fn().mockImplementation(async () => {
+      callOrder.push("insertLog");
+    });
+    const cleanup = makeCleanup(2);
+
+    await runOffenderCleanupOnce(cleanup, insertLog, fetchHistory);
+
+    expect(callOrder).toEqual(["fetchHistory", "insertLog"]);
+  });
+
+  test("catches fetchHistory errors and skips the spike alert without aborting the pass", async () => {
+    const fetchHistory = vi.fn().mockRejectedValue(new Error("DB read failed"));
+    const cleanup = makeCleanup(5);
+
+    const result = await runOffenderCleanupOnce(cleanup, undefined, fetchHistory);
+
+    // Pass still succeeds
+    expect(result.deletedCount).toBe(5);
+    // No warn emitted (history not available)
+    expect(logger.warn).not.toHaveBeenCalled();
+    // Error is logged
+    expect(logger.error).toHaveBeenCalledOnce();
+    const [meta] = (logger.error as ReturnType<typeof vi.fn>).mock.calls[0] as [
+      { err: Error },
+      string,
+    ];
+    expect(meta.err.message).toBe("DB read failed");
+  });
+
+  test("warn log message includes the ratio formatted to one decimal place", async () => {
+    // avg = 4 → threshold = 20; deletedCount = 24 → ratio = 6.0×
+    const fetchHistory = vi.fn().mockResolvedValue([4, 4, 4, 4]);
+    const cleanup = makeCleanup(24);
+
+    await runOffenderCleanupOnce(cleanup, undefined, fetchHistory);
+
+    expect(logger.warn).toHaveBeenCalledOnce();
+    const [, msg] = (logger.warn as ReturnType<typeof vi.fn>).mock.calls[0] as [unknown, string];
+    expect(msg).toMatch(/6\.0×/);
+  });
+
+  test("pass still returns correct deletedCount when a spike is detected", async () => {
+    const fetchHistory = vi.fn().mockResolvedValue([10, 10, 10]);
+    const cleanup = makeCleanup(100);
+
+    const result = await runOffenderCleanupOnce(cleanup, undefined, fetchHistory);
+
+    expect(result.deletedCount).toBe(100);
+    expect(getOffenderCleanupStats().lastDeletedCount).toBe(100);
   });
 });

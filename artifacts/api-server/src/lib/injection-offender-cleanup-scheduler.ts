@@ -45,6 +45,56 @@ export const OFFENDER_CLEANUP_BOOT_DELAY_MS = 5 * 60 * 1000; // 5 min after star
 export const OFFENDER_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
 export const OFFENDER_RETENTION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
+// ── Spike detection ──────────────────────────────────────────────────────────
+
+/** How many recent passes to include in the rolling average. */
+export const OFFENDER_CLEANUP_SPIKE_WINDOW = 20;
+
+/**
+ * Alert multiplier: emit a WARN when deletedCount ≥ avg × multiplier.
+ * 5× means "this pass deleted 5 times the usual amount".
+ */
+export const OFFENDER_CLEANUP_SPIKE_MULTIPLIER = 5;
+
+/**
+ * Pure spike-detection predicate.  Returns true when `deletedCount` is at
+ * least `multiplier` times the mean of `recentCounts`.
+ *
+ * Returns false when:
+ *   - `recentCounts` is empty (no baseline to compare against)
+ *   - `deletedCount` is 0 (nothing deleted — never a spike)
+ *   - the rolling average is 0 (all-zero history — no meaningful baseline)
+ */
+export function detectCleanupSpike(
+  deletedCount: number,
+  recentCounts: number[],
+  multiplier: number = OFFENDER_CLEANUP_SPIKE_MULTIPLIER,
+): boolean {
+  if (recentCounts.length === 0 || deletedCount === 0) return false;
+  const avg = recentCounts.reduce((a, b) => a + b, 0) / recentCounts.length;
+  if (avg === 0) return false;
+  return deletedCount >= avg * multiplier;
+}
+
+/**
+ * Fetch the `deleted_count` values for the most recent passes from
+ * `offender_cleanup_log`, newest-first.
+ *
+ * Called before `insertLog` so the current pass is not yet in the history
+ * and does not inflate the rolling average.
+ *
+ * This is the production default passed to `startOffenderCleanupScheduler`.
+ */
+export async function defaultFetchOffenderCleanupHistory(
+  limit: number = OFFENDER_CLEANUP_SPIKE_WINDOW,
+): Promise<number[]> {
+  const result = await pool.query<{ deleted_count: number }>(
+    `SELECT deleted_count FROM offender_cleanup_log ORDER BY recorded_at DESC LIMIT $1`,
+    [String(limit)],
+  );
+  return result.rows.map((r) => r.deleted_count);
+}
+
 export interface OffenderCleanupStats {
   lastRunAt: Date | null;
   lastDeletedCount: number;
@@ -120,21 +170,42 @@ export async function defaultOffenderCleanupInsertLog(row: {
  * Exported so tests can invoke the business logic directly without going
  * through the scheduler's setTimeout chain.
  *
- * @param cleanup   - Optional replacement for the real DB query (for tests).
- * @param insertLog - Optional hook called after a successful pass to persist
- *                    the result to `offender_cleanup_log`. Pass
- *                    `defaultOffenderCleanupInsertLog` for production use.
- *                    When omitted or undefined, no DB row is written.
- *                    Errors from `insertLog` are caught and logged — they
- *                    never abort the cleanup pass.
+ * @param cleanup      - Optional replacement for the real DB query (for tests).
+ * @param insertLog    - Optional hook called after a successful pass to persist
+ *                       the result to `offender_cleanup_log`. Pass
+ *                       `defaultOffenderCleanupInsertLog` for production use.
+ *                       When omitted or undefined, no DB row is written.
+ *                       Errors are caught and logged — they never abort the pass.
+ * @param fetchHistory - Optional hook to retrieve recent `deletedCount` values
+ *                       from `offender_cleanup_log` for spike detection.  Called
+ *                       before `insertLog` so the current pass is not yet in the
+ *                       DB and does not skew the rolling average.  Pass
+ *                       `defaultFetchOffenderCleanupHistory` for production use.
+ *                       When omitted, spike detection is skipped entirely.
+ *                       Errors are caught and logged — they never abort the pass.
  */
 export async function runOffenderCleanupOnce(
   cleanup: (now?: number) => Promise<{ deletedCount: number }> = cleanupExpiredOffenders,
   insertLog?: (row: { deletedCount: number; durationMs: number }) => Promise<void>,
+  fetchHistory?: (limit?: number) => Promise<number[]>,
 ): Promise<{ deletedCount: number }> {
   const start = Date.now();
   const { deletedCount } = await cleanup();
   const durationMs = Date.now() - start;
+
+  // Fetch spike-detection baseline BEFORE inserting the current pass so the
+  // current pass does not inflate the rolling average.
+  let recentCounts: number[] = [];
+  if (fetchHistory) {
+    try {
+      recentCounts = await fetchHistory();
+    } catch (err) {
+      logger.error(
+        { err },
+        "offender-cleanup: failed to fetch history for spike check — alert skipped",
+      );
+    }
+  }
 
   lastRunAt = new Date();
   lastDeletedCount = deletedCount;
@@ -155,6 +226,20 @@ export async function runOffenderCleanupOnce(
     }
   }
 
+  if (fetchHistory && recentCounts.length > 0 && detectCleanupSpike(deletedCount, recentCounts)) {
+    const rollingAvg = recentCounts.reduce((a, b) => a + b, 0) / recentCounts.length;
+    logger.warn(
+      {
+        deletedCount,
+        rollingAvg: Math.round(rollingAvg * 100) / 100,
+        ratio: Math.round((deletedCount / rollingAvg) * 10) / 10,
+        spikeMultiplier: OFFENDER_CLEANUP_SPIKE_MULTIPLIER,
+        historyWindow: recentCounts.length,
+      },
+      `offender-cleanup: spike detected — deleted ${deletedCount} rows (${(deletedCount / rollingAvg).toFixed(1)}× rolling avg of ${rollingAvg.toFixed(1)})`,
+    );
+  }
+
   return { deletedCount };
 }
 
@@ -162,14 +247,15 @@ function scheduleCleanup(
   delayMs: number,
   cleanup: (now?: number) => Promise<{ deletedCount: number }>,
   insertLog?: (row: { deletedCount: number; durationMs: number }) => Promise<void>,
+  fetchHistory?: (limit?: number) => Promise<number[]>,
 ): void {
   setTimeout(() => {
-    runOffenderCleanupOnce(cleanup, insertLog)
+    runOffenderCleanupOnce(cleanup, insertLog, fetchHistory)
       .catch((err: unknown) => {
         logger.error({ err }, "offender-cleanup: unexpected error — skipping this pass");
       })
       .finally(() => {
-        scheduleCleanup(OFFENDER_CLEANUP_INTERVAL_MS, cleanup, insertLog);
+        scheduleCleanup(OFFENDER_CLEANUP_INTERVAL_MS, cleanup, insertLog, fetchHistory);
       });
   }, delayMs);
 }
@@ -178,18 +264,22 @@ function scheduleCleanup(
  * Call once after the server starts listening.
  * Runs a first pass 5 minutes after boot, then repeats every 24 hours.
  *
- * @param cleanup   - Replacement cleanup implementation for tests.
- * @param insertLog - Hook to persist each pass result to `offender_cleanup_log`.
- *                    Pass `defaultOffenderCleanupInsertLog` in production.
- *                    Omit in tests to skip DB writes.
+ * @param cleanup      - Replacement cleanup implementation for tests.
+ * @param insertLog    - Hook to persist each pass result to `offender_cleanup_log`.
+ *                       Pass `defaultOffenderCleanupInsertLog` in production.
+ *                       Omit in tests to skip DB writes.
+ * @param fetchHistory - Hook to fetch recent history for spike detection.
+ *                       Pass `defaultFetchOffenderCleanupHistory` in production.
+ *                       Omit in tests to skip spike detection.
  */
 export function startOffenderCleanupScheduler(
   cleanup: (now?: number) => Promise<{ deletedCount: number }> = cleanupExpiredOffenders,
   insertLog?: (row: { deletedCount: number; durationMs: number }) => Promise<void>,
+  fetchHistory?: (limit?: number) => Promise<number[]>,
 ): void {
   logger.info(
     { nextRunIn: "5m", interval: "24h", retentionDays: 7 },
     "offender-cleanup: scheduler registered",
   );
-  scheduleCleanup(OFFENDER_CLEANUP_BOOT_DELAY_MS, cleanup, insertLog);
+  scheduleCleanup(OFFENDER_CLEANUP_BOOT_DELAY_MS, cleanup, insertLog, fetchHistory);
 }
