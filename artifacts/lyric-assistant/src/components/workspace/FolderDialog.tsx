@@ -126,7 +126,10 @@ export function FolderDialog({
               {ICON_OPTIONS.map((ic) => (
                 <button
                   key={ic}
-                  onClick={() => setIcon(ic)}
+                  onClick={() => {
+                    setIcon(ic);
+                    setCustomIcon("");
+                  }}
                   className={`w-8 h-8 rounded text-lg flex items-center justify-center transition-colors ${
                     icon === ic ? "bg-primary/20 ring-1 ring-primary/40" : "hover:bg-accent"
                   }`}

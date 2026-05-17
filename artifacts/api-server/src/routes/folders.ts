@@ -226,7 +226,13 @@ router.delete("/folders/:id", validateParams(IdParamsSchema), async (req, res) =
           originalFolderId: fid,
           originalFolderName: folderNames.get(fid) ?? null,
         })
-        .where(and(eq(savedSongs.folderId, fid), eq(savedSongs.userId, req.userId)));
+        .where(
+          and(
+            eq(savedSongs.folderId, fid),
+            eq(savedSongs.userId, req.userId),
+            eq(savedSongs.isDeleted, false),
+          ),
+        );
     }
 
     // Delete the target folder and all descendants in a single statement.

@@ -1008,6 +1008,34 @@ export function WorkspacePage() {
     window.open(url, "_blank");
   };
 
+  const handleDrop = (
+    targetFolderId: number | null,
+    source?: { type: "song" | "folder"; id: number },
+  ) => {
+    if (!source) return;
+    if (source.type === "song") {
+      toast({ title: "Song moved" });
+      moveSongMutation.mutate({ id: source.id, data: { folderId: targetFolderId } });
+    } else {
+      updateFolderMutation.mutate(
+        { id: source.id, data: { parentId: targetFolderId } },
+        {
+          onSuccess: () => {
+            toast({ title: "Folder moved" });
+            invalidateAll();
+          },
+          onError: (err) => {
+            toast({
+              title: "Failed to move folder",
+              description: err.message,
+              variant: "destructive",
+            });
+          },
+        },
+      );
+    }
+  };
+
   /* ---- Song move ---- */
   const handleMoveSongConfirm = (targetFolderId: number | null) => {
     if (!moveSongTarget) return;
@@ -1328,7 +1356,7 @@ export function WorkspacePage() {
                     expandAll={expandAllTick}
                     announceRef={announceRef}
                     cutItemId={null}
-                    onPaste={undefined}
+                    onPaste={handleDrop}
                   />
                 </div>
               </section>
@@ -1450,6 +1478,7 @@ export function WorkspacePage() {
 
       {/* Create / Edit Folder */}
       <FolderDialog
+        key={folderDialog.folder?.id ?? "create"}
         open={folderDialog.open}
         onOpenChange={(open) => setFolderDialog((d) => ({ ...d, open }))}
         mode={folderDialog.mode}
@@ -1509,6 +1538,7 @@ export function WorkspacePage() {
 
       {/* Move Song */}
       <MoveSongDialog
+        key={moveSongTarget?.id ?? "no-song"}
         open={!!moveSongTarget}
         onOpenChange={(open) => !open && setMoveSongTarget(null)}
         folders={folders}
@@ -1520,6 +1550,7 @@ export function WorkspacePage() {
 
       {/* Move Folder */}
       <MoveSongDialog
+        key={moveFolderTarget?.id ?? "no-folder"}
         open={!!moveFolderTarget}
         onOpenChange={(open) => !open && setMoveFolderTarget(null)}
         folders={folders.filter((f) => f.id !== moveFolderTarget?.id)}

@@ -35,7 +35,10 @@ export interface FolderTreeProps {
   expandAll: number;
   announceRef: React.RefObject<((msg: string) => void) | null>;
   cutItemId?: { type: "song" | "folder"; id: number } | null;
-  onPaste?: (targetFolderId: number | null) => void;
+  onPaste?: (
+    targetFolderId: number | null,
+    source?: { type: "song" | "folder"; id: number },
+  ) => void;
 }
 
 interface DragState {
@@ -219,7 +222,7 @@ export function FolderTree({
           e.preventDefault();
           setDragOver(null);
           if (!dragState) return;
-          onPaste?.(folder.id);
+          onPaste?.(folder.id, dragState);
         }}
         onContextMenu={(e) => handleFolderContext(e, folder)}
       >

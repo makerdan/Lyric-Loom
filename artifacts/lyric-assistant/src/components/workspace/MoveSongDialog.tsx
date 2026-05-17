@@ -72,7 +72,8 @@ export function MoveSongDialog({
   title?: string;
 }) {
   const [selected, setSelected] = useState<number | null>(currentFolderId);
-  const rootFolders = buildTree(folders, null);
+  const realFolders = folders.filter((f) => !f.isSmart);
+  const rootFolders = buildTree(realFolders, null);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -94,7 +95,7 @@ export function MoveSongDialog({
             <FolderOption
               key={folder.id}
               folder={folder}
-              folders={folders}
+              folders={realFolders}
               depth={0}
               selected={selected}
               onSelect={setSelected}
@@ -110,7 +111,11 @@ export function MoveSongDialog({
           >
             Cancel
           </Button>
-          <Button size="sm" onClick={() => onMove(selected)} disabled={isSaving}>
+          <Button
+            size="sm"
+            onClick={() => onMove(selected)}
+            disabled={isSaving || selected === currentFolderId}
+          >
             {isSaving && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
             Move Here
           </Button>
