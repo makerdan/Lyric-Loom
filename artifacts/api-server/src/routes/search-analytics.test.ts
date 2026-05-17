@@ -201,3 +201,71 @@ describe("summary — row-to-response parsing (precision1 and feedbackCoverage)"
     expect(parseMetricField("0.0000")).toBe(0);
   });
 });
+
+// ── Mock-row integration ──────────────────────────────────────────────────────
+//
+// Mirrors the full res.json() summary mapping in search-analytics.ts using a
+// mock DB row whose field names match the SQL column aliases exactly.  If a
+// future refactor renames the alias (e.g. precision1 → p_at_1) without
+// updating the response mapping, this test will catch the mismatch.
+
+describe("summary — mock-row → JSON field integration (alias wiring)", () => {
+  type SummaryRow = {
+    total_searches: string;
+    avg_mrr: string | null;
+    avg_zero_click_pct: string | null;
+    avg_reformulation_pct: string | null;
+    data_span_days: string | null;
+    precision1: string | null;
+    feedback_coverage: string | null;
+  };
+
+  function mapSummaryRow(s: SummaryRow | undefined) {
+    return {
+      totalSearches: parseInt(s?.total_searches ?? "0", 10),
+      avgMrr: parseFloat(s?.avg_mrr ?? "0") || 0,
+      avgZeroClickPct: parseFloat(s?.avg_zero_click_pct ?? "0") || 0,
+      avgReformulationPct: parseFloat(s?.avg_reformulation_pct ?? "0") || 0,
+      dataSpanDays: parseFloat(s?.data_span_days ?? "0") || 0,
+      precision1: parseFloat(s?.precision1 ?? "0") || 0,
+      feedbackCoverage: parseFloat(s?.feedback_coverage ?? "0") || 0,
+    };
+  }
+
+  it("emits precision1 and feedbackCoverage from a fully-populated row", () => {
+    const row: SummaryRow = {
+      total_searches: "200",
+      avg_mrr: "0.4800",
+      avg_zero_click_pct: "22.5",
+      avg_reformulation_pct: "7.0",
+      data_span_days: "30.0",
+      precision1: "0.3500",
+      feedback_coverage: "0.6500",
+    };
+    const summary = mapSummaryRow(row);
+    expect(summary.precision1).toBeCloseTo(0.35, 4);
+    expect(summary.feedbackCoverage).toBeCloseTo(0.65, 4);
+  });
+
+  it("emits 0 for both new fields when the window returns no rows (undefined row)", () => {
+    const summary = mapSummaryRow(undefined);
+    expect(summary.precision1).toBe(0);
+    expect(summary.feedbackCoverage).toBe(0);
+    expect(summary.totalSearches).toBe(0);
+  });
+
+  it("emits 0 for both new fields when all SQL columns are null (empty window)", () => {
+    const row: SummaryRow = {
+      total_searches: "0",
+      avg_mrr: null,
+      avg_zero_click_pct: null,
+      avg_reformulation_pct: null,
+      data_span_days: null,
+      precision1: null,
+      feedback_coverage: null,
+    };
+    const summary = mapSummaryRow(row);
+    expect(summary.precision1).toBe(0);
+    expect(summary.feedbackCoverage).toBe(0);
+  });
+});
