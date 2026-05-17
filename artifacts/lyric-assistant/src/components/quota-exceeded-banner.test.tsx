@@ -2,9 +2,17 @@ import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
 import { Router } from "wouter";
 import { QuotaExceededBanner } from "./quota-exceeded-banner";
+import type { QuotaExceededDetail } from "@/lib/ai-error";
 
-const DETAIL_WITH_LIMIT = { code: "quota_exceeded" as const, limit: 25 };
-const DETAIL_NO_LIMIT = { code: "quota_exceeded" as const, limit: null };
+const DETAIL_WITH_LIMIT: QuotaExceededDetail = {
+  code: "quota_exceeded",
+  message: "Quota exceeded",
+  limit: 25,
+};
+const DETAIL_NO_LIMIT: QuotaExceededDetail = {
+  code: "quota_exceeded",
+  message: "Quota exceeded",
+};
 
 function renderBanner(detail = DETAIL_WITH_LIMIT) {
   return render(
