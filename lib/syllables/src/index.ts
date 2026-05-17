@@ -299,6 +299,19 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
 };
 
 /**
+ * Strips diacritic combining marks from `word` and returns plain ASCII.
+ *
+ * NFD decomposes each accented code-point into a base letter + a combining
+ * mark (U+0300–U+036F); stripping the combining range leaves plain ASCII.
+ * Callers must apply this AFTER any accent-aware table lookups (which need
+ * the original accented form) and BEFORE the heuristic steps that assume
+ * ASCII input.
+ */
+function normaliseDiacritics(word: string): string {
+  return word.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+/**
  * Canonical syllable counter shared across the frontend (rhyme engine,
  * flow analyzer, Studio counters) and the backend (variant metrics).
  *
@@ -361,9 +374,7 @@ export function countSyllables(word: string): number {
   // Pre-step: normalise diacritics to their ASCII base letters so that
   // accented input ("café", "naïve", "cliché") is treated identically to its
   // accent-stripped form before the exception map and heuristic run.
-  // NFD decomposes each accented code-point into a base letter + a combining
-  // mark (U+0300–U+036F); stripping the combining range leaves plain ASCII.
-  word = word.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  word = normaliseDiacritics(word);
   word = word.toLowerCase().replace(/[^a-z]/g, "");
   if (!word) return 0;
   if (word.length <= 2) return 1;
