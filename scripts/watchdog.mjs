@@ -66,10 +66,11 @@ const STABLE_UPTIME_RESET_MS = validatePositiveFinite(
 );
 const CRASH_LOG_MAX_LINES = Number(process.env.WATCHDOG_CRASH_LOG_MAX_LINES ?? 500);
 
+const DEFAULT_CB_THRESHOLD = 8;
 const CB_THRESHOLD = validatePositiveFinite(
-  process.env.WATCHDOG_CB_THRESHOLD ?? 8,
+  process.env.WATCHDOG_CB_THRESHOLD ?? DEFAULT_CB_THRESHOLD,
   "WATCHDOG_CB_THRESHOLD",
-  8,
+  DEFAULT_CB_THRESHOLD,
 );
 const CB_WINDOW_MS = validatePositiveFinite(
   process.env.WATCHDOG_CB_WINDOW_MS ?? 60_000,
