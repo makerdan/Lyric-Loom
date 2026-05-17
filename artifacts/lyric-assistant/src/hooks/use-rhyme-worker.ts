@@ -74,6 +74,7 @@ export function useRhymeWorker() {
           internal: [],
           assonance: [],
           consonance: [],
+          homophones: [],
           rhymingSynonyms: [],
           plainSynonyms: [],
         };
@@ -95,6 +96,7 @@ export function useRhymeWorker() {
             internal: [],
             assonance: [],
             consonance: [],
+            homophones: [],
             rhymingSynonyms: [],
             plainSynonyms: [],
           });

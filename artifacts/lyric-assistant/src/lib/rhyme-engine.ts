@@ -87,6 +87,12 @@ export interface RhymeToolkitResult {
   assonance: RhymeSuggestion[];
   /** Words sharing the same final consonant cluster but different vowel (consonance). */
   consonance: RhymeSuggestion[];
+  /**
+   * True homophone siblings — distinct words that share the exact same full
+   * phoneme sequence as the target (e.g. querying "to" yields ["too", "two"]).
+   * Empty array when the target has no known homophones.
+   */
+  homophones: RhymeSuggestion[];
   /** Synonyms that also rhyme — filled by AI enrichment, empty from toolkit alone. */
   rhymingSynonyms: RhymeSuggestion[];
   /** Plain synonyms with no rhyme constraint — filled by AI enrichment. */
@@ -305,6 +311,7 @@ export class RhymeSmithToolkit {
       internal: [],
       assonance: [],
       consonance: [],
+      homophones: [],
       rhymingSynonyms: [],
       plainSynonyms: [],
     };
@@ -314,6 +321,7 @@ export class RhymeSmithToolkit {
       assonance: string[];
       consonance: string[];
       internal: string[];
+      homophones?: string[];
       perfectAlt?: Record<string, string>;
       assonanceAlt?: Record<string, string>;
       consonanceAlt?: Record<string, string>;
@@ -380,6 +388,9 @@ export class RhymeSmithToolkit {
     const cAlt = apiResult.consonanceAlt ?? {};
     const slantAlt = { ...aAlt, ...cAlt };
 
+    // ── Homophones ─────────────────────────────────────────────────────────
+    const homophoneWords = (apiResult.homophones ?? []).filter((w) => w !== cleanTarget);
+
     const dec = (w: string, altMap?: Record<string, string>) =>
       decorate(w, cleanTarget, styleKeywords, genreWords, altMap?.[w]);
     const rank = (arr: string[], altMap?: Record<string, string>) =>
@@ -394,6 +405,7 @@ export class RhymeSmithToolkit {
       internal: rank(dedupedInternal).slice(0, 8),
       assonance: rank(dedupedAssonance, aAlt).slice(0, 20),
       consonance: rank(dedupedConsonance, cAlt).slice(0, 16),
+      homophones: rank(homophoneWords),
       rhymingSynonyms: [],
       plainSynonyms: [],
     };

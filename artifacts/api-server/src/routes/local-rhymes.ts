@@ -7,6 +7,7 @@ import {
   getPerfectRhymesWithMeta,
   getAssonanceRhymesWithMeta,
   getConsonanceRhymesWithMeta,
+  getHomophones,
   type RhymeMatch,
 } from "@workspace/rhyme-data";
 
@@ -54,11 +55,14 @@ router.post("/local-rhymes", validateBody(LocalRhymesBodySchema), (req, res) => 
   const perfectSet = new Set(perfect);
   const internal = getInternalRhymes(lineText, cleanWord).filter((w) => !perfectSet.has(w));
 
+  const homophones = getHomophones(cleanWord).filter((w) => w !== cleanWord);
+
   res.json({
     perfect,
     assonance,
     consonance,
     internal,
+    homophones,
     perfectAlt: toAltMap(perfectMeta),
     assonanceAlt: toAltMap(assonanceMeta),
     consonanceAlt: toAltMap(consonanceMeta),

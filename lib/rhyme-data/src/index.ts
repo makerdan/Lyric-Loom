@@ -28,7 +28,7 @@
  *                             grammatical ending to filter suggestions.
  */
 
-import { PHONEME_DATA, PHONEME_ALT_PRIMARY } from "./phoneme-data";
+import { PHONEME_DATA, PHONEME_ALT_PRIMARY, PHONEME_HOMOPHONES } from "./phoneme-data";
 export { stemForRhyme, type StemResult } from "./stemmer";
 import { stemForRhyme } from "./stemmer";
 
@@ -322,4 +322,21 @@ export function getConsonanceRhymesWithMeta(word: string): RhymeMatch[] {
     }
     return { word: r };
   });
+}
+
+/**
+ * Returns the homophone siblings of `word` — other distinct headwords that
+ * share the exact same full phoneme sequence (all phonemes stripped of stress).
+ *
+ * Examples:
+ *   getHomophones("to")    → ["too", "two"]
+ *   getHomophones("there") → ["their", "they're"]
+ *   getHomophones("write") → ["right", "rite", "wright"]
+ *
+ * Returns an empty array for words with no known homophones or unknown words.
+ * Results are alphabetically sorted.
+ */
+export function getHomophones(word: string): string[] {
+  const w = word.toLowerCase().replace(/[^a-z']/g, "");
+  return PHONEME_HOMOPHONES[w] ?? [];
 }

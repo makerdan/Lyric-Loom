@@ -31,6 +31,7 @@ const MOCK_RESULT: RhymeToolkitResult = {
   internal: [],
   assonance: [],
   consonance: [],
+  homophones: [],
   rhymingSynonyms: [],
   plainSynonyms: [],
 };
