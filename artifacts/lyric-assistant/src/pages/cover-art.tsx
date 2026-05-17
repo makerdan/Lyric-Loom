@@ -78,7 +78,7 @@ import {
   type AiEditOperation,
 } from "@/lib/cover-art-api";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useListSongs, useGetSong } from "@workspace/api-client-react";
+import { useListSongs, useGetSong, getGetSongQueryKey } from "@workspace/api-client-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Command,
@@ -170,11 +170,14 @@ function GenerateTab() {
   const [selectedSongId, setSelectedSongId] = useState<number | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  const { data: songsData } = useListSongs({ limit: 500 });
+  const { data: songsData, isLoading: songsLoading } = useListSongs({ limit: 200, view: "active" });
   const songs = useMemo(() => songsData?.items ?? [], [songsData]);
 
-  const { data: selectedSong } = useGetSong(selectedSongId ?? 0, {
-    query: { enabled: !!selectedSongId },
+  const { data: selectedSong, isFetching: songDetailFetching } = useGetSong(selectedSongId ?? 0, {
+    query: {
+      queryKey: getGetSongQueryKey(selectedSongId ?? 0),
+      enabled: !!selectedSongId,
+    },
   });
 
   useEffect(() => {
@@ -339,60 +342,75 @@ function GenerateTab() {
                   variant="outline"
                   role="combobox"
                   aria-expanded={pickerOpen}
+                  disabled={songsLoading && songs.length === 0}
                   className="w-full justify-between text-sm font-normal"
                 >
                   <span className="truncate">
-                    {selectedSongId
-                      ? songs.find((s) => s.id === selectedSongId)?.songTitle?.split("\n")[0] ||
-                        "Untitled song"
-                      : "None — fill in manually"}
+                    {songsLoading && songs.length === 0
+                      ? "Loading library…"
+                      : selectedSongId
+                        ? songs.find((s) => s.id === selectedSongId)?.songTitle?.split("\n")[0] ||
+                          "Untitled song"
+                        : "None — fill in manually"}
                   </span>
-                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  {songDetailFetching && !!selectedSongId ? (
+                    <Loader2 className="ml-2 h-4 w-4 shrink-0 animate-spin opacity-70" />
+                  ) : (
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  )}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
                 <Command>
                   <CommandInput placeholder="Search songs…" />
                   <CommandList>
-                    <CommandEmpty>No songs found.</CommandEmpty>
-                    <CommandGroup>
-                      <CommandItem
-                        value="__none__"
-                        onSelect={() => {
-                          setSelectedSongId(null);
-                          setPickerOpen(false);
-                        }}
-                      >
-                        <Check
-                          className={cn(
-                            "mr-2 h-4 w-4",
-                            selectedSongId === null ? "opacity-100" : "opacity-0",
-                          )}
-                        />
-                        None — fill in manually
-                      </CommandItem>
-                      {songs.map((song) => {
-                        const title = song.songTitle?.split("\n")[0] || "Untitled song";
-                        return (
+                    {songsLoading ? (
+                      <div className="flex items-center justify-center py-6 text-sm text-muted-foreground">
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading…
+                      </div>
+                    ) : (
+                      <>
+                        <CommandEmpty>No songs found.</CommandEmpty>
+                        <CommandGroup>
                           <CommandItem
-                            key={song.id}
-                            value={title}
+                            value="__none__"
                             onSelect={() => {
-                              setSelectedSongId(song.id);
+                              setSelectedSongId(null);
                               setPickerOpen(false);
                             }}
                           >
                             <Check
                               className={cn(
                                 "mr-2 h-4 w-4",
-                                selectedSongId === song.id ? "opacity-100" : "opacity-0",
+                                selectedSongId === null ? "opacity-100" : "opacity-0",
                               )}
                             />
-                            {title}
+                            None — fill in manually
                           </CommandItem>
-                        );
-                      })}
-                    </CommandGroup>
+                          {songs.map((song) => {
+                            const title = song.songTitle?.split("\n")[0] || "Untitled song";
+                            return (
+                              <CommandItem
+                                key={song.id}
+                                value={title}
+                                onSelect={() => {
+                                  setSelectedSongId(song.id);
+                                  setPickerOpen(false);
+                                }}
+                              >
+                                <Check
+                                  className={cn(
+                                    "mr-2 h-4 w-4",
+                                    selectedSongId === song.id ? "opacity-100" : "opacity-0",
+                                  )}
+                                />
+                                {title}
+                              </CommandItem>
+                            );
+                          })}
+                        </CommandGroup>
+                      </>
+                    )}
                   </CommandList>
                 </Command>
               </PopoverContent>
