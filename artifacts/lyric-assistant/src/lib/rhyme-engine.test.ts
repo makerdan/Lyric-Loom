@@ -819,6 +819,42 @@ describe("Genre bias — thematicFit boosted for genre words in getToolkit()", (
       );
     }
   });
+
+  it("reggaeton genre word receives thematicFit boost over a non-genre word with reggaeton style", () => {
+    const r = toolkit.getToolkit("perreo toda la noche", "noche", ["dembow", "reggaeton"]);
+    const allSuggestions = [
+      ...r.perfect,
+      ...r.slant,
+      ...r.multisyllabic,
+      ...r.assonance,
+      ...r.consonance,
+    ];
+    const reggaetonWord = allSuggestions.find((s) => isGenreWord(s.word, "reggaeton"));
+    const nonReggaetonWord = allSuggestions.find((s) => !isGenreWord(s.word, "reggaeton"));
+    if (reggaetonWord && nonReggaetonWord) {
+      expect(reggaetonWord.suitability.thematicFit).toBeGreaterThanOrEqual(
+        nonReggaetonWord.suitability.thematicFit,
+      );
+    }
+  });
+
+  it("edm genre word receives thematicFit boost over a non-genre word with edm style", () => {
+    const r = toolkit.getToolkit("feel the drop rising", "drop", ["edm", "rave", "festival"]);
+    const allSuggestions = [
+      ...r.perfect,
+      ...r.slant,
+      ...r.multisyllabic,
+      ...r.assonance,
+      ...r.consonance,
+    ];
+    const edmWord = allSuggestions.find((s) => isGenreWord(s.word, "edm"));
+    const nonEdmWord = allSuggestions.find((s) => !isGenreWord(s.word, "edm"));
+    if (edmWord && nonEdmWord) {
+      expect(edmWord.suitability.thematicFit).toBeGreaterThanOrEqual(
+        nonEdmWord.suitability.thematicFit,
+      );
+    }
+  });
 });
 
 /* ─────────────────────────────────────────────────────────────────────────── */
