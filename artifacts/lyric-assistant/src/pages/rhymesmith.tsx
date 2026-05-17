@@ -763,6 +763,46 @@ export default function RhymeSmithPage() {
               </TooltipContent>
             </Tooltip>
             <div className="ml-auto flex items-center gap-1.5">
+              {highlightActive && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="flex items-center gap-2 px-2 py-0.5 rounded-full border border-border/50 bg-muted/30 text-[10px] text-muted-foreground/70 select-none cursor-default mr-0.5">
+                      {showAssonanceHighlight && (
+                        <span className="flex items-center gap-1">
+                          <span className="inline-block w-2.5 h-2.5 rounded-sm bg-amber-400/60 ring-1 ring-amber-400/40 flex-shrink-0" />
+                          Assonance
+                        </span>
+                      )}
+                      {showAssonanceHighlight && showConsonanceHighlight && (
+                        <span className="text-border">·</span>
+                      )}
+                      {showConsonanceHighlight && (
+                        <span className="flex items-center gap-1">
+                          <span className="inline-block w-2.5 h-2.5 rounded-sm bg-teal-400/60 ring-1 ring-teal-400/40 flex-shrink-0" />
+                          Consonance
+                        </span>
+                      )}
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" className="text-xs max-w-[220px] space-y-1">
+                    <p className="font-medium text-foreground/80">Highlight key</p>
+                    <p className="flex items-center gap-1.5">
+                      <span className="inline-block w-2.5 h-2.5 rounded-sm bg-amber-400/60 ring-1 ring-amber-400/40 flex-shrink-0" />
+                      <span>
+                        <span className="text-amber-300 font-medium">Amber</span> — assonance
+                        (shared vowel sounds)
+                      </span>
+                    </p>
+                    <p className="flex items-center gap-1.5">
+                      <span className="inline-block w-2.5 h-2.5 rounded-sm bg-teal-400/60 ring-1 ring-teal-400/40 flex-shrink-0" />
+                      <span>
+                        <span className="text-teal-300 font-medium">Teal</span> — consonance (shared
+                        consonant sounds)
+                      </span>
+                    </p>
+                  </TooltipContent>
+                </Tooltip>
+              )}
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
