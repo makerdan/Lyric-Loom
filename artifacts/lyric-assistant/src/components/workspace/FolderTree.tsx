@@ -63,6 +63,7 @@ export function FolderTree({
 }: FolderTreeProps) {
   const [expanded, setExpanded] = useState<Record<number, boolean>>(loadExpanded);
   const [dragOver, setDragOver] = useState<number | null>(null);
+  const [rootDropOver, setRootDropOver] = useState(false);
   const [contextMenu, setContextMenu] = useState<{
     position: ContextMenuPosition;
     items: ContextMenuEntry[];
@@ -420,6 +421,31 @@ export function FolderTree({
           {renderSong(song, null)}
         </div>
       ))}
+
+      {dragState && dragState.folderId !== null && (
+        <div
+          aria-hidden="true"
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setRootDropOver(true);
+          }}
+          onDragLeave={() => setRootDropOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setRootDropOver(false);
+            if (!dragState) return;
+            onPaste?.(null, dragState);
+          }}
+          className={`mt-1 mx-1 rounded-md border-2 border-dashed transition-all duration-150 flex items-center justify-center text-xs select-none ${
+            rootDropOver
+              ? "border-primary/60 bg-primary/10 text-primary h-10"
+              : "border-muted-foreground/20 text-muted-foreground/50 h-7"
+          }`}
+        >
+          {rootDropOver ? "Drop to remove from folder" : "Unfiled"}
+        </div>
+      )}
 
       {contextMenu && (
         <ContextMenu
