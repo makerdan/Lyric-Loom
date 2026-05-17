@@ -491,3 +491,55 @@ describe("Phoneme dictionary coverage — top-500 frequency-index words", () => 
     expect(TOP_500_CONTENT_WORDS.length).toBe(500);
   });
 });
+
+/* ─── Top-500 snapshot drift detection ────────────────────────────────────── */
+
+/**
+ * Guards against silent changes to word-freq-index.json shifting which words
+ * land in the top-500 (new additions, re-rankings, removals).
+ *
+ * When word-freq-index.json is intentionally updated and the top-500 changes:
+ *   1. Verify the coverage test above still passes (or fix any new gaps).
+ *   2. Regenerate the snapshot:
+ *        node lib/rhyme-data/src/__snapshots__/update-top-500-snapshot.js
+ *   3. Commit both word-freq-index.json and the updated snapshot together.
+ */
+describe("Top-500 snapshot — drift detection", () => {
+  const SNAPSHOT: { words: string[] } = _require("./__snapshots__/top-500-words.snap.json");
+
+  it("top-500 word list matches the committed snapshot (run update script to refresh)", () => {
+    const snapshotSet = new Set(SNAPSHOT.words);
+    const currentSet = new Set(TOP_500_CONTENT_WORDS);
+
+    const added = TOP_500_CONTENT_WORDS.filter((w) => !snapshotSet.has(w));
+    const removed = SNAPSHOT.words.filter((w) => !currentSet.has(w));
+
+    const hasDrift = added.length > 0 || removed.length > 0;
+
+    const diffMessage = [
+      `The top-500 word list has drifted from the committed snapshot.`,
+      `This usually means word-freq-index.json was updated.`,
+      ``,
+      added.length > 0
+        ? `  NEW entries now in top-500 (${added.length}): ${added.join(", ")}`
+        : null,
+      removed.length > 0
+        ? `  REMOVED entries no longer in top-500 (${removed.length}): ${removed.join(", ")}`
+        : null,
+      ``,
+      `To accept these changes:`,
+      `  1. Verify the phoneme-coverage test above still passes for the new words.`,
+      `  2. Regenerate the snapshot:`,
+      `       node lib/rhyme-data/src/__snapshots__/update-top-500-snapshot.js`,
+      `  3. Commit both word-freq-index.json and the updated snapshot together.`,
+    ]
+      .filter((line) => line !== null)
+      .join("\n");
+
+    expect(hasDrift, diffMessage).toBe(false);
+  });
+
+  it("snapshot contains exactly 500 words", () => {
+    expect(SNAPSHOT.words.length).toBe(500);
+  });
+});
