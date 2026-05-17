@@ -18,6 +18,7 @@ import {
   ChevronsUpDown,
   Lightbulb,
 } from "lucide-react";
+import { FilterChipTray, hasFilterToken, FILTER_CHIPS } from "@/components/FilterChipTray";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
@@ -94,30 +95,6 @@ import { MoveSongDialog } from "@/components/workspace/MoveSongDialog";
 import { SunoLinksEditor } from "@/components/workspace/SunoLinksEditor";
 import { BookmarkChipTray } from "@/components/workspace/BookmarkChipTray";
 import { usePersistedBookmarks } from "@/hooks/use-persisted-bookmarks";
-
-/* ------------------------------------------------------------------ */
-/* Search filter chips                                                  */
-/* ------------------------------------------------------------------ */
-
-const SEARCH_FILTER_CHIPS = [
-  { token: "is:idea", label: "Ideas" },
-  { token: "is:song", label: "Songs" },
-  { token: "is:starred", label: "Starred" },
-  { token: "is:unfinished", label: "Unfinished" },
-  { token: "last:7d", label: "Last 7 days" },
-] as const;
-
-function hasFilterToken(query: string, token: string): boolean {
-  return query.split(/\s+/).includes(token);
-}
-
-function toggleFilterToken(query: string, token: string): string {
-  const parts = query.split(/\s+/).filter(Boolean);
-  if (parts.includes(token)) {
-    return parts.filter((p) => p !== token).join(" ");
-  }
-  return [...parts, token].join(" ");
-}
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                              */
@@ -1231,31 +1208,8 @@ export function WorkspacePage() {
             {/* ---- Search Filter Chips ---- */}
             {(searchInputFocused ||
               !searchQuery.trim() ||
-              SEARCH_FILTER_CHIPS.some(({ token }) => hasFilterToken(searchQuery, token))) && (
-              <div className="flex flex-wrap gap-1.5">
-                {SEARCH_FILTER_CHIPS.map(({ token, label }) => {
-                  const active = hasFilterToken(searchQuery, token);
-                  return (
-                    <button
-                      key={token}
-                      type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        setSearchQuery((q) => toggleFilterToken(q, token));
-                      }}
-                      className={[
-                        "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium border transition-colors",
-                        active
-                          ? "bg-primary text-primary-foreground border-primary"
-                          : "bg-muted/60 text-muted-foreground border-transparent hover:bg-muted hover:text-foreground",
-                      ].join(" ")}
-                    >
-                      {label}
-                      {active && <X className="w-3 h-3 shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
+              FILTER_CHIPS.some(({ token }) => hasFilterToken(searchQuery, token))) && (
+              <FilterChipTray query={searchQuery} onQueryChange={setSearchQuery} />
             )}
           </div>
         )}

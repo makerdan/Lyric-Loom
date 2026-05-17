@@ -10,8 +10,8 @@ import {
   Map,
   Sparkles,
   Loader2,
-  X,
 } from "lucide-react";
+import { FilterChipTray, hasFilterToken, FILTER_CHIPS } from "@/components/FilterChipTray";
 import { SongTypeIcon } from "@/components/SongTypeIcon";
 import {
   CommandDialog,
@@ -62,28 +62,6 @@ function useShortcutsHint(): string {
 const SEARCH_DEBOUNCE_MS = 250;
 const SEARCH_MIN_CHARS = 2;
 const SEARCH_RESULT_LIMIT = 8;
-
-/* ── Filter chips ────────────────────────────────────────────────────────── */
-
-const FILTER_CHIPS = [
-  { token: "is:idea", label: "Ideas" },
-  { token: "is:song", label: "Songs" },
-  { token: "is:starred", label: "Starred" },
-  { token: "is:unfinished", label: "Unfinished" },
-  { token: "last:7d", label: "Last 7 days" },
-] as const;
-
-function hasFilterToken(query: string, token: string): boolean {
-  return query.split(/\s+/).includes(token);
-}
-
-function toggleFilterToken(query: string, token: string): string {
-  const parts = query.split(/\s+/).filter(Boolean);
-  if (parts.includes(token)) {
-    return parts.filter((p) => p !== token).join(" ");
-  }
-  return [...parts, token].join(" ");
-}
 
 export function CommandPalette({ open, onClose, onOpenHelp }: CommandPaletteProps) {
   const guardedNavigate = useGuardedNavigate();
@@ -225,30 +203,7 @@ export function CommandPalette({ open, onClose, onOpenHelp }: CommandPaletteProp
         onValueChange={setQuery}
       />
       {showChips && (
-        <div className="flex flex-wrap gap-1.5 border-b px-3 py-2">
-          {FILTER_CHIPS.map(({ token, label }) => {
-            const active = hasFilterToken(query, token);
-            return (
-              <button
-                key={token}
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  setQuery((q) => toggleFilterToken(q, token));
-                }}
-                className={[
-                  "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors",
-                  active
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-transparent bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground",
-                ].join(" ")}
-              >
-                {label}
-                {active && <X className="h-3 w-3 shrink-0" />}
-              </button>
-            );
-          })}
-        </div>
+        <FilterChipTray query={query} onQueryChange={setQuery} className="border-b px-3 py-2" />
       )}
       <CommandList>
         <CommandEmpty>{showSongs && searching ? "Searching…" : "No results found."}</CommandEmpty>
