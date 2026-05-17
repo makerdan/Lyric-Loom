@@ -20,4 +20,14 @@ describe("AiParseFailedBanner", () => {
     render(<AiParseFailedBanner onRetry={() => {}} />);
     expect(screen.getByRole("alert")).toBeInTheDocument();
   });
+
+  it("message paragraph has select-text class (task #882 regression)", () => {
+    render(<AiParseFailedBanner onRetry={() => {}} />);
+    expect(screen.getByText(AI_PARSE_FAILED_MESSAGE).className).toContain("select-text");
+  });
+
+  it("message paragraph does not have select-none class (task #882 regression)", () => {
+    render(<AiParseFailedBanner onRetry={() => {}} />);
+    expect(screen.getByText(AI_PARSE_FAILED_MESSAGE).className).not.toContain("select-none");
+  });
 });
