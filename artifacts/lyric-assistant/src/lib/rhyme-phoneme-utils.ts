@@ -72,3 +72,49 @@ export function computeRhymeSchemePreservation(
   }
   return totalPairs === 0 ? 1 : preservedPairs / totalPairs;
 }
+
+/**
+ * Detects the end-rhyme scheme of a set of lyric lines.
+ *
+ * Returns a string of uppercase letters representing the rhyme pattern,
+ * e.g. "ABAB", "AABB", "ABCB". Blank lines and section headers ([...])
+ * are excluded from the scheme. Returns an empty string when there are
+ * no content lines.
+ *
+ * Uses the same phoneme-key strategy as computeRhymeSchemePreservation
+ * (3-char suffix fallback for unknown words).
+ */
+export function detectRhymeScheme(lines: string[]): string {
+  function lastWord(line: string): string {
+    const words = line.trim().split(/\s+/);
+    return words[words.length - 1]?.replace(/[^a-zA-Z']/g, "").toLowerCase() ?? "";
+  }
+  function isHeader(line: string): boolean {
+    const t = line.trim();
+    return t.startsWith("[") && t.endsWith("]");
+  }
+
+  const keyToLetter: Record<string, string> = {};
+  let nextIdx = 0;
+  const letters: string[] = [];
+
+  for (const line of lines) {
+    if (!line.trim() || isHeader(line)) continue;
+    const word = lastWord(line);
+    if (!word) continue;
+    const key = getPhonemeKey(word) || word.slice(-3);
+    if (!key) continue;
+    if (!(key in keyToLetter)) {
+      const letter =
+        nextIdx < 26
+          ? String.fromCharCode(65 + nextIdx)
+          : String.fromCharCode(64 + Math.ceil(nextIdx / 26)) +
+            String.fromCharCode(65 + (nextIdx % 26));
+      keyToLetter[key] = letter;
+      nextIdx++;
+    }
+    letters.push(keyToLetter[key]!);
+  }
+
+  return letters.join("");
+}

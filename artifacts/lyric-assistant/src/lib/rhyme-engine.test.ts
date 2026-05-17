@@ -24,6 +24,7 @@ import {
   computeFrequencyFit,
   getFrequencyTier,
   computeRhymeSchemePreservation,
+  detectRhymeScheme,
 } from "./rhyme-engine";
 import { getPerfectRhymes, getAssonanceRhymes, getConsonanceRhymes } from "@workspace/rhyme-data";
 
@@ -913,5 +914,76 @@ describe("computeRhymeSchemePreservation — rhyme scheme preservation ratio", (
     const score = computeRhymeSchemePreservation(original, variant);
     expect(score).toBeGreaterThanOrEqual(0);
     expect(score).toBeLessThanOrEqual(1);
+  });
+});
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* K. detectRhymeScheme                                                         */
+/* ─────────────────────────────────────────────────────────────────────────── */
+
+describe("detectRhymeScheme — end-rhyme pattern detection", () => {
+  it("returns empty string for empty input", () => {
+    expect(detectRhymeScheme([])).toBe("");
+  });
+
+  it("returns a single letter for one content line", () => {
+    expect(detectRhymeScheme(["I walk alone"]).length).toBe(1);
+  });
+
+  it("AABB: consecutive rhyming couplets produce two A letters then two B letters", () => {
+    const lines = ["I feel the pain", "falling in the rain", "I see the day", "come what may"];
+    const scheme = detectRhymeScheme(lines);
+    expect(scheme.length).toBe(4);
+    expect(scheme[0]).toBe(scheme[1]);
+    expect(scheme[2]).toBe(scheme[3]);
+    expect(scheme[0]).not.toBe(scheme[2]);
+  });
+
+  it("ABAB: alternating rhymes produce interlaced pattern", () => {
+    const lines = [
+      "I feel the pain",
+      "walking through the sea",
+      "falling in the rain",
+      "feel so free",
+    ];
+    const scheme = detectRhymeScheme(lines);
+    expect(scheme.length).toBe(4);
+    expect(scheme[0]).toBe(scheme[2]);
+    expect(scheme[1]).toBe(scheme[3]);
+    expect(scheme[0]).not.toBe(scheme[1]);
+  });
+
+  it("free verse: all unique endings produce all distinct letters", () => {
+    const lines = ["I walk alone", "searching for meaning", "under the sky", "lost in time"];
+    const scheme = detectRhymeScheme(lines);
+    const unique = new Set(scheme.split(""));
+    expect(unique.size).toBe(4);
+  });
+
+  it("headers are excluded from the scheme", () => {
+    const lines = ["[Verse 1]", "I feel the pain", "falling in the rain"];
+    const scheme = detectRhymeScheme(lines);
+    expect(scheme.length).toBe(2);
+    expect(scheme[0]).toBe(scheme[1]);
+  });
+
+  it("blank lines are excluded from the scheme", () => {
+    const lines = ["I feel the pain", "", "falling in the rain"];
+    const scheme = detectRhymeScheme(lines);
+    expect(scheme.length).toBe(2);
+    expect(scheme[0]).toBe(scheme[1]);
+  });
+
+  it("returns only letters (no headers, no blanks in output)", () => {
+    const lines = ["[Verse 1]", "I walk alone", "", "under the sky"];
+    const scheme = detectRhymeScheme(lines);
+    expect(/^[A-Z]+$/.test(scheme)).toBe(true);
+  });
+
+  it("assigns the same letter to phonemically identical end-words across sections", () => {
+    const lines = ["[Verse 1]", "I feel the pain", "[Chorus]", "singing in the rain"];
+    const scheme = detectRhymeScheme(lines);
+    expect(scheme.length).toBe(2);
+    expect(scheme[0]).toBe(scheme[1]);
   });
 });

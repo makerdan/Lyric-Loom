@@ -400,7 +400,7 @@ export class RhymeSmithToolkit {
 // consumers (tests, server routes) continue to resolve via this path.
 // Main-thread components (Lyric Coach, Variant Forge) import directly from
 // "@/lib/rhyme-phoneme-utils" to avoid pulling in the heavy scoring pipeline.
-export { computeRhymeSchemePreservation } from "./rhyme-phoneme-utils";
+export { computeRhymeSchemePreservation, detectRhymeScheme } from "./rhyme-phoneme-utils";
 
 export { countSyllables, getPhonemeKey, stemForRhyme };
 export {

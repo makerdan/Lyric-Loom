@@ -355,3 +355,193 @@ describe("Variant Forge — quota-exceeded nudge", () => {
     expect(screen.queryByTestId("variant-forge-quota-nudge")).not.toBeInTheDocument();
   });
 });
+
+/* ------------------------------------------------------------------ */
+/* Scheme lock (task #925)                                              */
+/* ------------------------------------------------------------------ */
+
+const RHYMING_INPUT = "I feel the pain\nfalling in the rain";
+
+const SCHEME_PASSING_VARIANTS: VariantCard[] = [
+  {
+    flavorId: "metaphorical",
+    flavorName: "More Metaphorical",
+    lines: ["I feel the grief", "searching for relief"],
+    metrics: { syllableConsistency: 80, rhymeStrength: 75, thematicAlignment: 90 },
+  },
+];
+
+const SCHEME_FAILING_VARIANTS: VariantCard[] = [
+  {
+    flavorId: "darker",
+    flavorName: "Darker",
+    lines: ["I feel the light", "walking through the forest"],
+    metrics: { syllableConsistency: 78, rhymeStrength: 40, thematicAlignment: 85 },
+  },
+];
+
+const MIXED_SCHEME_VARIANTS: VariantCard[] = [
+  ...SCHEME_FAILING_VARIANTS,
+  ...SCHEME_PASSING_VARIANTS,
+];
+
+describe("Variant Forge — scheme lock (task #925)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
+    mockVariantsToReturn = THREE_VARIANTS;
+    mockPartialFailureToReturn = false;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows the scheme lock toggle when input has detectable rhymes", () => {
+    render(<VariantForgePage />);
+
+    const textarea = screen.getByPlaceholderText(/paste your lyrics here/i);
+    fireEvent.change(textarea, { target: { value: RHYMING_INPUT } });
+
+    expect(screen.getByTestId("scheme-lock-toggle")).toBeInTheDocument();
+  });
+
+  it("does not show the scheme lock toggle for free-verse input (no rhymes)", () => {
+    render(<VariantForgePage />);
+
+    const textarea = screen.getByPlaceholderText(/paste your lyrics here/i);
+    fireEvent.change(textarea, {
+      target: { value: "I walk alone\nsearching for meaning\nunder the sky\nlost in time" },
+    });
+
+    expect(screen.queryByTestId("scheme-lock-toggle")).not.toBeInTheDocument();
+  });
+
+  it("shows the detected scheme badge alongside the toggle", () => {
+    render(<VariantForgePage />);
+
+    const textarea = screen.getByPlaceholderText(/paste your lyrics here/i);
+    fireEvent.change(textarea, { target: { value: RHYMING_INPUT } });
+
+    expect(screen.getByTestId("detected-scheme-badge")).toBeInTheDocument();
+    expect(screen.getByTestId("detected-scheme-badge").textContent).toMatch(/^[A-Z]+$/);
+  });
+
+  it("toggle button starts unlocked (aria-pressed=false)", () => {
+    render(<VariantForgePage />);
+
+    const textarea = screen.getByPlaceholderText(/paste your lyrics here/i);
+    fireEvent.change(textarea, { target: { value: RHYMING_INPUT } });
+
+    const toggle = screen.getByTestId("scheme-lock-toggle");
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("clicking the toggle locks the scheme (aria-pressed=true, label changes)", () => {
+    render(<VariantForgePage />);
+
+    const textarea = screen.getByPlaceholderText(/paste your lyrics here/i);
+    fireEvent.change(textarea, { target: { value: RHYMING_INPUT } });
+
+    const toggle = screen.getByTestId("scheme-lock-toggle");
+    fireEvent.click(toggle);
+
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(toggle).toHaveTextContent(/scheme locked/i);
+  });
+
+  it("clicking the toggle a second time unlocks it again", () => {
+    render(<VariantForgePage />);
+
+    const textarea = screen.getByPlaceholderText(/paste your lyrics here/i);
+    fireEvent.change(textarea, { target: { value: RHYMING_INPUT } });
+
+    const toggle = screen.getByTestId("scheme-lock-toggle");
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(toggle).toHaveTextContent(/lock scheme/i);
+  });
+
+  it("when locked, a passing variant does not show 'Breaks locked scheme'", () => {
+    mockVariantsToReturn = SCHEME_PASSING_VARIANTS;
+    render(<VariantForgePage />);
+
+    const textarea = screen.getByPlaceholderText(/paste your lyrics here/i);
+    fireEvent.change(textarea, { target: { value: RHYMING_INPUT } });
+
+    const toggle = screen.getByTestId("scheme-lock-toggle");
+    fireEvent.click(toggle);
+
+    fireEvent.click(screen.getByRole("button", { name: /forge variants/i }));
+
+    expect(screen.queryByTestId("scheme-lock-fail-metaphorical")).not.toBeInTheDocument();
+  });
+
+  it("when locked, a failing variant shows 'Breaks locked scheme' badge", () => {
+    mockVariantsToReturn = SCHEME_FAILING_VARIANTS;
+    render(<VariantForgePage />);
+
+    const textarea = screen.getByPlaceholderText(/paste your lyrics here/i);
+    fireEvent.change(textarea, { target: { value: RHYMING_INPUT } });
+
+    const toggle = screen.getByTestId("scheme-lock-toggle");
+    fireEvent.click(toggle);
+
+    fireEvent.click(screen.getByRole("button", { name: /forge variants/i }));
+
+    expect(screen.getByTestId("scheme-lock-fail-darker")).toBeInTheDocument();
+    expect(screen.getByTestId("scheme-lock-fail-darker")).toHaveTextContent(
+      /breaks locked scheme/i,
+    );
+  });
+
+  it("when unlocked, failing variants do not show 'Breaks locked scheme'", () => {
+    mockVariantsToReturn = SCHEME_FAILING_VARIANTS;
+    render(<VariantForgePage />);
+
+    const textarea = screen.getByPlaceholderText(/paste your lyrics here/i);
+    fireEvent.change(textarea, { target: { value: RHYMING_INPUT } });
+
+    fireEvent.click(screen.getByRole("button", { name: /forge variants/i }));
+
+    expect(screen.queryByTestId("scheme-lock-fail-darker")).not.toBeInTheDocument();
+  });
+
+  it("when locked, failing variants are sorted after passing variants", () => {
+    mockVariantsToReturn = MIXED_SCHEME_VARIANTS;
+    render(<VariantForgePage />);
+
+    const textarea = screen.getByPlaceholderText(/paste your lyrics here/i);
+    fireEvent.change(textarea, { target: { value: RHYMING_INPUT } });
+
+    const toggle = screen.getByTestId("scheme-lock-toggle");
+    fireEvent.click(toggle);
+
+    fireEvent.click(screen.getByRole("button", { name: /forge variants/i }));
+
+    const passingCard = screen.getByTestId("variant-card-metaphorical");
+    const failingCard = screen.getByTestId("variant-card-darker");
+    expect(
+      passingCard.compareDocumentPosition(failingCard) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("when unlocked, variant order matches the original API order", () => {
+    mockVariantsToReturn = MIXED_SCHEME_VARIANTS;
+    render(<VariantForgePage />);
+
+    const textarea = screen.getByPlaceholderText(/paste your lyrics here/i);
+    fireEvent.change(textarea, { target: { value: RHYMING_INPUT } });
+
+    fireEvent.click(screen.getByRole("button", { name: /forge variants/i }));
+
+    const darkerCard = screen.getByTestId("variant-card-darker");
+    const metaphoricalCard = screen.getByTestId("variant-card-metaphorical");
+    expect(
+      darkerCard.compareDocumentPosition(metaphoricalCard) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+});

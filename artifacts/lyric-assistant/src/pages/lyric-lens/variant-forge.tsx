@@ -19,11 +19,13 @@ import {
   X,
   Microscope,
   Sparkles,
+  Lock,
+  LockOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { computeRhymeSchemePreservation } from "@/lib/rhyme-phoneme-utils";
+import { computeRhymeSchemePreservation, detectRhymeScheme } from "@/lib/rhyme-phoneme-utils";
 import { useToast } from "@/hooks/use-toast";
 import { useRateLimit } from "@/contexts/RateLimitContext";
 import {
@@ -50,6 +52,7 @@ const LENS_LOAD_KEY = "lyric-loom-lens-load";
 const AUTO_SAVE_KEY = "lyric-loom-autosave";
 const VARIANT_FORGE_STATE_KEY = "lyric-loom-variant-forge-state";
 const STUDIO_SYNC_CHANNEL = "lyric-loom-studio-sync";
+const SCHEME_LOCK_THRESHOLD = 0.7;
 
 // Read the raw autosave JSON from localStorage. Prefers the tab-scoped key
 // that Studio writes (so same-tab navigation sees the latest edits) and falls
@@ -412,6 +415,7 @@ interface PersistedForgeState {
   variants: VariantCard[];
   checkedLines: Record<string, number[]>;
   hasGenerated: boolean;
+  schemeLocked: boolean;
 }
 
 function saveForgeState(state: PersistedForgeState): void {
@@ -558,6 +562,10 @@ export function VariantForgePage() {
     const persisted = loadForgeState();
     return persisted?.hasGenerated ?? false;
   });
+  const [schemeLocked, setSchemeLocked] = useState<boolean>(() => {
+    const persisted = loadForgeState();
+    return persisted?.schemeLocked ?? false;
+  });
   const [partialFailure, setPartialFailure] = useState(false);
   const [fallbackModel, setFallbackModel] = useState<string | null>(null);
   const [quotaExceeded, setQuotaExceeded] = useState<QuotaExceededDetail | null>(null);
@@ -578,8 +586,17 @@ export function VariantForgePage() {
       variants,
       checkedLines: Object.fromEntries(Object.entries(checkedLines).map(([k, v]) => [k, [...v]])),
       hasGenerated,
+      schemeLocked,
     });
-  }, [inputText, selectedFlavorIds, customFlavor, variants, checkedLines, hasGenerated]);
+  }, [
+    inputText,
+    selectedFlavorIds,
+    customFlavor,
+    variants,
+    checkedLines,
+    hasGenerated,
+    schemeLocked,
+  ]);
 
   const handleClear = () => {
     clearForgeState();
@@ -592,6 +609,7 @@ export function VariantForgePage() {
     setHasGenerated(false);
     setPartialFailure(false);
     setQuotaExceeded(null);
+    setSchemeLocked(false);
     inputBaselineRef.current = "";
   };
 
@@ -793,6 +811,28 @@ export function VariantForgePage() {
     return map;
   }, [variants, originalLines]);
 
+  const detectedScheme = useMemo(() => detectRhymeScheme(originalLines), [originalLines]);
+
+  const schemeHasRhymes = useMemo(() => {
+    if (!detectedScheme) return false;
+    const counts: Record<string, number> = {};
+    for (const c of detectedScheme) {
+      counts[c] = (counts[c] ?? 0) + 1;
+    }
+    return Object.values(counts).some((n) => n > 1);
+  }, [detectedScheme]);
+
+  const displayedVariants = useMemo(() => {
+    if (!schemeLocked || variants.length === 0) return variants;
+    const passing = variants.filter(
+      (v) => (schemePreservationMap[v.flavorId] ?? 1) >= SCHEME_LOCK_THRESHOLD,
+    );
+    const failing = variants.filter(
+      (v) => (schemePreservationMap[v.flavorId] ?? 1) < SCHEME_LOCK_THRESHOLD,
+    );
+    return [...passing, ...failing];
+  }, [variants, schemeLocked, schemePreservationMap]);
+
   const handleCopyMerged = () => {
     navigator.clipboard.writeText(mergedText);
     setCopiedMerge(true);
@@ -991,6 +1031,38 @@ export function VariantForgePage() {
               )}
             </div>
 
+            {/* Scheme lock — shown only when the input has detectable rhyme patterns */}
+            {detectedScheme && schemeHasRhymes && (
+              <div className="flex items-center gap-2 rounded-lg border border-border bg-card/30 px-3 py-2">
+                <span className="text-[11px] text-muted-foreground">Detected scheme:</span>
+                <code
+                  className="text-[11px] font-mono font-bold text-primary tracking-widest"
+                  data-testid="detected-scheme-badge"
+                >
+                  {detectedScheme}
+                </code>
+                <div className="flex-1" />
+                <button
+                  onClick={() => setSchemeLocked((prev) => !prev)}
+                  className={`flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                    schemeLocked
+                      ? "border-amber-500/50 bg-amber-500/15 text-amber-300 hover:bg-amber-500/20"
+                      : "border-border text-muted-foreground hover:border-foreground/30"
+                  }`}
+                  aria-pressed={schemeLocked}
+                  aria-label={schemeLocked ? "Unlock rhyme scheme" : "Lock rhyme scheme"}
+                  data-testid="scheme-lock-toggle"
+                >
+                  {schemeLocked ? (
+                    <Lock className="w-3 h-3" aria-hidden="true" />
+                  ) : (
+                    <LockOpen className="w-3 h-3" aria-hidden="true" />
+                  )}
+                  {schemeLocked ? "Scheme locked" : "Lock scheme"}
+                </button>
+              </div>
+            )}
+
             {/* Flavor groups */}
             <div className="space-y-3">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -1155,18 +1227,22 @@ export function VariantForgePage() {
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {isGenerating
                   ? Array.from({ length: skeletonCount }, (_, i) => <SkeletonCard key={i} />)
-                  : variants.map((variant) => {
+                  : displayedVariants.map((variant) => {
                       const flavorColor =
                         FLAVOR_COLORS[variant.flavorId] ??
                         "bg-muted/20 text-muted-foreground border-border";
                       const checked = checkedLines[variant.flavorId] ?? new Set<number>();
                       const allSelected = checked.size === variant.lines.length;
                       const isSaving = savingFlavor === variant.flavorId;
+                      const isSchemeLockFail =
+                        schemeLocked &&
+                        (schemePreservationMap[variant.flavorId] ?? 1) < SCHEME_LOCK_THRESHOLD;
 
                       return (
                         <div
                           key={variant.flavorId}
-                          className="rounded-xl border border-border bg-card/50 p-4 flex flex-col gap-3"
+                          data-testid={`variant-card-${variant.flavorId}`}
+                          className={`rounded-xl border border-border bg-card/50 p-4 flex flex-col gap-3 transition-opacity ${isSchemeLockFail ? "opacity-50" : ""}`}
                         >
                           {/* Card header */}
                           <div className="flex items-center justify-between gap-2">
@@ -1261,7 +1337,7 @@ export function VariantForgePage() {
                             />
                             {(() => {
                               const score = schemePreservationMap[variant.flavorId] ?? 1;
-                              const preserved = score >= 0.7;
+                              const preserved = score >= SCHEME_LOCK_THRESHOLD;
                               const label = preserved ? "Scheme ✓" : "Scheme ✗";
                               const tip = preserved
                                 ? "Rhyme scheme preserved"
@@ -1287,6 +1363,15 @@ export function VariantForgePage() {
                                 </TooltipProvider>
                               );
                             })()}
+                            {isSchemeLockFail && (
+                              <span
+                                data-testid={`scheme-lock-fail-${variant.flavorId}`}
+                                className="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-400"
+                              >
+                                <Lock className="w-2.5 h-2.5" aria-hidden="true" />
+                                Breaks locked scheme
+                              </span>
+                            )}
                           </div>
 
                           {/* Save as Branch */}
