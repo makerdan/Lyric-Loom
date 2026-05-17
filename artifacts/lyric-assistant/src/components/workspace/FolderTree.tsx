@@ -433,12 +433,24 @@ export function FolderTree({
     }
   };
 
+  const handleTreeRootKeyDown = (e: React.KeyboardEvent) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "v") {
+      if (e.target !== e.currentTarget) return;
+      e.preventDefault();
+      if (cutItemId) {
+        onPaste?.(null, cutItemId);
+        announceRef.current?.("Moved into Unfiled");
+      }
+    }
+  };
+
   return (
     <div
       ref={treeRef}
       role="tree"
       aria-label="Song folders"
       className="space-y-0.5"
+      onKeyDown={handleTreeRootKeyDown}
       onContextMenu={(e) => {
         if (e.target === e.currentTarget) {
           e.preventDefault();
