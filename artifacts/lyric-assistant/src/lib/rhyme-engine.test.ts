@@ -981,31 +981,32 @@ describe("Genre bias — thematicFit boosted for both genres in a blended style"
   const toolkit = new RhymeSmithToolkit();
 
   it("reggaeton-pop blend: a reggaeton word scores thematicFit ≥ 2", async () => {
-    const r = await toolkit.getToolkit("catchy reggaeton pop vibes tonight", "tonight", [
+    // "show" is chosen because "flow" (reggaeton vocab) is a confirmed perfect
+    // rhyme of "show" in the CMU phoneme data — the assertion is unconditional.
+    const r = await toolkit.getToolkit("let the reggaeton pop flow steal the show", "show", [
       "reggaeton",
       "pop",
     ]);
     const all = [...r.perfect, ...r.slant, ...r.multisyllabic, ...r.assonance, ...r.consonance];
     const reggaetonHit = all.find((s) => isGenreWord(s.word, "reggaeton"));
-    if (reggaetonHit) {
-      expect(reggaetonHit.suitability.thematicFit).toBeGreaterThanOrEqual(2);
-    }
+    expect(reggaetonHit).toBeDefined();
+    expect(reggaetonHit!.suitability.thematicFit).toBeGreaterThanOrEqual(2);
   });
 
   it("jazz-blues blend: a jazz word and a blues word both score thematicFit ≥ 2", async () => {
-    const r = await toolkit.getToolkit("late night jazz blues in the bar", "bar", [
+    // "ruffle" is chosen because "shuffle" (jazz + blues vocab) is a confirmed
+    // perfect rhyme in the CMU phoneme data — both assertions are unconditional.
+    const r = await toolkit.getToolkit("jazz and blues that never fail to ruffle", "ruffle", [
       "jazz",
       "blues",
     ]);
     const all = [...r.perfect, ...r.slant, ...r.multisyllabic, ...r.assonance, ...r.consonance];
     const jazzHit = all.find((s) => isGenreWord(s.word, "jazz"));
     const bluesHit = all.find((s) => isGenreWord(s.word, "blues"));
-    if (jazzHit) {
-      expect(jazzHit.suitability.thematicFit).toBeGreaterThanOrEqual(2);
-    }
-    if (bluesHit) {
-      expect(bluesHit.suitability.thematicFit).toBeGreaterThanOrEqual(2);
-    }
+    expect(jazzHit).toBeDefined();
+    expect(jazzHit!.suitability.thematicFit).toBeGreaterThanOrEqual(2);
+    expect(bluesHit).toBeDefined();
+    expect(bluesHit!.suitability.thematicFit).toBeGreaterThanOrEqual(2);
   });
 });
 
