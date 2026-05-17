@@ -180,9 +180,21 @@ function SongEditorForm({
 
   const removeBookmark = useCallback(
     (id: number) => {
-      setStyleBookmarks((prev) => prev.filter((bm) => bm.id !== id));
+      const next = styleBookmarks.filter((bm) => bm.id !== id);
+      setStyleBookmarks(next);
+      // Sync immediately so the removal reaches the server even if the editor
+      // unmounts before the hook's 800 ms debounce fires.  keepalive: true keeps
+      // the request alive past component unmount (equivalent to sendBeacon).
+      fetch("/api/settings/bookmarks", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookmarks: next }),
+        keepalive: true,
+      }).catch(() => {
+        // Tolerated — if offline the hook's "online" retry will catch it.
+      });
     },
-    [setStyleBookmarks],
+    [styleBookmarks, setStyleBookmarks],
   );
 
   const appendBookmark = useCallback((keyword: string) => {
