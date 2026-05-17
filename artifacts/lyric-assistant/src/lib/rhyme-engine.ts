@@ -232,7 +232,7 @@ function toneScore(word: string, styleText: string): number {
   return 1;
 }
 
-function calculateSuitability(
+export function calculateSuitability(
   suggestion: string,
   targetWord: string,
   styleKeywords: string[],

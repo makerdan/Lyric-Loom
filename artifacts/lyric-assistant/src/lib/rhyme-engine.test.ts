@@ -20,12 +20,14 @@ import {
   stemForRhyme,
   inferGenre,
   inferGenres,
+  getGenreVocab,
   getGenresVocab,
   isGenreWord,
   computeFrequencyFit,
   getFrequencyTier,
   computeRhymeSchemePreservation,
   detectRhymeScheme,
+  calculateSuitability,
 } from "./rhyme-engine";
 import {
   getPerfectRhymes,
@@ -1004,6 +1006,92 @@ describe("Genre bias — thematicFit boosted for both genres in a blended style"
     if (bluesHit) {
       expect(bluesHit.suitability.thematicFit).toBeGreaterThanOrEqual(2);
     }
+  });
+});
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* G3. calculateSuitability — unconditional blended-genre boost unit tests      */
+/*                                                                              */
+/* These tests call calculateSuitability() directly with a pre-built genreWords */
+/* set so they never depend on which words the phoneme engine happens to return. */
+/* No `if` guards — every test always exercises the assertion.                  */
+/* ─────────────────────────────────────────────────────────────────────────── */
+
+describe("calculateSuitability — single-genre thematicFit boost (no if-guards)", () => {
+  it("hip-hop word 'crime' gets thematicFit = 2 with hip-hop genreWords and no style keywords", () => {
+    const genreWords = getGenreVocab("hip-hop");
+    const score = calculateSuitability("crime", "rhyme", [], genreWords);
+    expect(score.thematicFit).toBe(2);
+  });
+
+  it("non-genre word 'weather' gets thematicFit = 1 (no boost) with hip-hop genreWords", () => {
+    const genreWords = getGenreVocab("hip-hop");
+    const score = calculateSuitability("weather", "rhyme", [], genreWords);
+    expect(score.thematicFit).toBe(1);
+  });
+
+  it("edm word 'drop' gets thematicFit = 2 with edm genreWords and no style keywords", () => {
+    const genreWords = getGenreVocab("edm");
+    const score = calculateSuitability("drop", "stop", [], genreWords);
+    expect(score.thematicFit).toBe(2);
+  });
+
+  it("non-genre word 'meadow' gets thematicFit = 1 (no boost) with edm genreWords", () => {
+    const genreWords = getGenreVocab("edm");
+    const score = calculateSuitability("meadow", "stop", [], genreWords);
+    expect(score.thematicFit).toBe(1);
+  });
+});
+
+describe("calculateSuitability — blended-genre thematicFit boost (no if-guards)", () => {
+  it("hip-hop+pop blend: pop word 'attraction' gets thematicFit = 2 with merged genreWords", () => {
+    const genreWords = getGenresVocab(["hip-hop", "pop"]);
+    // 'attraction' is in pop vocab; styleKeywords is empty so no substring match → baseline = 1, boost to 2
+    const score = calculateSuitability("attraction", "action", [], genreWords);
+    expect(score.thematicFit).toBe(2);
+  });
+
+  it("hip-hop+pop blend: hip-hop word 'hustle' gets thematicFit = 2 with merged genreWords", () => {
+    const genreWords = getGenresVocab(["hip-hop", "pop"]);
+    const score = calculateSuitability("hustle", "muscle", [], genreWords);
+    expect(score.thematicFit).toBe(2);
+  });
+
+  it("hip-hop+pop blend: word in neither genre ('ladder') gets thematicFit = 1 with merged genreWords", () => {
+    const genreWords = getGenresVocab(["hip-hop", "pop"]);
+    const score = calculateSuitability("ladder", "matter", [], genreWords);
+    expect(score.thematicFit).toBe(1);
+  });
+
+  it("jazz+blues blend: jazz word 'saxophone' gets thematicFit = 2 with merged genreWords", () => {
+    const genreWords = getGenresVocab(["jazz", "blues"]);
+    const score = calculateSuitability("saxophone", "saxophone", [], genreWords);
+    expect(score.thematicFit).toBe(2);
+  });
+
+  it("jazz+blues blend: blues word 'holler' gets thematicFit = 2 with merged genreWords", () => {
+    const genreWords = getGenresVocab(["jazz", "blues"]);
+    const score = calculateSuitability("holler", "collar", [], genreWords);
+    expect(score.thematicFit).toBe(2);
+  });
+
+  it("jazz+blues blend: word in neither genre ('plastic') gets thematicFit = 1 with merged genreWords", () => {
+    const genreWords = getGenresVocab(["jazz", "blues"]);
+    const score = calculateSuitability("plastic", "fantastic", [], genreWords);
+    expect(score.thematicFit).toBe(1);
+  });
+
+  it("unknown genre: no words boosted — thematicFit stays at 1 for any word", () => {
+    const genreWords = getGenresVocab(["unknown"]);
+    const score = calculateSuitability("hustle", "muscle", [], genreWords);
+    expect(score.thematicFit).toBe(1);
+  });
+
+  it("boost is capped at 3: style-keyword match (thematicFit = 3) + genre word → stays at 3", () => {
+    const genreWords = getGenreVocab("hip-hop");
+    // styleKeywords contains 'crime' so 'crime'.includes('crime') → thematicFit = 3 before boost
+    const score = calculateSuitability("crime", "rhyme", ["crime"], genreWords);
+    expect(score.thematicFit).toBe(3);
   });
 });
 
