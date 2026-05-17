@@ -26,6 +26,7 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   passe: 2, // pas-sé  — step 5 strips consonant+e → "pass" → a = 1
   saute: 2, // sau-té  — step 5 strips consonant+e → "saut" → au = 1
   sautes: 2, // sau-tés — step 5 strips consonant+es → "sau" → au = 1
+  sauteed: 2, // sau-téed — step 5 strips "ed" → "saut" → au = 1
   genre: 2, // gen-re  — step 5 strips consonant+e → "genr" → e = 1
   genres: 2, // gen-res — step 5 strips consonant+es → "gen" → e = 1
   coupe: 2, // cou-pé  — step 5 strips consonant+e → "coup" → ou = 1

@@ -325,6 +325,9 @@ describe("countSyllables", () => {
     expect(countSyllables("genres")).toBe(2); // gen-res: e = 1 without exception
     expect(countSyllables("coupes")).toBe(2); // cou-pés: ou = 1 without exception
 
+    // 2-syllable past-tense — step 5 strips "ed" → "saut" → au = 1 without exception
+    expect(countSyllables("sauteed")).toBe(2); // sau-téed (sau-teed): ed-strip → "saut" → au = 1
+
     // 3-syllable words — step 5 fires; remaining form still under-counted
     expect(countSyllables("fiance")).toBe(3); // fi-an-cé: ia = 1 → 1 without exception
     expect(countSyllables("fiances")).toBe(3); // fi-an-cés: ia = 1 → 1 without exception
