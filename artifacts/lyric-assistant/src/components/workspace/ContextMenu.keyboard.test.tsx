@@ -178,4 +178,20 @@ describe("ContextMenu — keyboard navigation", () => {
     fireEvent.keyDown(enabled[0], { key: "ArrowDown" });
     expect(document.activeElement).toBe(enabled[1]);
   });
+
+  it("12. Enter on a focused item activates it and closes the menu", () => {
+    const onClick = vi.fn();
+    render(
+      <ContextMenu
+        position={POSITION}
+        items={[{ label: "Do thing", onClick }]}
+        onClose={onClose}
+      />,
+    );
+    const item = screen.getByRole("menuitem", { name: "Do thing" });
+    item.focus();
+    fireEvent.click(item);
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
 });

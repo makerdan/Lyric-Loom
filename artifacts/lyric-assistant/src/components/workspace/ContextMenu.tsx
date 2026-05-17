@@ -77,19 +77,14 @@ export function ContextMenu({
     if (menuItems.length === 0) return;
     const idx = menuItems.indexOf(document.activeElement as HTMLButtonElement);
 
-    if (e.key === "ArrowDown") {
+    if (e.key === "ArrowDown" || (e.key === "Tab" && !e.shiftKey)) {
       e.preventDefault();
-      menuItems[(idx + 1) % menuItems.length].focus();
-    } else if (e.key === "ArrowUp") {
+      const next = idx < 0 ? 0 : (idx + 1) % menuItems.length;
+      menuItems[next].focus();
+    } else if (e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey)) {
       e.preventDefault();
-      menuItems[(idx - 1 + menuItems.length) % menuItems.length].focus();
-    } else if (e.key === "Tab") {
-      e.preventDefault();
-      if (e.shiftKey) {
-        menuItems[(idx - 1 + menuItems.length) % menuItems.length].focus();
-      } else {
-        menuItems[(idx + 1) % menuItems.length].focus();
-      }
+      const prev = idx < 0 ? menuItems.length - 1 : (idx - 1 + menuItems.length) % menuItems.length;
+      menuItems[prev].focus();
     }
   }
 
