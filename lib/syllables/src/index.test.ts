@@ -332,6 +332,9 @@ describe("countSyllables", () => {
     // 2-syllable past-tense — step 5 strips "ed" → "saut" → au = 1 without exception
     expect(countSyllables("sauteed")).toBe(2); // sau-téed (sau-teed): ed-strip → "saut" → au = 1
 
+    // 3-syllable present participle — "ei" greedily matched as one group → 2 without exception (Task #952)
+    expect(countSyllables("sauteing")).toBe(3); // sau-te-ing: ei group → au+ei = 2 without exception
+
     // 3-syllable words — step 5 fires; remaining form still under-counted
     expect(countSyllables("fiance")).toBe(3); // fi-an-cé: ia = 1 → 1 without exception
     expect(countSyllables("fiances")).toBe(3); // fi-an-cés: ia = 1 → 1 without exception

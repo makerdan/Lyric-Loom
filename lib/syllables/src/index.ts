@@ -66,6 +66,7 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   saute: 2, // sau-té  — step 5 strips consonant+e → "saut" → au = 1
   sautes: 2, // sau-tés — step 5 strips consonant+es → "sau" → au = 1
   sauteed: 2, // sau-téed — step 5 strips "ed" → "saut" → au = 1
+  sauteing: 3, // sau-te-ing — vowel-group regex greedily matches "ei" as one group → 2 without exception
   genre: 2, // gen-re  — step 5 strips consonant+e → "genr" → e = 1
   genres: 2, // gen-res — step 5 strips consonant+es → "gen" → e = 1
   fiance: 3, // fi-an-cé  — step 5 strips consonant+e → "fianc"; ia = 1 → 1
