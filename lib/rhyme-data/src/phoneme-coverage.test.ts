@@ -14,7 +14,14 @@
  */
 
 import { describe, it, expect } from "vitest";
+import { createRequire } from "module";
 import { getPhonemeKey } from "./index";
+
+const _require = createRequire(import.meta.url);
+/** Frequency-ranked common English words (≈10 000 entries, score 0–1). */
+const WORD_FREQ_INDEX: Record<string, number> = _require(
+  "../../../artifacts/lyric-assistant/src/lib/word-freq-index.json",
+);
 
 /* ─── Curated songwriter vocabulary ───────────────────────────────────────── */
 // ~250 words chosen to cover:
@@ -433,5 +440,54 @@ describe("Phoneme dictionary coverage — songwriter vocabulary", () => {
         `'${word}' expected vowel prefix '${expectedVowel}' but got '${key.slice(0, 2)}'`,
       ).toBe(expectedVowel);
     }
+  });
+});
+
+/* ─── Top-500 frequency-index coverage ────────────────────────────────────── */
+
+/**
+ * Top-500 most common English content words (length >= 3) drawn from
+ * word-freq-index.json, which contains ~10 000 frequency-ranked words.
+ * Function words shorter than 3 letters (a, an, I, in, …) are skipped
+ * because they are rarely the target word in a rhyme search.
+ *
+ * If this test fails after a dictionary update, document known gaps with a
+ * comment above the word and add it to the `KNOWN_GAPS` set below.
+ */
+const TOP_500_CONTENT_WORDS: string[] = Object.entries(WORD_FREQ_INDEX)
+  .sort((a, b) => b[1] - a[1])
+  .filter(([w]) => w.length >= 3)
+  .slice(0, 500)
+  .map(([w]) => w);
+
+/**
+ * Words in the top-500 that the CMU dictionary genuinely does not contain
+ * and for which no spelling-heuristic fallback exists.  Document the reason
+ * so future maintainers know whether to add a dictionary entry or ignore it.
+ *
+ * Currently empty — all top-500 content words resolve successfully.
+ */
+const KNOWN_GAPS = new Set<string>([
+  // Example entry format:
+  // "someword", // reason: abbreviation / proper noun / …
+]);
+
+describe("Phoneme dictionary coverage — top-500 frequency-index words", () => {
+  it("resolves every top-500 content word (length >= 3) to a non-empty phoneme key", () => {
+    const missing: string[] = [];
+    for (const word of TOP_500_CONTENT_WORDS) {
+      if (KNOWN_GAPS.has(word)) continue;
+      if (!getPhonemeKey(word)) {
+        missing.push(word);
+      }
+    }
+    expect(
+      missing,
+      `${missing.length} top-500 word(s) returned an empty phoneme key — add them to the CMU dictionary or document them in KNOWN_GAPS:\n  ${missing.join(", ")}`,
+    ).toEqual([]);
+  });
+
+  it("top-500 word list contains exactly 500 entries", () => {
+    expect(TOP_500_CONTENT_WORDS.length).toBe(500);
   });
 });
