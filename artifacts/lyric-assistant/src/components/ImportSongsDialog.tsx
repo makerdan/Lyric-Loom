@@ -102,7 +102,7 @@ export const ImportSongsDialog = forwardRef<ImportSongsDialogHandle, Props>(
       const allPreviews: SongPreview[] = [];
       const errors: string[] = [];
 
-      for (const file of Array.from(fileList)) {
+      for (const file of fileList) {
         if (file.size > MAX_SIZE) {
           errors.push(`"${file.name}": file too large (max 5 MB)`);
           continue;

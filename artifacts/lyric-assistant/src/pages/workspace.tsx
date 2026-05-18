@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useCallback } from "react";
+import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { useDebounce } from "@/hooks/use-debounce";
 import {
   FolderOpen,
@@ -781,15 +781,42 @@ export function WorkspacePage() {
     e.dataTransfer.dropEffect = "copy";
   }, []);
 
-  const handlePageDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    dragCounter.current = 0;
-    setIsDragging(false);
-    const { files } = e.dataTransfer;
-    if (files.length > 0) {
-      importDialogRef.current?.loadFiles(files);
-    }
-  }, []);
+  const handlePageDrop = useCallback(
+    async (e: React.DragEvent) => {
+      e.preventDefault();
+      dragCounter.current = 0;
+      setIsDragging(false);
+
+      const files = Array.from(e.dataTransfer.files);
+      if (files.length === 0) return;
+
+      const ACCEPTED = [".txt", ".md", ".json"];
+      const accepted: File[] = [];
+      const rejected: string[] = [];
+
+      for (const file of files) {
+        const ext = "." + (file.name.split(".").pop()?.toLowerCase() ?? "");
+        if (ACCEPTED.includes(ext)) {
+          accepted.push(file);
+        } else {
+          rejected.push(file.name);
+        }
+      }
+
+      if (rejected.length > 0) {
+        toast({
+          title: "Unsupported file type",
+          description: `${rejected.join(", ")} — only .txt, .md, and .json files are supported.`,
+          variant: "destructive",
+        });
+      }
+
+      if (accepted.length > 0) {
+        await importDialogRef.current?.loadFiles(accepted);
+      }
+    },
+    [toast],
+  );
   const [starredOpen, setStarredOpen] = useState(true);
   const [recentOpen, setRecentOpen] = useState(true);
   const [unfiledOpen, setUnfiledOpen] = useState(true);
@@ -1134,10 +1161,10 @@ export function WorkspacePage() {
           aria-hidden="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm pointer-events-none"
         >
-          <div className="flex flex-col items-center gap-4 rounded-2xl border-2 border-dashed border-primary/50 bg-background/70 px-20 py-14">
-            <Upload className="w-10 h-10 text-primary/70" />
-            <p className="text-lg font-semibold text-foreground">Drop songs to import</p>
-            <p className="text-sm text-muted-foreground">.txt · .md · .json</p>
+          <div className="flex flex-col items-center gap-4 text-center px-8 py-10 rounded-2xl border-2 border-dashed border-primary/70 bg-card/80 shadow-xl">
+            <Upload className="w-12 h-12 text-primary" />
+            <p className="text-xl font-semibold text-primary">Drop files to import</p>
+            <p className="text-sm text-muted-foreground">.txt, .md, or .json files accepted</p>
           </div>
         </div>
       )}
