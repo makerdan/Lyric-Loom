@@ -13,6 +13,8 @@ import type { ImportSongError } from "@workspace/api-client-react";
 
 export interface ImportSongsDialogHandle {
   trigger: () => void;
+  /** Load files directly (e.g. from a drag-and-drop) without opening the OS file picker. */
+  loadFiles: (files: FileList | File[]) => void;
 }
 
 interface Props {
@@ -94,14 +96,7 @@ export const ImportSongsDialog = forwardRef<ImportSongsDialogHandle, Props>(
       errors: ImportSongError[];
     } | null>(null);
 
-    useImperativeHandle(ref, () => ({
-      trigger: () => fileInputRef.current?.click(),
-    }));
-
-    const handleFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const fileList = e.target.files;
-      if (!fileList || fileList.length === 0) return;
-
+    const processFiles = useCallback(async (fileList: FileList | File[]) => {
       const MAX_SIZE = 5 * 1024 * 1024;
       const fileEntries: FileEntry[] = [];
       const allPreviews: SongPreview[] = [];
@@ -123,8 +118,6 @@ export const ImportSongsDialog = forwardRef<ImportSongsDialogHandle, Props>(
         }
       }
 
-      e.target.value = "";
-
       if (fileEntries.length === 0 && errors.length === 0) return;
 
       setFiles(fileEntries);
@@ -133,6 +126,21 @@ export const ImportSongsDialog = forwardRef<ImportSongsDialogHandle, Props>(
       setPhase("preview");
       setOpen(true);
     }, []);
+
+    useImperativeHandle(ref, () => ({
+      trigger: () => fileInputRef.current?.click(),
+      loadFiles: processFiles,
+    }));
+
+    const handleFileChange = useCallback(
+      async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const fileList = e.target.files;
+        if (!fileList || fileList.length === 0) return;
+        e.target.value = "";
+        await processFiles(fileList);
+      },
+      [processFiles],
+    );
 
     const importMutation = useImportSongs({
       mutation: {

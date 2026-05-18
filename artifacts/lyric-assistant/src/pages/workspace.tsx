@@ -754,6 +754,42 @@ export function WorkspacePage() {
   /* Section open/close state */
   const [showNewForm, setShowNewForm] = useState(false);
   const importDialogRef = useRef<ImportSongsDialogHandle>(null);
+
+  /* Drag-and-drop import (page-level — distinct from the folder-tree drop handlers) */
+  const [isDragging, setIsDragging] = useState(false);
+  const dragCounter = useRef(0);
+
+  const handlePageDragEnter = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    if (Array.from(e.dataTransfer.types).includes("Files")) {
+      dragCounter.current++;
+      setIsDragging(true);
+    }
+  }, []);
+
+  const handlePageDragLeave = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    dragCounter.current--;
+    if (dragCounter.current <= 0) {
+      dragCounter.current = 0;
+      setIsDragging(false);
+    }
+  }, []);
+
+  const handlePageDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  }, []);
+
+  const handlePageDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    dragCounter.current = 0;
+    setIsDragging(false);
+    const { files } = e.dataTransfer;
+    if (files.length > 0) {
+      importDialogRef.current?.loadFiles(files);
+    }
+  }, []);
   const [starredOpen, setStarredOpen] = useState(true);
   const [recentOpen, setRecentOpen] = useState(true);
   const [unfiledOpen, setUnfiledOpen] = useState(true);
@@ -1085,7 +1121,27 @@ export function WorkspacePage() {
 
   /* ---------------------------------------------------------------- */
   return (
-    <div className="flex flex-col h-full overflow-y-auto p-8 pb-[50vh] bg-background">
+    <div
+      className="flex flex-col h-full overflow-y-auto p-8 pb-[50vh] bg-background"
+      onDragEnter={handlePageDragEnter}
+      onDragLeave={handlePageDragLeave}
+      onDragOver={handlePageDragOver}
+      onDrop={handlePageDrop}
+    >
+      {/* Drag-and-drop import overlay */}
+      {isDragging && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm pointer-events-none"
+        >
+          <div className="flex flex-col items-center gap-4 rounded-2xl border-2 border-dashed border-primary/50 bg-background/70 px-20 py-14">
+            <Upload className="w-10 h-10 text-primary/70" />
+            <p className="text-lg font-semibold text-foreground">Drop songs to import</p>
+            <p className="text-sm text-muted-foreground">.txt · .md · .json</p>
+          </div>
+        </div>
+      )}
+
       {/* Accessibility live region */}
       <div id="workspace-live-region" role="status" aria-live="polite" className="sr-only" />
 
