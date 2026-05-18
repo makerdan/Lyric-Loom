@@ -84,6 +84,7 @@ interface LoadedSong {
   songTitle?: string;
   keywordStyles?: string;
   styleDescription?: string;
+  genres?: Genre[];
 }
 
 interface WordSelection {
@@ -387,6 +388,14 @@ export default function RhymeSmithPage() {
   const [songTitle, setSongTitle] = useState<string | undefined>();
   const [styleKeywords, setStyleKeywords] = useState<string[]>([]);
   const [genreOverride, setGenreOverride] = useState<Genre | "auto">("auto");
+  const [resolvedGenres, setResolvedGenres] = useState<Genre[]>(() => {
+    try {
+      const raw = sessionStorage.getItem(RHYMESMITH_RESOLVED_GENRES_KEY);
+      const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed as Genre[];
+    } catch {}
+    return [];
+  });
   const [genreDropdownOpen, setGenreDropdownOpen] = useState(false);
   const genreDropdownRef = useRef<HTMLDivElement>(null);
   const [history, setHistory] = useState<string[]>([]);
@@ -430,6 +439,9 @@ export default function RhymeSmithPage() {
               .filter(Boolean),
           );
         }
+        if (data.genres && Array.isArray(data.genres) && data.genres.length > 0) {
+          setResolvedGenres(data.genres as Genre[]);
+        }
         sessionStorage.removeItem(RHYMESMITH_LOAD_KEY);
       }
     } catch {}
@@ -472,11 +484,20 @@ export default function RhymeSmithPage() {
   const displayGenre: Genre | "unknown" =
     genreOverride !== "auto" ? genreOverride : (detectedGenres[0] ?? "unknown");
 
+  // When the writer changes style keywords, adopt the freshly-inferred genres.
   useEffect(() => {
+    if (styleKeywords.length > 0) {
+      setResolvedGenres(detectedGenres);
+    }
+  }, [detectedGenres, styleKeywords.length]);
+
+  // Persist resolved genres so they survive page reloads within the same tab.
+  useEffect(() => {
+    if (resolvedGenres.length === 0) return;
     try {
-      sessionStorage.setItem(RHYMESMITH_RESOLVED_GENRES_KEY, JSON.stringify(detectedGenres));
+      sessionStorage.setItem(RHYMESMITH_RESOLVED_GENRES_KEY, JSON.stringify(resolvedGenres));
     } catch {}
-  }, [detectedGenres]);
+  }, [resolvedGenres]);
 
   const fireAiEnrichment = useCallback(
     async (word: string, lineText: string, result: RhymeToolkitResult) => {
@@ -608,7 +629,11 @@ export default function RhymeSmithPage() {
         word,
         lineText,
         styleKeywords,
-        genreOverride !== "auto" ? [genreOverride] : detectedGenres,
+        genreOverride !== "auto"
+          ? [genreOverride]
+          : resolvedGenres.length > 0
+            ? resolvedGenres
+            : undefined,
       );
 
       // If a newer selection was made while we were computing, drop this result.
@@ -622,7 +647,7 @@ export default function RhymeSmithPage() {
       lyrics,
       styleKeywords,
       genreOverride,
-      detectedGenres,
+      resolvedGenres,
       fireAiEnrichment,
       announceImmediate,
       compute,
