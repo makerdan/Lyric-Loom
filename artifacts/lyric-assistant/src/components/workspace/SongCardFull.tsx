@@ -80,6 +80,7 @@ import { MergeSongDialog } from "./MergeSongDialog";
 import { SunoLinksEditor } from "./SunoLinksEditor";
 
 import { setStudioLoadPayload } from "@/lib/studio-handoff";
+import { inferGenres } from "@/lib/rhyme-engine";
 import { usePersistedBookmarks } from "@/hooks/use-persisted-bookmarks";
 
 interface BookmarkedStyleTerm {
@@ -796,6 +797,10 @@ export function SongCardFull({
     try {
       const full = await ensureFullSong();
       try {
+        const rhymesmithKeywords = (full.keywordStyles ?? "")
+          .split(/[,;]+/)
+          .map((k) => k.trim())
+          .filter(Boolean);
         sessionStorage.setItem(
           RHYMESMITH_LOAD_KEY,
           JSON.stringify({
@@ -804,6 +809,7 @@ export function SongCardFull({
             keywordStyles: full.keywordStyles,
             styleDescription: full.styleDescription,
             lyrics: full.lyrics,
+            genres: rhymesmithKeywords.length > 0 ? inferGenres(rhymesmithKeywords) : [],
           }),
         );
       } catch {}

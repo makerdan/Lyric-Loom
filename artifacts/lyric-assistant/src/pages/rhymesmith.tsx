@@ -389,7 +389,11 @@ export default function RhymeSmithPage() {
   const [styleKeywords, setStyleKeywords] = useState<string[]>([]);
   const [genreOverride, setGenreOverride] = useState<Genre | "auto">("auto");
   const [resolvedGenres, setResolvedGenres] = useState<Genre[]>(() => {
+    // When a new song is being loaded via LOAD_KEY, do NOT restore stale genres
+    // from a previous song — the LOAD_KEY effect will set the correct genres.
+    // Only restore from sessionStorage on a plain page-reload (no LOAD_KEY present).
     try {
+      if (sessionStorage.getItem(RHYMESMITH_LOAD_KEY)) return [];
       const raw = sessionStorage.getItem(RHYMESMITH_RESOLVED_GENRES_KEY);
       const parsed = raw ? (JSON.parse(raw) as unknown) : null;
       if (Array.isArray(parsed) && parsed.length > 0) return parsed as Genre[];
@@ -428,6 +432,9 @@ export default function RhymeSmithPage() {
     try {
       const raw = sessionStorage.getItem(RHYMESMITH_LOAD_KEY);
       if (raw) {
+        // Always clear any stale genres from a previous song before applying
+        // the incoming song's genres. This prevents cross-song genre leakage.
+        sessionStorage.removeItem(RHYMESMITH_RESOLVED_GENRES_KEY);
         const data = JSON.parse(raw) as LoadedSong;
         if (data.lyrics) setLyrics(data.lyrics);
         if (data.songTitle) setSongTitle(data.songTitle);
@@ -484,18 +491,35 @@ export default function RhymeSmithPage() {
   const displayGenre: Genre | "unknown" =
     genreOverride !== "auto" ? genreOverride : (detectedGenres[0] ?? "unknown");
 
+  // Tracks whether the initial mount cycle has completed for the keyword-sync effect.
+  const keywordsSyncedRef = useRef(false);
+
   // When the writer changes style keywords, adopt the freshly-inferred genres.
+  // On the very first mount we skip the update so that genres already set via
+  // the lazy initializer (page-reload path) or LOAD_KEY handler are preserved.
+  // After mount, an empty keyword list explicitly clears the resolved genres so
+  // stale inferences don't bias the toolkit after the writer removes all style context.
   useEffect(() => {
-    if (styleKeywords.length > 0) {
-      setResolvedGenres(detectedGenres);
+    if (!keywordsSyncedRef.current) {
+      keywordsSyncedRef.current = true;
+      if (styleKeywords.length > 0) {
+        setResolvedGenres(detectedGenres);
+      }
+      return;
     }
+    setResolvedGenres(styleKeywords.length > 0 ? detectedGenres : []);
   }, [detectedGenres, styleKeywords.length]);
 
   // Persist resolved genres so they survive page reloads within the same tab.
+  // Explicitly remove the key when genres are cleared so a future page reload
+  // does not restore stale genres from an earlier session.
   useEffect(() => {
-    if (resolvedGenres.length === 0) return;
     try {
-      sessionStorage.setItem(RHYMESMITH_RESOLVED_GENRES_KEY, JSON.stringify(resolvedGenres));
+      if (resolvedGenres.length > 0) {
+        sessionStorage.setItem(RHYMESMITH_RESOLVED_GENRES_KEY, JSON.stringify(resolvedGenres));
+      } else {
+        sessionStorage.removeItem(RHYMESMITH_RESOLVED_GENRES_KEY);
+      }
     } catch {}
   }, [resolvedGenres]);
 
