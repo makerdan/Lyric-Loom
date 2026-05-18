@@ -309,6 +309,28 @@ export class RhymeSmithToolkit {
   static readonly CACHE_TTL_MS = 60_000;
 
   /**
+   * Number of additional fetch attempts made after an initial failure.
+   * Total attempts per lookup = RETRY_COUNT + 1.
+   */
+  static readonly RETRY_COUNT = 2;
+
+  /**
+   * Base delay in milliseconds before the first retry.
+   * Subsequent retries use exponential backoff: RETRY_BASE_DELAY_MS × 2^(attempt−1).
+   * e.g. 500 ms → 1 000 ms for RETRY_COUNT = 2.
+   */
+  static readonly RETRY_BASE_DELAY_MS = 500;
+
+  /**
+   * Resolves after `ms` milliseconds.
+   * @internal Exposed as a static method so tests can spy on it to eliminate
+   *   real delays: `vi.spyOn(RhymeSmithToolkit as any, '_sleep').mockResolvedValue(undefined)`.
+   */
+  static _sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  /**
    * In-memory cache for /api/local-rhymes API responses, keyed by the
    * normalised target word.  Shared across all toolkit instances within a
    * browser session so a word looked up in one component is immediately
@@ -378,54 +400,72 @@ export class RhymeSmithToolkit {
     if (cached && Date.now() < cached.expiresAt) {
       apiResult = cached.data;
     } else {
-      try {
-        const resp = await fetch("/api/local-rhymes", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ word: cleanTarget, lineText }),
-        });
-        if (!resp.ok) {
-          if (cached) {
-            // eslint-disable-next-line no-console
-            console.warn(
-              `[rhyme-engine] /api/local-rhymes returned ${resp.status} for "${cleanTarget}" — serving stale cache`,
-            );
-            apiResult = cached.data;
-            fromStaleCache = true;
-          } else {
-            // eslint-disable-next-line no-console
-            console.warn(
-              `[rhyme-engine] /api/local-rhymes returned ${resp.status} for "${cleanTarget}" — falling back to empty suggestions`,
-            );
-            return { ...empty, rhymesUnavailable: true };
-          }
-        } else {
-          apiResult = (await resp.json()) as LocalRhymesApiResult;
+      /* ── Fetch with exponential-backoff retries ─────────────────────── */
+      let fetchedResult: LocalRhymesApiResult | undefined;
+      let lastFailStatus: number | undefined;
+      let lastFailErr: unknown;
+
+      for (let attempt = 0; attempt <= RhymeSmithToolkit.RETRY_COUNT; attempt++) {
+        if (attempt > 0) {
+          await RhymeSmithToolkit._sleep(
+            RhymeSmithToolkit.RETRY_BASE_DELAY_MS * 2 ** (attempt - 1),
+          );
         }
-      } catch (err) {
-        if (cached) {
+        try {
+          const resp = await fetch("/api/local-rhymes", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ word: cleanTarget, lineText }),
+          });
+          if (resp.ok) {
+            fetchedResult = (await resp.json()) as LocalRhymesApiResult;
+            break;
+          }
+          lastFailStatus = resp.status;
+          lastFailErr = undefined;
+        } catch (err) {
+          lastFailErr = err;
+          lastFailStatus = undefined;
+        }
+      }
+
+      /* ── Outcome: success / stale-cache fallback / empty fallback ────── */
+      if (fetchedResult !== undefined) {
+        apiResult = fetchedResult;
+        RhymeSmithToolkit._apiCache.set(cleanTarget, {
+          data: fetchedResult,
+          expiresAt: Date.now() + RhymeSmithToolkit.CACHE_TTL_MS,
+        });
+        RhymeSmithToolkit._pruneApiCache();
+      } else if (cached) {
+        if (lastFailStatus !== undefined) {
+          // eslint-disable-next-line no-console
+          console.warn(
+            `[rhyme-engine] /api/local-rhymes returned ${lastFailStatus} for "${cleanTarget}" — serving stale cache`,
+          );
+        } else {
           // eslint-disable-next-line no-console
           console.warn(
             `[rhyme-engine] /api/local-rhymes unreachable for "${cleanTarget}" — serving stale cache`,
-            err,
+            lastFailErr,
           );
-          apiResult = cached.data;
-          fromStaleCache = true;
+        }
+        apiResult = cached.data;
+        fromStaleCache = true;
+      } else {
+        if (lastFailStatus !== undefined) {
+          // eslint-disable-next-line no-console
+          console.warn(
+            `[rhyme-engine] /api/local-rhymes returned ${lastFailStatus} for "${cleanTarget}" — falling back to empty suggestions`,
+          );
         } else {
           // eslint-disable-next-line no-console
           console.warn(
             `[rhyme-engine] /api/local-rhymes unreachable for "${cleanTarget}" — falling back to empty suggestions`,
-            err,
+            lastFailErr,
           );
-          return { ...empty, rhymesUnavailable: true };
         }
-      }
-      if (!fromStaleCache) {
-        RhymeSmithToolkit._apiCache.set(cleanTarget, {
-          data: apiResult,
-          expiresAt: Date.now() + RhymeSmithToolkit.CACHE_TTL_MS,
-        });
-        RhymeSmithToolkit._pruneApiCache();
+        return { ...empty, rhymesUnavailable: true };
       }
     }
 

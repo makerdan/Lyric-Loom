@@ -52,9 +52,16 @@ function clearApiCache() {
 
 beforeEach(() => {
   clearApiCache();
+  // Eliminate real retry delays in all cache tests — retry timing is covered
+  // separately in rhyme-engine.retry.test.ts.
+  vi.spyOn(
+    RhymeSmithToolkit as unknown as { _sleep: (ms: number) => Promise<void> },
+    "_sleep",
+  ).mockResolvedValue(undefined);
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -138,10 +145,12 @@ describe("RhymeSmithToolkit — /api/local-rhymes in-memory cache", () => {
   });
 
   it("8. a network-error fetch is not cached; the next call retries", async () => {
+    // All RETRY_COUNT + 1 attempts of the first getToolkit call must fail so
+    // that the result is empty and nothing is cached before the second call.
     let callCount = 0;
     const mockFetch = vi.fn(async () => {
       callCount++;
-      if (callCount === 1) throw new Error("network down");
+      if (callCount <= RhymeSmithToolkit.RETRY_COUNT + 1) throw new Error("network down");
       return {
         ok: true,
         json: async () => ({ perfect: ["bright"], assonance: [], consonance: [], internal: [] }),
@@ -155,14 +164,18 @@ describe("RhymeSmithToolkit — /api/local-rhymes in-memory cache", () => {
 
     const second = await toolkit.getToolkit("", "light");
     expect(second.perfect.map((s) => s.word)).toContain("bright");
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+    // RETRY_COUNT + 1 failed attempts on the first call, 1 success on the second.
+    expect(mockFetch).toHaveBeenCalledTimes(RhymeSmithToolkit.RETRY_COUNT + 2);
   });
 
   it("9. a non-OK response is not cached; the next call retries", async () => {
+    // All RETRY_COUNT + 1 attempts of the first getToolkit call must fail so
+    // that the result is empty and nothing is cached before the second call.
     let callCount = 0;
     const mockFetch = vi.fn(async () => {
       callCount++;
-      if (callCount === 1) return { ok: false, json: async () => ({}) };
+      if (callCount <= RhymeSmithToolkit.RETRY_COUNT + 1)
+        return { ok: false, status: 503, json: async () => ({}) };
       return {
         ok: true,
         json: async () => ({ perfect: ["bright"], assonance: [], consonance: [], internal: [] }),
@@ -176,7 +189,8 @@ describe("RhymeSmithToolkit — /api/local-rhymes in-memory cache", () => {
 
     const second = await toolkit.getToolkit("", "light");
     expect(second.perfect.map((s) => s.word)).toContain("bright");
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+    // RETRY_COUNT + 1 failed attempts on the first call, 1 success on the second.
+    expect(mockFetch).toHaveBeenCalledTimes(RhymeSmithToolkit.RETRY_COUNT + 2);
   });
 
   it("10. CACHE_TTL_MS is exported and equals 60 000 ms", () => {
