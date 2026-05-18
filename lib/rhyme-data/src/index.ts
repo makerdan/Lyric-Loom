@@ -176,9 +176,9 @@ export function applyHomophones(data: Record<string, string[]>): void {
  * Asynchronously load the homophone overlay and store it in memory.
  * Safe to call multiple times — the import and patch happen at most once.
  *
- * Callers that need `getHomophones()` to return results should `await` this
- * before their first lookup; others may fire-and-forget.
- * Before this resolves, `getHomophones()` returns an empty array.
+ * `getHomophones()` calls this automatically; application code normally
+ * does not need to call `loadHomophones()` directly.  It is exported so
+ * callers can pre-warm the cache (e.g. at server startup) or in tests.
  */
 export async function loadHomophones(): Promise<void> {
   if (_homophonesLoaded) return;
@@ -487,15 +487,19 @@ export function getConsonanceRhymesWithMeta(word: string): RhymeMatch[] {
  * Returns the homophone siblings of `word` — other distinct headwords that
  * share the exact same full phoneme sequence (all phonemes stripped of stress).
  *
+ * This function is async and self-triggers the lazy load of PHONEME_HOMOPHONES
+ * on first call.  Callers do not need to pre-call `loadHomophones()`.
+ *
  * Examples:
- *   getHomophones("to")    → ["too", "two"]
- *   getHomophones("there") → ["their", "they're"]
- *   getHomophones("write") → ["right", "rite", "wright"]
+ *   await getHomophones("to")    → ["too", "two"]
+ *   await getHomophones("there") → ["their", "they're"]
+ *   await getHomophones("write") → ["right", "rite", "wright"]
  *
  * Returns an empty array for words with no known homophones or unknown words.
  * Results are alphabetically sorted.
  */
-export function getHomophones(word: string): string[] {
+export async function getHomophones(word: string): Promise<string[]> {
+  await loadHomophones();
   const w = word.toLowerCase().replace(/[^a-z']/g, "");
   return _homophonesData[w] ?? [];
 }

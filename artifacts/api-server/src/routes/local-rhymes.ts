@@ -41,7 +41,7 @@ function toAltMap(matches: RhymeMatch[]): Record<string, string> {
   return out;
 }
 
-router.post("/local-rhymes", validateBody(LocalRhymesBodySchema), (req, res) => {
+router.post("/local-rhymes", validateBody(LocalRhymesBodySchema), async (req, res) => {
   const { word, lineText } = req.body as z.infer<typeof LocalRhymesBodySchema>;
   const cleanWord = word.toLowerCase().replace(/[^a-z']/g, "");
 
@@ -55,7 +55,7 @@ router.post("/local-rhymes", validateBody(LocalRhymesBodySchema), (req, res) => 
   const perfectSet = new Set(perfect);
   const internal = getInternalRhymes(lineText, cleanWord).filter((w) => !perfectSet.has(w));
 
-  const homophones = getHomophones(cleanWord).filter((w) => w !== cleanWord);
+  const homophones = (await getHomophones(cleanWord)).filter((w) => w !== cleanWord);
 
   res.json({
     perfect,
