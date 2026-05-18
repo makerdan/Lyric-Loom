@@ -438,6 +438,8 @@ export default function RhymeSmithPage() {
         const data = JSON.parse(raw) as LoadedSong;
         if (data.lyrics) setLyrics(data.lyrics);
         if (data.songTitle) setSongTitle(data.songTitle);
+        const hasExplicitGenres =
+          Array.isArray(data.genres) && (data.genres as unknown[]).length > 0;
         if (data.keywordStyles) {
           setStyleKeywords(
             data.keywordStyles
@@ -446,7 +448,11 @@ export default function RhymeSmithPage() {
               .filter(Boolean),
           );
         }
-        if (data.genres && Array.isArray(data.genres) && data.genres.length > 0) {
+        if (hasExplicitGenres) {
+          // Mark genres as locked from handoff so the keyword-sync effect
+          // (which will fire because styleKeywords just changed) does NOT
+          // overwrite these authoritative stored genres with fresh inference.
+          if (data.keywordStyles) genresLockedFromHandoffRef.current = true;
           setResolvedGenres(data.genres as Genre[]);
         }
         sessionStorage.removeItem(RHYMESMITH_LOAD_KEY);
@@ -493,18 +499,28 @@ export default function RhymeSmithPage() {
 
   // Tracks whether the initial mount cycle has completed for the keyword-sync effect.
   const keywordsSyncedRef = useRef(false);
+  // Set to true by the LOAD_KEY effect when it provides BOTH keywords and explicit
+  // genres. Consumed once in the sync effect to prevent inference from overwriting
+  // authoritative stored genres during the initial hydration render cycle.
+  const genresLockedFromHandoffRef = useRef(false);
 
   // When the writer changes style keywords, adopt the freshly-inferred genres.
   // On the very first mount we skip the update so that genres already set via
   // the lazy initializer (page-reload path) or LOAD_KEY handler are preserved.
   // After mount, an empty keyword list explicitly clears the resolved genres so
   // stale inferences don't bias the toolkit after the writer removes all style context.
+  // When genres arrived via the LOAD_KEY handoff alongside keywords, those stored
+  // genres are kept verbatim for that first post-load cycle (lock consumed once).
   useEffect(() => {
     if (!keywordsSyncedRef.current) {
       keywordsSyncedRef.current = true;
       if (styleKeywords.length > 0) {
         setResolvedGenres(detectedGenres);
       }
+      return;
+    }
+    if (genresLockedFromHandoffRef.current) {
+      genresLockedFromHandoffRef.current = false;
       return;
     }
     setResolvedGenres(styleKeywords.length > 0 ? detectedGenres : []);

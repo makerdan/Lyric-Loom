@@ -137,7 +137,7 @@ describe("RhymeSmith — resolvedGenres persisted and restored from sessionStora
     });
   });
 
-  it("passes genres from RHYMESMITH_LOAD_KEY handoff to getToolkit on first render", async () => {
+  it("passes genres from RHYMESMITH_LOAD_KEY handoff to getToolkit on first render (no keywords)", async () => {
     sessionStorage.setItem(
       RHYMESMITH_LOAD_KEY,
       JSON.stringify({
@@ -154,6 +154,35 @@ describe("RhymeSmith — resolvedGenres persisted and restored from sessionStora
       const genreArg = genreArgForSelection("tune", "I sing a tune");
       expect(genreArg).toBeDefined();
       expect(genreArg).toEqual(["hip-hop"]);
+    });
+  });
+
+  it("stored genres remain authoritative when LOAD_KEY provides both keywordStyles and genres", async () => {
+    // This covers the critical path: LOAD_KEY sets styleKeywords which triggers
+    // the keyword-sync effect. Without the lock ref, that effect would overwrite
+    // the stored genres with freshly-inferred ones — breaking verbatim persistence.
+    const { inferGenres } = await import("@/lib/rhyme-engine");
+    // Make inferGenres return a DIFFERENT value than the stored genres so we can
+    // tell whether the stored value or the inferred value won.
+    vi.mocked(inferGenres).mockReturnValue(["r&b"]);
+
+    sessionStorage.setItem(
+      RHYMESMITH_LOAD_KEY,
+      JSON.stringify({
+        lyrics: "I sing a tune",
+        keywordStyles: "country, pop",
+        genres: ["country"],
+      }),
+    );
+
+    render(<RhymeSmithPage />);
+    selectWordAndDoubleClick("tune", "I sing a tune");
+
+    await waitFor(() => {
+      const genreArg = genreArgForSelection("tune", "I sing a tune");
+      expect(genreArg).toBeDefined();
+      // Must be the stored ["country"], NOT the freshly-inferred ["r&b"].
+      expect(genreArg).toEqual(["country"]);
     });
   });
 
