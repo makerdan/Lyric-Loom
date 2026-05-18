@@ -28,7 +28,7 @@
  *                             grammatical ending to filter suggestions.
  */
 
-import { PHONEME_DATA, PHONEME_HOMOPHONES } from "./phoneme-data";
+import { PHONEME_DATA } from "./phoneme-data";
 export { stemForRhyme, type StemResult } from "./stemmer";
 import { stemForRhyme } from "./stemmer";
 
@@ -148,6 +148,46 @@ export async function loadAltPrimary(): Promise<void> {
     applyAltPrimary(PHONEME_ALT_PRIMARY);
   })();
   return _altPrimaryLoading;
+}
+
+/* ─── Lazy homophones overlay ──────────────────────────────────────────── */
+
+/**
+ * In-memory store for homophone siblings.  Starts empty so the
+ * 31 k-entry PHONEME_HOMOPHONES file can be imported lazily after
+ * the primary phoneme index is in place.
+ */
+let _homophonesData: Record<string, string[]> = {};
+let _homophonesLoaded = false;
+let _homophonesLoading: Promise<void> | null = null;
+
+/**
+ * Populate the in-memory homophone store from the provided data.
+ * Exported for testing; prefer `loadHomophones()` in application code.
+ * Idempotent — subsequent calls are no-ops.
+ */
+export function applyHomophones(data: Record<string, string[]>): void {
+  if (_homophonesLoaded) return;
+  _homophonesLoaded = true;
+  _homophonesData = data;
+}
+
+/**
+ * Asynchronously load the homophone overlay and store it in memory.
+ * Safe to call multiple times — the import and patch happen at most once.
+ *
+ * Callers that need `getHomophones()` to return results should `await` this
+ * before their first lookup; others may fire-and-forget.
+ * Before this resolves, `getHomophones()` returns an empty array.
+ */
+export async function loadHomophones(): Promise<void> {
+  if (_homophonesLoaded) return;
+  if (_homophonesLoading) return _homophonesLoading;
+  _homophonesLoading = (async () => {
+    const { PHONEME_HOMOPHONES } = await import("./phoneme-homophones");
+    applyHomophones(PHONEME_HOMOPHONES);
+  })();
+  return _homophonesLoading;
 }
 
 /* ─── Helpers ──────────────────────────────────────────────────────────── */
@@ -457,5 +497,5 @@ export function getConsonanceRhymesWithMeta(word: string): RhymeMatch[] {
  */
 export function getHomophones(word: string): string[] {
   const w = word.toLowerCase().replace(/[^a-z']/g, "");
-  return PHONEME_HOMOPHONES[w] ?? [];
+  return _homophonesData[w] ?? [];
 }
