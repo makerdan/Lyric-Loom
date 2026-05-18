@@ -898,6 +898,45 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /songs/export-zip:
+    post:
+      operationId: exportSongsZip
+      tags: [songs]
+      summary: Bulk export selected songs as a ZIP archive
+      description: |
+        Accepts an array of song IDs and a format choice (txt or md) and returns
+        a ZIP archive containing one file per song. Songs not owned by the caller
+        or already in the trash are silently skipped. File names are derived from
+        the song title; duplicate names are disambiguated with a numeric suffix.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportZipBody"
+      responses:
+        "200":
+          description: ZIP archive download
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No matching songs found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /songs/import:
     post:
       operationId: importSongs
@@ -3015,6 +3054,24 @@ components:
       required:
         - filename
         - content
+
+    ExportZipBody:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+          minItems: 1
+          maxItems: 200
+          description: IDs of the songs to export
+        format:
+          type: string
+          enum: [txt, md]
+          default: txt
+          description: File format for each song inside the ZIP
+      required:
+        - ids
 
     ImportSongsBody:
       type: object

@@ -18,6 +18,8 @@ import {
   ChevronsUpDown,
   Lightbulb,
   Upload,
+  Download,
+  CheckSquare,
 } from "lucide-react";
 import { FilterChipTray, hasFilterToken, FILTER_CHIPS } from "@/components/FilterChipTray";
 import { ImportSongsDialog, type ImportSongsDialogHandle } from "@/components/ImportSongsDialog";
@@ -64,6 +66,7 @@ import {
   useRestoreFromTrash,
   useEmptyTrash,
   useGetSearchStatus,
+  useExportSongsZip,
   getGetSearchStatusQueryKey,
   getListSongsQueryKey,
   getListFoldersQueryKey,
@@ -839,6 +842,45 @@ export function WorkspacePage() {
   const [selectedSongs, setSelectedSongs] = useState<Set<number>>(new Set());
   const selectMode = selectedSongs.size > 0;
 
+  const exportZipMutation = useExportSongsZip();
+
+  const handleSelectAll = useCallback(() => {
+    setSelectedSongs(new Set(activeSongs.map((s) => s.id)));
+  }, [activeSongs]);
+
+  const handleExportSelected = useCallback(
+    (format: "txt" | "md") => {
+      const ids = Array.from(selectedSongs);
+      exportZipMutation.mutate(
+        { data: { ids, format } },
+        {
+          onSuccess: (blob) => {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "songs.zip";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            toast({
+              title: `${ids.length} song${ids.length !== 1 ? "s" : ""} exported`,
+            });
+            setSelectedSongs(new Set());
+          },
+          onError: (err) => {
+            toast({
+              title: "Export failed",
+              description: err.message,
+              variant: "destructive",
+            });
+          },
+        },
+      );
+    },
+    [selectedSongs, exportZipMutation, toast],
+  );
+
   /* Collapse/expand all (ticker pattern for FolderTree) */
   const [collapseAllTick, setCollapseAllTick] = useState(0);
   const [expandAllTick, setExpandAllTick] = useState(0);
@@ -1282,6 +1324,18 @@ export function WorkspacePage() {
                 <ArrowUpDown className="w-3.5 h-3.5" />
                 <span className="text-xs">{sortOrder === "newest" ? "Newest" : "Oldest"}</span>
               </Button>
+              {activeSongs.length > 0 && (
+                <Button
+                  variant={selectMode ? "default" : "outline"}
+                  size="sm"
+                  className="h-9 gap-1.5 shrink-0"
+                  onClick={handleSelectAll}
+                  title="Select all visible songs"
+                >
+                  <CheckSquare className="w-3.5 h-3.5" />
+                  <span className="text-xs">Select all</span>
+                </Button>
+              )}
               {folders.length > 0 && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -1337,6 +1391,31 @@ export function WorkspacePage() {
         {selectMode && (
           <div className="flex items-center gap-3 px-3 py-2 rounded-lg bg-primary/10 border border-primary/20">
             <span className="text-sm font-medium text-primary">{selectedSongs.size} selected</span>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  size="sm"
+                  className="h-7 text-xs gap-1.5"
+                  disabled={exportZipMutation.isPending}
+                >
+                  {exportZipMutation.isPending ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
+                  Export selected
+                  <ChevronDown className="w-3 h-3 opacity-70" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuItem onClick={() => handleExportSelected("txt")}>
+                  Export as .txt
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleExportSelected("md")}>
+                  Export as .md
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button
               variant="ghost"
               size="sm"

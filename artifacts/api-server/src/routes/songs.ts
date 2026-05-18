@@ -7,6 +7,7 @@ import { validateBody, validateParams, validateQuery } from "../middleware/valid
 import { requireAuth } from "../middleware/requireAuth";
 import { normalizeQuery } from "../search/normalize";
 import { logSearchEvent } from "../search/telemetry";
+import archiver from "archiver";
 
 const router = Router();
 router.use(requireAuth);
@@ -906,6 +907,57 @@ router.get("/songs/:id/export", validateParams(IdParamsSchema), async (req, res)
   res.setHeader("Content-Type", "text/plain; charset=utf-8");
   res.setHeader("Content-Disposition", `attachment; filename="${safeName}.${format}"`);
   res.send(songToText(song, format));
+});
+
+const ExportZipBodySchema = z.object({
+  ids: z.array(z.number().int().positive()).min(1).max(200),
+  format: z.enum(["txt", "md"]).default("txt"),
+});
+
+router.post("/songs/export-zip", validateBody(ExportZipBodySchema), async (req, res) => {
+  const { ids, format } = req.body as { ids: number[]; format: "txt" | "md" };
+
+  const rows = await db
+    .select()
+    .from(savedSongs)
+    .where(
+      and(
+        eq(savedSongs.userId, req.userId),
+        inArray(savedSongs.id, ids),
+        eq(savedSongs.isDeleted, false),
+      ),
+    );
+
+  if (rows.length === 0) {
+    res.status(404).json({ error: "No songs found" });
+    return;
+  }
+
+  res.setHeader("Content-Type", "application/zip");
+  res.setHeader("Content-Disposition", `attachment; filename="songs.zip"`);
+
+  const archive = archiver("zip", { zlib: { level: 9 } });
+
+  archive.on("error", (err) => {
+    if (!res.headersSent) {
+      res.status(500).json({ error: "Archive error: " + err.message });
+    }
+  });
+
+  archive.pipe(res);
+
+  const usedNames = new Map<string, number>();
+  for (const song of rows) {
+    const base = (song.songTitle.split("\n")[0] || "untitled")
+      .replace(/[/\\?%*:|"<>]/g, "-")
+      .slice(0, 80);
+    const count = usedNames.get(base) ?? 0;
+    usedNames.set(base, count + 1);
+    const safeName = count > 0 ? `${base} (${count})` : base;
+    archive.append(songToText(song, format), { name: `${safeName}.${format}` });
+  }
+
+  await archive.finalize();
 });
 
 export default router;

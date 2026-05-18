@@ -1,6 +1,7 @@
 export * from "./generated/api";
 export * from "./generated/api.schemas";
 export * from "./songs-import";
+export * from "./songs-export-zip";
 export {
   setBaseUrl,
   setAuthTokenGetter,
