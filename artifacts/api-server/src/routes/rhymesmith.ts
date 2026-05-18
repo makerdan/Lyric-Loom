@@ -24,6 +24,45 @@ const router = Router();
 
 router.use(requireAuth);
 
+/**
+ * Zod schema for a single suggestion item returned by the AI.
+ * `matchedAs` is optional — it is only present when the AI matched the word
+ * via an alternate pronunciation (e.g. "read" matched as "/lɛd/").
+ */
+const AiSuggestionItemSchema = z.object({
+  word: z.string(),
+  syllableMatch: z.number().int().min(0).max(3),
+  thematicFit: z.number().int().min(0).max(3),
+  emotionalTone: z.number().int().min(0).max(3),
+  matchedAs: z.string().optional(),
+});
+
+const AiSuggestionListSchema = z.array(AiSuggestionItemSchema);
+
+/**
+ * Zod schema for the full AI enrichment response.
+ * Validates structure and passes `matchedAs` through on rhymingSynonyms and
+ * plainSynonyms so the client badge can fire for AI-generated suggestions.
+ */
+const AiEnrichmentResponseSchema = z
+  .object({
+    enrichedSuggestions: z
+      .object({
+        perfect: AiSuggestionListSchema.optional().default([]),
+        slant: AiSuggestionListSchema.optional().default([]),
+        multisyllabic: AiSuggestionListSchema.optional().default([]),
+        internal: AiSuggestionListSchema.optional().default([]),
+        assonance: AiSuggestionListSchema.optional().default([]),
+        consonance: AiSuggestionListSchema.optional().default([]),
+        rhymingSynonyms: AiSuggestionListSchema.optional().default([]),
+        plainSynonyms: AiSuggestionListSchema.optional().default([]),
+      })
+      .optional()
+      .default({}),
+    sampleLines: z.record(z.string(), z.string()).optional().default({}),
+  })
+  .passthrough();
+
 const RhymesmithBodySchema = z.object({
   word: z
     .string({ required_error: "word is required", invalid_type_error: "word is required" })
@@ -181,9 +220,9 @@ Please enrich these suggestions and provide rhymingSynonyms, plainSynonyms, and 
       return;
     }
 
-    let parsed: Record<string, unknown>;
+    let rawParsed: Record<string, unknown>;
     try {
-      parsed = extractJsonFromAiResponse<Record<string, unknown>>(raw);
+      rawParsed = extractJsonFromAiResponse<Record<string, unknown>>(raw);
     } catch (err) {
       const detail = err instanceof AiJsonParseError ? err.detail : "unknown parse error";
       logger.warn(
@@ -194,6 +233,18 @@ Please enrich these suggestions and provide rhymingSynonyms, plainSynonyms, and 
       res.status(502).json({ error: "The AI returned an unreadable response. Please try again." });
       return;
     }
+
+    const schemaResult = AiEnrichmentResponseSchema.safeParse(rawParsed);
+    if (!schemaResult.success) {
+      logger.warn(
+        { issues: schemaResult.error.issues, raw: raw.slice(0, 200) },
+        "RhymeSmith: AI response failed schema validation",
+      );
+      await refundQuotaIfConsumed(req, { route: "rhymesmith", reason: "ai_parse_failed" });
+      res.status(502).json({ error: "The AI returned an unreadable response. Please try again." });
+      return;
+    }
+    const parsed = schemaResult.data;
 
     applyFallbackHeader(res, modelUsed, usedFallback);
     res.json(usedFallback ? { ...parsed, fallbackModel: modelUsed } : parsed);

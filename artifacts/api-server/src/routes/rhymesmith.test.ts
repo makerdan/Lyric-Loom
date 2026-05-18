@@ -151,6 +151,132 @@ describe("POST /api/rhymesmith", () => {
       expect(res.body).toHaveProperty("enrichedSuggestions");
       expect(res.body).toHaveProperty("sampleLines");
     });
+
+    it("preserves matchedAs on rhymingSynonyms when the AI includes it", async () => {
+      mockCreate.mockResolvedValueOnce({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                enrichedSuggestions: {
+                  perfect: [],
+                  slant: [],
+                  multisyllabic: [],
+                  internal: [],
+                  assonance: [],
+                  consonance: [],
+                  rhymingSynonyms: [
+                    {
+                      word: "led",
+                      syllableMatch: 3,
+                      thematicFit: 2,
+                      emotionalTone: 2,
+                      matchedAs: "red",
+                    },
+                  ],
+                  plainSynonyms: [],
+                },
+                sampleLines: {},
+              }),
+            },
+          },
+        ],
+      });
+
+      const res = await supertest(app).post("/api/rhymesmith").send(VALID_BODY);
+
+      expect(res.status).toBe(200);
+      const synonyms = res.body.enrichedSuggestions.rhymingSynonyms as Array<{
+        word: string;
+        matchedAs?: string;
+      }>;
+      expect(synonyms[0].matchedAs).toBe("red");
+    });
+
+    it("preserves matchedAs on plainSynonyms when the AI includes it", async () => {
+      mockCreate.mockResolvedValueOnce({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                enrichedSuggestions: {
+                  perfect: [],
+                  slant: [],
+                  multisyllabic: [],
+                  internal: [],
+                  assonance: [],
+                  consonance: [],
+                  rhymingSynonyms: [],
+                  plainSynonyms: [
+                    {
+                      word: "peruse",
+                      syllableMatch: 2,
+                      thematicFit: 3,
+                      emotionalTone: 2,
+                      matchedAs: "reed",
+                    },
+                  ],
+                },
+                sampleLines: {},
+              }),
+            },
+          },
+        ],
+      });
+
+      const res = await supertest(app).post("/api/rhymesmith").send(VALID_BODY);
+
+      expect(res.status).toBe(200);
+      const synonyms = res.body.enrichedSuggestions.plainSynonyms as Array<{
+        word: string;
+        matchedAs?: string;
+      }>;
+      expect(synonyms[0].matchedAs).toBe("reed");
+    });
+
+    it("returns 200 and omits matchedAs when AI does not include it (primary pronunciation)", async () => {
+      const res = await supertest(app).post("/api/rhymesmith").send(VALID_BODY);
+
+      expect(res.status).toBe(200);
+      const synonyms = res.body.enrichedSuggestions.rhymingSynonyms as Array<{
+        word: string;
+        matchedAs?: string;
+      }>;
+      expect(synonyms[0]).not.toHaveProperty("matchedAs");
+    });
+
+    it("returns 502 when AI response fails schema validation", async () => {
+      mockCreate.mockResolvedValueOnce({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                enrichedSuggestions: {
+                  perfect: [
+                    {
+                      word: "light",
+                      syllableMatch: "wrong-type",
+                      thematicFit: 2,
+                      emotionalTone: 2,
+                    },
+                  ],
+                },
+                sampleLines: {},
+              }),
+            },
+          },
+        ],
+      });
+
+      const res = await supertest(app).post("/api/rhymesmith").send(VALID_BODY);
+
+      expect(res.status).toBe(502);
+      expect(vi.mocked(refundQuotaIfConsumed)).toHaveBeenCalledOnce();
+      expect(vi.mocked(refundQuotaIfConsumed)).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.objectContaining({ route: "rhymesmith", reason: "ai_parse_failed" }),
+      );
+    });
   });
 
   /* ---------------------------------------------------------------- */
