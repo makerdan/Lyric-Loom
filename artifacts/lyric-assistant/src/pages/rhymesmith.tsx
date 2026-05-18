@@ -16,6 +16,7 @@ import {
   Info,
   Clock,
   Volume2,
+  WifiOff,
 } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -1285,6 +1286,17 @@ export default function RhymeSmithPage() {
                   </div>
                 </div>
               </div>
+
+              {localResult?.rhymesUnavailable && !localLoading && (
+                <div
+                  role="status"
+                  data-testid="rhymes-unavailable-notice"
+                  className="mx-4 mb-2 flex items-center gap-1.5 rounded-md border border-border/50 bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground/70"
+                >
+                  <WifiOff className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  Rhyme suggestions temporarily unavailable
+                </div>
+              )}
 
               <Tabs
                 defaultValue="perfect"

@@ -101,6 +101,13 @@ export interface RhymeToolkitResult {
    * Absent (or false) in all other cases.
    */
   fromStaleCache?: boolean;
+  /**
+   * True when the API server returned a non-OK response or was unreachable AND
+   * no stale cache entry was available. All rhyme category arrays will be empty.
+   * The UI should surface a "temporarily unavailable" notice to the user.
+   * Absent (or false) when suggestions were served normally or from stale cache.
+   */
+  rhymesUnavailable?: boolean;
 }
 
 /** Shape of the AI enrichment payload returned by the server route. */
@@ -390,7 +397,7 @@ export class RhymeSmithToolkit {
             console.warn(
               `[rhyme-engine] /api/local-rhymes returned ${resp.status} for "${cleanTarget}" — falling back to empty suggestions`,
             );
-            return empty;
+            return { ...empty, rhymesUnavailable: true };
           }
         } else {
           apiResult = (await resp.json()) as LocalRhymesApiResult;
@@ -410,7 +417,7 @@ export class RhymeSmithToolkit {
             `[rhyme-engine] /api/local-rhymes unreachable for "${cleanTarget}" — falling back to empty suggestions`,
             err,
           );
-          return empty;
+          return { ...empty, rhymesUnavailable: true };
         }
       }
       if (!fromStaleCache) {
