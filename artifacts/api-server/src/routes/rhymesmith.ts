@@ -98,8 +98,8 @@ Return a valid JSON object with EXACTLY this structure:
     "internal": [{"word": "...", "syllableMatch": 0-3, "thematicFit": 0-3, "emotionalTone": 0-3}],
     "assonance": [{"word": "...", "syllableMatch": 0-3, "thematicFit": 0-3, "emotionalTone": 0-3}],
     "consonance": [{"word": "...", "syllableMatch": 0-3, "thematicFit": 0-3, "emotionalTone": 0-3}],
-    "rhymingSynonyms": [{"word": "...", "syllableMatch": 0-3, "thematicFit": 0-3, "emotionalTone": 0-3}],
-    "plainSynonyms": [{"word": "...", "syllableMatch": 0-3, "thematicFit": 0-3, "emotionalTone": 0-3}]
+    "rhymingSynonyms": [{"word": "...", "syllableMatch": 0-3, "thematicFit": 0-3, "emotionalTone": 0-3, "matchedAs": "rep-word (omit if primary pronunciation)"}],
+    "plainSynonyms": [{"word": "...", "syllableMatch": 0-3, "thematicFit": 0-3, "emotionalTone": 0-3, "matchedAs": "rep-word (omit if primary pronunciation)"}]
   },
   "sampleLines": {
     "word1": "A sample lyric line using word1 that fits the song's style",

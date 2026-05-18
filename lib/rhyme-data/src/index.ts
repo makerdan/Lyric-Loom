@@ -184,36 +184,69 @@ function repWordForPerfectKey(matchKey: string, excludeWord: string): string | u
 }
 
 /**
- * Returns the shortest word (≥ 2 letters) whose PRIMARY vowel key (first 2
- * chars of its perfect key) equals `vowelKey`, excluding `excludeWord`.
+ * Memoised cache: vowelKey → top-3 shortest valid representative words.
+ * Pre-computed lazily per vowel key to avoid O(n²) work when the
+ * `*WithMeta` functions are called for multi-pronunciation words that
+ * generate many suggestions from an alternate vowel bucket.
  */
-function repWordForVowelKey(vowelKey: string, excludeWord: string): string | undefined {
+const _repVowelCache = new Map<string, readonly string[]>();
+
+function _buildRepVowelCache(vowelKey: string): readonly string[] {
   const bucket = assonanceMap.get(vowelKey) ?? new Set<string>();
-  let best: string | undefined;
+  const candidates: string[] = [];
   for (const lw of bucket) {
-    if (lw === excludeWord) continue;
     if (!/^[a-z]{2,}$/.test(lw)) continue;
     if (wordToAssonanceKey.get(lw) !== vowelKey) continue;
-    if (!best || lw.length < best.length) best = lw;
+    candidates.push(lw);
   }
-  return best;
+  candidates.sort((a, b) => a.length - b.length || a.localeCompare(b));
+  const top = candidates.slice(0, 3);
+  _repVowelCache.set(vowelKey, top);
+  return top;
+}
+
+/**
+ * Returns the shortest word (≥ 2 letters) whose PRIMARY vowel key (first 2
+ * chars of its perfect key) equals `vowelKey`, excluding `excludeWord`.
+ *
+ * Results are memoised per vowelKey (top-3 candidates precomputed) so that
+ * bulk calls over large suggestion lists remain O(1) per invocation.
+ */
+function repWordForVowelKey(vowelKey: string, excludeWord: string): string | undefined {
+  const candidates = _repVowelCache.get(vowelKey) ?? _buildRepVowelCache(vowelKey);
+  return candidates.find((w) => w !== excludeWord);
+}
+
+/**
+ * Memoised cache: consonantKey → top-3 shortest valid representative words.
+ */
+const _repConsonantCache = new Map<string, readonly string[]>();
+
+function _buildRepConsonantCache(consonantKey: string): readonly string[] {
+  const bucket = consonanceMap.get(consonantKey) ?? new Set<string>();
+  const candidates: string[] = [];
+  for (const lw of bucket) {
+    if (!/^[a-z]{2,}$/.test(lw)) continue;
+    if (wordToConsonanceKey.get(lw) !== consonantKey) continue;
+    candidates.push(lw);
+  }
+  candidates.sort((a, b) => a.length - b.length || a.localeCompare(b));
+  const top = candidates.slice(0, 3);
+  _repConsonantCache.set(consonantKey, top);
+  return top;
 }
 
 /**
  * Returns the shortest word (≥ 2 letters) whose PRIMARY consonant key (chars
  * after the first two of its perfect key) equals `consonantKey`, excluding
  * `excludeWord`.
+ *
+ * Results are memoised per consonantKey (top-3 candidates precomputed) so that
+ * bulk calls over large suggestion lists remain O(1) per invocation.
  */
 function repWordForConsonantKey(consonantKey: string, excludeWord: string): string | undefined {
-  const bucket = consonanceMap.get(consonantKey) ?? new Set<string>();
-  let best: string | undefined;
-  for (const lw of bucket) {
-    if (lw === excludeWord) continue;
-    if (!/^[a-z]{2,}$/.test(lw)) continue;
-    if (wordToConsonanceKey.get(lw) !== consonantKey) continue;
-    if (!best || lw.length < best.length) best = lw;
-  }
-  return best;
+  const candidates = _repConsonantCache.get(consonantKey) ?? _buildRepConsonantCache(consonantKey);
+  return candidates.find((w) => w !== excludeWord);
 }
 
 /* ─── Public API ────────────────────────────────────────────────────────── */
@@ -261,44 +294,74 @@ export function getPerfectRhymes(word: string): string[] {
  * Returns assonance matches — words sharing the same stressed vowel phoneme
  * but *not* necessarily the same final consonant cluster.
  * Excludes words that are already perfect rhymes of `word`.
+ *
+ * When the input word has multiple valid pronunciations (e.g. "read", "either"),
+ * results are unioned across ALL of its vowel keys so that assonance matches
+ * for every accepted dialect variant are surfaced, matching the pattern used
+ * in `getPerfectRhymes`.
  */
 export function getAssonanceRhymes(word: string): string[] {
   const w = word.toLowerCase().replace(/[^a-z']/g, "");
   const { lookupWord } = resolve(w);
 
-  const vowelKey = wordToAssonanceKey.get(lookupWord);
-  if (!vowelKey) return [];
+  const allKeys = wordToAllPerfectKeys.get(lookupWord);
+  if (!allKeys || allKeys.size === 0) return [];
 
-  const perfectKey = wordToPerfectKey.get(lookupWord);
-  const perfectSet = new Set(
-    perfectKey ? (PHONEME_DATA[perfectKey] ?? []).map((r) => r.toLowerCase()) : [],
-  );
+  // Union perfect rhymes from ALL pronunciations so they can be excluded below.
+  const allPerfect = new Set<string>();
+  for (const key of allKeys) {
+    for (const r of PHONEME_DATA[key] ?? []) {
+      allPerfect.add(r.toLowerCase());
+    }
+  }
 
-  return [...(assonanceMap.get(vowelKey) ?? [])]
-    .filter((r) => r !== w && r !== lookupWord && !perfectSet.has(r))
-    .sort();
+  // Union assonance results from every vowel key of the query word.
+  const combined = new Set<string>();
+  for (const key of allKeys) {
+    const vowelKey = key.slice(0, 2);
+    for (const r of assonanceMap.get(vowelKey) ?? []) {
+      combined.add(r);
+    }
+  }
+
+  return [...combined].filter((r) => r !== w && r !== lookupWord && !allPerfect.has(r)).sort();
 }
 
 /**
  * Returns consonance matches — words sharing the same final consonant cluster
  * but *not* necessarily the same stressed vowel.
  * Excludes words that are already perfect rhymes of `word`.
+ *
+ * When the input word has multiple valid pronunciations, results are unioned
+ * across ALL of its consonant keys, matching the pattern used in `getPerfectRhymes`.
  */
 export function getConsonanceRhymes(word: string): string[] {
   const w = word.toLowerCase().replace(/[^a-z']/g, "");
   const { lookupWord } = resolve(w);
 
-  const consonantKey = wordToConsonanceKey.get(lookupWord);
-  if (!consonantKey) return [];
+  const allKeys = wordToAllPerfectKeys.get(lookupWord);
+  if (!allKeys || allKeys.size === 0) return [];
 
-  const perfectKey = wordToPerfectKey.get(lookupWord);
-  const perfectSet = new Set(
-    perfectKey ? (PHONEME_DATA[perfectKey] ?? []).map((r) => r.toLowerCase()) : [],
-  );
+  // Union perfect rhymes from ALL pronunciations so they can be excluded below.
+  const allPerfect = new Set<string>();
+  for (const key of allKeys) {
+    for (const r of PHONEME_DATA[key] ?? []) {
+      allPerfect.add(r.toLowerCase());
+    }
+  }
 
-  return [...(consonanceMap.get(consonantKey) ?? [])]
-    .filter((r) => r !== w && r !== lookupWord && !perfectSet.has(r))
-    .sort();
+  // Union consonance results from every consonant key of the query word.
+  const combined = new Set<string>();
+  for (const key of allKeys) {
+    const consonantKey = key.slice(2);
+    if (consonantKey) {
+      for (const r of consonanceMap.get(consonantKey) ?? []) {
+        combined.add(r);
+      }
+    }
+  }
+
+  return [...combined].filter((r) => r !== w && r !== lookupWord && !allPerfect.has(r)).sort();
 }
 
 /**

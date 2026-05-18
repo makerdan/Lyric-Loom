@@ -180,6 +180,139 @@ describe("getPerfectRhymes — multi-pronunciation union", () => {
   });
 });
 
+/* ─── getAssonanceRhymes — multi-pronunciation union ───────────────────── */
+
+describe("getAssonanceRhymes — multi-pronunciation union", () => {
+  it("result for 'read' includes words from BOTH its IY and EH vowel buckets", () => {
+    // "read" has both IY (present-tense /riːd/) and EH (past-tense /rɛd/) pronunciations.
+    // After union, getAssonanceRhymes("read") must surface words from both vowel buckets.
+    // "dream" has IY vowel; "when" / "men" have EH vowel and do NOT end in the D
+    // consonant, so they are not perfect rhymes and must appear in the assonance list.
+    const readResults = new Set(getAssonanceRhymes("read"));
+    // IY-bucket representative (also in single-pronunciation "need" assonance)
+    expect(readResults.has("dream"), '"dream" (IY vowel) should be in read\'s assonance').toBe(
+      true,
+    );
+    // EH-bucket representatives — words that would NOT appear in "need"'s assonance
+    const ehWords = ["when", "men", "ten", "then"];
+    const foundEh = ehWords.filter((w) => readResults.has(w));
+    expect(
+      foundEh.length,
+      `at least one EH-vowel word from [${ehWords.join(", ")}] should be in read's assonance`,
+    ).toBeGreaterThan(0);
+    // And the total set must be strictly larger than a single-pronunciation neighbour
+    const needResults = getAssonanceRhymes("need");
+    expect(
+      readResults.size,
+      "read (2 pronunciations) should have more assonance matches than need (1 pronunciation)",
+    ).toBeGreaterThan(needResults.length);
+  });
+
+  it("result for 'aunt' is a superset of assonance for a single-pronunciation word in one of its buckets", () => {
+    // "aunt" has AE (/ænt/) and AA (/ɑnt/) pronunciations.
+    // "ant" has only AE pronunciation, so its assonance must appear in aunt's.
+    const auntResults = new Set(getAssonanceRhymes("aunt"));
+    const antResults = getAssonanceRhymes("ant");
+    for (const w of antResults) {
+      expect(auntResults.has(w), `"${w}" from ant's assonance should be in aunt's assonance`).toBe(
+        true,
+      );
+    }
+  });
+
+  it("never returns the query word itself for multi-pronunciation words", () => {
+    for (const w of ["either", "aunt", "read"]) {
+      const results = getAssonanceRhymes(w);
+      expect(results, `"${w}" should not appear in its own assonance list`).not.toContain(w);
+    }
+  });
+
+  it("getAssonanceRhymesWithMeta parity holds for multi-pronunciation words", () => {
+    for (const w of ["either", "aunt", "read"]) {
+      const meta = getAssonanceRhymesWithMeta(w);
+      const plain = getAssonanceRhymes(w);
+      expect(plainWords(meta), `word: ${w}`).toEqual(plain);
+    }
+  });
+
+  it("altLabel on assonance matches is always a short alphabetic string", () => {
+    for (const w of ["read", "aunt", "either"]) {
+      const meta = getAssonanceRhymesWithMeta(w);
+      for (const { altLabel } of altWords(meta)) {
+        expect(altLabel, `altLabel for "${w}" assonance`).toMatch(/^[a-z]{2,}$/);
+      }
+    }
+  });
+
+  it("altLabel on assonance matches never equals the suggestion word", () => {
+    for (const w of ["read", "aunt", "either"]) {
+      const meta = getAssonanceRhymesWithMeta(w);
+      for (const m of altWords(meta)) {
+        expect(m.altLabel, `altLabel should not equal suggestion "${m.word}"`).not.toBe(m.word);
+      }
+    }
+  });
+});
+
+/* ─── getConsonanceRhymes — multi-pronunciation union ──────────────────── */
+
+describe("getConsonanceRhymes — multi-pronunciation union", () => {
+  it("result for 'read' excludes perfect rhymes from BOTH its IYD and EHD buckets", () => {
+    // "read" has IYD (/riːd/) and EHD (/rɛd/) pronunciations — both end in D.
+    // Because both buckets share the same consonant key ("D"), the union does NOT
+    // add new consonance words.  Instead it expands the perfect-rhyme exclusion
+    // set to cover both buckets, so words like "red" and "bed" (which are perfect
+    // rhymes via the /rɛd/ pronunciation) are correctly removed from consonance.
+    const readConsonance = new Set(getConsonanceRhymes("read"));
+    // "red" is in PHONEME_DATA["EHD"] → perfect rhyme via /rɛd/ → must be absent.
+    expect(
+      readConsonance.has("red"),
+      '"red" is a perfect rhyme of /rɛd/ and must be excluded from read\'s consonance',
+    ).toBe(false);
+    // "bed" likewise
+    expect(
+      readConsonance.has("bed"),
+      '"bed" is a perfect rhyme of /rɛd/ and must be excluded from read\'s consonance',
+    ).toBe(false);
+    // Sanity: D-ending words that are NOT perfect rhymes of either pronunciation
+    // should still be present (e.g. "good", "could" end in D but are not IYD/EHD).
+    expect(readConsonance.size).toBeGreaterThan(0);
+  });
+
+  it("never returns the query word itself for multi-pronunciation words", () => {
+    for (const w of ["either", "aunt", "read"]) {
+      const results = getConsonanceRhymes(w);
+      expect(results, `"${w}" should not appear in its own consonance list`).not.toContain(w);
+    }
+  });
+
+  it("getConsonanceRhymesWithMeta parity holds for multi-pronunciation words", () => {
+    for (const w of ["either", "aunt", "read"]) {
+      const meta = getConsonanceRhymesWithMeta(w);
+      const plain = getConsonanceRhymes(w);
+      expect(plainWords(meta), `word: ${w}`).toEqual(plain);
+    }
+  });
+
+  it("altLabel on consonance matches is always a short alphabetic string", () => {
+    for (const w of ["read", "aunt", "either"]) {
+      const meta = getConsonanceRhymesWithMeta(w);
+      for (const { altLabel } of altWords(meta)) {
+        expect(altLabel, `altLabel for "${w}" consonance`).toMatch(/^[a-z]{2,}$/);
+      }
+    }
+  });
+
+  it("altLabel on consonance matches never equals the suggestion word", () => {
+    for (const w of ["read", "aunt", "either"]) {
+      const meta = getConsonanceRhymesWithMeta(w);
+      for (const m of altWords(meta)) {
+        expect(m.altLabel, `altLabel should not equal suggestion "${m.word}"`).not.toBe(m.word);
+      }
+    }
+  });
+});
+
 /* ─── Integration: all three agree on word sets ────────────────────────── */
 
 describe("*WithMeta parity with plain variants", () => {
