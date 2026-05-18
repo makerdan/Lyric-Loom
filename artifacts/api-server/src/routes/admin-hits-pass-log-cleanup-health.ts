@@ -10,23 +10,55 @@
  *
  *   retentionDays – the configured retention window (currently 90 days)
  *
- * Note: unlike the hits-cleanup and offender-cleanup routes there is no
- * per-pass DB history table for this scheduler — only in-memory counters.
+ *   history – last 100 per-pass records from the database (persists across restarts):
+ *     - id, recordedAt, deletedCount, durationMs
  *
  * Protected by requireAdmin — callers must be listed in ADMIN_USER_IDS.
  */
 
 import { Router } from "express";
+import { desc } from "drizzle-orm";
 import { requireAdmin } from "../middleware/requireAdmin";
 import {
   getHitsPassLogCleanupStats,
   HITS_PASS_LOG_RETENTION_DAYS,
 } from "../lib/hits-pass-log-cleanup-scheduler";
+import { db, hitsPassLogCleanupLog } from "@workspace/db";
+import { logger } from "../lib/logger";
 
 const router = Router();
 
-router.get("/admin/hits-pass-log-cleanup/stats", requireAdmin, (_req, res) => {
+const HISTORY_LIMIT = 100;
+
+router.get("/admin/hits-pass-log-cleanup/stats", requireAdmin, async (_req, res) => {
   const live = getHitsPassLogCleanupStats();
+
+  let history: Array<{
+    id: number;
+    recordedAt: string;
+    deletedCount: number;
+    durationMs: number;
+  }> = [];
+
+  try {
+    const rows = await db
+      .select()
+      .from(hitsPassLogCleanupLog)
+      .orderBy(desc(hitsPassLogCleanupLog.recordedAt))
+      .limit(HISTORY_LIMIT);
+
+    history = rows.map((r) => ({
+      id: r.id,
+      recordedAt: r.recordedAt.toISOString(),
+      deletedCount: r.deletedCount,
+      durationMs: r.durationMs,
+    }));
+  } catch (err) {
+    logger.error(
+      { err },
+      "admin-hits-pass-log-cleanup-health: failed to fetch pass history from DB",
+    );
+  }
 
   res.json({
     live: {
@@ -35,6 +67,7 @@ router.get("/admin/hits-pass-log-cleanup/stats", requireAdmin, (_req, res) => {
       deletedTotal: live.deletedTotal,
     },
     retentionDays: HITS_PASS_LOG_RETENTION_DAYS,
+    history,
   });
 });
 

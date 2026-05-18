@@ -15,3 +15,4 @@ export * from "./indexer_pass_log";
 export * from "./offender_cleanup_log";
 export * from "./hits_cleanup_log";
 export * from "./bracket_templates";
+export * from "./hits_pass_log_cleanup_log";

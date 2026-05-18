@@ -8468,4 +8468,18 @@ export async function applyCustomMigrations(): Promise<void> {
     CREATE INDEX IF NOT EXISTS search_feedback_recorded_at_idx
       ON search_feedback (recorded_at)
   `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS hits_pass_log_cleanup_log (
+      id            bigserial    PRIMARY KEY,
+      recorded_at   timestamptz  NOT NULL DEFAULT now(),
+      deleted_count integer      NOT NULL,
+      duration_ms   integer      NOT NULL
+    )
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS hits_pass_log_cleanup_log_recorded_at_idx
+      ON hits_pass_log_cleanup_log (recorded_at)
+  `);
 }

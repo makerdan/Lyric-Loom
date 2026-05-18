@@ -36,9 +36,17 @@ interface PassLogLive {
   deletedTotal: number;
 }
 
+interface PassLogPassRecord {
+  id: number;
+  recordedAt: string;
+  deletedCount: number;
+  durationMs: number;
+}
+
 interface PassLogStatsResponse {
   live: PassLogLive;
   retentionDays: number;
+  history: PassLogPassRecord[];
 }
 
 function formatDuration(ms: number): string {
@@ -82,6 +90,66 @@ function StatCard({
       </div>
       <div className="text-2xl font-semibold text-white">{value}</div>
       {sub && <div className="text-xs text-[hsl(240_5%_50%)]">{sub}</div>}
+    </div>
+  );
+}
+
+function PassHistoryTable({
+  history,
+}: {
+  history: { id: number; recordedAt: string; deletedCount: number; durationMs: number }[];
+}) {
+  if (history.length === 0) {
+    return (
+      <div className="rounded-xl border border-[hsl(240_10%_15%)] bg-[hsl(240_10%_8%)] px-5 py-6 text-center text-sm text-[hsl(240_5%_45%)]">
+        No pass history recorded yet.
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-xl border border-[hsl(240_10%_15%)] bg-[hsl(240_10%_8%)] overflow-hidden">
+      <div className="px-5 py-3 border-b border-[hsl(240_10%_13%)] text-sm font-medium text-[hsl(240_5%_55%)]">
+        Pass history
+        <span className="ml-2 text-xs text-[hsl(240_5%_40%)]">
+          (last {history.length} {history.length === 1 ? "entry" : "entries"})
+        </span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-[hsl(240_10%_13%)]">
+              <th className="px-5 py-2.5 text-left text-xs font-medium text-[hsl(240_5%_45%)] uppercase tracking-wider">
+                Recorded at
+              </th>
+              <th className="px-5 py-2.5 text-right text-xs font-medium text-[hsl(240_5%_45%)] uppercase tracking-wider">
+                Deleted
+              </th>
+              <th className="px-5 py-2.5 text-right text-xs font-medium text-[hsl(240_5%_45%)] uppercase tracking-wider">
+                Duration
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {history.map((row, i) => (
+              <tr
+                key={row.id}
+                className={i % 2 === 0 ? "bg-[hsl(240_10%_8%)]" : "bg-[hsl(240_10%_6%)]"}
+              >
+                <td className="px-5 py-2.5 text-[hsl(240_5%_70%)]">
+                  {formatDateTime(row.recordedAt)}
+                </td>
+                <td className="px-5 py-2.5 text-right text-white font-mono">
+                  {row.deletedCount.toLocaleString()}
+                </td>
+                <td className="px-5 py-2.5 text-right text-[hsl(240_5%_55%)] font-mono">
+                  {formatDuration(row.durationMs)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -148,6 +216,7 @@ export default function AdminHitsCleanupHealthPage() {
   const live = data?.live;
   const history = data?.history ?? [];
   const passLogLive = passLogData?.live;
+  const passLogHistory = passLogData?.history ?? [];
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 space-y-6">
@@ -225,57 +294,7 @@ export default function AdminHitsCleanupHealthPage() {
             />
           </div>
 
-          {history.length > 0 && (
-            <div className="rounded-xl border border-[hsl(240_10%_15%)] bg-[hsl(240_10%_8%)] overflow-hidden">
-              <div className="px-5 py-3 border-b border-[hsl(240_10%_13%)] text-sm font-medium text-[hsl(240_5%_55%)]">
-                Pass history
-                <span className="ml-2 text-xs text-[hsl(240_5%_40%)]">
-                  (last {history.length} {history.length === 1 ? "entry" : "entries"})
-                </span>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-[hsl(240_10%_13%)]">
-                      <th className="px-5 py-2.5 text-left text-xs font-medium text-[hsl(240_5%_45%)] uppercase tracking-wider">
-                        Recorded at
-                      </th>
-                      <th className="px-5 py-2.5 text-right text-xs font-medium text-[hsl(240_5%_45%)] uppercase tracking-wider">
-                        Deleted
-                      </th>
-                      <th className="px-5 py-2.5 text-right text-xs font-medium text-[hsl(240_5%_45%)] uppercase tracking-wider">
-                        Duration
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {history.map((row, i) => (
-                      <tr
-                        key={row.id}
-                        className={i % 2 === 0 ? "bg-[hsl(240_10%_8%)]" : "bg-[hsl(240_10%_6%)]"}
-                      >
-                        <td className="px-5 py-2.5 text-[hsl(240_5%_70%)]">
-                          {formatDateTime(row.recordedAt)}
-                        </td>
-                        <td className="px-5 py-2.5 text-right text-white font-mono">
-                          {row.deletedCount.toLocaleString()}
-                        </td>
-                        <td className="px-5 py-2.5 text-right text-[hsl(240_5%_55%)] font-mono">
-                          {formatDuration(row.durationMs)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {history.length === 0 && (
-            <div className="rounded-xl border border-[hsl(240_10%_15%)] bg-[hsl(240_10%_8%)] px-5 py-6 text-center text-sm text-[hsl(240_5%_45%)]">
-              No pass history recorded yet.
-            </div>
-          )}
+          <PassHistoryTable history={history} />
         </>
       )}
 
@@ -320,6 +339,8 @@ export default function AdminHitsCleanupHealthPage() {
               sub="cumulative since server last started"
             />
           </div>
+
+          <PassHistoryTable history={passLogHistory} />
         </div>
       )}
 

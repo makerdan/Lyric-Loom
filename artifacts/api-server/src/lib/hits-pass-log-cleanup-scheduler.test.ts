@@ -184,6 +184,50 @@ describe("runHitsPassLogCleanupOnce", () => {
     expect(stats.lastDeletedCount).toBe(0);
     expect(stats.deletedTotal).toBe(0);
   });
+
+  test("calls insertLog with deletedCount and durationMs after a successful pass", async () => {
+    const cleanup = makeCleanup(4);
+    const insertLog = vi.fn().mockResolvedValue(undefined);
+
+    await runHitsPassLogCleanupOnce(cleanup, insertLog);
+
+    expect(insertLog).toHaveBeenCalledOnce();
+    expect(insertLog).toHaveBeenCalledWith(
+      expect.objectContaining({ deletedCount: 4, durationMs: expect.any(Number) }),
+    );
+  });
+
+  test("does not call insertLog when it is not provided", async () => {
+    const cleanup = makeCleanup(2);
+    const insertLog = vi.fn().mockResolvedValue(undefined);
+
+    await runHitsPassLogCleanupOnce(cleanup);
+
+    expect(insertLog).not.toHaveBeenCalled();
+  });
+
+  test("logs an error but still returns deletedCount when insertLog throws", async () => {
+    const cleanup = makeCleanup(3);
+    const insertLog = vi.fn().mockRejectedValue(new Error("DB write failed"));
+
+    const result = await runHitsPassLogCleanupOnce(cleanup, insertLog);
+
+    expect(result).toEqual({ deletedCount: 3 });
+    expect(insertLog).toHaveBeenCalledOnce();
+    expect(logger.error).toHaveBeenCalledOnce();
+  });
+
+  test("stats are updated even when insertLog throws", async () => {
+    const cleanup = makeCleanup(5);
+    const insertLog = vi.fn().mockRejectedValue(new Error("DB write failed"));
+
+    await runHitsPassLogCleanupOnce(cleanup, insertLog);
+
+    const stats = getHitsPassLogCleanupStats();
+    expect(stats.lastDeletedCount).toBe(5);
+    expect(stats.deletedTotal).toBe(5);
+    expect(stats.lastRunAt).toBeInstanceOf(Date);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -288,5 +332,18 @@ describe("startHitsPassLogCleanupScheduler", () => {
     await vi.advanceTimersByTimeAsync(HITS_PASS_LOG_CLEANUP_INTERVAL_MS);
     expect(getHitsPassLogCleanupStats().deletedTotal).toBe(8);
     expect(getHitsPassLogCleanupStats().lastDeletedCount).toBe(5);
+  });
+
+  test("passes insertLog to each scheduled run", async () => {
+    const cleanup = makeCleanup(2);
+    const insertLog = vi.fn().mockResolvedValue(undefined);
+
+    startHitsPassLogCleanupScheduler(cleanup, insertLog);
+
+    await vi.advanceTimersByTimeAsync(HITS_PASS_LOG_CLEANUP_BOOT_DELAY_MS);
+    expect(insertLog).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(HITS_PASS_LOG_CLEANUP_INTERVAL_MS);
+    expect(insertLog).toHaveBeenCalledTimes(2);
   });
 });
