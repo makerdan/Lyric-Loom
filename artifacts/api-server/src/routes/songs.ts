@@ -201,7 +201,7 @@ export function songToText(song: typeof savedSongs.$inferSelect, fmt: "txt" | "m
 // parseSongFile — convert raw text/md/json content into structured song data
 // ─────────────────────────────────────────────────────────────────────────────
 
-interface ParsedSong {
+export interface ParsedSong {
   songTitle: string;
   lyrics: string;
   keywordStyles: string;
@@ -218,7 +218,7 @@ function trimBuffer(lines: string[]): string {
   return lines.slice(start, end).join("\n");
 }
 
-function parseSongMd(content: string): ParsedSong {
+export function parseSongMd(content: string): ParsedSong {
   const lines = content.split("\n");
   let title = "";
   const sections: Record<string, string[]> = {};
@@ -269,7 +269,7 @@ const TXT_HEADERS = [
 ] as const;
 type TxtHeader = (typeof TXT_HEADERS)[number];
 
-function parseSongTxt(content: string): ParsedSong {
+export function parseSongTxt(content: string): ParsedSong {
   const lines = content.split("\n");
   const sepIdx = lines.findIndex((l) => l.startsWith(TXT_SEP_CHAR.repeat(10)));
   const title = trimBuffer(sepIdx >= 0 ? lines.slice(0, sepIdx) : []);
@@ -305,7 +305,7 @@ function parseSongTxt(content: string): ParsedSong {
   };
 }
 
-function parseSongJson(content: string): ParsedSong[] {
+export function parseSongJson(content: string): ParsedSong[] {
   const raw: unknown = JSON.parse(content);
   const arr = Array.isArray(raw) ? raw : [raw];
   if (arr.length === 0) throw new Error("JSON file contains an empty array");
@@ -328,7 +328,7 @@ function parseSongJson(content: string): ParsedSong[] {
   });
 }
 
-function parseSongFile(filename: string, content: string): ParsedSong[] {
+export function parseSongFile(filename: string, content: string): ParsedSong[] {
   const ext = filename.split(".").pop()?.toLowerCase() ?? "";
   switch (ext) {
     case "json":
