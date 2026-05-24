@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/"
-title = "AI Lyric Assistant"
+title = "Lyric Loom"
 version = "1.0.0"
 id = "artifacts/lyric-assistant"
 router = "path"
