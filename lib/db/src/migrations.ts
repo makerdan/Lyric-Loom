@@ -8437,6 +8437,20 @@ export async function applyCustomMigrations(): Promise<void> {
       ON offender_cleanup_log (recorded_at)
   `);
 
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS hits_cleanup_log (
+      id            bigserial    PRIMARY KEY,
+      recorded_at   timestamptz  NOT NULL DEFAULT now(),
+      deleted_count integer      NOT NULL,
+      duration_ms   integer      NOT NULL
+    )
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS hits_cleanup_log_recorded_at_idx
+      ON hits_cleanup_log (recorded_at)
+  `);
+
   // ───────── Search Feedback (Task #932) ─────────────────────────────────
   // Captures explicit "user opened this result at this rank" signals
   // emitted by the frontend when a user navigates to a song from a search
